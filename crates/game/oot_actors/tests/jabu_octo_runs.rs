@@ -17,11 +17,6 @@ use oot_game::play::{PlayState, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 fn run(a: &Arc<GameAssets>, route: Route) -> (PlayState, Playthrough) {
     let e = a.scenes.entrance_index(route.entrance()).unwrap();
     let mut w = oot_actors::play_entrance(a.clone(), data().unwrap(), rules().unwrap(), route.save(e)).unwrap();
@@ -72,7 +67,7 @@ impl PlayerPos for PlayState {
 
 #[test]
 fn room_3_ruto_carried_onto_the_blue_switch_opens_door_12() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (w, run) = run(&a, Route::JabuSwitch);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();
     assert_eq!(steps, vec![Step::RutoExplained, Step::RutoSeated, Step::RutoLifted, Step::YellowSwitch, Step::SpoutUp, Step::RutoPutDown, Step::RutoOnSwitch]);
@@ -83,7 +78,7 @@ fn room_3_ruto_carried_onto_the_blue_switch_opens_door_12() {
 #[test]
 fn ruto_carried_to_room_6_and_thrown_onto_big_octos_platform() {
     use oot_actors::bg_bdan_objects::{Action, BgBdanObjects};
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run) = run(&a, Route::JabuOcto);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();
     assert_eq!(
@@ -116,7 +111,7 @@ fn ruto_carried_to_room_6_and_thrown_onto_big_octos_platform() {
     assert_eq!((octo.id, octo.params), (oot_actors::en_bigokuta::ACTOR_EN_BIGOKUTA, 2));
     // Less the debug start's room 3 clear; with room 10 visited (the green tentacle's, whose flag
     // 0x0C the debug start sets).
-    ends_as_preset(&mut w, "jabu-big-octo", |s| {
+    ends_as_preset(&mut w, "mq:jabu-big-octo", |s| {
         s.scene_flags[0x02].clear &= !(1 << 3);
         s.scene_flags[0x02].rooms |= 1 << 10;
     });

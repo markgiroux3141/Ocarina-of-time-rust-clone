@@ -144,6 +144,9 @@ pub const TIMER_ID_SUB: usize = 1;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct SaveContext {
+    /// Set only while a debug preset named `mq:...` is applied: the dungeons' flags as Master
+    /// Quest's layouts use them (the tests' fixture, `oot_game::pack::GamePack::open_mq`).
+    pub preset_mq: bool,
     /// `entranceIndex`: the `gEntranceTable` row the next `Play_Init` enters by (the group's
     /// first row; the scene layer is added).
     pub entrance_index: u16,
@@ -781,35 +784,27 @@ pub const SAVE_PRESETS: &[SavePreset] = &[
     },
     SavePreset {
         name: "cavern-lobby",
-        about: "cavern-open, and Dodongo's Cavern's entrance wall broken (switch 7, EVENTCHKINF_B0, its Wonder Items' 0x18) and Navi's lava text read (0x0C): the lobby before its pit (GAME-09 milestone 3's pillar run)",
+        about: "cavern-open, and Dodongo's Cavern's entrance wall broken (switch 7, EVENTCHKINF_B0): the lobby",
         apply: cavern_lobby,
     },
     SavePreset {
         name: "cavern-upper",
-        about: "cavern-lobby, and GAME-09 milestone 3's pillar run over: the pit's boulder blown (Obj_Bombiwa 0x000E's flag) and the shortcut pillar's switch pressed (0x0A); the upper level on the map (floor 6)",
+        about: "cavern-lobby, and the way round to the lobby's upper level done: the east corridor's wall (0x1F), the lower Lizalfos (0x05), the ledge's switch (0x19), the west corridor's wall (0x1D), room 2's stairs and room 5 behind; the upper level on the map (floor 6)",
         apply: cavern_upper,
     },
     SavePreset {
-        name: "cavern-web",
-        about: "cavern-upper, and room 10's web burned (Bg_Ydan_Sp 0x1FD4's flag 0x14): a debug start past it for the hand test (GAME-09 milestone 3: no way found for a child to bring fire to it)",
-        apply: |s| {
-            cavern_upper(s);
-            s.scene_flags[0x01].swch |= 1 << 0x14;
-        },
-    },
-    SavePreset {
         name: "cavern-loop",
-        about: "cavern-open, and Dodongo's Cavern's loop up to the bomb bag done by hand: the entrance wall (switch 7, EVENTCHKINF_B0, its Wonder Items' 0x18), Navi's lava text (0x0C), the pit's boulder and the shortcut pillar's switch (0x0E, 0x0A), the upper level's three boulders (0x15), room 10's web (0x14), the upper Lizalfos (0x06), room 12's boulder (0x04), room 1's wall and eye-switch boulder (0x1F, 0x12), the lower Lizalfos (0x05), room 4's Wonder Item for door 22 (0x1B) (GAME-09 milestone 3's debug start)",
+        about: "cavern-upper, and the upper level done up to the bomb bag's chest: room 9's wall (0x14), the upper Lizalfos (0x06), rooms 9, 10 and 12 visited (a debug start by the chest in room 9)",
         apply: cavern_loop,
     },
     SavePreset {
         name: "cavern-bomb-bag",
-        about: "cavern-loop, and GAME-09 milestone 3's bomb bag run over: the lobby's big chest (treasure flag 4) and the 20 bomb bag (Item_Give(ITEM_BOMB_BAG_20))",
+        about: "cavern-loop, and room 9's big chest (En_Box 0x0644, treasure flag 4) opened: the 20 bomb bag (Item_Give(ITEM_BOMB_BAG_20))",
         apply: cavern_bomb_bag,
     },
     SavePreset {
         name: "cavern-boss",
-        about: "cavern-jaw, and GAME-09 milestone 3's gravestone run over: room 7's gravestone pulled off switch 0x20, door 20, the fall into room 16's pit to King Dodongo's room (room 7 on the map) (GAME-09 milestone 4's start, at ENTR_DODONGOS_CAVERN_BOSS_0)",
+        about: "cavern-jaw, and room 7's block pushed onto switch 0x20, door 20, the fall into room 16's pit to King Dodongo's room (room 7 on the map) (GAME-09 milestone 4's start, at ENTR_DODONGOS_CAVERN_BOSS_0)",
         apply: cavern_boss,
     },
     SavePreset {
@@ -838,13 +833,13 @@ pub const SAVE_PRESETS: &[SavePreset] = &[
         apply: fairy_magic,
     },
     SavePreset {
-        name: "cavern-stairs",
-        about: "fairy-magic, and GAME-09 milestone 5's falling stairs run over: Dodongo's Cavern's room 2 entered, a bomb by its Bomb Flowers' junction (15 bombs left), the stairs (Bg_Ddan_Kd 0x000B) down: switch 0x0B (the room 14 run starts from it)",
+        name: "mq:cavern-stairs",
+        about: "Master Quest's: fairy-magic, and GAME-09 milestone 5's falling stairs run over: Dodongo's Cavern's room 2 entered, a bomb by its Bomb Flowers' junction (15 bombs left), the stairs (Bg_Ddan_Kd 0x000B) down: switch 0x0B (the room 14 run starts from it)",
         apply: cavern_stairs,
     },
     SavePreset {
-        name: "cavern-song-of-time",
-        about: "fairy-magic and the Song of Time (Item_Give(ITEM_SONG_TIME)): a debug start for Dodongo's Cavern's room 15's time blocks (GAME-09 milestone 5); a child learns it from Zelda at the castle's moat after the three stones",
+        name: "mq:cavern-song-of-time",
+        about: "Master Quest's: fairy-magic and the Song of Time (Item_Give(ITEM_SONG_TIME)): a debug start for Dodongo's Cavern's room 15's time blocks (GAME-09 milestone 5); a child learns it from Zelda at the castle's moat after the three stones",
         apply: |s| {
             fairy_magic(s);
             // ITEM_SONG_TIME (item.h: 0x64).
@@ -852,8 +847,8 @@ pub const SAVE_PRESETS: &[SavePreset] = &[
         },
     },
     SavePreset {
-        name: "cavern-rooms",
-        about: "cavern-stairs, and GAME-09 milestone 5's room 14 run over: its gravestone pulled and its chest (En_Box 0x5541, treasure flag 1) opened: GI_SHIELD_HYLIAN, a blue rupee to a Link who has the shield (5 rupees)",
+        name: "mq:cavern-rooms",
+        about: "Master Quest's: cavern-stairs, and GAME-09 milestone 5's room 14 run over: its gravestone pulled and its chest (En_Box 0x5541, treasure flag 1) opened: GI_SHIELD_HYLIAN, a blue rupee to a Link who has the shield (5 rupees)",
         apply: cavern_rooms,
     },
     SavePreset {
@@ -913,47 +908,47 @@ pub const SAVE_PRESETS: &[SavePreset] = &[
     },
     SavePreset {
         name: "jabu-room-1",
-        about: "jabu-jabu with the slingshot on C-Right (the bombs off it) and room 0's west cow shot (Jabu-Jabu's switch flag 0x15: door 1 open, a seed used), room 1 visited: Route::JabuCow's end, Route::JabuElevator's start",
+        about: "jabu-jabu with the slingshot on C-Right (the bombs off it) and room 0's cow shot (its switch 0x3B is the room's own: door 1 bars again; a seed used), room 1 visited",
         apply: jabu_room_1,
     },
     SavePreset {
-        name: "jabu-room-14",
-        about: "jabu-room-1 with room 1's yellow switch stepped on (switch flag 0x19: door 2 open): Route::JabuElevator's end",
+        name: "mq:jabu-room-14",
+        about: "Master Quest's: jabu-room-1 with room 1's yellow switch stepped on (switch flag 0x19: door 2 open): Route::JabuElevator's end",
         apply: jabu_room_14,
     },
     SavePreset {
         name: "jabu-boomerang",
-        about: "jabu-room-14 with room 14's chest opened (treasure flag 6: the boomerang, Item_Give(ITEM_BOOMERANG); the spouts of rooms 1 and 14 down for good): Route::JabuBoomerang's end",
+        about: "jabu-room-7 with Ruto's talks (INFTABLE_RUTO_EXPLAINED_WHY_IN_JABU, _LET_LINK_CARRY), room 7's yellow switch stepped on (0x1C: door 11) and room 9's chest opened (En_Box 0x10C1, treasure flag 1): the boomerang (Item_Give(ITEM_BOOMERANG)), on C-Down",
         apply: jabu_boomerang,
     },
     SavePreset {
         name: "jabu-room-7",
-        about: "jabu-boomerang after room 2: Ruto met (INFTABLE_RUTO_MET_FIRST_TIME), the bombs on C-Down (the ocarina off it), the cow's three boulders blown up (switch flags 0x06, 0x11, 0x1A, a bomb used) and its target shot (0x13: door 4 open, a seed used), rooms 2 and 7 visited: Route::JabuRuto's end, Route::JabuWeb's start",
+        about: "jabu-room-1 after room 2's hole: Ruto met (INFTABLE_RUTO_MET_FIRST_TIME: she waits in room 3), rooms 2, 3 and 7 visited",
         apply: jabu_room_7,
     },
     SavePreset {
-        name: "jabu-web",
-        about: "jabu-room-7 with room 11's chest opened (treasure flag 9: a Deku Stick, on C-Left, the bottle off it), its torch lit (switch flag 0x01, the room's timer's) and room 7's web burnt with the stick (switch flag 0x16: door 11 to room 9's tentacle), room 11 visited: Route::JabuWeb's end",
+        name: "mq:jabu-web",
+        about: "Master Quest's: jabu-room-7 with room 11's chest opened (treasure flag 9: a Deku Stick, on C-Left, the bottle off it), its torch lit (switch flag 0x01, the room's timer's) and room 7's web burnt with the stick (switch flag 0x16: door 11 to room 9's tentacle), room 11 visited: Route::JabuWeb's end",
         apply: jabu_web,
     },
     SavePreset {
         name: "jabu-crystal",
-        about: "jabu-web with the way's two tentacles killed with the boomerang (room 9's gray, switch flag 0x0A: room 7's gray barriers gone; room 8's red, 0x0B: the red barriers gone, door 9's among them) and room 7's boulders on the blue switch blown up (0x1C), rooms 8 and 9 visited: a debug start for Route::JabuCrystal (the tentacles are the hand test's)",
+        about: "jabu-boomerang with the three tentacles killed (room 10's, switch flag 0x0B: rooms 11's and 12's barriers gone; room 11's, 0x0C: room 8's; room 8's, 0x0A: the hole's in rooms 2 and 3), rooms 8, 10, 11 and 12 visited (the tentacles are the hand test's)",
         apply: jabu_crystal,
     },
     SavePreset {
         name: "jabu-barinade",
-        about: "jabu-crystal with room 5's crystal switch shot (switch flag 0x14: door 0, a seed used), rooms 5 and 15 visited, and Link fallen into Barinade's room (exit 2): Route::JabuCrystal's end, GAME-10 milestone 6's start",
+        about: "jabu-big-octo with Big Octo beaten (room 6 cleared, the platform up: switch flag 0x1F), room 1's falling platform down (0x1D), room 5's switch over door 0 shot (a seed used), rooms 4, 5 and 15 visited, and Link fallen into Barinade's room (exit 2): GAME-10 milestone 6's start",
         apply: jabu_barinade,
     },
     SavePreset {
         name: "jabu-sapphire",
-        about: "jabu-room-7 with the green tentacle killed (switch flag 0x0C: room 3's green barrier gone; room 10 visited) and Ruto carried from room 3 into room 6 and thrown onto Big Octo's platform: her talks (INFTABLE_RUTO_EXPLAINED_WHY_IN_JABU, _LET_LINK_CARRY), gRutoFoundSapphireCs (_BROUGHT_TO_SAPPHIRE_ROOM), gRutoObtainingSapphireCs (_HAS_SAPPHIRE, her switch flag 0x02), rooms 3 and 6 visited: a debug start for the platform (in room 6 she waits on it: Link near, it rises and Big Octo comes)",
+        about: "jabu-crystal with Ruto carried from room 3 into room 6 and thrown onto Big Octo's platform: gRutoFoundSapphireCs (INFTABLE_RUTO_BROUGHT_TO_SAPPHIRE_ROOM), gRutoObtainingSapphireCs (_HAS_SAPPHIRE, her switch flag 0x02), room 6 visited: a debug start for the platform (in room 6 she waits on it: Link near, it rises and Big Octo comes)",
         apply: jabu_sapphire,
     },
     SavePreset {
         name: "jabu-big-octo",
-        about: "jabu-sapphire, and GAME-10 milestone 8's Big Octo run over: the platform risen, Ruto taken by Big Octo (INFTABLE_RUTO_ABDUCTED), the platform down with him: Route::JabuOcto's end, Big Octo's fight's start (re-entered, the platform spawns him at once and the battle's on)",
+        about: "jabu-sapphire, the platform risen, Ruto taken by Big Octo (INFTABLE_RUTO_ABDUCTED), the platform down with him: Big Octo's fight's start",
         apply: jabu_big_octo,
     },
     SavePreset {
@@ -1179,6 +1174,24 @@ fn graveyard_sun(s: &mut SaveContext) {
     item_give(s, None, 0x63);
 }
 
+/// Sets switch flags (0 to 0x1F: the ones a scene's save keeps) in `scene`'s saved flags: the
+/// original's, or Master Quest's in an `mq:` preset (`SaveContext::preset_mq`).
+fn dungeon_switches(s: &mut SaveContext, scene: usize, original: &[u32], mq: &[u32]) {
+    for &flag in if s.preset_mq { mq } else { original } {
+        s.scene_flags[scene].swch |= 1 << flag;
+    }
+}
+
+/// The same for the rooms entered (`Map_InitRoomData`).
+fn dungeon_rooms(s: &mut SaveContext, scene: usize, original: &[u32], mq: &[u32]) {
+    for &room in if s.preset_mq { mq } else { original } {
+        s.scene_flags[scene].rooms |= 1 << room;
+    }
+}
+
+/// `SCENE_DODONGOS_CAVERN` (`scene_table.h`: 0x01).
+const SCENE_DODONGOS_CAVERN: usize = 0x01;
+
 /// `cavern-open`'s save (`cavern-loop` builds on it).
 fn cavern_open(s: &mut SaveContext) {
     goron_bracelet(s);
@@ -1194,46 +1207,43 @@ fn cavern_open(s: &mut SaveContext) {
 }
 
 /// `cavern-lobby`'s save: the cavern's entrance wall broken (Bg_Breakwall 0x0007's switch 7 and
-/// EVENTCHKINF_B0; En_Wonder_Item 0x3FD8's 0x18, walked through) and Navi's text read (Elf_Msg
-/// 0x0C15's 0x0C); room 0 on the map (floor 7).
+/// EVENTCHKINF_B0); room 0 on the map (floor 7). Master Quest's also: its Wonder Item's 0x18, Navi's
+/// text (0x0C).
 fn cavern_lobby(s: &mut SaveContext) {
     cavern_open(s);
-    let f = &mut s.scene_flags[0x01];
-    for flag in [0x07, 0x18, 0x0C] {
-        f.swch |= 1 << flag;
-    }
-    f.floors |= 1 << 7;
-    f.rooms |= 1 << 0;
+    dungeon_switches(s, SCENE_DODONGOS_CAVERN, &[0x07], &[0x07, 0x18, 0x0C]);
+    dungeon_rooms(s, SCENE_DODONGOS_CAVERN, &[0], &[0]);
+    s.scene_flags[SCENE_DODONGOS_CAVERN].floors |= 1 << 7;
     s.set_event_chk_inf(0xB0);
 }
 
-/// `cavern-upper`'s save: the pit's boulder (Obj_Bombiwa 0x000E) and the shortcut pillar's switch
-/// (Obj_Switch 0x0A00: 0x0A); the upper level on the map (floor 6, above y 280: `sFloorCoordY`).
+/// `cavern-upper`'s save, up the long way as the original goes: the east corridor's wall (Bg_Breakwall
+/// 0xA01F), the lower Lizalfos (En_Zf 0x0500), the switch on the lobby's ledge (Obj_Switch 0x1900),
+/// the west corridor's wall (Bg_Breakwall 0xA01D); room 2's stairs (Bg_Ddan_Kd 0x0023) and room 5's
+/// switch are flags the scene doesn't save. The upper level on the map (floor 6, above y 280:
+/// `sFloorCoordY`). Master Quest's: the pit's boulder and the shortcut pillar's switch.
 fn cavern_upper(s: &mut SaveContext) {
     cavern_lobby(s);
-    let f = &mut s.scene_flags[0x01];
-    f.swch |= (1 << 0x0E) | (1 << 0x0A);
-    f.floors |= 1 << 6;
+    dungeon_switches(s, SCENE_DODONGOS_CAVERN, &[0x1F, 0x05, 0x19, 0x1D], &[0x0E, 0x0A]);
+    dungeon_rooms(s, SCENE_DODONGOS_CAVERN, &[1, 2, 3, 4, 5], &[]);
+    s.scene_flags[SCENE_DODONGOS_CAVERN].floors |= 1 << 6;
 }
 
-/// `cavern-loop`'s save: Dodongo's Cavern's switch flags as the loop to the bomb bag leaves them
-/// (`ddan_scene`'s placements: Bg_Breakwall 0x0007, En_Wonder_Item 0x3FD8, Elf_Msg 0x0C15,
-/// Obj_Bombiwa 0x000E and 0x0015, Obj_Switch 0x0A00, Bg_Ydan_Sp 0x1FD4, En_Zf 0x0600 and 0x0500,
-/// Obj_Bombiwa 0x8004, Bg_Breakwall 0xA01F, Obj_Bombiwa 0x8012, En_Wonder_Item 0x18DB) and
-/// EVENTCHKINF_B0 (Bg_Breakwall's first break).
+/// `cavern-loop`'s save: the upper level's way to the bomb bag: room 9's wall (Bg_Breakwall 0xA014),
+/// the upper Lizalfos (En_Zf 0x0600). Master Quest's: its loop to the bomb bag, which is in the lobby
+/// (`ddan_scene`'s Bg_Breakwall 0x0007, En_Wonder_Item 0x3FD8, Elf_Msg 0x0C15, Obj_Bombiwa 0x000E and
+/// 0x0015, Obj_Switch 0x0A00, Bg_Ydan_Sp 0x1FD4, En_Zf 0x0600 and 0x0500, Obj_Bombiwa 0x8004,
+/// Bg_Breakwall 0xA01F, Obj_Bombiwa 0x8012, En_Wonder_Item 0x18DB).
 fn cavern_loop(s: &mut SaveContext) {
-    cavern_open(s);
-    let f = &mut s.scene_flags[0x01];
-    for flag in [0x07, 0x18, 0x0C, 0x0E, 0x0A, 0x15, 0x14, 0x06, 0x04, 0x1F, 0x12, 0x05, 0x1B] {
-        f.swch |= 1 << flag;
+    if s.preset_mq {
+        cavern_open(s);
+        s.scene_flags[SCENE_DODONGOS_CAVERN].floors |= (1 << 6) | (1 << 7);
+        s.set_event_chk_inf(0xB0);
+    } else {
+        cavern_upper(s);
     }
-    // The map's (Map_Update, Map_InitRoomData): floors 6 (above y 280) and 7 (z_map_data.c's
-    // sFloorCoordY[1]), rooms 0, 1, 3, 4, 9, 10 and 12 entered.
-    f.floors |= (1 << 6) | (1 << 7);
-    for room in [0, 1, 3, 4, 9, 10, 12] {
-        f.rooms |= 1 << room;
-    }
-    s.set_event_chk_inf(0xB0);
+    dungeon_switches(s, SCENE_DODONGOS_CAVERN, &[0x14, 0x06], &[0x07, 0x18, 0x0C, 0x0E, 0x0A, 0x15, 0x14, 0x06, 0x04, 0x1F, 0x12, 0x05, 0x1B]);
+    dungeon_rooms(s, SCENE_DODONGOS_CAVERN, &[9, 10, 12], &[0, 1, 3, 4, 9, 10, 12]);
 }
 
 /// `cavern-bomb-bag`'s save (`cavern-jaw` builds on it).
@@ -1251,7 +1261,9 @@ fn cavern_jaw(s: &mut SaveContext) {
     s.equips.button_items[3] = crate::item::ITEM_BOMB;
     s.equips.c_button_slots[2] = crate::item::SLOT_BOMB as u8;
     s.inventory.ammo[crate::item::SLOT_BOMB] = 18;
-    s.scene_flags[0x01].swch |= 1 << 0x1A;
+    // The original's way back from the bag comes out by the shortcut pillar's switch (Obj_Switch
+    // 0x0A00); Master Quest's pressed it long before.
+    dungeon_switches(s, SCENE_DODONGOS_CAVERN, &[0x0A, 0x1A], &[0x1A]);
 }
 
 /// `cavern-boss`'s save.
@@ -1350,18 +1362,17 @@ fn jabu_jabu(s: &mut SaveContext) {
 /// `SCENE_JABU_JABU` (`scene_table.h`: 0x02).
 const SCENE_JABU_JABU: usize = 0x02;
 
-/// `jabu-room-1`'s save (`Route::JabuCow`'s end): the slingshot on C-Right (the bombs off it),
-/// a seed shot, the west cow's flag 0x15.
+/// `jabu-room-1`'s save: the slingshot on C-Right (the bombs off it), a seed shot. The cow's switch is
+/// 0x3B, which leaving the room clears; Master Quest's west cow's, 0x15, stays.
 fn jabu_room_1(s: &mut SaveContext) {
     jabu_jabu(s);
     s.equip_item_on_c(2, crate::item::ITEM_SLINGSHOT);
     crate::item::inventory_change_ammo(s, crate::item::ITEM_SLINGSHOT, -1);
-    let f = &mut s.scene_flags[SCENE_JABU_JABU];
-    f.swch |= 1 << 0x15;
-    f.rooms |= 1 << 1;
+    dungeon_switches(s, SCENE_JABU_JABU, &[], &[0x15]);
+    dungeon_rooms(s, SCENE_JABU_JABU, &[1], &[1]);
 }
 
-/// `jabu-room-14`'s save (`Route::JabuElevator`'s end): the yellow switch's flag 0x19.
+/// Master Quest's `jabu-room-14`'s save (`Route::JabuElevator`'s end): the yellow switch's flag 0x19.
 fn jabu_room_14(s: &mut SaveContext) {
     jabu_room_1(s);
     let f = &mut s.scene_flags[SCENE_JABU_JABU];
@@ -1370,31 +1381,47 @@ fn jabu_room_14(s: &mut SaveContext) {
     f.floors |= 1 << 7;
 }
 
-/// `jabu-boomerang`'s save (`Route::JabuBoomerang`'s end): the chest's treasure flag 6 and the
-/// boomerang, room 14 visited.
+/// `jabu-boomerang`'s save: Ruto carried about, room 7's yellow switch (Bg_Bdan_Switch 0x1C01), room
+/// 9's chest (En_Box 0x10C1's treasure flag 1) and the boomerang, on C-Down. Master Quest's
+/// (`Route::JabuBoomerang`'s end): room 14's chest (treasure flag 6), before Ruto.
 fn jabu_boomerang(s: &mut SaveContext) {
-    jabu_room_14(s);
-    item_give(s, None, crate::item::ITEM_BOOMERANG);
-    let f = &mut s.scene_flags[SCENE_JABU_JABU];
-    f.chest |= 1 << 6;
-    f.rooms |= 1 << 14;
+    if s.preset_mq {
+        jabu_room_14(s);
+        item_give(s, None, crate::item::ITEM_BOOMERANG);
+        s.scene_flags[SCENE_JABU_JABU].chest |= 1 << 6;
+    } else {
+        jabu_room_7(s);
+        // INFTABLE_RUTO_EXPLAINED_WHY_IN_JABU, _LET_LINK_CARRY (save.h: 0x142, 0x143).
+        s.set_inf_table(0x142);
+        s.set_inf_table(0x143);
+        item_give(s, None, crate::item::ITEM_BOOMERANG);
+        s.equip_item_on_c(1, crate::item::ITEM_BOOMERANG);
+        s.scene_flags[SCENE_JABU_JABU].chest |= 1 << 1;
+    }
+    dungeon_switches(s, SCENE_JABU_JABU, &[0x1C], &[]);
+    dungeon_rooms(s, SCENE_JABU_JABU, &[9], &[14]);
 }
 
-/// `jabu-room-7`'s save (`Route::JabuRuto`'s end): Ruto met, the bombs on C-Down, room 2's
-/// boulders and cow.
+/// `jabu-room-7`'s save: Ruto met in room 2 and dropped to room 3 with Link. Master Quest's
+/// (`Route::JabuRuto`'s end), after the boomerang: the bombs on C-Down, room 2's boulders and cow.
 fn jabu_room_7(s: &mut SaveContext) {
-    jabu_boomerang(s);
+    if s.preset_mq {
+        jabu_boomerang(s);
+        s.equip_item_on_c(1, crate::item::ITEM_BOMB);
+        crate::item::inventory_change_ammo(s, crate::item::ITEM_BOMB, -1);
+        crate::item::inventory_change_ammo(s, crate::item::ITEM_SLINGSHOT, -1);
+    } else {
+        jabu_room_1(s);
+        // The pit's floor on the map (room 3's, bit 7).
+        s.scene_flags[SCENE_JABU_JABU].floors |= 1 << 7;
+    }
     // INFTABLE_RUTO_MET_FIRST_TIME (save.h: 0x141).
     s.set_inf_table(0x141);
-    s.equip_item_on_c(1, crate::item::ITEM_BOMB);
-    crate::item::inventory_change_ammo(s, crate::item::ITEM_BOMB, -1);
-    crate::item::inventory_change_ammo(s, crate::item::ITEM_SLINGSHOT, -1);
-    let f = &mut s.scene_flags[SCENE_JABU_JABU];
-    f.swch |= (1 << 0x06) | (1 << 0x11) | (1 << 0x1A) | (1 << 0x13);
-    f.rooms |= (1 << 2) | (1 << 7);
+    dungeon_switches(s, SCENE_JABU_JABU, &[], &[0x06, 0x11, 0x1A, 0x13]);
+    dungeon_rooms(s, SCENE_JABU_JABU, &[2, 3, 7], &[2, 7]);
 }
 
-/// `jabu-web`'s save (`Route::JabuWeb`'s end): room 11's stick, its torch, room 7's web.
+/// Master Quest's `jabu-web`'s save (`Route::JabuWeb`'s end): room 11's stick, its torch, room 7's web.
 fn jabu_web(s: &mut SaveContext) {
     jabu_room_7(s);
     item_give(s, None, crate::item::ITEM_DEKU_STICK);
@@ -1405,34 +1432,41 @@ fn jabu_web(s: &mut SaveContext) {
     f.rooms |= 1 << 11;
 }
 
-/// `jabu-crystal`'s save: the way's tentacles (gray 0x0A, red 0x0B) and room 7's boulders (0x1C).
+/// `jabu-crystal`'s save: the three tentacles (En_Ba 0x0B00, 0x0C02, 0x0A01: rooms 10, 11 and 8), whose
+/// flags take the barriers (En_Bx) away. Master Quest's: the way's two (gray 0x0A, red 0x0B) and room
+/// 7's boulders (0x1C).
 fn jabu_crystal(s: &mut SaveContext) {
-    jabu_web(s);
-    let f = &mut s.scene_flags[SCENE_JABU_JABU];
-    f.swch |= (1 << 0x0A) | (1 << 0x0B) | (1 << 0x1C);
-    f.rooms |= (1 << 8) | (1 << 9);
+    if s.preset_mq { jabu_web(s) } else { jabu_boomerang(s) }
+    dungeon_switches(s, SCENE_JABU_JABU, &[0x0B, 0x0C, 0x0A], &[0x0A, 0x0B, 0x1C]);
+    dungeon_rooms(s, SCENE_JABU_JABU, &[8, 10, 11, 12], &[8, 9]);
 }
 
-/// `jabu-barinade`'s save (`Route::JabuCrystal`'s end): the crystal's flag 0x14, rooms 5 and 15.
+/// `jabu-barinade`'s save: Big Octo beaten, up through rooms 6 and 4, room 1's platform ridden down,
+/// door 0's switch shot (0x3D: room 5's own). Master Quest's (`Route::JabuCrystal`'s end): the
+/// crystal's flag 0x14, rooms 5 and 15.
 fn jabu_barinade(s: &mut SaveContext) {
-    jabu_crystal(s);
+    if s.preset_mq {
+        jabu_crystal(s);
+    } else {
+        jabu_big_octo(s);
+        // Room 6 cleared with Big Octo beaten; Bg_Bdan_Objects 0x1F00 up, 0x1D03 fallen.
+        s.scene_flags[SCENE_JABU_JABU].clear |= 1 << 6;
+    }
     crate::item::inventory_change_ammo(s, crate::item::ITEM_SLINGSHOT, -1);
-    let f = &mut s.scene_flags[SCENE_JABU_JABU];
-    f.swch |= 1 << 0x14;
-    f.rooms |= (1 << 5) | (1 << 15);
+    dungeon_switches(s, SCENE_JABU_JABU, &[0x1F, 0x1D], &[0x14]);
+    dungeon_rooms(s, SCENE_JABU_JABU, &[4, 5, 15], &[5, 15]);
 }
 
-/// `jabu-sapphire`'s save: the green tentacle (0x0C), Ruto's walk to the Sapphire (`save.h`:
-/// `INFTABLE_RUTO_EXPLAINED_WHY_IN_JABU` 0x142, `_LET_LINK_CARRY` 0x143, `_BROUGHT_TO_SAPPHIRE_ROOM`
-/// 0x144, `_HAS_SAPPHIRE` 0x145; her switch flag 0x02, `En_Ru1` 0x0203's).
+/// `jabu-sapphire`'s save: Ruto's walk to the Sapphire (`save.h`: `INFTABLE_RUTO_EXPLAINED_WHY_IN_JABU`
+/// 0x142, `_LET_LINK_CARRY` 0x143, `_BROUGHT_TO_SAPPHIRE_ROOM` 0x144, `_HAS_SAPPHIRE` 0x145; her switch
+/// flag 0x02, `En_Ru1` 0x0203's). Master Quest's, a side trip there: the green tentacle too (0x0C).
 fn jabu_sapphire(s: &mut SaveContext) {
-    jabu_room_7(s);
+    if s.preset_mq { jabu_room_7(s) } else { jabu_crystal(s) }
     for f in [0x142, 0x143, 0x144, 0x145] {
         s.set_inf_table(f);
     }
-    let f = &mut s.scene_flags[SCENE_JABU_JABU];
-    f.swch |= (1 << 0x0C) | (1 << 0x02);
-    f.rooms |= (1 << 3) | (1 << 6) | (1 << 10);
+    dungeon_switches(s, SCENE_JABU_JABU, &[0x02], &[0x0C, 0x02]);
+    dungeon_rooms(s, SCENE_JABU_JABU, &[6], &[3, 6, 10]);
 }
 
 /// `jabu-big-octo`'s save (`Route::JabuOcto`'s end): `INFTABLE_RUTO_ABDUCTED` (0x146).
@@ -1783,6 +1817,7 @@ impl SaveContext {
     /// The fields play sets, around a file's contents.
     pub(crate) fn blank(entrance_index: u16, adult: bool, day_time: u16) -> SaveContext {
         SaveContext {
+            preset_mq: false,
             entrance_index,
             scene_layer: 0,
             adult,
@@ -2376,13 +2411,19 @@ impl SaveContext {
         self.item_get_inf[(flag >> 4) as usize] |= 1 << (flag & 0xF);
     }
 
-    /// Applies the debug save preset `name` (see `SAVE_PRESETS`).
+    /// Applies the debug save preset `name` (see `SAVE_PRESETS`); `mq:` before it, with the
+    /// dungeons' flags as Master Quest's layouts use them (for the tests' fixture).
     pub fn apply_preset(&mut self, name: &str) -> Result<(), String> {
-        let p = SAVE_PRESETS.iter().find(|p| p.name == name).ok_or_else(|| {
+        // `mq:cavern-loop`: the same moment in Master Quest's layout. The few that only it has are
+        // listed under their full name.
+        let (mq, plain) = name.strip_prefix("mq:").map_or((false, name), |n| (true, n));
+        self.preset_mq = mq;
+        let p = SAVE_PRESETS.iter().find(|p| p.name == name || p.name == plain).ok_or_else(|| {
             let names: Vec<_> = SAVE_PRESETS.iter().map(|p| p.name).collect();
             format!("no save preset {name} (there are: {})", names.join(", "))
         })?;
         (p.apply)(self);
+        self.preset_mq = false;
         Ok(())
     }
 

@@ -173,7 +173,7 @@ fn until_up(w: &mut PlayState, h: ActorHandle) -> (u32, u32) {
 
 #[test]
 fn init_the_floor_and_eye_switches() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = deku_tree(&a, 0);
     let h = switch_with(&w, 0x2700);
     let s = sw(&w, h);
@@ -224,7 +224,7 @@ fn init_the_floor_and_eye_switches() {
 
 #[test]
 fn link_walks_onto_room_0s_switch_and_it_stays_down() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 0);
     let h = switch_with(&w, 0x2700);
     let top_up = floor_at(&w, HOME0);
@@ -300,7 +300,7 @@ fn link_walks_onto_room_0s_switch_and_it_stays_down() {
 
 #[test]
 fn room_5s_held_switch_is_down_while_link_stands_on_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 5);
     let h = switch_with(&w, 0x3E20);
     assert_eq!(sw(&w, h).action, Action::FloorUp);
@@ -375,7 +375,7 @@ fn shoot_eye(w: &mut PlayState, h: ActorHandle, by: ActorHandle) {
 
 #[test]
 fn a_seed_from_the_front_closes_room_3s_eye() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 3);
     let h = switch_with(&w, 0x1502);
     let player = w.player.unwrap();

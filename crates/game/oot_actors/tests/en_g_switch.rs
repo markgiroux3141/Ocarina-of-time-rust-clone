@@ -33,7 +33,7 @@ const SILVER_FLAG: i32 = 0x25;
 /// Child Link in room 2 (`fairy-magic`), by the room's south door, three frames on, the audio
 /// logged.
 fn room2() -> Option<PlayState> {
-    let a = assets()?;
+    let a = mq_assets()?;
     let e = a.scenes.entrance_index("ENTR_DODONGOS_CAVERN_0").expect("entrance");
     let mut save = SaveContext::new(e, false, clock_time(10, 0) as u16);
     save.apply_preset("fairy-magic").unwrap();

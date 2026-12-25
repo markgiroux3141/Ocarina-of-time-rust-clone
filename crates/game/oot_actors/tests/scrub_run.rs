@@ -5,8 +5,6 @@
 
 mod common;
 
-use std::sync::Arc;
-
 use common::*;
 use eng_input::pad::PadState;
 use oot_actors::PlayExt;
@@ -14,16 +12,10 @@ use oot_actors::en_dekunuts::{Action as NutsAction, EnDekunuts};
 use oot_actors::playthrough::{Playthrough, Route, SCRUB_HOME, Step};
 use oot_game::effect::{EFFECT_SS_DEAD_DB, EFFECT_SS_HAHEN};
 use oot_game::play::scripted_input;
-use oot_game::play_scene::GameAssets;
-
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
 
 #[test]
 fn exit_link_bounces_a_mad_scrubs_nut_back_catches_it_and_kills_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let route = Route::Scrub;
     let e = a.scenes.entrance_index(route.entrance()).expect("entrance");
     let mut w = oot_actors::play_entrance(a.clone(), data().unwrap(), rules().unwrap(), route.save(e)).expect("Play_Init");

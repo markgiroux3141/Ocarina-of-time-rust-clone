@@ -30,6 +30,9 @@
 //! matrices on 0x0C, the base under `Actor_Draw`'s. One bake for each colour. `@bug (game)`: a
 //! colour over 2 (the cutscene layer's 0x7F) reads past `D_809D2560`: not drawn here.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 2's 0x0A81; room 3's 0x0A81; room 7's 0x0B80 (×2) and 0x0C82.
+//!
 //! Params: `color` bits 0 to 6 (0 red, 1 green, 2 gray); `hasQuad` bit 7 (its quad on, and the
 //! knock-back along its facing); `switchFlag` bits 8 to 15 (set: gone at init; `params &= 0xFF`
 //! there).

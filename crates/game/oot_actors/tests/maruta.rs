@@ -209,7 +209,7 @@ fn the_log_knocks_link_down() {
 /// 280, its triangles there) and does nothing.
 #[test]
 fn room_2s_ladder_waits_raised_or_is_down_with_its_flag() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 2);
     let h = maruta_of(&w, bg_ydan_maruta::MARUTA_LADDER);
     let m = maruta(&w, h);
@@ -258,7 +258,7 @@ fn shoot(w: &mut PlayState, h: ActorHandle, by: ActorHandle) {
 /// `NA_SE_EV_LADDER_DOUND`; the collision with it each frame; its triangles stay up.
 #[test]
 fn a_seed_drops_room_2s_ladder() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 2);
     let h = maruta_of(&w, bg_ydan_maruta::MARUTA_LADDER);
     let tris_before = tri_vertices(maruta(&w, h));

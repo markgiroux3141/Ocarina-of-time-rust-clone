@@ -149,7 +149,7 @@ fn drifting(w: &mut PlayState) -> ActorHandle {
 
 #[test]
 fn room_1s_two_and_a_new_one_as_init_sets_them() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_1(&a);
     let placed = bilis(&w);
     assert_eq!(placed.len(), 2);

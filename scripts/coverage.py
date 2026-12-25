@@ -11,7 +11,7 @@ module docs for gaps it notes. Actors no scene places (spawned by other actors, 
 are listed apart.
 
 Layers: 0 and 1 are child by day and by night, 2 and 3 adult by day and by night, 4 and up the
-cutscene layers. Master Quest throughout (ADR 0062): the dungeons are the debug ROM's.
+cutscene layers. The dungeons are the original's (ADR 0099).
 """
 
 import argparse

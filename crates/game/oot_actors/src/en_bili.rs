@@ -52,6 +52,10 @@
 //! before each limb's own transform), the tentacles turned to face the camera. One bake for each
 //! picture and combiner (`bake_name`). `ACTOR_FLAG_IGNORE_QUAKE`: it's drawn shaken with the view.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 1's 0xFFFF; room 2's 0xFFFF (×3); room 3's 0xFFFF (×4); room 5's 0xFFFF (×5); room
+//! 6's 0xFFFF (×2); room 8's 0xFFFF (×4).
+//!
 //! Params: `params` whole: -1 placed (`EN_BILI_TYPE_NORMAL`), 0 spawned by the Bari
 //! (`EN_BILI_TYPE_SPAWNED_BY_BARI`); 1 (`EN_BILI_TYPE_DIE_AFTER_ELECTRIFY`) it sets itself when a
 //! sword's shock takes its last health.

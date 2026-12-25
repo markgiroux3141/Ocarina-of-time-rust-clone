@@ -45,7 +45,7 @@ pub fn parse_entries(bytes: &[u8]) -> Vec<MessageTableEntry> {
 
 /// The English table and `nes_message_data_static`.
 pub fn load_messages(p: &Project) -> Result<MessageTable> {
-    let a = table_addrs(&VersionConfig::load(&p.config.decomp)?)?;
+    let a = table_addrs(&VersionConfig::load(&p.config.decomp, p.version)?)?;
     let code = p.rom.file_by_name("code")?;
     let bytes = code.get(a.nes..a.ger).context("the nes message table is past code's end")?;
     let entries = parse_entries(bytes);

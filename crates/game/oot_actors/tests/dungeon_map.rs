@@ -355,7 +355,7 @@ fn the_title_the_items_the_head_the_skull_and_the_gold_skulltula() {
 
 #[test]
 fn the_compass_marks_the_viewed_floors_chests_until_opened() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_with(&a, preset_save(&a, "deku-tree-compass"));
     open_map(&mut w);
     // PauseMapMark_Draw: gPauseMapMarkDataTable[R_MAP_TEX_INDEX >> 1]: 1F's (map 2) chest 3 at

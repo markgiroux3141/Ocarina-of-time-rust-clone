@@ -6,8 +6,6 @@
 
 mod common;
 
-use std::sync::Arc;
-
 use common::*;
 use eng_input::pad::PadState;
 use oot_actors::PlayExt;
@@ -16,16 +14,10 @@ use oot_actors::playthrough::{Playthrough, Route, Step};
 use oot_game::camera::CAM_MODE_Z_TARGET_UNFRIENDLY;
 use oot_game::effect::{EFFECT_SS_DUST, EFFECT_SS_HAHEN, EFFECT_SS_HITMARK};
 use oot_game::play::scripted_input;
-use oot_game::play_scene::GameAssets;
-
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
 
 #[test]
 fn exit_link_fights_a_withered_deku_baba_and_a_keese_and_blocks_with_the_shield() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let route = Route::Combat;
     let e = a.scenes.entrance_index(route.entrance()).expect("entrance");
     let mut w = oot_actors::play_entrance(a.clone(), data().unwrap(), rules().unwrap(), route.save(e)).expect("Play_Init");

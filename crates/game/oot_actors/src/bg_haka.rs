@@ -21,6 +21,9 @@
 //! (`oot_actors --test push`). Category BG: it updates before Player, so the `unk_150` it reads is
 //! the one Player wrote last frame. The whole overlay is ported.
 //!
+//! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
+//! above are the tests'.
+//!
 //! Params: `params` the whole (1: the chime when it's pulled open; else none). The graveyard's
 //! warning reuses it as its cooldown (100 down to 0), so a stone that warned has lost its chime.
 //! `shape.rot.x`: a tilt (Dodongo's Cavern's two), a rotation.

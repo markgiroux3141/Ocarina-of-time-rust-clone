@@ -30,11 +30,6 @@ use oot_game::play::{PlayState, Rand, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 fn idle(w: &mut PlayState, n: usize) {
     for _ in 0..n {
         w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -170,7 +165,7 @@ fn check_placed(w: &PlayState, h: ActorHandle, pos: Vec3, yaw: i16) {
 
 #[test]
 fn room_0s_and_room_10s_crates_are_placed_whole() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 0);
     let h = crate_at(&w, ROOM_0_CRATE);
     check_placed(&w, h, ROOM_0_CRATE, 24576);
@@ -194,7 +189,7 @@ fn room_0s_and_room_10s_crates_are_placed_whole() {
 
 #[test]
 fn a_sword_slash_does_nothing_to_a_crate() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 10);
     let h = crate_at(&w, ROOM_10_CRATES[0]);
     // Link 45 from the crate (on +x), facing it: the Kokiri Sword's slash reaches its cylinder
@@ -271,7 +266,7 @@ fn expected_break(r: &mut Rand, at: Vec3) -> (Vec<Fragment>, Vec<(Vec3, i16)>) {
 
 #[test]
 fn the_break_spawns_the_cs_fragments_and_dust() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 0);
     let h = crate_at(&w, ROOM_0_CRATE);
     // ObjKibako2_Break on its own, on an empty effect table (the spawns take slots 0, 1, ...).
@@ -307,7 +302,7 @@ fn the_break_spawns_the_cs_fragments_and_dust() {
 
 #[test]
 fn an_explosion_in_reach_breaks_room_0s_crate() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 0);
     let h = crate_at(&w, ROOM_0_CRATE);
     let bg = kibako(&w, h).bg;
@@ -357,7 +352,7 @@ fn an_explosion_in_reach_breaks_room_0s_crate() {
 
 #[test]
 fn a_hammer_hit_breaks_a_crate_and_one_with_bit_15_clear_lets_a_gold_skulltula_out() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 0);
     // A crate of params 0x0104 on room 0's ground floor (object_kibako2 is in room 0's list),
     // Link 100 off.

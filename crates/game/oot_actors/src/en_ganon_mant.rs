@@ -100,9 +100,9 @@ pub const NUM_VERTICES: usize = NUM_STRANDS * NUM_JOINTS;
 /// `gMantTex_WIDTH`, `gMantTex_HEIGHT` (RGBA16).
 pub const TEX_WIDTH: usize = 32;
 pub const TEX_HEIGHT: usize = 64;
-/// `gMantTex` where `gMantMaterialDL` loads it from: the overlay's link address 0x80A23D60
+/// `gMantTex` where `gMantMaterialDL` loads it from: the overlay's link address 0x80A23DE0
 /// (`segments.csv`) plus its assets' start 0x1218 (`config.yml`) plus the XML's offset 0.
-pub const MANT_TEX_ADDR: u32 = 0x80A2_3D60 + 0x1218;
+pub const MANT_TEX_ADDR: u32 = 0x80A2_3DE0 + 0x1218;
 
 /// `sTearSizesMedium`, `sTearSizesLarge`, `sTearSizesSmall`.
 const TEAR_SIZES_MEDIUM: [i16; 10] = [0, 0, 0, 1, 1, 1, 1, 1, 0, 0];

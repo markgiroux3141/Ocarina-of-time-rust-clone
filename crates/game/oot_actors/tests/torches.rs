@@ -28,11 +28,6 @@ use oot_game::play::{DrawOut, PlayState, ViewInfo, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 fn idle(w: &mut PlayState, n: usize) {
     for _ in 0..n {
         w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -157,7 +152,7 @@ fn assert_lit_light(w: &PlayState, h: ActorHandle) {
 
 #[test]
 fn room_0s_golden_torches_light_with_switch_flag_0x27() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 0);
     let ts = torches(&w, 0x03E7);
     assert_eq!(ts.len(), 3);
@@ -215,7 +210,7 @@ fn room_0s_golden_torches_light_with_switch_flag_0x27() {
 
 #[test]
 fn room_4s_timed_torches_lit_together_set_0x19() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 4);
     let ts = torches(&w, 0x1099);
     assert_eq!(ts.len(), 2);
@@ -279,7 +274,7 @@ fn room_4s_timed_torches_lit_together_set_0x19() {
 
 #[test]
 fn a_timed_torch_lit_alone_burns_out() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 4);
     let ts = torches(&w, 0x1099);
     let first = ts[0];
@@ -315,7 +310,7 @@ fn a_timed_torch_lit_alone_burns_out() {
 
 #[test]
 fn room_10s_wooden_torch_is_always_lit_and_its_timed_one_sets_0x13() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 10);
     let wooden = torches(&w, 0x2400)[0];
     // ObjSyokudai_Init: bit 10 (0x400), litTimer -1; sColMaterialsStand[2]: wood;
@@ -386,7 +381,7 @@ fn frame_with_stick(w: &mut PlayState, tip: Vec3, unk_860: i16) {
 
 #[test]
 fn a_deku_stick_at_the_flame_is_lit_or_lights_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 4);
     take_stick(&mut w);
     let ts = torches(&w, 0x1099);
@@ -427,7 +422,7 @@ fn a_deku_stick_at_the_flame_is_lit_or_lights_it() {
 
 #[test]
 fn a_keese_flies_to_a_lit_torch_and_catches_fire() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Room 0 (object_firefly is one of its objects), its golden torches lit by 0x27: the Keese's
     // nearest is the ground floor's at (-153, 0, 2).
     let mut w = deku_tree_room(&a, 0);

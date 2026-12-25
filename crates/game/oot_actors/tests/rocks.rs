@@ -27,11 +27,6 @@ use oot_game::play::{PlayState, Rand, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 fn idle(w: &mut PlayState, n: usize) {
     for _ in 0..n {
         w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -135,7 +130,7 @@ const ROCKS: [(Vec3, i16); 3] = [(Vec3::new(-1129.0, 656.0, 1469.0), 3), (Vec3::
 
 #[test]
 fn room_2s_boulders_are_placed_whole() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room_2(&a);
     assert_eq!(rocks(&w).len(), 3);
     for (home, params) in ROCKS {
@@ -169,7 +164,7 @@ fn room_2s_boulders_are_placed_whole() {
 
 #[test]
 fn an_unturned_boulder_takes_its_yaw_from_rand_and_a_broken_ones_flag_keeps_it_away() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_2(&a);
     // Placed with shape.rot.y 0: (s16)Rand_ZeroFloat(65536.0f), the one Rand call of its init.
     let at = Vec3::new(-1300.0, 480.0, 1450.0);
@@ -231,7 +226,7 @@ fn expected_break(r: &mut Rand, home: Vec3, at: Vec3) -> (Vec<Fragment>, Vec<(Ve
 
 #[test]
 fn the_break_spawns_the_cs_fragments_and_dust() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_2(&a);
     let (home, _) = ROCKS[0];
     let h = rock_at(&w, home);
@@ -270,7 +265,7 @@ fn the_break_spawns_the_cs_fragments_and_dust() {
 
 #[test]
 fn an_explosion_in_reach_breaks_a_boulder() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_2(&a);
     let (home, params) = ROCKS[1];
     let h = rock_at(&w, home);
@@ -323,7 +318,7 @@ fn an_explosion_in_reach_breaks_a_boulder() {
 
 #[test]
 fn a_hammer_hit_breaks_a_boulder_and_bit_15_chimes() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_2(&a);
     // Link within 800 of a boulder of params 0x8005 (flag 5, the chime) on room 2's 480 floor:
     // its cylinder is set for hits and pushes.
@@ -351,7 +346,7 @@ fn a_hammer_hit_breaks_a_boulder_and_bit_15_chimes() {
 
 #[test]
 fn the_draw_is_the_boulders_list() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room_2(&a);
     let h = rock_at(&w, ROCKS[2].0);
     let r = rock(&w, h);
@@ -374,7 +369,7 @@ const ROOM_2_START: (Vec3, i16) = (Vec3::new(-1290.0, 480.0, 1440.0), 0x4000);
 
 #[test]
 fn room_2s_debug_start_by_the_boulders_stands() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let e = a.scenes.entrance_index("ENTR_DEKU_TREE_0").expect("entrance");
     let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
     save.apply_preset("deku-tree-inside").unwrap();

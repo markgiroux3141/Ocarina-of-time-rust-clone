@@ -32,11 +32,6 @@ use oot_game::play::{DrawOut, PlayState, ViewInfo, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 fn idle(w: &mut PlayState, n: usize) {
     for _ in 0..n {
         w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -175,7 +170,7 @@ fn check_placed(w: &PlayState, h: ActorHandle, home: Vec3, shown: bool) {
 
 #[test]
 fn the_hidden_blocks_of_rooms_2_and_7_are_placed_whole() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     for (room, homes) in [(2i8, &ROOM_2[..]), (7, &ROOM_7[..])] {
         let w = deku_tree_room(&a, room);
         assert_eq!(blocks(&w).len(), homes.len(), "room {room}");
@@ -191,7 +186,7 @@ fn the_hidden_blocks_of_rooms_2_and_7_are_placed_whole() {
 
 #[test]
 fn room_5s_block_stands_shown_on_the_purple_rupees_chest() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = deku_tree_room(&a, 5);
     assert_eq!(blocks(&w).len(), 1);
     let h = block_at(&w, ROOM_5);
@@ -213,7 +208,7 @@ fn room_5s_block_stands_shown_on_the_purple_rupees_chest() {
 
 #[test]
 fn link_in_range_gets_the_ocarina_prompt() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 5);
     let h = block_at(&w, ROOM_5);
     // ObjTimeblock_PlayerIsInRange: xzDistToPlayer <= sRanges[7] (300), and outside the block's
@@ -283,7 +278,7 @@ fn play_the_song_of_time(w: &mut PlayState, h: ActorHandle) {
 
 #[test]
 fn the_song_of_time_hides_room_5s_block_and_shows_it_again() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 5);
     let h = block_at(&w, ROOM_5);
     let bg = tb(&w, h).bg;
@@ -358,7 +353,7 @@ fn the_song_of_time_hides_room_5s_block_and_shows_it_again() {
 
 #[test]
 fn the_song_shows_room_7s_stair_and_link_stands_on_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 7);
     // Link by the lowest step (-2142, -760, 93), 120 off along +z: every block within 300 of him
     // hears the song.
@@ -407,7 +402,7 @@ fn spawn_block(w: &mut PlayState, pos: Vec3, params: u16, rot_z: i16) -> ActorHa
 
 #[test]
 fn the_switch_flag_blocks_and_the_alt_ones_follow_the_c() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 5);
     // On the room's west floor (about -875), Link between the blocks, by the torches.
     let at = Vec3::new(-1300.0, -880.0, 870.0);

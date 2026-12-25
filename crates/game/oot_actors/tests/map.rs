@@ -247,7 +247,7 @@ const GI_DUNGEON_MAP: i16 = 0x41;
 
 #[test]
 fn the_map_and_compass_chests_give_them() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = enter(&a, "ENTR_DEKU_TREE_0", Some("deku-tree-inside"));
     let mut prev = NONE;
     frames(&mut w, &mut prev, NONE, 20);

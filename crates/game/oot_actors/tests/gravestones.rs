@@ -26,11 +26,6 @@ use oot_game::play::{DrawOut, PlayState, ViewInfo, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 fn idle(w: &mut PlayState, n: usize) {
     for _ in 0..n {
         w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -133,7 +128,7 @@ const ROOM_7_START: (Vec3, i16) = (Vec3::new(-1925.0, -760.0, 360.0), i16::MIN);
 
 #[test]
 fn room_7s_gravestones_are_placed_whole() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room_7(&a);
     assert_eq!(stones(&w).len(), 8);
     for (home, yaw) in STONES {
@@ -157,7 +152,7 @@ fn room_7s_gravestones_are_placed_whole() {
 
 #[test]
 fn a_pull_slides_a_gravestone_60_back_frame_by_frame() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_7(&a);
     let (home, _) = STONES[2];
     let h = stone_at(&w, home);
@@ -228,7 +223,7 @@ fn a_pull_slides_a_gravestone_60_back_frame_by_frame() {
 
 #[test]
 fn a_push_is_refused() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_7(&a);
     let h = stone_at(&w, STONES[3].0);
     face(&mut w, STONES[3].0);
@@ -245,7 +240,7 @@ fn a_push_is_refused() {
 
 #[test]
 fn link_behind_a_gravestone_walks_on_sand() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_7(&a);
     // BgHaka_CheckPlayerOnDirtPatch: Link within 34.6 across of the stone's middle and 36 to
     // 112.8 behind it (its frame: Actor_WorldToActorCoords, -z for an unturned stone) gets
@@ -278,7 +273,7 @@ fn link_behind_a_gravestone_walks_on_sand() {
 
 #[test]
 fn the_graveyard_and_lake_hylia_paths_follow_the_c() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_7(&a);
     let (home, _) = STONES[2];
     let h = stone_at(&w, home);
@@ -361,7 +356,7 @@ fn the_graveyard_and_lake_hylia_paths_follow_the_c() {
 
 #[test]
 fn the_earth_stays_put_as_the_stone_slides() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_7(&a);
     let (home, _) = STONES[2];
     let h = stone_at(&w, home);
@@ -396,7 +391,7 @@ fn the_earth_stays_put_as_the_stone_slides() {
 
 #[test]
 fn room_7s_debug_start_by_the_gravestones_stands() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let e = a.scenes.entrance_index("ENTR_DEKU_TREE_0").expect("entrance");
     let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
     save.apply_preset("deku-tree-inside").unwrap();

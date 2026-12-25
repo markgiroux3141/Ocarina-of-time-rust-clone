@@ -3,6 +3,9 @@
 //! its draw (which draws nothing) sets and clears the flags by where the block rests: draw-time
 //! state, run here in `draw_update` (ADR 0037).
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): the Deku Tree:
+//! room 3's 0xFF10.
+//!
 //! Params: bits 0..5 the first flag (bit 6 set: none), bits 8..13 the second (bit 14 set: none).
 //! `home.rot.z & 1` picks the puzzle (`sBlocks`): 0 a large block (unused in Master Quest's Deku
 //! Tree), 1 room 3's small block on the upper floor (-605, -820, -290), down in the pit at

@@ -3,6 +3,11 @@
 //! talk accepted ends it (`ACTOR_FLAG_TALK` from `func_80A053F0`): it sets its switch flag and is
 //! gone.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): the Deku Tree:
+//! room 0's 0x0A03 (×2), 0x9301, 0x1F02 (×6); room 5's 0x0F08 and 0x510C (×2). Dodongo's Cavern:
+//! room 0's 0x0816 and 0x0B15; room 2's 0xBF14; room 9's 0x0E19 (×3). Jabu-Jabu's Belly: room 2's
+//! 0x182F; room 5's 0xAC39; room 7's 0x1931, 0x1A31, 0x1B32, 0x3F33, 0x1037 (×2).
+//!
 //! Params: the low byte the text (0x100 plus it); bits 8 to 13 a switch flag (0x3F: none), set
 //! when it's done and killing it once set; bit 14 a cuboid rather than a cylinder; bit 15 a C-Up
 //! hint (a positive `naviTextId`) rather than a call Navi makes at once (a negative one). Its

@@ -55,7 +55,7 @@ fn press(w: &mut PlayState, pad: PadState) {
 fn room_7(a: &Arc<GameAssets>) -> PlayState {
     let e = a.scenes.entrance_index("ENTR_JABU_JABU_0").expect("entrance");
     let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
-    save.apply_preset("jabu-boomerang").unwrap();
+    save.apply_preset("mq:jabu-boomerang").unwrap();
     let audio = oot_game::audio::GameAudio::boot_logged(a.audio.clone(), a.audio_tables.clone(), true);
     let mut w = PlayState::play_init_with(a.clone(), data().unwrap(), rules().unwrap(), save, audio).expect("Play_Init");
     idle(&mut w, 2);
@@ -126,7 +126,7 @@ fn effects(w: &PlayState, ty: u8) -> usize {
 
 #[test]
 fn room_7s_two_crates_stand_where_placed() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room_7(&a);
     assert_eq!(crates(&w).len(), 2);
     for home in [WEST, EAST] {
@@ -146,7 +146,7 @@ fn room_7s_two_crates_stand_where_placed() {
 
 #[test]
 fn a_crate_is_lifted_carried_and_thrown_and_breaks_where_it_lands() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_7(&a);
     let h = at_home(&w, EAST);
     // Link 20 from it, facing it a little off-axis: within 100 ObjKibako_Idle offers it
@@ -215,7 +215,7 @@ fn a_crate_is_lifted_carried_and_thrown_and_breaks_where_it_lands() {
 
 #[test]
 fn a_crate_put_down_stands_again() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_7(&a);
     let h = at_home(&w, WEST);
     // Held and let go still (speed under 0.1): NA_SE_EV_PUT_DOWN_WOODBOX, ObjKibako_SetupIdle
@@ -265,7 +265,7 @@ fn a_hit_breaks_a_crate_and_it_drops_its_collectible() {
 
 #[test]
 fn a_crate_on_the_blue_switch_holds_it_down() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_7(&a);
     let sh = w.actors.all().into_iter().find(|&h| w.actors.downcast::<BgBdanSwitch>(h).is_some_and(|s| s.actor.home_pos == BLUE_SWITCH)).expect("the blue switch");
     assert_eq!(w.actors.actor(sh).unwrap().params, 0x0D00);

@@ -1,6 +1,9 @@
 //! `Obj_Bombiwa` (`ovl_Obj_Bombiwa/z_obj_bombiwa.c`): the round brown boulder a bomb or the
 //! hammer breaks, of `object_bombiwa`, drawn with `object_bombiwa_DL_0009E0`.
 //!
+//! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
+//! above are the tests'.
+//!
 //! Params: bits 0..5 the switch flag set once it's broken (a broken one isn't spawned again);
 //! bit 15 plays the chime when it breaks. Placed with no yaw, it's turned at random
 //! (`Rand_ZeroFloat(65536)`); it sits 20 above its placement, drawn 200 (model units) lower.

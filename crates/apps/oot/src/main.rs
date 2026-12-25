@@ -115,6 +115,10 @@ enum Cmd {
         /// The ROM (default: `rom` in oot.toml).
         #[arg(long)]
         rom: Option<PathBuf>,
+        /// Import the Master Quest debug ROM (`mq_rom` in oot.toml) as the tests' fixture instead;
+        /// the game's pack stays as it is.
+        #[arg(long, conflicts_with = "rom")]
+        mq_fixture: bool,
         /// The decomp checkout (default: `decomp` in oot.toml).
         #[arg(long)]
         decomp: Option<PathBuf>,
@@ -151,10 +155,10 @@ fn main() -> Result<()> {
     if let Some(Cmd::CaptureActors { out, root, all, only, pngs }) = cli.cmd {
         return oot::capture::capture_actors(&oot::capture::CaptureOptions { out, root, all, only, pngs });
     }
-    if let Some(Cmd::Import { rom, decomp, loose }) = cli.cmd {
+    if let Some(Cmd::Import { rom, decomp, loose, mq_fixture }) = cli.cmd {
         let mut config = oot_import::project::Config::find(&std::env::current_dir()?).ok();
         if let (Some(r), Some(d)) = (&rom, &decomp) {
-            config = Some(oot_import::project::Config { rom: r.clone(), decomp: d.clone() });
+            config = Some(oot_import::project::Config { rom: r.clone(), mq_rom: None, decomp: d.clone() });
         }
         let mut config = config.ok_or_else(|| anyhow::anyhow!("no oot.toml: pass --rom and --decomp"))?;
         if let Some(r) = rom {
@@ -163,7 +167,13 @@ fn main() -> Result<()> {
         if let Some(d) = decomp {
             config.decomp = d;
         }
+        if mq_fixture {
+            config.rom = config.mq_rom.clone().ok_or_else(|| anyhow::anyhow!("no mq_rom in oot.toml"))?;
+        }
         let project = oot_import::project::Project::open(config)?;
+        if mq_fixture && !project.version.is_mq() {
+            anyhow::bail!("{} is {}, not Master Quest's", project.config.rom.display(), project.version.name());
+        }
         let (report, path) = oot_import::pack::import_to_default(&project, loose.as_deref())?;
         print!("{}", oot_import::pack::summary(&report, &path));
         return Ok(());

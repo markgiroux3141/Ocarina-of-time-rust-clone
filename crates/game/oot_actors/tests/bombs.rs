@@ -230,7 +230,7 @@ fn a_bomb_on_the_cavern_s_entrance_wall_plays_its_opening() {
 
 #[test]
 fn a_blast_breaks_the_rocks_it_reaches() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern(&a, Vec3::new(-3.0, 0.0, 369.0), i16::MIN, false);
     // The lobby's upper level: three Obj_Bombiwa 0x0015 (flag 0x15) round a Bomb Flower at
     // (850, 531, -923). Obj_Bombiwa breaks on func_80033684: an exploding explosive within

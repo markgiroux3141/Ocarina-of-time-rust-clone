@@ -41,6 +41,9 @@
 //! the elevator), 0x1D03 (room 1, the falling platform, flag 0x1D), 0x3902 (room 14, the water, on
 //! the yellow switch 0x39).
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 1's 0xFF01 and 0x1D03; room 6's 0x1F00; room 14's 0x3902.
+//!
 //! Params: `type` bits 0 to 7 (`BgBdanObjectsType`: 0 Big Octo's platform, 1 the elevator, 2 the
 //! water, 3 the falling platform); `switchFlag` bits 8 to 13.
 //! Flags: the platform sets and clears switch flag `switchFlag`, reads the room's clear flag, and

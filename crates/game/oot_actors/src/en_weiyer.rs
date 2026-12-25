@@ -54,6 +54,9 @@
 //! the root 2000 further forward, `EnWeiyer_OverrideLimbDraw`), opaque but dead, translucent then
 //! at its shadow's alpha: `En_Eiyer`'s bakes.
 //!
+//! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
+//! above are the tests'.
+//!
 //! Params: none (placed 0).
 //! Flags: none.
 

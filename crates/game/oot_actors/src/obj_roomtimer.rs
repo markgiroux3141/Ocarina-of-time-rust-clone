@@ -21,6 +21,9 @@
 //!
 //! The whole overlay is ported. It has no draw.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 12's 0x7828.
+//!
 //! Params: `time` bits 0 to 9 (seconds, at most 600; 0x3FF none); `switchFlag` bits 10 to 15 (set
 //! when the room is cleared).
 //! Flags: reads the room's temporary clear flag (and sets it, the room's last enemy, as it turns

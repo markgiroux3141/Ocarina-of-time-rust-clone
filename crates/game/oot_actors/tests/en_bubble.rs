@@ -142,7 +142,7 @@ fn open_air(w: &PlayState) -> Vec3 {
 
 #[test]
 fn room_0s_three_and_a_new_one_as_init_sets_them() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a);
     let placed = bubbles(&w);
     assert_eq!(placed.len(), 3);

@@ -1,31 +1,31 @@
 @echo off
 rem Inside the Deku Tree (the deku-tree-inside preset: the Kokiri Sword and the Deku Shield worn),
-rem from a debug start in the room of one of GAME-05 milestone 3b's enemies (--room, --at; the
-rem other rooms' doors and drops aren't solid until milestone 4):
-rem   scrub      room 4, 250 in front of a Mad Scrub (the default)
-rem   hint       room 9, by the three hint scrubs (knock them out in order with their own nuts)
-rem   shop       room 3, by the Business Scrub (knock it out: the salesman)
-rem   skulltula  room 5, 150 in front of a Skulltula on its thread
-rem   walltula   room 0, under a Skullwalltula on the wall
-rem   gold       room 0, by a Gold Skulltula
-rem   larva      room 0, on the ledge by a Gohma egg (another drops from the ceiling)
+rem from a debug start by one of its enemies (--room, --at):
+rem   scrub      room 1, by its Deku Scrub (the default): bounce its nut back with the shield, run
+rem              it down and it tells
+rem   hint       room 9, by the three hint scrubs (knock them out in order: 2, 3, 1)
+rem   skulltula  room 5, in front of a Skulltula on its thread
+rem   walltula   room 0's middle floor, under the Skullwalltulas on the vines
+rem   gold       room 3, by the Gold Skulltula on the bars
+rem   larva      room 7, under the three eggs on the ceiling
+rem   withered   room 6, by the withered Deku Babas
 rem WASD the stick, Q is Z, E is B, R is R (the shield), Space is A.
 rem   game-enemies.bat hint
 setlocal
 call "%~dp0_env.bat"
 call "%~dp0_need.bat" oot || exit /b 1
-set "WHO=%~1"
-if "%WHO%"=="" set "WHO=scrub"
+set "WHERE=%~1"
+if "%WHERE%"=="" set "WHERE=scrub"
 set "START="
-if /i "%WHO%"=="scrub" set "START=--room 4 --at=-74,-880,796,0"
-if /i "%WHO%"=="hint" set "START=--room 9 --at=-660,-1880,-620,32768"
-if /i "%WHO%"=="shop" set "START=--room 3 --at=-718,-820,177,8202"
-if /i "%WHO%"=="skulltula" set "START=--room 5 --at=-1197,-880,1079,49152"
-if /i "%WHO%"=="walltula" set "START=--at=95,0,-230,32768"
-if /i "%WHO%"=="gold" set "START=--at=320,360,310,54236"
-if /i "%WHO%"=="larva" set "START=--at=300,360,330,27534"
+if /i "%WHERE%"=="scrub" set "START=--room 1 --at=-560,400,560,55400"
+if /i "%WHERE%"=="hint" set "START=--room 9 --at=-660,-1880,-620,32768"
+if /i "%WHERE%"=="skulltula" set "START=--room 5 --at=-1197,-880,1079,49152"
+if /i "%WHERE%"=="walltula" set "START=--at=290,360,310,7000"
+if /i "%WHERE%"=="gold" set "START=--room 3 --at=-281,-905,-360,32768"
+if /i "%WHERE%"=="larva" set "START=--room 7 --at=-1950,-760,250,32768"
+if /i "%WHERE%"=="withered" set "START=--room 6 --at=-1990,-760,1190,57344"
 if not defined START (
-    echo Which enemy: scrub, hint, shop, skulltula, walltula, gold or larva, not %WHO%.
+    echo Which: scrub, hint, skulltula, walltula, gold, larva or withered, not %WHERE%.
     exit /b 1
 )
 "%BIN%\oot.exe" --entrance ENTR_DEKU_TREE_0 --preset deku-tree-inside %START%

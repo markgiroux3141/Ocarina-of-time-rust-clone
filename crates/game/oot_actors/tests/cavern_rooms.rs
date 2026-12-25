@@ -78,7 +78,7 @@ fn sfx_count(w: &PlayState, id: u16) -> usize {
 
 #[test]
 fn room_2_s_bomb_flowers_drop_the_stairs() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run, start) = run(&a, Route::FallingStairs);
     assert_eq!(steps(&run), vec![Step::BombOut, Step::PutDown, Step::StairsFallen]);
     // Bg_Ddan_Kd 0x000B down 220 (y 260), its flag set; one-point 3050 played (its chime).
@@ -87,12 +87,12 @@ fn room_2_s_bomb_flowers_drop_the_stairs() {
     assert!(w.flags.get_switch(0x0B));
     assert!(sfx_count(&w, oot_game::audio::sfx::NA_SE_SY_CORRECT_CHIME) >= 1);
     assert_eq!(w.save.health, start.health);
-    ends_as_preset(&mut w, "cavern-stairs", |_| {});
+    ends_as_preset(&mut w, "mq:cavern-stairs", |_| {});
 }
 
 #[test]
 fn the_last_silver_rupee_opens_door_17() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (w, run, start) = run(&a, Route::SilverRupees);
     assert_eq!(steps(&run), vec![Step::BombOut, Step::PutDown, Step::CrateBroken, Step::SilverRupees]);
     // The tracker's flag 0x25; door 17 (SHUTTER_FRONT_SWITCH on it) unbarred.
@@ -106,7 +106,7 @@ fn the_last_silver_rupee_opens_door_17() {
 
 #[test]
 fn room_14_s_gravestone_hides_a_chest() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run, start) = run(&a, Route::ShieldChest);
     assert_eq!(steps(&run), vec![Step::StonePulled, Step::ShieldChest]);
     // En_Box 0x5541: treasure flag 1; GI_SHIELD_HYLIAN (item.h 0x2A) to a Link who has the shield:
@@ -114,12 +114,12 @@ fn room_14_s_gravestone_hides_a_chest() {
     assert!(w.flags.get_treasure(1));
     assert_eq!(w.save.health, start.health);
     // Room 14's clear flag is the debug start's (its Poe not spawned), not the run's.
-    ends_as_preset(&mut w, "cavern-rooms", |s| s.scene_flags[0x01].clear &= !(1 << 14));
+    ends_as_preset(&mut w, "mq:cavern-rooms", |s| s.scene_flags[0x01].clear &= !(1 << 14));
 }
 
 #[test]
 fn the_song_of_time_takes_room_15_s_nearest_block() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (w, run, start) = run(&a, Route::TimeBlocks);
     assert_eq!(steps(&run), vec![Step::OcarinaOut, Step::TimeSongPlayed, Step::TimeBlockGone]);
     // Only the block within 100 of Link (sRanges[1]) heard the song: the other 14 stand.
@@ -145,7 +145,7 @@ fn rooms_2_5_6_13_14_15_are_all_ported() {
     ] {
         let e = a.scenes.entrance_index("ENTR_DODONGOS_CAVERN_0").unwrap();
         let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
-        save.apply_preset("fairy-magic").unwrap();
+        save.apply_preset("mq:fairy-magic").unwrap();
         let mut w = oot_actors::play_entrance(a.clone(), data().unwrap(), rules().unwrap(), save).unwrap();
         assert!(w.room_request(room));
         w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -178,7 +178,7 @@ fn rooms_2_5_6_13_14_15_are_all_ported() {
 fn in_room(a: &Arc<GameAssets>, room: i8, at: Vec3) -> PlayState {
     let e = a.scenes.entrance_index("ENTR_DODONGOS_CAVERN_0").unwrap();
     let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
-    save.apply_preset("fairy-magic").unwrap();
+    save.apply_preset("mq:fairy-magic").unwrap();
     let mut w = oot_actors::play_entrance(a.clone(), data().unwrap(), rules().unwrap(), save).unwrap();
     assert!(w.room_request(room));
     w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -216,7 +216,7 @@ fn clear_and_wait_chest(w: &mut PlayState, room: i8, chest: Vec3) -> usize {
 
 #[test]
 fn room_5_s_compass_chest_comes_when_the_dodongos_are_gone() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = in_room(&a, 5, Vec3::new(-1960.0, 531.0, -650.0));
     // En_Box 0x1805: ENBOX_TYPE_ROOM_CLEAR_BIG (type 1), GI_COMPASS (item.h 0x40), treasure flag 5.
     let n = clear_and_wait_chest(&mut w, 5, Vec3::new(-1960.0, 531.0, -28.0));
@@ -225,7 +225,7 @@ fn room_5_s_compass_chest_comes_when_the_dodongos_are_gone() {
 
 #[test]
 fn room_6_s_deku_shield_chest_comes_when_the_larvae_are_gone() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = in_room(&a, 6, Vec3::new(1840.0, 411.0, -1550.0));
     // En_Box 0x7522: ENBOX_TYPE_ROOM_CLEAR_SMALL (type 7), GI_SHIELD_DEKU (item.h 0x29), treasure
     // flag 2; the Gold Skulltula (En_Sw 0x8210) isn't an enemy to the clear (its init makes it

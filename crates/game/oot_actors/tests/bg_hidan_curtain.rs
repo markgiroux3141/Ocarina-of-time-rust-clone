@@ -28,11 +28,6 @@ use oot_game::play::{PlayState, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 /// Room 8's three (`ootx scene-info --scene ddan --layer 0`).
 const ROOM_8: [Vec3; 3] = [Vec3::new(1655.0, 16.0, -3690.0), Vec3::new(1712.0, 16.0, -3692.0), Vec3::new(1770.0, 16.0, -3693.0)];
 /// Room 12's: 0x2FFA and 0x2FF9.
@@ -84,7 +79,7 @@ fn burning(w: &PlayState, h: ActorHandle) -> bool {
 
 #[test]
 fn room_8s_three_fire_walls_burn() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern_room(&a, 8, Vec3::new(1500.0, 16.0, -3600.0), 0);
     assert_eq!(curtains(&w).len(), 3);
     for home in ROOM_8 {
@@ -114,7 +109,7 @@ fn room_8s_three_fire_walls_burn() {
 
 #[test]
 fn a_fire_wall_burns_link_and_knocks_him_down() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern_room(&a, 8, Vec3::new(1500.0, 16.0, -3600.0), 0);
     let h = at_home(&w, ROOM_8[2]);
     let health = w.save.health;
@@ -142,7 +137,7 @@ fn a_fire_wall_burns_link_and_knocks_him_down() {
 
 #[test]
 fn flag_0x3c_puts_room_8s_walls_out_for_400_frames_then_they_light_and_clear_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Link on the gravestones' floor out of the room's Lizalfos's reach (En_Zf 0xFFFF drops within
     // 160 of (1558, 16, -3540)): with it fighting him there, the walls' count lost a frame.
     let mut w = cavern_room(&a, 8, Vec3::new(1760.0, 16.0, -3460.0), 0);
@@ -195,7 +190,7 @@ fn flag_0x3c_puts_room_8s_walls_out_for_400_frames_then_they_light_and_clear_it(
 
 #[test]
 fn room_12s_walls_each_go_out_by_their_own_switch() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern_room(&a, 12, Vec3::new(2400.0, 531.0, -920.0), 0x4000);
     let w3a = at_home(&w, ROOM_12_3A);
     let w39 = at_home(&w, ROOM_12_39);
@@ -235,7 +230,7 @@ fn room_12s_walls_each_go_out_by_their_own_switch() {
 #[test]
 fn a_bomb_thrown_over_room_8s_walls_hits_their_crystal_and_link_crosses() {
     use eng_input::pad::BTN_CRIGHT;
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern_room(&a, 8, Vec3::new(1709.0, 16.0, -3560.0), i16::MIN);
     let walls: Vec<ActorHandle> = ROOM_8.iter().map(|&p| at_home(&w, p)).collect();
     // C-Right: a bomb out of the bag, held over his head.

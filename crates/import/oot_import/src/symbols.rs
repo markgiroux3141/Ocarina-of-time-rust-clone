@@ -3,7 +3,7 @@
 //!
 //! The decomp's XMLs describe every ROM version it builds, so for ours:
 //! - the files and their XMLs are the ones `baseroms/<version>/config.yml` lists under `assets`
-//!   (`ydan_mq.xml` for gc-eu-mq-dbg's Deku Tree), each with the range of its ROM file it covers
+//!   (`ydan.xml` for gc-eu-dbg's Deku Tree, `ydan_mq.xml` for gc-eu-mq-dbg's), each with the range of its ROM file it covers
 //!   (`start_offset`, for the assets inside `code` and the overlays);
 //! - a `<Version Pattern="...">` block applies when the pattern matches the version's name;
 //! - an element without an `Offset` follows the previous one, and `Offset=".+0x8"` is that many
@@ -22,8 +22,49 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result, bail};
 use quick_xml::events::Event;
 
-/// The ROM version the importer reads: the debug ROM with Master Quest (ADR 0003).
-pub const VERSION: &str = "gc-eu-mq-dbg";
+/// The ROM versions the importer reads: two debug ROMs built half an hour apart (the same header,
+/// the same number of files), told apart by their build stamps (ADR 0099).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Version {
+    /// gc-eu-dbg: the original dungeons. The game's.
+    Original,
+    /// gc-eu-mq-dbg: Master Quest's dungeons. Only the tests' fixture (the actors' tests written in
+    /// its rooms); the game never plays it.
+    MasterQuest,
+}
+
+impl Version {
+    pub const ALL: [Version; 2] = [Version::Original, Version::MasterQuest];
+
+    /// The decomp's name for it (`baseroms/<name>/`).
+    pub fn name(self) -> &'static str {
+        match self {
+            Version::Original => oot_game::pack::VERSION_ORIGINAL,
+            Version::MasterQuest => oot_game::pack::VERSION_MQ,
+        }
+    }
+
+    /// The Makefile's `BUILD_DATE BUILD_TIME`, in `makerom`.
+    pub fn build_stamp(self) -> &'static str {
+        match self {
+            Version::Original => "03-02-21 00:49:18",
+            Version::MasterQuest => "03-02-21 00:16:31",
+        }
+    }
+
+    /// `OOT_MQ` (`versions.h`).
+    pub fn is_mq(self) -> bool {
+        self == Version::MasterQuest
+    }
+
+    /// `AudioThread_Update`'s address (`audio/internal/thread.c`).
+    pub fn audio_thread_update(self) -> u32 {
+        match self {
+            Version::Original => 0x800E_5000,
+            Version::MasterQuest => 0x800E_4FE0,
+        }
+    }
+}
 
 #[derive(Debug, Clone)]
 pub struct Symbol {
@@ -99,11 +140,11 @@ fn asset_configs(config: &str) -> Vec<AssetConfig> {
 }
 
 impl SymbolIndex {
-    /// The XMLs `baseroms/<VERSION>/config.yml` lists, for [`VERSION`].
-    pub fn load(decomp: &Path) -> Result<SymbolIndex> {
-        let config_path = decomp.join("baseroms").join(VERSION).join("config.yml");
+    /// The XMLs `baseroms/<version>/config.yml` lists.
+    pub fn load(decomp: &Path, version: Version) -> Result<SymbolIndex> {
+        let config_path = decomp.join("baseroms").join(version.name()).join("config.yml");
         let config = std::fs::read_to_string(&config_path).with_context(|| format!("reading {}", config_path.display()))?;
-        let version = regex_version(VERSION);
+        let version = regex_version(version.name());
         let mut idx = SymbolIndex::default();
         for a in asset_configs(&config) {
             let p = decomp.join(&a.xml_path);
@@ -318,10 +359,12 @@ mod tests {
             </File></Root>"#,
         )
         .unwrap();
-        let f = &parse_xml(&p, 0x20, &regex_version(VERSION)).unwrap()[0];
-        let o = |n: &str| f.find(n).map(|s| s.offset);
-        assert_eq!((o("a"), o("x"), o("y"), o("v"), o("d")), (Some(0x30), None, Some(0x50), Some(0x54), Some(0x7C)));
-        assert_eq!(f.find("c").unwrap().attr("TlutOffset"), Some("0x30"));
+        for (version, y, v, d) in [(Version::Original, None, 0x50, 0x78), (Version::MasterQuest, Some(0x50), 0x54, 0x7C)] {
+            let f = &parse_xml(&p, 0x20, &regex_version(version.name())).unwrap()[0];
+            let o = |n: &str| f.find(n).map(|s| s.offset);
+            assert_eq!((o("a"), o("x"), o("y"), o("v"), o("d")), (Some(0x30), None, y, Some(v), Some(d)));
+            assert_eq!(f.find("c").unwrap().attr("TlutOffset"), Some("0x30"));
+        }
     }
 
     #[test]

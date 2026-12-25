@@ -136,7 +136,7 @@ fn mouth_dust(w: &PlayState) -> usize {
 
 #[test]
 fn before_the_entrance_wall_breaks_the_skull_has_no_jaw_drawn_and_no_colliders() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern_with(&a, false, |_| {});
     // BgDodoago_Init: scale 0.1, the culling volume (5000, 1000, 800); its flag 0x1A unset:
     // waiting for explosives, the eyes dark.
@@ -168,7 +168,7 @@ fn before_the_entrance_wall_breaks_the_skull_has_no_jaw_drawn_and_no_colliders()
 
 #[test]
 fn a_blast_by_each_eye_lights_it_and_the_second_opens_the_jaw() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern(&a);
     let me = w.player;
     // A bomb by the right eye: its blast (Actor_GetCollidedExplosive) on the main cylinder. The
@@ -350,7 +350,7 @@ fn link_walks_from_the_island_up_the_open_jaw_to_door_7() {
 
 #[test]
 fn the_bomb_catcher_stops_a_bomb_dropped_through_a_hole_with_fuse_50() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern(&a);
     // A bomb (params 0) dropped through the bridge's right hole, still moving along: falling
     // through the right catcher cylinder (x 90, y 476 to 536): BgDodoago_Update with no parent:
@@ -389,7 +389,7 @@ fn the_bomb_catcher_stops_a_bomb_dropped_through_a_hole_with_fuse_50() {
 
 #[test]
 fn the_bomb_catcher_lets_a_bomb_flower_s_bomb_fall() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern(&a);
     // A Bomb Flower's bomb (En_Bombf params 0) through the left hole: ACTORCAT_EXPLOSIVE but not
     // ACTOR_EN_BOM: not caught, its fuse runs on.
@@ -412,7 +412,7 @@ fn the_bomb_catcher_lets_a_bomb_flower_s_bomb_fall() {
 
 #[test]
 fn the_catcher_s_parent_is_let_go_past_140_and_kept_for_good_once_the_jaw_opens() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern(&a);
     let b = bomb_at(&mut w, HOLE_RIGHT, 70);
     for _ in 0..30 {
@@ -441,7 +441,7 @@ fn the_catcher_s_parent_is_let_go_past_140_and_kept_for_good_once_the_jaw_opens(
 
 #[test]
 fn the_dust_under_the_mouth_comes_on_the_frame_s_timer_is_108() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern(&a);
     // The right eye lit already (drawParams[1] 255), the first explosive seen, the skull holding a
     // parent with sTimer 100: the left eye's blast opens the jaw.
@@ -486,7 +486,7 @@ fn the_dust_under_the_mouth_comes_on_the_frame_s_timer_is_108() {
 
 #[test]
 fn a_bomb_flower_s_blast_lights_an_eye_too() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern(&a);
     // A Bomb Flower's bomb (En_Bombf params 0) about to blow by the right eye.
     let h = w.actor_spawn(ACTOR_EN_BOMBF, BY_RIGHT_EYE, [0; 3], 0).unwrap();
@@ -499,7 +499,7 @@ fn a_bomb_flower_s_blast_lights_an_eye_too() {
 
 #[test]
 fn the_statics_go_with_the_last_skull() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern(&a);
     bomb_at(&mut w, BY_RIGHT_EYE, 4);
     until_action(&mut w, Action::LightOneEye, 20);
@@ -518,7 +518,7 @@ fn the_statics_go_with_the_last_skull() {
 fn the_upper_level_s_bomb_flower_can_t_be_carried_to_a_hole_in_its_fuse() {
     use eng_input::pad::BTN_A;
     use oot_actors::player::Action as PA;
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // The three boulders round it (Obj_Bombiwa 0x0015) gone: their flag 0x15 saved.
     let mut w = cavern_with(&a, true, |s| s.scene_flags[SCENE_DODONGOS_CAVERN].swch |= 1 << 0x15);
     let flower = Vec3::new(850.0, 531.0, -923.0);

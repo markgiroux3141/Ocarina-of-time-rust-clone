@@ -66,7 +66,7 @@ fn shield_registered(w: &PlayState) -> bool {
 
 #[test]
 fn the_guard_comes_up_holds_and_comes_down() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let Some(mut w) = deku_tree(&a) else { return };
     let d = w.data.clone();
     let mut prev = PadState::default();

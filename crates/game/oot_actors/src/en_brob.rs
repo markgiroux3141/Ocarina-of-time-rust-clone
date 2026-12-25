@@ -37,6 +37,9 @@
 //! `modelOffsetY` up (model units); the cylinders' places, from the limbs' matrices, are set in
 //! `draw_update`.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 4's 0x00FF (×2); room 13's 0x00FF.
+//!
 //! Params: `size` bits 8 to 15 (0 full size, scale 0.01; any other half, 0.005); `height` bits 0
 //! to 7 (0xFF its own height, else `scale.y` times `height / 30`, twice that at half size;
 //! `params &= 0xFF` at init).

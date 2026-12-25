@@ -55,6 +55,9 @@
 //! effects of a burn or a freeze (`effectTimer`, holding the colour on) are `draw_update`'s. No
 //! shadow (no `ActorShape_Init`). Not ported: `Rumble_Request` (no rumble).
 //!
+//! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
+//! above are the tests'.
+//!
 //! Params: none (placed 0xFFFF; the C never reads them).
 //! Flags: none.
 

@@ -18,7 +18,8 @@
 //! The whole overlay is ported.
 //!
 //! Params: `switchFlag` bits 0 to 5 (0x3F: none); `spawnRangeY` bits 6 to 13 (the decomp's name;
-//! the range **across**: 40 a unit plus 40). `world.rot.z`: `spawnRangeXZ` (the decomp's name;
+//! the range **across**: 40 a unit plus 40); bits 14 and 15 unused (the Forest and Water
+//! Temples' and the Training Ground's set them). `world.rot.z`: `spawnRangeXZ` (the decomp's name;
 //! the range **up and down**, 40 a unit plus 40; also his roll, as `Actor_Init` copies it).
 //! Flags: reads and sets the switch flag `switchFlag` (set: up from the start); reads
 //! EVENTCHKINF_9C (the song heard by Bonooru, `En_Kakasi3`).
@@ -59,13 +60,15 @@ pub const PROFILE: ActorProfile = ActorProfile {
 pub const SWITCH_FLAG: Field = Field::params("switchFlag", 0, 6, Kind::SwitchFlag, "set when he comes up; set at init, he's up from the start (0x3F: none)");
 /// `PARAMS_GET_U(params, 6, 8)`: `spawnRangeY`, the range across (`maxSpawnDistance.x`).
 pub const SPAWN_RANGE_Y: Field = Field::params("spawnRangeY", 6, 8, Kind::Range(0, 255), "the range across Link plays within: 40 a unit plus 40 (the decomp's `spawnRangeY`)");
+/// Bits 14 and 15: read by nothing.
+pub const UNUSED_14: Field = Field::params("params bits 14 and 15", 14, 2, Kind::Unused, "set on the temples' scarecrows; read by nothing");
 /// `world.rot.z`: `spawnRangeXZ`, the range up and down (`maxSpawnDistance.y`).
 pub const SPAWN_RANGE_XZ: Field =
     Field::rot("spawnRangeXZ", Source::RotZ, 0, 16, Kind::Range(-0x8000, 0x7FFF), "the range up and down Link plays within: 40 a unit plus 40 (the decomp's `spawnRangeXZ`); also his roll");
 
 /// En_Kakasi2's configuration (docs/adr/0066-the-actor-schema.md).
 pub const SCHEMA: ActorSchema = ActorSchema {
-    fields: &[SWITCH_FLAG, SPAWN_RANGE_Y, SPAWN_RANGE_XZ],
+    fields: &[SWITCH_FLAG, SPAWN_RANGE_Y, UNUSED_14, SPAWN_RANGE_XZ],
     flags: &[
         FlagUse::new(Flag::Switch("switchFlag")).reads().sets(),
         FlagUse::new(event_chk_inf!(EVENTCHKINF_9C)).reads().note("Bonooru (En_Kakasi3) has heard the scarecrow's song: the song brings him up"),

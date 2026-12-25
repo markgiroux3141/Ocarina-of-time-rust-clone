@@ -32,11 +32,6 @@ use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 use oot_game::shadow::ShadowDraw;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 /// The placements (`ootx scene-info --scene bdan`, layers 0 to 3).
 const ROOM1: Vec3 = Vec3::new(-119.0, -1246.0, -1691.0);
 const ROOM13: [Vec3; 2] = [Vec3::new(-987.0, -1203.0, -2604.0), Vec3::new(-871.0, -1163.0, -2316.0)];
@@ -159,7 +154,7 @@ fn swimming(w: &mut PlayState) -> ActorHandle {
 
 #[test]
 fn placed_in_the_water_halfway_down_they_swim() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     for (room, homes, surface) in [(1, vec![ROOM1], SURFACE1), (13, ROOM13.to_vec(), SURFACE13)] {
         let mut w = jabu(&a, room);
         assert_eq!(weiyers(&w).len(), homes.len());
@@ -201,7 +196,7 @@ fn placed_in_the_water_halfway_down_they_swim() {
 
 #[test]
 fn link_in_its_water_it_attacks_and_backs_off_when_he_climbs_out() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 1);
     let h = swimming(&mut w);
     let home_y = SURFACE1 - 5.0;
@@ -267,7 +262,7 @@ fn link_in_its_water_it_attacks_and_backs_off_when_he_climbs_out() {
 
 #[test]
 fn link_at_the_surface_it_jumps_out_after_him() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 1);
     let h = swimming(&mut w);
     let (splashes, jumps) = (effects(&w, EFFECT_SS_G_SPLASH), sfx(&w, h, NA_SE_EN_OCTAROCK_JUMP));
@@ -317,7 +312,7 @@ fn link_at_the_surface_it_jumps_out_after_him() {
 
 #[test]
 fn over_the_surface_it_turns_over_and_on_the_ground_it_flops() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 1);
     let h = swimming(&mut w);
     // EnWeiyer_SetupTurnAround: AT on, at 5. EnWeiyer_TurnAround: pitching up to 0x4000 (0x800
@@ -375,7 +370,7 @@ fn over_the_surface_it_turns_over_and_on_the_ground_it_flops() {
 
 #[test]
 fn nuts_stun_it_swords_hurt_and_kill_it_and_dead_it_fades() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 1);
     let h = swimming(&mut w);
     // A Deku nut (reaction 1): stunned, no damage (EnWeiyer_SetupStunned: blue 80 frames, still,

@@ -280,7 +280,7 @@ fn audio_wav(font: Option<u32>, inst: Option<u8>, drum: Option<u8>, note: u8, se
 
 fn dump_room(p: &Project, name: &str, room: usize, layer: usize, png: Option<&std::path::Path>) -> Result<()> {
     use oot_import::room::{SceneDraw, SceneTables};
-    let tables = SceneTables::load(&p.config.decomp)?;
+    let tables = SceneTables::load(&p.config.decomp, p.version)?;
     let s = SceneDraw::load(p, &tables, name, layer)?;
     let mut notes = std::collections::BTreeSet::new();
     let meshes = s.build(p, &tables, &oot_import::drawcfg::State::default(), &mut notes);
@@ -321,7 +321,7 @@ fn dump_room(p: &Project, name: &str, room: usize, layer: usize, png: Option<&st
 
 fn scan_scenes(p: &Project, filter: Option<&str>, all_layers: bool, out: &std::path::Path) -> Result<()> {
     use oot_import::room::{SceneDraw, SceneTables};
-    let tables = SceneTables::load(&p.config.decomp)?;
+    let tables = SceneTables::load(&p.config.decomp, p.version)?;
     let state = oot_import::drawcfg::State::default();
     let mut rows = Vec::new();
     let (mut n_scenes, mut n_layers, mut n_rooms, mut n_entries, mut tris, mut dyn_mats, mut errors) = (0, 0, 0, 0, 0usize, 0usize, 0);

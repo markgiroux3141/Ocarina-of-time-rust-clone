@@ -106,6 +106,11 @@ struct Cli {
     /// A pack file or loose folder to use instead of the default pack.
     #[arg(long)]
     pack: Option<PathBuf>,
+    /// Play from the tests' Master Quest pack (`oot import --mq-fixture`), and put the preset's
+    /// flags as Master Quest's rooms have them ("mq:" before its name): the routes written in
+    /// those rooms need it.
+    #[arg(long, conflicts_with = "pack")]
+    mq_fixture: bool,
     /// Enter by `Play_Init`: an `ENTR_*` name or index, or with no value the entrance to
     /// --scene at --spawn. Every placement spawns (ported or a placeholder), the room context
     /// loads and changes rooms, exits lead to other scenes. Without it a scene is the spikes'
@@ -493,7 +498,13 @@ fn script_play(a: &Assets, cli: &Cli) -> Result<PlayState> {
         if r.new_file() {
             anyhow::bail!("the {} script needs --new-file --child", r.script());
         }
-        let preset = r.preset().map(|p| format!(" --preset {p}")).unwrap_or_default();
+        let preset = r
+            .preset()
+            .map(|p| match p.strip_prefix("mq:") {
+                Some(p) => format!(" --mq-fixture --preset {p}"),
+                None => format!(" --preset {p}"),
+            })
+            .unwrap_or_default();
         let cutscene = r.cutscene().map(|c| format!(" --cutscene 0x{c:04X}")).unwrap_or_default();
         let time = r.time().map(|(h, m)| format!(" --time {h:02}:{m:02}")).unwrap_or_default();
         anyhow::bail!("the {} script needs --entrance {} --child{preset}{cutscene}{time}", r.script(), r.entrance());
@@ -864,7 +875,12 @@ fn write_audio(cli: &Cli, w: &PlayState, run: &RunAudio) -> Result<()> {
 
 fn main() -> Result<()> {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn")).init();
-    let cli = Cli::parse();
+    let mut cli = Cli::parse();
+    if cli.mq_fixture {
+        cli.pack = Some(oot_game::pack::mq_pack_path()?);
+        cli.preset = cli.preset.map(|p| if p.starts_with("mq:") { p } else { format!("mq:{p}") });
+    }
+    let cli = cli;
     if cli.sheet.is_some() || cli.trace.is_some() || cli.screenshot.is_some() || cli.audio_log.is_some() || cli.wav.is_some() {
         return headless(&cli);
     }

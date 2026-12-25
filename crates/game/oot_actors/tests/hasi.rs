@@ -28,11 +28,6 @@ use oot_game::play::{DrawOut, PlayState, ViewInfo, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 fn idle(w: &mut PlayState, n: usize) {
     for _ in 0..n {
         w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -129,7 +124,7 @@ const ROOM10_SWITCH: Vec3 = Vec3::new(-739.0, 800.0, -147.0);
 /// waiting (`BgYdanHasi_InitWater`), drawn translucent with the scroll; it sets no bg actor.
 #[test]
 fn room_5s_water_lowers_water_box_1_at_init() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = deku_tree(&a, 0);
     let b = w.col.header.water_boxes[bg_ydan_hasi::WATER_BOX];
     assert_eq!((b.x_min, b.z_min, b.x_length, b.z_length, b.y_surface), (-1115, 650, 760, 800, -900));
@@ -159,7 +154,7 @@ fn room_5s_water_lowers_water_box_1_at_init() {
 /// down to 1 and back to 50; its collision's top at the truncated height.
 #[test]
 fn room_5s_block_floats_slides_and_bobs() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 5);
     let n = w.actor_spawn(ACTOR_BG_YDAN_HASI, ROOM5_BLOCK, [0, 0x4000, 0], 0xFF00u16 as i16).expect("spawn");
     let p = hasi(&w, n);
@@ -202,7 +197,7 @@ fn room_5s_block_floats_slides_and_bobs() {
 /// his height, and the block floats 20 above it.
 #[test]
 fn room_5s_water_sinks_waits_and_rises_on_flag_0x3f() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 5);
     place_link(&mut w, Vec3::new(-500.0, -880.0, 950.0), 0);
     idle(&mut w, 3);
@@ -315,7 +310,7 @@ fn run_platforms(w: &mut PlayState, h: ActorHandle, each: &mut dyn FnMut(&PlaySt
 /// up), and they rise, wait and come down as `run_platforms` checks.
 #[test]
 fn room_10s_floor_switch_raises_the_platforms() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 10);
     let h = hasi_of(&w, bg_ydan_hasi::HASI_THREE_BLOCKS);
     let p = hasi(&w, h);
@@ -356,7 +351,7 @@ fn room_10s_floor_switch_raises_the_platforms() {
 /// (`DYNA_TRANSFORM_POS`) to 800; coming down he's carried down to the floor, where he stays.
 #[test]
 fn the_platforms_carry_link_up_and_let_him_down() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 10);
     let h = hasi_of(&w, bg_ydan_hasi::HASI_THREE_BLOCKS);
     let bg = hasi(&w, h).bg;

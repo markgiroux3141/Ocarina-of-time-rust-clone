@@ -24,6 +24,9 @@
 //! The sandbox's course places a floating block in its channel (`PlayExt::spawn_platform`); the
 //! course's `waterBoxes[1]` is that channel's water.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): the Deku Tree:
+//! room 3's 0xFF02; room 5's 0xFF00 and 0x3E01; room 10's 0x3D02.
+//!
 //! Params: `params` bits 0 to 7 (`HasiType`: 0 `HASI_WATER_BLOCK`, 1 `HASI_WATER`, 2
 //! `HASI_THREE_BLOCKS`; the init leaves it alone in `params`); `type` bits 8 to 13 (the switch
 //! flag, stored in `type`: the water sinks, the platforms rise); bits 14 and 15 unused (the data

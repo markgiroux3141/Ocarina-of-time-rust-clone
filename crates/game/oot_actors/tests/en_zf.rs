@@ -293,7 +293,7 @@ fn its_switch_flag_set_kills_the_pair_at_init() {
 
 #[test]
 fn the_pair_drops_in_and_a_starts_the_mini_boss_music() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern_room(&a, 3, LINK_LOWER, -0x8000, |_| {});
     let (la, lb) = (at_home(&w, LOWER_A).unwrap(), at_home(&w, LOWER_B).unwrap());
     let mini_boss = start_seq(0, 0, NA_BGM_MINI_BOSS);
@@ -614,7 +614,7 @@ fn the_trail_follows_the_sword_while_it_swings() {
 
 #[test]
 fn the_single_waits_unseen_until_link_is_within_160() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Room 8 from the ledge north of its pit (y 76), 240 from the single.
     let start = Vec3::new(1558.0, 76.0, -3300.0);
     let mut w = cavern_room(&a, 8, start, -0x8000, |_| {});
@@ -659,7 +659,7 @@ fn the_single_waits_unseen_until_link_is_within_160() {
 
 #[test]
 fn the_single_drops_in_on_links_way_from_room_7_to_the_fire_walls() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Link in by En_Holl 3 (620, 76, -2784) from room 7, along the floor's way to the fire walls
     // (Bg_Hidan_Curtain at (1655..1770, 16, -3690)): east along the y 76 corridor, down the ramp
     // to the ledge over the pit, down into the pit (y 16) at its west end and across it. Placed

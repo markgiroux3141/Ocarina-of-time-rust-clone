@@ -1,5 +1,5 @@
 @echo off
-rem Inside the Deku Tree (Master Quest) at its entrance with two hearts and the Fairy Slingshot
+rem Inside the Deku Tree at its entrance with two hearts and the Fairy Slingshot
 rem owned but on no button (the deku-tree-save preset): a debug start, file 2 of an SRAM in
 rem memory (nothing reaches your save file). Enter (Start) opens the pause menu: WASD to the
 rem slingshot, J (C-Left) equips it; E (B) turns the save prompt in, "Would you like to save?";

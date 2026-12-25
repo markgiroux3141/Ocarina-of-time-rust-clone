@@ -88,6 +88,9 @@
 //! Big Octo (`En_Bigokuta`, milestone 8) is the platform's to spawn; what she does to it goes through
 //! the platform. The warp's Ruto states are `Door_Warp1`'s; Player's own Ruto checks are Player's.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 2's 0x0202; room 3's 0x0203; room 6's 0x0004; room 7's 0x0206.
+//!
 //! Params: `type` bits 0 to 7 (`EnRu1Type`: 0 the boss room, 1 Zora's Fountain, 2 the holes room,
 //! 3 the basement, 4 the sapphire room, 5 beside King Zora, 6 beside the door switch, 10 debug;
 //! any other kills her at init); `switchFlag` bits 8 to 15 (set as she takes the sapphire).

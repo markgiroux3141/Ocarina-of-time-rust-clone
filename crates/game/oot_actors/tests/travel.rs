@@ -20,8 +20,6 @@
 
 mod common;
 
-use std::sync::Arc;
-
 use common::*;
 use eng_input::pad::{BTN_A, BTN_CLEFT, BTN_R, PadState};
 use glam::Vec3;
@@ -40,13 +38,7 @@ use oot_game::camera::CAM_ID_MAIN;
 use oot_game::collision_check as cc;
 use oot_game::message::{MSGMODE_TEXT_AWAIT_INPUT, TEXT_STATE_AWAITING_NEXT, TEXT_STATE_CHOICE, TEXT_STATE_DONE, TEXT_STATE_DONE_HAS_NEXT, TEXT_STATE_EVENT, TEXT_STATE_NONE};
 use oot_game::play::{PlayState, scripted_input};
-use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
-
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
 
 const NONE: PadState = PadState { button: 0, stick_x: 0, stick_y: 0 };
 
@@ -237,7 +229,7 @@ fn torch_at(w: &PlayState, home: Vec3) -> &ObjSyokudai {
 
 #[test]
 fn link_travels_the_deku_trees_open_connections() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // One start: `Route::Shutter`'s debug start on room 0's top floor, ten Deku Sticks on C-Left,
     // ten Deku nuts on C-Down and the Fairy Slingshot with 30 seeds on C-Right
     // (`deku-tree-slingshot`), Navi's forced hints in rooms 0 and 2 heard (`Elf_Msg` 0x1F02's flag

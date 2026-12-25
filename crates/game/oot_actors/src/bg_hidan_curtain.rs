@@ -27,6 +27,9 @@
 //! same. The draw (`BgHidanCurtain_Draw`) is `gEffFireCircleDL` after `Gfx_SetupDL_25Xlu`, yellow
 //! (255, 220, 0) at its alpha over red, its texture scrolling by `texScroll`.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Dodongo's
+//! Cavern: room 10's 0x2FF8; room 12's 0x2FF9 and 0x2FFA.
+//!
 //! Params: `type` bits 12 to 15 (0 to 6 as above; 7 and up killed); `treasureFlag` bits 6 to 11
 //! (type 1: the chest flag that takes it away); `switchFlag` bits 0 to 5 (types 1 to 6; the params
 //! are masked to it at init).

@@ -121,7 +121,7 @@ fn hatched_larva(w: &mut PlayState) -> ActorHandle {
 
 #[test]
 fn the_eggs_init_as_the_c_says() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a);
     let ledge = goma_at(&w, LEDGE_EGG);
     let ceiling = goma_at(&w, CEILING_EGG);
@@ -603,7 +603,7 @@ fn the_shield_knocks_a_larva_back_or_out_of_its_jump() {
 
 #[test]
 fn the_ceiling_egg_falls_when_link_is_under_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a);
     let h = goma_at(&w, CEILING_EGG);
     // Link on the ledge under it (within 100 in x and z): 10 frames, then

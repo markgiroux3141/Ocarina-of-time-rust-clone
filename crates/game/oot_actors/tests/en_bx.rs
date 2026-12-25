@@ -28,11 +28,6 @@ use oot_game::save::SaveContext;
 use oot_game::shadow::ShadowDraw;
 use oot_game::sys_matrix::MtxF;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 fn idle(w: &mut PlayState, n: usize) {
     for _ in 0..n {
         w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -44,7 +39,7 @@ fn idle(w: &mut PlayState, n: usize) {
 fn room_7(a: &Arc<GameAssets>, flags: &[i32]) -> PlayState {
     let e = a.scenes.entrance_index("ENTR_JABU_JABU_0").expect("entrance");
     let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
-    save.apply_preset("jabu-boomerang").unwrap();
+    save.apply_preset("mq:jabu-boomerang").unwrap();
     let audio = oot_game::audio::GameAudio::boot_logged(a.audio.clone(), a.audio_tables.clone(), true);
     let mut w = PlayState::play_init_with(a.clone(), data().unwrap(), rules().unwrap(), save, audio).expect("Play_Init");
     idle(&mut w, 2);
@@ -129,7 +124,7 @@ fn alone(w: &mut PlayState, h: ActorHandle, dist: f32) {
 
 #[test]
 fn room_7s_gray_barriers_stand_without_their_flag() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room_7(&a, &[]);
     assert!(!w.flags.get_switch(0x0A));
     assert_eq!(barriers(&w).len(), 2);
@@ -153,7 +148,7 @@ fn room_7s_gray_barriers_stand_without_their_flag() {
 
 #[test]
 fn with_the_gray_tentacles_flag_they_are_gone() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // EnBx_Init: Flags_GetSwitch(PARAMS_GET_U(params, 8, 8)): Actor_Kill.
     let w = room_7(&a, &[0x0A]);
     assert!(barriers(&w).is_empty());
@@ -161,7 +156,7 @@ fn with_the_gray_tentacles_flag_they_are_gone() {
 
 #[test]
 fn its_draw_pulses_and_sets_its_quad() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_7(&a, &[]);
     let h = at_home(&w, WEST);
     {
@@ -193,7 +188,7 @@ fn its_draw_pulses_and_sets_its_quad() {
 
 #[test]
 fn its_quad_hurts_link_and_knocks_him_back() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_7(&a, &[]);
     let h = at_home(&w, WEST);
     let ph = w.player.unwrap();
@@ -259,7 +254,7 @@ fn its_quad_hurts_link_and_knocks_him_back() {
 
 #[test]
 fn near_it_link_loses_4_unless_invincible() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_7(&a, &[]);
     let h = at_home(&w, SOUTH);
     // Within 70 across, nothing touching: invincibilityTimer zeroed, play->damagePlayer(-4) (a

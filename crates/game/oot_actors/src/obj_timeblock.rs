@@ -3,6 +3,9 @@
 //! `gSongOfTimeBlockDL` in one of eight colours (`home.rot.z & 7`), shown or hidden with its
 //! collision.
 //!
+//! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
+//! above are the tests'.
+//!
 //! Params: bits 0..5 a switch flag; bit 6 set: the block's own state is params bit 15
 //! (`unk_177` 0, the song flips the bit), clear: the switch flag xor bit 15 (`unk_177` 1 for flags
 //! 0x38 and up, 2 below them, xor child Link too); bit 8 the size (`sSizeOptions`: 1 or 0.6, its

@@ -131,7 +131,7 @@ fn appeared(a: &Arc<GameAssets>) -> (PlayState, ActorHandle) {
 
 #[test]
 fn room_4s_poes_wait_unseen_until_link_is_near_then_fade_in() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Link 300 west of the east Poe: over 280 from each of them.
     let (pos, yaw) = link_by(HOME_EAST, -0x4000, 300.0, true);
     let mut w = room4(&a, pos, yaw);
@@ -184,7 +184,7 @@ fn room_4s_poes_wait_unseen_until_link_is_near_then_fade_in() {
 
 #[test]
 fn a_poe_fades_out_when_its_time_is_up_and_back_in_later() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = appeared(&a);
     // EnPoh_UpdateVisibility: visibilityTimer down each frame; at 0, visible, in a moving
     // action: EnPoh_SetupDisappear (unk_194 32, NA_SE_EN_PO_DISAPPEAR).
@@ -227,7 +227,7 @@ fn a_poe_fades_out_when_its_time_is_up_and_back_in_later() {
 
 #[test]
 fn a_poe_locked_on_for_20_frames_disappears() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = appeared(&a);
     poh_mut(&mut w, h).visibility_timer = 1000;
     // Z held with the Poe in front: Link's lock-on (isLockedOn); unk_194 counts it to 20.
@@ -248,7 +248,7 @@ fn a_poe_locked_on_for_20_frames_disappears() {
 
 #[test]
 fn its_light_is_at_its_lantern_in_the_flames_colour() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (pos, yaw) = link_by(HOME_EAST, -0x4000, 300.0, true);
     let w = room4(&a, pos, yaw);
     let h = poh_at(&w, HOME_EAST);
@@ -274,7 +274,7 @@ fn its_light_is_at_its_lantern_in_the_flames_colour() {
 
 #[test]
 fn its_lantern_hits_link_for_half_a_heart_and_it_backs_off() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = appeared(&a);
     poh_mut(&mut w, h).visibility_timer = 1000;
     let pp = poh(&w, h).actor.world_pos;
@@ -330,7 +330,7 @@ fn slash(w: &mut PlayState, h: ActorHandle) {
 
 #[test]
 fn four_kokiri_sword_slashes_burn_it_to_a_lantern_and_a_soul() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = appeared(&a);
     let items_before = w.actors.all().into_iter().filter(|&x| w.actors.downcast::<EnItem00>(x).is_some()).count();
     for hit in 1..=4u8 {
@@ -465,7 +465,7 @@ fn touch(w: &mut PlayState, h: ActorHandle) {
 
 #[test]
 fn the_soul_with_no_empty_bottle_laughs_and_goes() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // cavern-open's only bottle: Talon's milk, full.
     let (mut w, h) = soul(&a, |_| {});
     assert_eq!(w.save.inventory.items[SLOT_BOTTLE_1], ITEM_BOTTLE_MILK_FULL);
@@ -484,7 +484,7 @@ fn the_soul_with_no_empty_bottle_laughs_and_goes() {
 
 #[test]
 fn the_soul_goes_in_an_empty_bottle() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = soul(&a, |s| {
         item_give(s, None, ITEM_BOTTLE_EMPTY);
     });
@@ -502,7 +502,7 @@ fn the_soul_goes_in_an_empty_bottle() {
 
 #[test]
 fn the_soul_told_no_laughs() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = soul(&a, |s| {
         item_give(s, None, ITEM_BOTTLE_EMPTY);
     });
@@ -517,7 +517,7 @@ fn the_soul_told_no_laughs() {
 
 #[test]
 fn the_soul_left_alone_laughs_and_fades_after_200_frames() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = soul(&a, |s| {
         item_give(s, None, ITEM_BOTTLE_EMPTY);
     });
@@ -660,7 +660,7 @@ fn the_composers_texts_follow_the_switches_and_the_suns_song() {
 
 #[test]
 fn a_graves_rupee_poe_drops_a_blue_rupee_and_only_two_live() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (pos, yaw) = link_by(HOME_EAST, -0x4000, 300.0, true);
     let mut w = room4(&a, pos, yaw);
     let lp = w.player().actor.world_pos;
@@ -695,7 +695,7 @@ fn a_graves_rupee_poe_drops_a_blue_rupee_and_only_two_live() {
 /// pit's edge by each (the north one's x 1740, the south one's x 2040; floor 80).
 #[test]
 fn at_the_flower_chains() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // The south chain: every Poe's home over 280 away (the south one's 500): none appears.
     let at = Vec3::new(2040.0, FLOOR, -1985.0);
     let mut w = room4(&a, at, vec3_yaw(at, HOME_SOUTH));

@@ -25,6 +25,9 @@
 //! stairs face -x and run along +z), and their height is 20 over the stairs' `floorHeight`, which
 //! nothing sets for a BG actor: 0, room 2's floor.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Dodongo's
+//! Cavern: room 2's 0x0023.
+//!
 //! Params: `switchFlag` the whole params (`Flags_GetSwitch(play, params)`: set, the stairs down).
 //! Master Quest's room 2's is 0x000B.
 //! Flags: reads and sets switch flag `switchFlag` (set when the stairs are down).

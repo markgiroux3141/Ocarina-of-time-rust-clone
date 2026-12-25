@@ -6,8 +6,6 @@
 
 mod common;
 
-use std::sync::Arc;
-
 use common::*;
 use eng_input::pad::PadState;
 use oot_actors::PlayExt;
@@ -17,16 +15,10 @@ use oot_actors::playthrough::{Playthrough, Route, STICK_WEB_HOME, Step};
 use oot_game::audio::sfx::*;
 use oot_game::item::ITEM_DEKU_STICK;
 use oot_game::play::scripted_input;
-use oot_game::play_scene::GameAssets;
-
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
 
 #[test]
 fn exit_a_stick_lit_at_the_torch_burns_the_web_over_room_1s_door() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let route = Route::Stick;
     let e = a.scenes.entrance_index(route.entrance()).expect("entrance");
     let save = route.save(e);

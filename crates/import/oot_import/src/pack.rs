@@ -147,6 +147,7 @@ pub fn import(p: &Project, out: &Output) -> Result<ImportReport> {
     let t0 = Instant::now();
     let sha = rom_sha1(&p.config.rom)?;
     let mut info = BTreeMap::new();
+    info.insert(oot_game::pack::INFO_VERSION.into(), p.version.name().into());
     info.insert("rom_title".into(), p.rom.title.clone());
     info.insert("rom_game_code".into(), p.rom.game_code.clone());
     info.insert("rom_size".into(), p.rom.data.len().to_string());
@@ -235,7 +236,7 @@ fn import_tables(p: &Project, w: &PackWriter, tally: &mut Tally) -> Result<Playe
     let rules = PlayerRules::load(decomp).context("PlayerRules")?;
     w.put(keys::PLAYER_RULES, &rules)?;
     w.put(keys::ENV, &EnvTables::load(decomp).context("EnvTables")?)?;
-    let st = SceneTables::load(decomp).context("scene tables")?;
+    let st = SceneTables::load(decomp, p.version).context("scene tables")?;
     let table = SceneTable {
         scenes: st
             .scenes
@@ -252,7 +253,7 @@ fn import_tables(p: &Project, w: &PackWriter, tally: &mut Tally) -> Result<Playe
     w.put(keys::ITEM_DROPS, &crate::tables::load_item_drops(decomp).context("the item drop tables")?)?;
     w.put(keys::INTERFACE, &crate::tables::load_interface(decomp, &st).context("the interface tables")?)?;
     w.put(keys::ITEMS, &crate::tables::load_items(decomp).context("the item tables")?)?;
-    w.put(keys::MAP, &crate::map::load(decomp, &p.rom).context("the map tables")?)?;
+    w.put(keys::MAP, &crate::map::load(decomp, p.version, &p.rom).context("the map tables")?)?;
     import_cutscenes(p, &st, w, tally).context("the cutscenes")?;
     w.put(keys::ELF_MESSAGES, &crate::elf_message::load(decomp, &p.rom).context("the C-Up texts")?)?;
     Ok(rules)
@@ -586,7 +587,7 @@ fn import_file(f: &AssetFile, segs: &ObjectSegments, files: &Files, w: &PackWrit
 /// A bake whose lists leave segments unresolved is an error: it would draw with holes.
 fn import_bakes(p: &Project, segs: &ObjectSegments, files: &Files, w: &PackWriter, tally: &mut Tally) -> Result<()> {
     // The scenes' place names (oot_game::title_card), from scene_table.h's title files.
-    let st = SceneTables::load(&p.config.decomp).context("scene tables")?;
+    let st = SceneTables::load(&p.config.decomp, p.version).context("scene tables")?;
     let mut titles = oot_game::title_card::bakes(st.scenes.iter().map(|s| s.title_file.as_str()));
     // And the bosses' names (`TitleCard_InitBossName`).
     titles.extend(oot_game::title_card::boss_bakes());
@@ -876,7 +877,7 @@ pub fn layer_records(p: &Project, tables: &SceneTables, file: &str, layer: usize
 
 /// Every scene in the scene table that the ROM has.
 fn import_scenes(p: &Project, w: &PackWriter, tally: &mut Tally) -> Result<SceneCounts> {
-    let tables = SceneTables::load(&p.config.decomp)?;
+    let tables = SceneTables::load(&p.config.decomp, p.version)?;
     struct One {
         tally: Tally,
         counts: SceneCounts,
@@ -968,14 +969,16 @@ fn import_scenes(p: &Project, w: &PackWriter, tally: &mut Tally) -> Result<Scene
 
 /// Imports into the default place (`oot_game::pack::pack_path` for the ROM's SHA-1, or the
 /// loose folder given) and makes it the pack the game uses.
+/// A Master Quest ROM goes to the tests' fixture (`oot_game::pack::mq_pack_path`), never the default.
 pub fn import_to_default(p: &Project, loose: Option<&Path>) -> Result<(ImportReport, PathBuf)> {
     let sha = rom_sha1(&p.config.rom)?;
     let out = match loose {
         Some(d) => Output::Loose(d.to_path_buf()),
+        None if p.version.is_mq() => Output::Pack(oot_game::pack::mq_pack_path()?),
         None => Output::Pack(oot_game::pack::pack_path(&sha)?),
     };
     let r = import(p, &out)?;
-    if loose.is_none() {
+    if loose.is_none() && !p.version.is_mq() {
         oot_game::pack::set_default(&r.rom_sha1)?;
     }
     Ok((r, out.path().to_path_buf()))

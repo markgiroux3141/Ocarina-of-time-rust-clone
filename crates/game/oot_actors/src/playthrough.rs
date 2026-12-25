@@ -2,6 +2,10 @@
 //! player would (`Route`). The tests run them with checks at each step, and the sandbox's
 //! scripts write their traces.
 //!
+//! **Whose dungeons:** the game is the original (ADR 0099), but the runs through a dungeon's rooms
+//! were written in Master Quest's. Those whose preset starts with `mq:` (`Route::preset`) still are:
+//! they run on the tests' Master Quest pack only. The rest run on the original.
+//!
 //! **The Deku Tree** (GAME-02 milestone 4, `Route::DekuTree`, the `playthrough` test and
 //! script) goes into the Deku Tree's scene. It needs the Deku Tree's mouth open, so it runs on
 //! a save with the `deku-tree-open` preset (`oot_game::save::SAVE_PRESETS`), which skips the
@@ -2190,7 +2194,7 @@ fn jabu_door_14_tasks() -> Vec<Task> {
     vec![Task::Settle(None), Task::OpenSlidingDoor(JABU_DOOR_14, JABU_DOOR_14_FRONT, Step::DoorOpened), Task::WaitDoorShut(JABU_DOOR_14, Step::ThroughDoor), Task::Settle(None)]
 }
 
-/// The hand test's starts in Jabu-Jabu's Belly (GAME-10 milestones 4 and 5, `game-jabu.bat`):
+/// The hand test's starts in Jabu-Jabu's Belly (GAME-10 milestones 4 and 5):
 /// `(name, preset, room, position, yaw, rooms cleared, switch flags set)`. `oot_actors --test
 /// jabu_runs` checks each: Link stands, and the room doesn't change.
 /// - `cow`: room 0's spawn (the Shaboms, the Octorok; the west cow to shoot);
@@ -2232,35 +2236,37 @@ fn jabu_door_14_tasks() -> Vec<Task> {
 /// - `tailpasaran`: room 12 inside door 5 (its three `En_Tp`);
 /// - `room4`, `room13`: inside door 8 (room 4: Flobberies, a Lizalfos, crates, hookshot posts) and
 ///   door 13 (room 13: Stingers, the lens-only Keese, a timer).
+/// **Master Quest's rooms** (the tests' fixture, ADR 0099): the game's own starts are the original's,
+/// in `scripts/run/game-*.bat`, which `oot_actors --test run_starts` checks.
 pub const JABU_STARTS: [(&str, &str, i8, Vec3, i16, &[i8], &[i32]); 28] = [
-    ("cow", "jabu-jabu", 0, Vec3::new(-18.0, -240.0, 302.0), i16::MIN, &[], &[]),
-    ("elevator", "jabu-room-1", 1, Vec3::new(0.0, -320.0, -1500.0), i16::MIN, &[], &[]),
-    ("flobbery", "jabu-room-1", 1, Vec3::new(-200.0, -325.0, -1600.0), i16::MIN, &[], &[]),
-    ("pit", "jabu-room-1", 1, Vec3::new(160.0, -1233.0, -1703.0), -0x4000, &[], &[]),
-    ("spout", "jabu-room-1", 1, Vec3::new(160.0, -1233.0, -1703.0), 0x4000, &[], &[]),
-    ("platform", "jabu-room-1", 1, Vec3::new(0.0, 80.0, -1700.0), 0x4000, &[], &[]),
-    ("room2", "jabu-room-14", 2, Vec3::new(0.0, -340.0, -2560.0), i16::MIN, &[], &[]),
-    ("room14", "jabu-room-14", 14, Vec3::new(1000.0, -1293.0, -2450.0), 0, &[], &[]),
-    ("boomerang", "jabu-room-14", 14, Vec3::new(780.0, -1073.0, -2376.0), -0x4000, &[14], &[]),
-    ("door14", "jabu-boomerang", 1, Vec3::new(160.0, -1233.0, -1703.0), 0x4000, &[], &[]),
-    ("ruto", "jabu-boomerang", 2, JABU_ROOM_2_START, i16::MIN, &[2], &[]),
-    ("carry", "jabu-room-7", 3, Vec3::new(140.0, -1113.0, -3270.0), 0x4000, &[], &[]),
-    ("stick", "jabu-room-7", 11, JABU_ROOM_11_START, i16::MIN, &[11], &[0x01]),
-    ("barriers", "jabu-web", 7, Vec3::new(-640.0, -340.0, -4800.0), -0x4000, &[], &[]),
-    ("gray", "jabu-web", 9, Vec3::new(1120.0, -340.0, -4683.0), 0x4000, &[], &[]),
-    ("red", "jabu-web", 8, Vec3::new(0.0, -340.0, -5370.0), i16::MIN, &[], &[]),
-    ("green", "jabu-web", 10, Vec3::new(-1120.0, -340.0, -4683.0), -0x4000, &[], &[]),
-    ("crates", "jabu-crystal", 7, Vec3::new(-560.0, -340.0, -4660.0), -0x4000, &[], &[]),
-    ("crystal", "jabu-crystal", 1, JABU_DOOR_9_START, 0x4000, &[1], &[]),
-    ("door0", "jabu-barinade", 5, Vec3::new(1360.0, -320.0, -2040.0), i16::MIN, &[5], &[]),
-    ("room5", "jabu-crystal", 5, Vec3::new(700.0, -320.0, -1703.0), 0x4000, &[], &[]),
-    ("octo", "jabu-room-7", 3, JABU_ROOM_3_START, 0x4000, &[], &[0x0C]),
-    ("platform", "jabu-sapphire", 6, Vec3::new(-1080.0, -1025.0, -3343.0), -0x4000, &[], &[]),
-    ("bigocto", "jabu-big-octo", 6, Vec3::new(-1130.0, -1025.0, -3500.0), -10136, &[], &[]),
-    ("bari", "jabu-web", 6, Vec3::new(-1360.0, 80.0, -2700.0), 0, &[], &[]),
-    ("tailpasaran", "jabu-web", 12, Vec3::new(-660.0, -340.0, -5300.0), i16::MIN, &[], &[]),
-    ("room4", "jabu-web", 4, Vec3::new(-800.0, 80.0, -1703.0), -0x4000, &[], &[]),
-    ("room13", "jabu-web", 13, Vec3::new(-680.0, -1113.0, -2640.0), -0x22D8, &[], &[]),
+    ("cow", "mq:jabu-jabu", 0, Vec3::new(-18.0, -240.0, 302.0), i16::MIN, &[], &[]),
+    ("elevator", "mq:jabu-room-1", 1, Vec3::new(0.0, -320.0, -1500.0), i16::MIN, &[], &[]),
+    ("flobbery", "mq:jabu-room-1", 1, Vec3::new(-200.0, -325.0, -1600.0), i16::MIN, &[], &[]),
+    ("pit", "mq:jabu-room-1", 1, Vec3::new(160.0, -1233.0, -1703.0), -0x4000, &[], &[]),
+    ("spout", "mq:jabu-room-1", 1, Vec3::new(160.0, -1233.0, -1703.0), 0x4000, &[], &[]),
+    ("platform", "mq:jabu-room-1", 1, Vec3::new(0.0, 80.0, -1700.0), 0x4000, &[], &[]),
+    ("room2", "mq:jabu-room-14", 2, Vec3::new(0.0, -340.0, -2560.0), i16::MIN, &[], &[]),
+    ("room14", "mq:jabu-room-14", 14, Vec3::new(1000.0, -1293.0, -2450.0), 0, &[], &[]),
+    ("boomerang", "mq:jabu-room-14", 14, Vec3::new(780.0, -1073.0, -2376.0), -0x4000, &[14], &[]),
+    ("door14", "mq:jabu-boomerang", 1, Vec3::new(160.0, -1233.0, -1703.0), 0x4000, &[], &[]),
+    ("ruto", "mq:jabu-boomerang", 2, JABU_ROOM_2_START, i16::MIN, &[2], &[]),
+    ("carry", "mq:jabu-room-7", 3, Vec3::new(140.0, -1113.0, -3270.0), 0x4000, &[], &[]),
+    ("stick", "mq:jabu-room-7", 11, JABU_ROOM_11_START, i16::MIN, &[11], &[0x01]),
+    ("barriers", "mq:jabu-web", 7, Vec3::new(-640.0, -340.0, -4800.0), -0x4000, &[], &[]),
+    ("gray", "mq:jabu-web", 9, Vec3::new(1120.0, -340.0, -4683.0), 0x4000, &[], &[]),
+    ("red", "mq:jabu-web", 8, Vec3::new(0.0, -340.0, -5370.0), i16::MIN, &[], &[]),
+    ("green", "mq:jabu-web", 10, Vec3::new(-1120.0, -340.0, -4683.0), -0x4000, &[], &[]),
+    ("crates", "mq:jabu-crystal", 7, Vec3::new(-560.0, -340.0, -4660.0), -0x4000, &[], &[]),
+    ("crystal", "mq:jabu-crystal", 1, JABU_DOOR_9_START, 0x4000, &[1], &[]),
+    ("door0", "mq:jabu-barinade", 5, Vec3::new(1360.0, -320.0, -2040.0), i16::MIN, &[5], &[]),
+    ("room5", "mq:jabu-crystal", 5, Vec3::new(700.0, -320.0, -1703.0), 0x4000, &[], &[]),
+    ("octo", "mq:jabu-room-7", 3, JABU_ROOM_3_START, 0x4000, &[], &[0x0C]),
+    ("platform", "mq:jabu-sapphire", 6, Vec3::new(-1080.0, -1025.0, -3343.0), -0x4000, &[], &[]),
+    ("bigocto", "mq:jabu-big-octo", 6, Vec3::new(-1130.0, -1025.0, -3500.0), -10136, &[], &[]),
+    ("bari", "mq:jabu-web", 6, Vec3::new(-1360.0, 80.0, -2700.0), 0, &[], &[]),
+    ("tailpasaran", "mq:jabu-web", 12, Vec3::new(-660.0, -340.0, -5300.0), i16::MIN, &[], &[]),
+    ("room4", "mq:jabu-web", 4, Vec3::new(-800.0, 80.0, -1703.0), -0x4000, &[], &[]),
+    ("room13", "mq:jabu-web", 13, Vec3::new(-680.0, -1113.0, -2640.0), -0x22D8, &[], &[]),
 ];
 
 /// Room 14's boomerang chest (`En_Box` 0x10C6 at (699, -1073, -2376), facing -x: its front the
@@ -3417,7 +3423,7 @@ pub const PUSH_BLOCK_FLAG: i32 = 0x10;
 /// hint there (`Elf_Msg` 0x3208: text 0x108, within 80 of (-600, -291); gone with flag 0x10)
 /// calls once he's closer.
 pub const PUSH_START: (Vec3, i16) = (Vec3::new(-700.0, -810.0, -290.0), 0x4000);
-/// The debug starts of GAME-05 milestone 4c (`game-push.bat`, `deku-tree-inside`): `(room,
+/// The debug starts of GAME-05 milestone 4c (`deku-tree-inside`): `(room,
 /// position, yaw, name)`. `oot_actors --test debug_starts` checks each: Link stands, and the room
 /// doesn't change.
 /// - `room3`: on the upper floor behind room 3's push block, facing it: `Route::Push`'s start;
@@ -3425,6 +3431,8 @@ pub const PUSH_START: (Vec3, i16) = (Vec3::new(-700.0, -810.0, -290.0), 0x4000);
 ///   (`Obj_Timeblock` 0x39FF), facing -z towards them;
 /// - `room2`: room 2's 480 floor, west of its four hidden Song of Time blocks and under the ledge
 ///   (656) with the three rocks (`Obj_Bombiwa`), facing +x.
+/// **Master Quest's rooms** (the tests' fixture, ADR 0099): the game's own starts are the original's,
+/// in `scripts/run/game-*.bat`, which `oot_actors --test run_starts` checks.
 pub const PUSH_STARTS: [(i8, Vec3, i16, &str); 3] =
     [(3, PUSH_START.0, PUSH_START.1, "room3"), (7, Vec3::new(-1925.0, -760.0, 360.0), i16::MIN, "room7"), (2, Vec3::new(-1290.0, 480.0, 1440.0), 0x4000, "room2")];
 /// From the channel's end, out of it onto the upper floor's -z side, then east off the floor's
@@ -3475,10 +3483,12 @@ pub const SCRUB_START_ROOM: i8 = 4;
 pub const SCRUB_START: (Vec3, i16) = (Vec3::new(-74.0, -880.0, 796.0), 0);
 
 /// A debug start in each room of the Deku Tree (MQ), `(room, position, yaw, name)`: on the
-/// room's floor, clear of its holes (GAME-05 milestone 4a). The game's and the sandbox's
-/// `--room`/`--at` take the same values (`game-dungeon.bat`), and
+/// room's floor, clear of its holes (GAME-05 milestone 4a). The sandbox's
+/// `--room`/`--at` take the same values, and
 /// `oot_actors --test debug_starts` checks each: Link stands, and the room doesn't change.
 /// Room 11 has none: past room 9's door, its whole floor is exit 2, the drop into Gohma's room.
+/// **Master Quest's rooms** (the tests' fixture, ADR 0099): the game's own starts are the original's,
+/// in `scripts/run/game-*.bat`, which `oot_actors --test run_starts` checks.
 pub const DEKU_TREE_ROOM_STARTS: [(i8, Vec3, i16, &str); 12] = [
     (0, Vec3::new(0.0, 0.0, 480.0), -0x8000, "lobby"),
     (0, Vec3::new(-420.0, 800.0, 60.0), -0x4000, "lobby-top"),
@@ -3494,7 +3504,7 @@ pub const DEKU_TREE_ROOM_STARTS: [(i8, Vec3, i16, &str); 12] = [
     (10, Vec3::new(-700.0, 800.0, 100.0), 0, "room10"),
 ];
 
-/// The debug starts with Deku Sticks (GAME-05 milestone 4b, `game-sticks.bat`, the
+/// The debug starts with Deku Sticks (GAME-05 milestone 4b, the
 /// `deku-tree-sticks` preset): `(room, position, yaw, name, switch flags set after Play_Init)`.
 /// `oot_actors --test debug_starts` checks each: Link stands, and the room doesn't change.
 /// - `torch`: room 0's middle floor by its golden torch, lit (0x27, as if the top floor's switch
@@ -3506,6 +3516,8 @@ pub const DEKU_TREE_ROOM_STARTS: [(i8, Vec3, i16, &str); 12] = [
 /// - `room5`: room 5's own start, by the spiked log and the floating block;
 /// - `room2`: on room 2's lift (`Obj_Lift` 0x0080, its top 18 above its home: it starts shaking at
 ///   once).
+/// **Master Quest's rooms** (the tests' fixture, ADR 0099): the game's own starts are the original's,
+/// in `scripts/run/game-*.bat`, which `oot_actors --test run_starts` checks.
 pub const STICK_STARTS: [(i8, Vec3, i16, &str, &[i32]); 5] = [
     (0, STICK_START.0, STICK_START.1, "torch", &[STICK_TORCH_FLAG]),
     (3, Vec3::new(-102.0, -880.0, 330.0), -0x8000, "room3", &[0x02, 0x15]),
@@ -3536,7 +3548,7 @@ pub const ROOM1_DOOR: usize = 5;
 pub const ROOM1_DOOR_FRONT: Vec3 = Vec3::new(-915.0, 400.0, 915.0);
 /// Where `Route::Slingshot` starts Link: room 1, 250 in front of the eye, facing it.
 pub const SLINGSHOT_START: (Vec3, i16) = (Vec3::new(-743.0, 400.0, 741.0), -0x2000);
-/// The debug starts with the slingshot (GAME-05 milestone 5a, `game-slingshot.bat`, the
+/// The debug starts with the slingshot (GAME-05 milestone 5a, the
 /// `deku-tree-slingshot` preset): `(room, position, yaw, name)`. `oot_actors --test
 /// debug_starts` checks each: Link stands, and the room doesn't change.
 /// - `room1`: room 1, 250 in front of its eye switch, facing it: `Route::Slingshot`'s start;
@@ -3545,6 +3557,8 @@ pub const SLINGSHOT_START: (Vec3, i16) = (Vec3::new(-743.0, 400.0, 741.0), -0x20
 ///   top 408) doesn't block the shot (the travel test's spot);
 /// - `room10`: in front of room 10's slingshot chest (its front is the side away from its facing,
 ///   +z: Link stands south of it facing +z); the chest appears once the room's enemies are gone.
+/// **Master Quest's rooms** (the tests' fixture, ADR 0099): the game's own starts are the original's,
+/// in `scripts/run/game-*.bat`, which `oot_actors --test run_starts` checks.
 pub const SLINGSHOT_STARTS: [(i8, Vec3, i16, &str); 4] = [
     (1, SLINGSHOT_START.0, SLINGSHOT_START.1, "room1"),
     (3, Vec3::new(-76.0, -880.0, 351.0), 0, "room3"),
@@ -3767,16 +3781,19 @@ impl Route {
         }
     }
 
-    /// The save preset it needs, if any.
+    /// The save preset it needs, if any. One that starts with `mq:` is a route through Master
+    /// Quest's rooms: it runs on the test fixture's pack only (`oot_game::pack::GamePack::open_mq`,
+    /// the sandbox's `--mq-fixture`; ADR 0099).
     pub fn preset(self) -> Option<&'static str> {
         match self {
             Route::DekuTree => Some("deku-tree-open"),
-            Route::DekuBaba | Route::Combat | Route::Scrub | Route::Shutter | Route::Push => Some("deku-tree-inside"),
-            Route::Stick => Some("deku-tree-sticks"),
-            Route::Slingshot => Some("deku-tree-slingshot"),
+            Route::DekuBaba | Route::Combat | Route::Scrub | Route::Shutter => Some("mq:deku-tree-inside"),
+            Route::Push => Some("deku-tree-inside"),
+            Route::Stick => Some("mq:deku-tree-sticks"),
+            Route::Slingshot => Some("mq:deku-tree-slingshot"),
             Route::Pause => Some("deku-tree-slingshot-owned"),
             Route::DungeonMap => Some("deku-tree-compass"),
-            Route::GameOver => Some("deku-tree-quarter-heart"),
+            Route::GameOver => Some("mq:deku-tree-quarter-heart"),
             Route::Save => Some("deku-tree-save"),
             Route::Gohma => Some("deku-tree-gohma"),
             Route::BlueWarp => Some("deku-tree-gohma-cleared"),
@@ -3794,29 +3811,29 @@ impl Route {
             Route::Bombs => Some("cavern-bombs"),
             Route::Darunia => Some("ranch-epona"),
             Route::Boulder => Some("goron-bracelet"),
-            Route::BombBag => Some("cavern-loop"),
-            Route::Gravestone => Some("cavern-jaw"),
-            Route::Pillar => Some("cavern-lobby"),
-            Route::Skull => Some("cavern-bomb-bag"),
+            Route::BombBag => Some("mq:cavern-loop"),
+            Route::Gravestone => Some("mq:cavern-jaw"),
+            Route::Pillar => Some("mq:cavern-lobby"),
+            Route::Skull => Some("mq:cavern-bomb-bag"),
             Route::KingDodongo => Some("cavern-boss"),
             Route::Ruby => Some("cavern-boss-beaten"),
             Route::FairyWall => Some("goron-ruby"),
             Route::GreatFairy => Some("fairy-fountain"),
             Route::SummitOwl => Some("fairy-magic"),
-            Route::FallingStairs | Route::SilverRupees => Some("fairy-magic"),
-            Route::TimeBlocks => Some("cavern-song-of-time"),
+            Route::FallingStairs | Route::SilverRupees => Some("mq:fairy-magic"),
+            Route::TimeBlocks => Some("mq:cavern-song-of-time"),
             Route::Bottle => Some("zora-bottle"),
             Route::ZorasRiver => Some("fairy-magic"),
             Route::KingZora => Some("zora-letter"),
             Route::JabuFish => Some("jabu-fish"),
-            Route::JabuCow => Some("jabu-jabu"),
-            Route::JabuElevator => Some("jabu-room-1"),
-            Route::JabuBoomerang => Some("jabu-room-14"),
-            Route::JabuDoor14 => Some("jabu-boomerang"),
-            Route::JabuRuto => Some("jabu-boomerang"),
-            Route::JabuWeb => Some("jabu-room-7"),
-            Route::JabuCrystal => Some("jabu-crystal"),
-            Route::JabuSwitch | Route::JabuOcto => Some("jabu-room-7"),
+            Route::JabuCow => Some("mq:jabu-jabu"),
+            Route::JabuElevator => Some("mq:jabu-room-1"),
+            Route::JabuBoomerang => Some("mq:jabu-room-14"),
+            Route::JabuDoor14 => Some("mq:jabu-boomerang"),
+            Route::JabuRuto => Some("mq:jabu-boomerang"),
+            Route::JabuWeb => Some("mq:jabu-room-7"),
+            Route::JabuCrystal => Some("mq:jabu-crystal"),
+            Route::JabuSwitch | Route::JabuOcto => Some("mq:jabu-room-7"),
             Route::Frogs | Route::Bonooru => Some("ocarina-c"),
             Route::MasterSwordPull => Some("master-sword"),
             Route::MasterSwordBack => Some("master-sword-adult"),
@@ -3846,7 +3863,7 @@ impl Route {
             Route::Sapphire => Some("barinade-beaten"),
             Route::Escape => Some("zora-sapphire"),
             Route::OcarinaOfTime => Some("zelda-fled"),
-            Route::ShieldChest => Some("cavern-stairs"),
+            Route::ShieldChest => Some("mq:cavern-stairs"),
             Route::SwordChest | Route::MidoShop | Route::NewSaveDekuTree | Route::NewFileDekuTree => None,
         }
     }

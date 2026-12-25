@@ -1,3 +1,5 @@
 # Copy to oot.toml and point at your own files. Nothing from the ROM is stored in this repo.
-rom = "D:/OOT Modding/Debug Roms/baserom.z64"
+rom = "D:/OOT Modding/Debug Roms/ZELOOTD.z64"
+# Only for the tests: the Master Quest debug ROM (`oot import --mq-fixture`).
+mq_rom = "D:/OOT Modding/Debug Roms/baserom.z64"
 decomp = "D:/OOT Modding/oot-main"

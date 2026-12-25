@@ -54,6 +54,9 @@
 //! lands past its end, in the next arena node's pointers: massive memory corruption. No Bombchu is
 //! ported: a non-`En_Bombf` here is moved to the mouth and its write logged.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Dodongo's
+//! Cavern: room 4's 0xFFFF (×3).
+//!
 //! Params: `params` whole (`EnDodongoParam`): -1 `EN_DODONGO_NORMAL`, 0 `EN_DODONGO_SMOKE_DEATH`
 //! (black smoke from its mouth while it dies); every placement -1.
 //! Flags: none.

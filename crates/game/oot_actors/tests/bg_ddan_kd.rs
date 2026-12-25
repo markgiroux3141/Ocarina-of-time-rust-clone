@@ -127,7 +127,7 @@ fn c_smooth_step_to_f(v: &mut f32, target: f32, fraction: f32, step: f32, min_st
 
 #[test]
 fn the_stairs_wait_up_and_start_down_with_their_flag() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room2_with(&a, |_| {});
     // BgDdanKd_Init: scale 0.1, waiting for explosions at their home; the cylinder 245 across,
     // 180 high, 400 down (from y 80 to 260).
@@ -178,7 +178,7 @@ fn one_blast_is_kept_13_frames_and_quenched() {
 
 #[test]
 fn two_blasts_80_apart_drop_the_stairs_with_one_point_3050() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room2_with(&a, |_| {});
     without_flowers(&mut w);
     // Two bombs 200 apart, the same fuse: the first frame both blasts reach the cylinder one is

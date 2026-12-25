@@ -26,11 +26,6 @@ use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 use oot_game::shadow::ShadowDraw;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 /// Room 6's Bari (`ootx scene-info --scene bdan --layer 0`).
 const HOME: Vec3 = Vec3::new(-1367.0, 411.0, -2490.0);
 
@@ -169,7 +164,7 @@ fn spinning(w: &mut PlayState) -> ActorHandle {
 
 #[test]
 fn room_6s_bari_as_init_sets_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room_6(&a);
     let placed = valis(&w);
     assert_eq!(placed.len(), 1);
@@ -216,7 +211,7 @@ fn room_6s_bari_as_init_sets_it() {
 
 #[test]
 fn link_near_it_drops_spins_up_and_link_away_it_goes_back_up() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_6(&a);
     let h = valis(&w)[0];
     // 150 or over: waiting.
@@ -281,7 +276,7 @@ fn link_near_it_drops_spins_up_and_link_away_it_goes_back_up() {
 
 #[test]
 fn touching_link_it_shocks_20_frames_then_spins_on() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_6(&a);
     let h = spinning(&mut w);
     let bolts = effects(&w, EFFECT_SS_LIGHTNING);
@@ -315,7 +310,7 @@ fn touching_link_it_shocks_20_frames_then_spins_on() {
 
 #[test]
 fn a_sword_sets_off_its_shock_then_damages_it_and_two_kill_it_into_three_biri() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_6(&a);
     let h = spinning(&mut w);
     // Its cylinder shocks a sword back (the collision check's backlash on Link).
@@ -388,7 +383,7 @@ fn a_sword_sets_off_its_shock_then_damages_it_and_two_kill_it_into_three_biri() 
 
 #[test]
 fn a_deku_nut_stuns_it_80_frames_and_a_sword_then_damages_it_at_once() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_6(&a);
     let h = spinning(&mut w);
     let y0 = vl(&w, h).actor.world_pos.y;
@@ -426,7 +421,7 @@ fn a_deku_nut_stuns_it_80_frames_and_a_sword_then_damages_it_at_once() {
 
 #[test]
 fn stunned_80_frames_it_spins_again_with_its_backlash() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_6(&a);
     let h = spinning(&mut w);
     // The boomerang stuns it too.
@@ -439,7 +434,7 @@ fn stunned_80_frames_it_spins_again_with_its_backlash() {
 
 #[test]
 fn fire_burns_it_into_three_biri_in_two_frames() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_6(&a);
     let h = spinning(&mut w);
     hit(&mut w, h, 4, EN_VALI_DMG_REACT_FIRE, DMG_ARROW_FIRE);
@@ -455,7 +450,7 @@ fn fire_burns_it_into_three_biri_in_two_frames() {
 
 #[test]
 fn ice_freezes_it_then_it_falls_and_splits() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_6(&a);
     let h = spinning(&mut w);
     let ice = effects(&w, EFFECT_SS_EN_ICE);
@@ -484,7 +479,7 @@ fn ice_freezes_it_then_it_falls_and_splits() {
 
 #[test]
 fn a_slingshot_seed_spins_it_fast_20_frames_and_other_hits() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_6(&a);
     let h = spinning(&mut w);
     let rot0 = vl(&w, h).actor.shape_rot.y;
@@ -511,7 +506,7 @@ fn a_slingshot_seed_spins_it_fast_20_frames_and_other_hits() {
 
 #[test]
 fn its_tentacles_stretch_and_their_quads_sweep_in_the_draw() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_6(&a);
     let h = spinning(&mut w);
     // EnVali_UpdateTentaclesLengthFactor: spinning, frame 10 to 70 → 1.5; 0.1 a step, a step at
@@ -571,7 +566,7 @@ fn its_hood_and_core_squash_with_the_action() {
 
 #[test]
 fn its_draw_is_the_core_three_nuclei_the_hood_and_the_skeleton() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Each bake whole (nothing unresolved).
     for b in bakes() {
         let d: eng_gfx::DrawList = a.pack.assets.get(&oot_game::pack::keys::bake(&b.name)).expect(&b.name);

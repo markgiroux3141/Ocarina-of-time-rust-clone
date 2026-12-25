@@ -129,7 +129,7 @@ fn hold(w: &mut PlayState, item: i32, unk_860: i16, tip: Vec3) {
 
 #[test]
 fn init_room_0s_webs() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = deku_tree_room(&a, 0);
     // 0x0FC5: destroyed flag 0x05, burn flag 0x3F, the floor type; scale 0.1 (sInitChain).
     let f = web(&w, find(&w, 0x05).expect("room 0's floor web"));
@@ -351,7 +351,7 @@ fn a_long_fall_breaks_the_floor_web_and_link_drops_into_room_3() {
 /// (timer 27, 24, .. 3), from its home and in its plane, and gone on the 30th.
 #[test]
 fn the_switch_flag_burns_the_wall_web() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 0);
     let h = find(&w, 0x0A).unwrap();
     // On the top floor (y 800), in front of the door.
@@ -401,7 +401,7 @@ fn the_switch_flag_burns_the_wall_web() {
 /// that isn't burning or no stick: nothing.
 #[test]
 fn a_burning_stick_burns_the_wall_web() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 0);
     let h = find(&w, 0x16).unwrap();
     face_web(&mut w, h, 150.0);
@@ -509,7 +509,7 @@ fn a_burning_stick_under_the_floor_web_burns_it() {
 /// there.
 #[test]
 fn a_destroyed_web_stays_gone() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 3);
     assert!(find(&w, 0x05).is_none() && find(&w, 0x16).is_none(), "room 0's webs went with it");
     w.flags.set_switch(0x05);

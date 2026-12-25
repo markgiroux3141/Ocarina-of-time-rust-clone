@@ -7,8 +7,6 @@
 
 mod common;
 
-use std::sync::Arc;
-
 use common::*;
 use eng_input::pad::PadState;
 use oot_actors::PlayExt;
@@ -16,16 +14,10 @@ use oot_actors::door_shutter::{Action as DoorAction, DoorShutter};
 use oot_actors::playthrough::{Playthrough, Route, SHUTTER_DOOR, SHUTTER_SWITCH_FLAG, SHUTTER_WEB_HOME, Step};
 use oot_game::audio::sfx::*;
 use oot_game::play::scripted_input;
-use oot_game::play_scene::GameAssets;
-
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
 
 #[test]
 fn exit_the_switch_burns_the_web_and_room_10s_door_bars_behind_link() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let route = Route::Shutter;
     let e = a.scenes.entrance_index(route.entrance()).expect("entrance");
     let save = route.save(e);

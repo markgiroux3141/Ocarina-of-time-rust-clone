@@ -31,11 +31,6 @@ use oot_game::play::{PlayState, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 /// Room 2's two (`ootx scene-info --scene ddan --layer 0`).
 const WEST: Vec3 = Vec3::new(-2277.0, 0.0, -1362.0);
 const EAST: Vec3 = Vec3::new(-1645.0, 0.0, -1362.0);
@@ -125,7 +120,7 @@ fn to_attack(w: &mut PlayState) -> ActorHandle {
 
 #[test]
 fn room_2s_two_small_beamos_wait_for_link() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room2(&a);
     let hs = all_vm(&w);
     assert_eq!(hs.len(), 2);
@@ -154,7 +149,7 @@ fn room_2s_two_small_beamos_wait_for_link() {
 
 #[test]
 fn the_head_turns_500_a_frame_until_link_is_in_sight_then_ten_frames_to_aim() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room2(&a);
     let h = at_home(&w, EAST);
     vm_mut(&mut w, h).head_rot_y = 0;
@@ -192,7 +187,7 @@ fn the_head_turns_500_a_frame_until_link_is_in_sight_then_ten_frames_to_aim() {
 
 #[test]
 fn it_aims_flashes_and_fires_until_the_beam_hits_link() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room2(&a);
     let h = east_with_link_in_front(&mut w);
     // Ten frames in sight: aimed (unk_25E 1). gBeamosAnim at 2 a frame: 2, 4, 6, 7 (its end),
@@ -289,7 +284,7 @@ fn it_aims_flashes_and_fires_until_the_beam_hits_link() {
 
 #[test]
 fn the_beam_runs_305_frames_and_narrows_when_nothing_stops_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room2(&a);
     let h = to_attack(&mut w);
     // The beam's quad never registered (its AT off): Link isn't hit.
@@ -323,7 +318,7 @@ fn the_beam_runs_305_frames_and_narrows_when_nothing_stops_it() {
 
 #[test]
 fn a_hit_on_the_eye_stuns_it_for_180_frames() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room2(&a);
     let h = to_attack(&mut w);
     idle(&mut w, 5);
@@ -376,7 +371,7 @@ fn bombs(w: &PlayState) -> Vec<ActorHandle> {
 
 #[test]
 fn a_bomb_blows_the_small_beamos_head_off() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room2(&a);
     let h = at_home(&w, EAST);
     let first = bomb_by(&mut w, EAST);
@@ -421,7 +416,7 @@ fn a_bomb_blows_the_small_beamos_head_off() {
 
 #[test]
 fn a_large_beamos_takes_two_blasts() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room2(&a);
     // params 0x0300: BEAMOS_LARGE, sight 3 × 40.
     let pos = Vec3::new(-1960.0, 0.0, -1500.0);

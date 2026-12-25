@@ -1,4 +1,4 @@
-//! What the decomp knows about our ROM version (`crate::symbols::VERSION`) beyond its source:
+//! What the decomp knows about our ROM version (`crate::symbols::Version`) beyond its source:
 //! `baseroms/<version>/config.yml`'s `variables` (the addresses of tables built from extracted
 //! data, `sNesMessageEntryTable`, `gSoundFontTable`...) and `incbins` (the data `.incbin`'d from
 //! the ROM, `aspMainData`...), and `segments.csv`'s VRAM addresses of the ROM's files.
@@ -9,7 +9,7 @@ use std::path::Path;
 use anyhow::{Context, Result};
 
 use crate::rom::Rom;
-use crate::symbols::VERSION;
+use crate::symbols::Version;
 
 /// One `incbins` entry: `name`, `segment` (the ROM file), `vram`, `size`.
 #[derive(Debug, Clone)]
@@ -33,8 +33,8 @@ fn hex(s: &str) -> Option<u32> {
 }
 
 impl VersionConfig {
-    pub fn load(decomp: &Path) -> Result<VersionConfig> {
-        let dir = decomp.join("baseroms").join(VERSION);
+    pub fn load(decomp: &Path, version: Version) -> Result<VersionConfig> {
+        let dir = decomp.join("baseroms").join(version.name());
         let p = dir.join("config.yml");
         let config = std::fs::read_to_string(&p).with_context(|| format!("reading {}", p.display()))?;
         let mut out = VersionConfig::default();
@@ -121,11 +121,11 @@ mod tests {
 
     #[test]
     fn reads_variables_and_incbins() {
-        let dir = std::env::temp_dir().join("oot_import_version_test").join("baseroms").join(VERSION);
+        let dir = std::env::temp_dir().join("oot_import_version_test").join("baseroms").join(Version::Original.name());
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("config.yml"), "dmadata_start: 0x12F70\nincbins:\n  - name: ipl3\n    segment: makerom\n    vram: 0x80000040\n    size: 0xFC0\n  - name: aspMainData\n    segment: code\n    vram: 0x80155C70\n    size: 0x2E0\nvariables:\n  gSoundFontTable: 0x801550D0\nassets:\n- name: x\n").unwrap();
         std::fs::write(dir.join("segments.csv"), "Name,VRAM start\nmakerom,80000000\ndmadata,\ncode,8001CE60\n").unwrap();
-        let c = VersionConfig::load(&dir.parent().unwrap().parent().unwrap()).unwrap();
+        let c = VersionConfig::load(dir.parent().unwrap().parent().unwrap(), Version::Original).unwrap();
         assert_eq!(c.variable("gSoundFontTable").unwrap(), 0x801550D0);
         assert_eq!(c.file_offset("code", 0x801550D0).unwrap(), 0x138270);
         let a = &c.incbins["aspMainData"];

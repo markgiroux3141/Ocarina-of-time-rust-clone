@@ -7,7 +7,7 @@ are [ROADMAP.md](ROADMAP.md)'s; each scene's layers are assigned in the script's
 first phase whose scenes place it. "Gaps noted": its module docs say something is left out
 (a placeholder spawned, a part not ported, a call logged); BACKLOG.md has the details.
 
-**Actor overlays:** 429 in the table, 238 ported (55%). Placed in the game's scenes: 341, 202 of them ported. Only spawned (by actors, items, songs, cutscenes): 88, 35 ported.
+**Actor overlays:** 429 in the table, 239 ported (55%). Placed in the game's scenes: 348, 202 of them ported. Only spawned (by actors, items, songs, cutscenes): 81, 36 ported.
 
 ## By phase
 
@@ -15,20 +15,20 @@ first phase whose scenes place it. "Gaps noted": its module docs say something i
 |---|---|---|---|---|
 | 3: Kokiri Forest (GAME-02) | done | 28 | 28 | - |
 | 4: The road to the Deku Tree (GAME-03) | done | 2 | 2 | - |
-| 6: The Deku Tree (GAME-05) | done | 22 | 22 | - |
-| 7: The road out of the forest (GAME-06) | done | 11 | 11 | - |
-| 8: Castle Town, Hyrule Castle and Kakariko (GAME-07) | done | 45 | 45 | - |
-| 9: The Lost Woods, the Sacred Forest Meadow and Lon Lon Ranch (GAME-08) | done | 10 | 10 | - |
-| 10: Death Mountain, Goron City and Dodongo's Cavern (GAME-09) | done | 33 | 33 | - |
-| 11: Zora's River, Zora's Domain, Lake Hylia and Jabu-Jabu (GAME-10) | done | 35 | 35 | - |
+| 6: The Deku Tree (GAME-05) | done | 17 | 17 | - |
+| 7: The road out of the forest (GAME-06) | done | 13 | 13 | - |
+| 8: Castle Town, Hyrule Castle and Kakariko (GAME-07) | done | 48 | 48 | - |
+| 9: The Lost Woods, the Sacred Forest Meadow and Lon Lon Ranch (GAME-08) | done | 11 | 11 | - |
+| 10: Death Mountain, Goron City and Dodongo's Cavern (GAME-09) | done | 30 | 30 | - |
+| 11: Zora's River, Zora's Domain, Lake Hylia and Jabu-Jabu (GAME-10) | done | 32 | 32 | - |
 | 12: The Temple of Time and the adult world (GAME-11) | done | 5 | 5 | - |
 | 13: Epona, Ingo's races and the adult Hyrule Field (GAME-12) | done | 6 | 6 | - |
 | 14: The Forest Temple | in progress | 20 | 4 | `Bg_Mori_Bigst`, `Bg_Mori_Elevator`, `Bg_Mori_Hashira4`, `Bg_Mori_Hineri`, `Bg_Mori_Idomizu`, `Bg_Mori_Kaitenkabe`, `Bg_Mori_Rakkatenjo`, `Bg_Po_Event`, `Bg_Po_Syokudai`, `Boss_Ganondrof`, `En_Bb`, `En_Floormas`, `En_Test`, `En_Wallmas`, `Obj_Blockstop`, `Obj_Dekujr` |
-| 15: The Fire Temple | planned | 21 | 0 | `Bg_Hidan_Dalm`, `Bg_Hidan_Firewall`, `Bg_Hidan_Fslift`, `Bg_Hidan_Fwbig`, `Bg_Hidan_Hamstep`, `Bg_Hidan_Hrock`, `Bg_Hidan_Kousi`, `Bg_Hidan_Kowarerukabe`, `Bg_Hidan_Rock`, `Bg_Hidan_Sima`, `Bg_Hidan_Syoku`, `Bg_Jya_Ironobj`, `Bg_Spot17_Bakudankabe`, `Bg_Spot17_Funen`, `Boss_Fd`, `Efc_Erupc`, `En_Bw`, `En_Fd`, `En_Ik`, `En_Yukabyun`, `Obj_Warp2block` |
-| 16: The Ice Cavern and the Water Temple | planned | 18 | 0 | `Bg_Haka_Sgami`, `Bg_Ice_Objects`, `Bg_Ice_Shelter`, `Bg_Ice_Shutter`, `Bg_Ice_Turara`, `Bg_Mizu_Movebg`, `Bg_Mizu_Shutter`, `Bg_Mizu_Uzu`, `Bg_Mizu_Water`, `Bg_Spot08_Iceblock`, `Boss_Mo`, `En_Blkobj`, `En_Fz`, `En_Ice_Hono`, `En_Ny`, `En_Ru2`, `En_Stream`, `En_Trap` |
-| 17: Kakariko's shadow: the Bottom of the Well and the Shadow Temple | planned | 17 | 1 | `Bg_Haka_Gate`, `Bg_Haka_Huta`, `Bg_Haka_Megane`, `Bg_Haka_MeganeBG`, `Bg_Haka_Ship`, `Bg_Haka_Trap`, `Bg_Haka_Tubo`, `Bg_Haka_Water`, `Bg_Haka_Zou`, `Bg_Spot01_Idosoko`, `Boss_Sst`, `Demo_Shd`, `En_Dh`, `En_Dha`, `En_Syateki_Niw`, `En_Tubo_Trap` |
-| 18: The desert: Gerudo Valley, the fortress, the Spirit Temple | planned | 33 | 0 | `Bg_Hidan_Sekizou`, `Bg_Jya_Amishutter`, `Bg_Jya_Bigmirror`, `Bg_Jya_Block`, `Bg_Jya_Bombchuiwa`, `Bg_Jya_Kanaami`, `Bg_Jya_Lift`, `Bg_Jya_Megami`, `Bg_Jya_Zurerukabe`, `Bg_Menkuri_Eye`, `Bg_Menkuri_Kaiten`, `Bg_Menkuri_Nisekabe`, `Bg_Spot11_Bakudankabe`, `Bg_Spot11_Oasis`, `Bg_Spot12_Gate`, `Bg_Spot12_Saku`, `Boss_Tw`, `Demo_Ext`, `Demo_Ik`, `Door_Gerudo`, `En_Anubice_Tag`, `En_Daiku`, `En_Ge1`, `En_Ge2`, `En_GeldB`, `En_Js`, `En_Nb`, `En_Po_Desert`, `En_Sb`, `En_Tr`, `En_Yabusame_Mark`, `Mir_Ray`, `Obj_Lightswitch` |
-| 19: Ganon's Castle and the ending | planned | 21 | 0 | `Bg_Ganon_Otyuka`, `Bg_Gjyo_Bridge`, `Bg_Gnd_Iceblock`, `Bg_Gnd_Nisekabe`, `Bg_Gnd_Soulmeiro`, `Bg_Heavy_Block`, `Bg_Zg`, `Boss_Ganon`, `Boss_Ganon2`, `Demo_Ec`, `Demo_Geff`, `Demo_Gj`, `Demo_Gt`, `Demo_Kekkai`, `En_Bom_Bowl_Man`, `En_Ds`, `En_Eg`, `En_Zl1`, `En_Zl2`, `En_Zl3`, `End_Title` |
+| 15: The Fire Temple | planned | 23 | 1 | `Bg_Hidan_Dalm`, `Bg_Hidan_Firewall`, `Bg_Hidan_Fslift`, `Bg_Hidan_Fwbig`, `Bg_Hidan_Hamstep`, `Bg_Hidan_Hrock`, `Bg_Hidan_Kousi`, `Bg_Hidan_Kowarerukabe`, `Bg_Hidan_Rock`, `Bg_Hidan_Rsekizou`, `Bg_Hidan_Sekizou`, `Bg_Hidan_Sima`, `Bg_Hidan_Syoku`, `Bg_Spot17_Bakudankabe`, `Bg_Spot17_Funen`, `Boss_Fd`, `Door_Killer`, `Efc_Erupc`, `En_Bw`, `En_Fd`, `En_Yukabyun`, `Obj_Warp2block` |
+| 16: The Ice Cavern and the Water Temple | planned | 23 | 3 | `Bg_Haka_Sgami`, `Bg_Ice_Objects`, `Bg_Ice_Shelter`, `Bg_Ice_Shutter`, `Bg_Ice_Turara`, `Bg_Mizu_Bwall`, `Bg_Mizu_Movebg`, `Bg_Mizu_Shutter`, `Bg_Mizu_Uzu`, `Bg_Mizu_Water`, `Bg_Spot08_Iceblock`, `Boss_Mo`, `En_Blkobj`, `En_Fz`, `En_Ice_Hono`, `En_Ny`, `En_Ru2`, `En_Sb`, `En_Stream`, `En_Tubo_Trap` |
+| 17: Kakariko's shadow: the Bottom of the Well and the Shadow Temple | planned | 16 | 1 | `Bg_Haka_Gate`, `Bg_Haka_Huta`, `Bg_Haka_Megane`, `Bg_Haka_MeganeBG`, `Bg_Haka_Ship`, `Bg_Haka_Trap`, `Bg_Haka_Tubo`, `Bg_Haka_Water`, `Bg_Haka_Zou`, `Bg_Spot01_Idosoko`, `Boss_Sst`, `Demo_Shd`, `En_Dh`, `En_Dha`, `En_Syateki_Niw` |
+| 18: The desert: Gerudo Valley, the fortress, the Spirit Temple | planned | 38 | 1 | `Bg_Jya_1flift`, `Bg_Jya_Amishutter`, `Bg_Jya_Bigmirror`, `Bg_Jya_Block`, `Bg_Jya_Bombchuiwa`, `Bg_Jya_Bombiwa`, `Bg_Jya_Cobra`, `Bg_Jya_Goroiwa`, `Bg_Jya_Ironobj`, `Bg_Jya_Kanaami`, `Bg_Jya_Lift`, `Bg_Jya_Megami`, `Bg_Jya_Zurerukabe`, `Bg_Menkuri_Eye`, `Bg_Menkuri_Kaiten`, `Bg_Menkuri_Nisekabe`, `Bg_Spot11_Bakudankabe`, `Bg_Spot11_Oasis`, `Bg_Spot12_Gate`, `Bg_Spot12_Saku`, `Boss_Tw`, `Demo_Ext`, `Demo_Ik`, `Door_Gerudo`, `En_Anubice_Tag`, `En_Daiku`, `En_Ge1`, `En_Ge2`, `En_GeldB`, `En_Ik`, `En_Js`, `En_Nb`, `En_Po_Desert`, `En_Tr`, `En_Yabusame_Mark`, `Mir_Ray`, `Obj_Lightswitch` |
+| 19: Ganon's Castle and the ending | planned | 22 | 0 | `Bg_Ganon_Otyuka`, `Bg_Gjyo_Bridge`, `Bg_Gnd_Firemeiro`, `Bg_Gnd_Iceblock`, `Bg_Gnd_Nisekabe`, `Bg_Gnd_Soulmeiro`, `Bg_Heavy_Block`, `Bg_Zg`, `Boss_Ganon`, `Boss_Ganon2`, `Demo_Ec`, `Demo_Geff`, `Demo_Gj`, `Demo_Gt`, `Demo_Kekkai`, `En_Bom_Bowl_Man`, `En_Ds`, `En_Eg`, `En_Zl1`, `En_Zl2`, `En_Zl3`, `End_Title` |
 | 20: Breadth: shops, games, side quests, the pause menu in full | planned | 14 | 0 | `Bg_Bom_Guard`, `Bg_Bowl_Wall`, `En_Changer`, `En_Dnt_Demo`, `En_Gb`, `En_Guest`, `En_Hs`, `En_Mag`, `En_Mm`, `En_Mm2`, `En_Syateki_Itm`, `En_Takara_Man`, `En_Torch`, `Fishing` |
 
 ## Ported with gaps noted
@@ -46,14 +46,7 @@ each comes with its spawner.
 | `Arrow_Fire` | not yet |
 | `Arrow_Ice` | not yet |
 | `Arrow_Light` | not yet |
-| `Bg_Gnd_Firemeiro` | not yet |
-| `Bg_Hidan_Rsekizou` | not yet |
-| `Bg_Jya_1flift` | not yet |
-| `Bg_Jya_Bombiwa` | not yet |
-| `Bg_Jya_Cobra` | not yet |
-| `Bg_Jya_Goroiwa` | not yet |
 | `Bg_Jya_Haheniron` | not yet |
-| `Bg_Mizu_Bwall` | not yet |
 | `Bg_Mori_Hashigo` | not yet |
 | `Bg_Pushbox` | not yet |
 | `Bg_Spot18_Futa` | ported |
@@ -61,7 +54,6 @@ each comes with its spawner.
 | `Bg_Vb_Sima` | not yet |
 | `Boss_Fd2` | not yet |
 | `Demo_Tre_Lgt` | ported |
-| `Door_Killer` | not yet |
 | `Door_Toki` | ported |
 | `Eff_Dust` | ported, gaps noted |
 | `En_Anubice` | not yet |
@@ -122,6 +114,7 @@ each comes with its spawner.
 | `Magic_Dark` | not yet |
 | `Magic_Fire` | not yet |
 | `Magic_Wind` | not yet |
+| `Obj_Elevator` | ported, gaps noted |
 | `Obj_Ice_Poly` | not yet |
 | `Oceff_Spot` | ported, gaps noted |
 | `Oceff_Storm` | ported |
@@ -142,7 +135,7 @@ each comes with its spawner.
 | `link_home` (LINKS_HOUSE) | 3, 14 | `SDC_DEFAULT (ported)` | 3 | 3 |
 | `spot04` (KOKIRI_FOREST) | 3, 14, 19 | `SDC_KOKIRI_FOREST (ported)` | 33 | 32 |
 | `kokiri_shop` (KOKIRI_SHOP) | 4, 20 | `SDC_DEFAULT (ported)` | 4 | 4 |
-| `ydan` (DEKU_TREE) | 6 | `SDC_DEKU_TREE (ported)` | 28 | 28 |
+| `ydan` (DEKU_TREE) | 6 | `SDC_DEKU_TREE (ported)` | 22 | 22 |
 | `ydan_boss` (DEKU_TREE_BOSS) | 6 | `SDC_DEKU_TREE_BOSS` | 3 | 3 |
 | `hiral_demo` (CUTSCENE_MAP) | 7, 12 | `SDC_DEFAULT (ported)` | 3 | 3 |
 | `spot00` (HYRULE_FIELD) | 7, 8, 11, 13, 19, 20 | `SDC_HYRULE_FIELD (ported)` | 25 | 22 |
@@ -181,11 +174,11 @@ each comes with its spawner.
 | `souko` (LON_LON_BUILDINGS) | 9, 13 | `SDC_LON_LON_BUILDINGS (ported)` | 8 | 8 |
 | `spot05` (SACRED_FOREST_MEADOW) | 9, 14 | `SDC_CALM_WATER (ported)` | 16 | 16 |
 | `spot20` (LON_LON_RANCH) | 9, 13, 19 | `SDC_LON_LON_RANCH (ported)` | 37 | 32 |
-| `ddan` (DODONGOS_CAVERN) | 10 | `SDC_DODONGOS_CAVERN (ported)` | 41 | 41 |
+| `ddan` (DODONGOS_CAVERN) | 10 | `SDC_DODONGOS_CAVERN (ported)` | 30 | 30 |
 | `ddan_boss` (DODONGOS_CAVERN_BOSS) | 10 | `SDC_DEFAULT (ported)` | 6 | 6 |
 | `daiyousei_izumi` (GREAT_FAIRYS_FOUNTAIN_MAGIC) | 10, 15, 19 | `SDC_GREAT_FAIRYS_FOUNTAIN (ported)` | 4 | 4 |
 | `spot18` (GORON_CITY) | 10, 15, 19 | `SDC_GORON_CITY (ported)` | 27 | 27 |
-| `bdan` (JABU_JABU) | 11 | `SDC_JABU_JABU (ported)` | 37 | 37 |
+| `bdan` (JABU_JABU) | 11 | `SDC_JABU_JABU (ported)` | 23 | 23 |
 | `bdan_boss` (JABU_JABU_BOSS) | 11 | `SDC_JABU_JABU (ported)` | 3 | 3 |
 | `hylia_labo` (LAKESIDE_LABORATORY) | 11, 16 | `SDC_LAKESIDE_LABORATORY (ported)` | 5 | 5 |
 | `spot03` (ZORAS_RIVER) | 11, 16 | `SDC_ZORAS_RIVER (ported)` | 25 | 25 |
@@ -196,19 +189,19 @@ each comes with its spawner.
 | `market_ruins` (MARKET_RUINS) | 12 | `SDC_DEFAULT (ported)` | 1 | 1 |
 | `shrine_r` (TEMPLE_OF_TIME_EXTERIOR_RUINS) | 12 | `SDC_DEFAULT (ported)` | 2 | 2 |
 | `kenjyanoma` (CHAMBER_OF_THE_SAGES) | 12, 14, 18, 19 | `SDC_CHAMBER_OF_THE_SAGES (ported)` | 10 | 8 |
-| `Bmori1` (FOREST_TEMPLE) | 14 | `SDC_FOREST_TEMPLE` | 38 | 24 |
+| `Bmori1` (FOREST_TEMPLE) | 14 | `SDC_FOREST_TEMPLE` | 34 | 20 |
 | `moribossroom` (FOREST_TEMPLE_BOSS) | 14 | `SDC_DEFAULT (ported)` | 2 | 1 |
-| `HIDAN` (FIRE_TEMPLE) | 15 | `SDC_FIRE_TEMPLE` | 45 | 27 |
+| `HIDAN` (FIRE_TEMPLE) | 15 | `SDC_FIRE_TEMPLE` | 42 | 23 |
 | `FIRE_bs` (FIRE_TEMPLE_BOSS) | 15 | `SDC_FIRE_TEMPLE` | 3 | 2 |
 | `spot17` (DEATH_MOUNTAIN_CRATER) | 15 | `SDC_DEATH_MOUNTAIN_CRATER` | 29 | 25 |
-| `MIZUsin` (WATER_TEMPLE) | 16 | `SDC_WATER_TEMPLE` | 37 | 26 |
-| `ice_doukutu` (ICE_CAVERN) | 16 | `SDC_ICE_CAVERN` | 27 | 19 |
+| `MIZUsin` (WATER_TEMPLE) | 16 | `SDC_WATER_TEMPLE` | 38 | 27 |
+| `ice_doukutu` (ICE_CAVERN) | 16 | `SDC_ICE_CAVERN` | 24 | 16 |
 | `MIZUsin_bs` (WATER_TEMPLE_BOSS) | 16 | `SDC_WATER_TEMPLE_BOSS` | 2 | 1 |
-| `HAKAdan` (SHADOW_TEMPLE) | 17 | `SDC_SHADOW_TEMPLE_AND_WELL` | 46 | 31 |
-| `HAKAdanCH` (BOTTOM_OF_THE_WELL) | 17 | `SDC_SHADOW_TEMPLE_AND_WELL` | 33 | 24 |
+| `HAKAdan` (SHADOW_TEMPLE) | 17 | `SDC_SHADOW_TEMPLE_AND_WELL` | 46 | 30 |
+| `HAKAdanCH` (BOTTOM_OF_THE_WELL) | 17 | `SDC_SHADOW_TEMPLE_AND_WELL` | 34 | 25 |
 | `HAKAdan_bs` (SHADOW_TEMPLE_BOSS) | 17 | `SDC_SHADOW_TEMPLE_AND_WELL` | 3 | 2 |
-| `jyasinzou` (SPIRIT_TEMPLE) | 18 | `SDC_SPIRIT_TEMPLE` | 66 | 39 |
-| `men` (GERUDO_TRAINING_GROUND) | 18 | `SDC_GERUDO_TRAINING_GROUND` | 40 | 23 |
+| `jyasinzou` (SPIRIT_TEMPLE) | 18 | `SDC_SPIRIT_TEMPLE` | 57 | 29 |
+| `men` (GERUDO_TRAINING_GROUND) | 18 | `SDC_GERUDO_TRAINING_GROUND` | 37 | 24 |
 | `gerudoway` (THIEVES_HIDEOUT) | 18 | `SDC_THIEVES_HIDEOUT` | 11 | 7 |
 | `jyasinboss` (SPIRIT_TEMPLE_BOSS) | 18 | `SDC_DEFAULT (ported)` | 8 | 2 |
 | `tent` (CARPENTERS_TENT) | 18 | `SDC_DEFAULT (ported)` | 3 | 1 |
@@ -216,7 +209,7 @@ each comes with its spawner.
 | `spot12` (GERUDOS_FORTRESS) | 18 | `SDC_GERUDOS_FORTRESS` | 20 | 15 |
 | `spot13` (HAUNTED_WASTELAND) | 18 | `SDC_HAUNTED_WASTELAND` | 14 | 12 |
 | `ganon` (GANONS_TOWER) | 19 | `SDC_DEFAULT (ported)` | 12 | 10 |
-| `ganontika` (INSIDE_GANONS_CASTLE) | 19 | `SDC_INSIDE_GANONS_CASTLE` | 55 | 29 |
+| `ganontika` (INSIDE_GANONS_CASTLE) | 19 | `SDC_INSIDE_GANONS_CASTLE` | 50 | 30 |
 | `ganon_sonogo` (GANONS_TOWER_COLLAPSE_INTERIOR) | 19 | `SDC_GANONS_TOWER_COLLAPSE_INTERIOR` | 9 | 6 |
 | `ganontikasonogo` (INSIDE_GANONS_CASTLE_COLLAPSE) | 19 | `SDC_INSIDE_GANONS_CASTLE_COLLAPSE` | 8 | 5 |
 | `ganon_boss` (GANONDORF_BOSS) | 19 | `SDC_DEFAULT (ported)` | 5 | 3 |
@@ -234,5 +227,5 @@ each comes with its spawner.
 | `kakusiana` (GROTTOS) | 20 | `SDC_GROTTOS (ported)` | 24 | 22 |
 | `syatekijyou` (SHOOTING_GALLERY) | 20 | `SDC_SHOOTING_GALLERY` | 5 | 4 |
 | `turibori` (FISHING_POND) | 20 | `SDC_FISHING_POND` | 2 | 1 |
-| `bowling` (BOMBCHU_BOWLING_ALLEY) | 20 | `SDC_BOMBCHU_BOWLING_ALLEY` | 5 | 1 |
+| `bowling` (BOMBCHU_BOWLING_ALLEY) | 20 | `SDC_BOMBCHU_BOWLING_ALLEY` | 5 | 2 |
 | `mahouya` (POTION_SHOP_GRANNY) | 20 | `SDC_POTION_SHOP_GRANNY` | 3 | 2 |

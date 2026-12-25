@@ -29,6 +29,9 @@
 //! The whole overlay is ported. Its draw (`ObjKibako_Draw`) is `Gfx_DrawDListOpa` of
 //! `gSmallWoodenBoxDL`.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 1's 0xFFFF and 0xFF03.
+//!
 //! Params: `collectible` bits 0 to 4 (the drop as it breaks, `ITEM00_*`; 0x1A and up none);
 //! bits 5 to 7 unused (set in the data's 0xFFFF); `collectibleFlag` bits 8 to 13 (the drop's
 //! collectible flag); bits 14 and 15 unused.

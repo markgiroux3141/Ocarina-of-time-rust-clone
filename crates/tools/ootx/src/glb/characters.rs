@@ -166,7 +166,7 @@ pub const CHARACTERS: &[Character] = &[
     c("Medigoron", "En_Gm/eye0", Some(("object_gm", "object_gm_Anim_0002B8")), &[], &[10, 11, 12], &[13, 14, 15]),
     c("Red Tektite", "En_Tite/red", Some(("object_tite", "object_tite_Anim_0012E4")), &[], &[], &[]),
     c("Blue Tektite", "En_Tite/blue", Some(("object_tite", "object_tite_Anim_0012E4")), &[], &[], &[]),
-    // GAME-09 milestone 3: Dodongo's Cavern (Master Quest).
+    // GAME-09 milestone 3: Dodongo's Cavern.
     c("Lizalfos", "En_Zf/lizalfos_opa", Some(("object_zf", "gZfIdleAnim")), &[OPAQUE_0E], &[], &[]),
     c("Dinolfos", "En_Zf/dinolfos_opa", Some(("object_zf", "gZfIdleAnim")), &[OPAQUE_0E], &[], &[]),
     c("Poe", "En_Poh/poe_opa", Some(("object_poh", "gPoeFloatAnim")), &[(0x0E, Env, POE_LIGHT)], &[], &[]),

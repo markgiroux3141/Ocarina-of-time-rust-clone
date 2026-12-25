@@ -1,5 +1,8 @@
 # GAME-10: Zora's River, Zora's Domain, Lake Hylia, Zora's Fountain and Jabu-Jabu's Belly
 
+> **Since [ADR 0099](adr/0099-the-original-game.md) (2026-12-25) the game is the original, not Master
+> Quest.** The dungeon rooms, flags and routes below are Master Quest's, as this was built.
+
 **Goal:** Phase 11 of the [roadmap](ROADMAP.md): child Link with the Kokiri Emerald and the Goron's
 Ruby up Zora's River (the waterfall opened by Zelda's Lullaby) into Zora's Domain, the silver scale
 from the diving game, Ruto's letter from the bottom of Lake Hylia, King Zora moved aside, a fish

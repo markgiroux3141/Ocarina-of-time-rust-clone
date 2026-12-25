@@ -567,7 +567,7 @@ fn deku_baba_run(a: &Arc<GameAssets>) -> (PlayState, Playthrough) {
 
 #[test]
 fn exit_a_deku_baba_bites_link_and_its_stem_is_cut() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (w, run) = deku_baba_run(&a);
     assert!(run.failure.is_none(), "{:?}", run.failure);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();

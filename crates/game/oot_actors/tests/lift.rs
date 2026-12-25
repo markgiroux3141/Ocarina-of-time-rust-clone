@@ -27,11 +27,6 @@ use oot_game::play_scene::GameAssets;
 use oot_game::quake::QUAKE_TYPE_1;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 fn idle(w: &mut PlayState, n: usize) {
     for _ in 0..n {
         w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -74,7 +69,7 @@ fn lift(w: &PlayState, h: ActorHandle) -> &ObjLift {
 
 #[test]
 fn room_2s_platform_is_placed_whole() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room_2(&a, false);
     let h = lift_handle(&w).expect("Obj_Lift");
     let l = lift(&w, h);
@@ -98,7 +93,7 @@ fn room_2s_platform_is_placed_whole() {
 
 #[test]
 fn the_platform_shakes_falls_and_breaks_under_link() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_2(&a, false);
     let h = lift_handle(&w).expect("Obj_Lift");
     let bg = lift(&w, h).bg;
@@ -196,7 +191,7 @@ fn the_platform_shakes_falls_and_breaks_under_link() {
 
 #[test]
 fn a_broken_platform_isnt_there_when_room_2_loads() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room_2(&a, true);
     assert!(lift_handle(&w).is_none());
     // Its collision went with it: the floor under its position is the room's.
@@ -211,7 +206,7 @@ fn a_broken_platform_isnt_there_when_room_2_loads() {
 /// yaw; then 13 puffs (`func_80033480(pos, 120, 12, 120, 100, 1)`).
 #[test]
 fn the_breaks_pieces_follow_the_c() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_2(&a, false);
     let h = lift_handle(&w).expect("Obj_Lift");
     w.effect_ss = Default::default();

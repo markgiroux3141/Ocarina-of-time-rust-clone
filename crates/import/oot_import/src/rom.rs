@@ -63,6 +63,12 @@ impl Rom {
         })
     }
 
+    /// Which version this is, by the build stamp before dmadata; None if the importer doesn't know it.
+    pub fn version(&self) -> Option<crate::symbols::Version> {
+        let head = &self.data[..self.dmadata_offset];
+        crate::symbols::Version::ALL.into_iter().find(|v| head.windows(v.build_stamp().len()).any(|w| w == v.build_stamp().as_bytes()))
+    }
+
     /// Attach file names (in dmadata order). The ROM carries no names itself, so they
     /// come from the decomp's `spec`. Returns false if the counts disagree.
     pub fn set_names(&mut self, names: Vec<String>) -> bool {
@@ -160,8 +166,8 @@ fn parse_dmadata(data: &[u8], offset: usize) -> Vec<DmaEntry> {
 
 /// File names in dmadata order: `baseroms/<version>/segments.csv`'s `Name` column, the list
 /// the decomp splits this exact ROM by.
-pub fn decomp_file_names(decomp: &Path) -> Result<Vec<String>> {
-    let p = decomp.join("baseroms").join(crate::symbols::VERSION).join("segments.csv");
+pub fn decomp_file_names(decomp: &Path, version: crate::symbols::Version) -> Result<Vec<String>> {
+    let p = decomp.join("baseroms").join(version.name()).join("segments.csv");
     let text = std::fs::read_to_string(&p).with_context(|| format!("reading {}", p.display()))?;
     let mut lines = text.lines();
     anyhow::ensure!(lines.next().is_some_and(|h| h.starts_with("Name")), "{}: no Name column", p.display());

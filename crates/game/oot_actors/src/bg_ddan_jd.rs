@@ -22,6 +22,9 @@
 //! 0xFF reads temp switch flag 0x3F (`Flags_GetSwitch`'s shift masked to 5 bits on the console,
 //! `1 << (0xFF - 0x20)` is `1 << 0x1F`), so 0x00FF becomes the shortcut at init if 0x3F is set.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Dodongo's
+//! Cavern: room 0's 0x00FF (×2) and 0x000A.
+//!
 //! Params: `switchFlag` the whole params (`Flags_GetSwitch(play, params)`: set, the shortcut; under
 //! 0x40 also watched while it runs; 0xFF reads 0x3F through the console's masked shift, and isn't
 //! watched).

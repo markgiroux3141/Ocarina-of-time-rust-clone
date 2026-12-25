@@ -90,7 +90,7 @@ fn before_room_10s_door(w: &mut PlayState, dx: f32) {
 
 #[test]
 fn the_doors_room_0_spawns() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = deku_tree_room(&a, 0);
     let ydan = w.object_ctx.get_index(0x0036).expect("object_ydan_objects");
     for (index, ty, pos) in [(0usize, SHUTTER, Vec3::new(-455.0, 400.0, 455.0)), (6, SHUTTER_FRONT_CLEAR, Vec3::new(-560.0, 800.0, 0.0))] {
@@ -111,7 +111,7 @@ fn the_doors_room_0_spawns() {
 
 #[test]
 fn link_goes_through_room_10s_door_and_it_bars_behind_him() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 0);
     let h = door_of(&w, 6);
     before_room_10s_door(&mut w, 30.0);
@@ -210,7 +210,7 @@ fn link_goes_through_room_10s_door_and_it_bars_behind_him() {
 
 #[test]
 fn clearing_room_10_unbars_its_door() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 10);
     let h = door_of(&w, 6);
     // From room 10 (its back), transition 6's type 1 is barred until room 10 is cleared.
@@ -270,7 +270,7 @@ fn clearing_room_10_unbars_its_door() {
 
 #[test]
 fn a_switch_bars_room_1s_door_to_room_2() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 1);
     let h = door_of(&w, 5);
     // From room 1, transition 5's front room (2) isn't the door's: SHUTTER_FRONT_SWITCH, its

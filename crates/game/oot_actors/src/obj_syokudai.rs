@@ -1,6 +1,10 @@
 //! `Obj_Syokudai` (`ovl_Obj_Syokudai/z_obj_syokudai.c`): the torches, with their flame, its point
 //! light and the crackle (`NA_SE_EV_TORCH`).
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): the Deku Tree:
+//! room 3's 0x2400 (×4) and 0x03C2; room 6's 0x2400 and 0x1083 (×2); room 7's 0x2400; room 10's
+//! 0x2400 and 0x107C. Dodongo's Cavern: room 4's 0x2400 and 0x10E1 (×3); room 11's 0x2400.
+//!
 //! Params: the low 6 bits a switch flag, bits 6 to 9 a count (`torchCount`; 10 means 24), bit 10
 //! always lit, and the high 4 bits the type: 0 golden (`gGoldenTorchDL`), 1 timed
 //! (`gTimedTorchDL`), 2 wooden (`gWoodenTorchDL`). The Master Quest Deku Tree's:

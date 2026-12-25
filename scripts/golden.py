@@ -18,6 +18,7 @@ import hashlib
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -25,7 +26,10 @@ OUT = ROOT / "out" / "golden"
 HASHES = ROOT / "golden" / "renders.sha256"
 
 # (case name, program, args). {sheet}, {trace}, {shot} expand to paths under out/golden/<case>.
-S, V = "sandbox", "viewer"
+# M is the sandbox with --mq-fixture (ADR 0099): the tests' Master Quest pack (`oot import
+# --mq-fixture` writes it) and the preset's flags as its rooms have them. Its routes and places
+# were made in those rooms.
+S, V, M = "sandbox", "viewer", "mq"
 CASES = [
     # Spike 03 course scripts.
     *[(f"course_{s}", S, ["--script", s, "--sheet", "{sheet}", "--trace", "{trace}"])
@@ -73,20 +77,20 @@ CASES = [
     # bought in the Kokiri shop, both worn, Mido's talk, and past him.
     ("mido_shop", S, ["--entrance", "ENTR_LINKS_HOUSE_0", "--child", "--script", "mido-shop", "--trace", "{trace}"]),
     # GAME-05 milestone 2: a Deku Baba's bite, then its stem cut, inside the Deku Tree.
-    ("deku_baba", S, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-inside", "--script", "deku-baba", "--trace", "{trace}"]),
+    ("deku_baba", M, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-inside", "--script", "deku-baba", "--trace", "{trace}"]),
     # GAME-05 milestone 3a: a withered Deku Baba slashed and its stick taken, a Keese's dive
     # blocked with the shield and the Keese slashed, with the battle camera, inside the Deku Tree.
-    ("combat", S, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-inside", "--script", "combat", "--trace", "{trace}"]),
+    ("combat", M, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-inside", "--script", "combat", "--trace", "{trace}"]),
     # GAME-05 milestone 3b: from a debug start in room 4, a Mad Scrub's nut bounced back off the
     # Deku Shield knocks it out of its flower, and it's caught and slashed, inside the Deku Tree.
-    ("scrub", S, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-inside", "--script", "scrub", "--trace", "{trace}"]),
+    ("scrub", M, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-inside", "--script", "scrub", "--trace", "{trace}"]),
     # GAME-05 milestone 4a: from a debug start on room 0's top floor, the floor switch burns the
     # web over room 10's door, and Link goes through the sliding door, which bars behind him.
-    ("shutter", S, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-inside", "--script", "shutter", "--trace", "{trace}"]),
+    ("shutter", M, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-inside", "--script", "shutter", "--trace", "{trace}"]),
     # GAME-05 milestone 4b: from a debug start by room 0's middle-floor golden torch (ten Deku
     # Sticks on C-Left, the torches lit), a stick lit at the torch burns the web over room 1's
     # door, and Link goes through the door into room 1.
-    ("stick", S, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-sticks", "--script", "stick", "--trace", "{trace}"]),
+    ("stick", M, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-sticks", "--script", "stick", "--trace", "{trace}"]),
     # GAME-05 milestone 4c: from a debug start on room 3's upper floor behind its push block, Link
     # pushes the block along the floor's channel and off its end into the pit (flag 0x10, the
     # chime), then goes down into the pit beside it and climbs onto it.
@@ -94,7 +98,7 @@ CASES = [
     # GAME-05 milestone 5a: from a debug start in room 1 250 in front of its eye switch (the
     # slingshot on C-Right), Link takes the Fairy Slingshot out, aims in first person and shoots a
     # seed into the eye (flag 0x0C): the door to room 2 unbars, and he goes through it.
-    ("slingshot", S, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-slingshot", "--script", "slingshot", "--trace", "{trace}"]),
+    ("slingshot", M, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-slingshot", "--script", "slingshot", "--trace", "{trace}"]),
     # GAME-05 milestone 5b-1: inside the Deku Tree with the slingshot owned but on no button,
     # Start opens the pause menu, the item page's cursor goes to the slingshot, C-Right equips it
     # (its icon flying to the button), R turns to the map page, Start closes the menu: the
@@ -114,10 +118,10 @@ CASES = [
     # Baba's bite kills Link: the game over, No at "Would you like to save?", Yes at "Continue
     # playing?", the respawn: the trace and the game resumed; then the run cut at frame 170
     # ("GAME OVER" drawn), 191 (the save prompt) and 193 (the continue prompt).
-    ("game_over", S, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-quarter-heart", "--script", "game-over", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("game_over_message", S, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-quarter-heart", "--script", "game-over", "--frames", "170", "--screenshot", "{shot}"]),
-    ("game_over_save", S, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-quarter-heart", "--script", "game-over", "--frames", "191", "--screenshot", "{shot}"]),
-    ("game_over_continue", S, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-quarter-heart", "--script", "game-over", "--frames", "193", "--screenshot", "{shot}"]),
+    ("game_over", M, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-quarter-heart", "--script", "game-over", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("game_over_message", M, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-quarter-heart", "--script", "game-over", "--frames", "170", "--screenshot", "{shot}"]),
+    ("game_over_save", M, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-quarter-heart", "--script", "game-over", "--frames", "191", "--screenshot", "{shot}"]),
+    ("game_over_continue", M, ["--entrance", "ENTR_DEKU_TREE_0", "--child", "--preset", "deku-tree-quarter-heart", "--script", "game-over", "--frames", "193", "--screenshot", "{shot}"]),
     # GAME-05 milestone 5c: inside the Deku Tree, the slingshot onto C-Left from the pause menu,
     # B's save prompt, "Yes" (the save written to file 2 of an SRAM in memory, the menu closed),
     # then the console's reset loading file 2 back; the final SRAM image hashed ({sram}). The
@@ -193,7 +197,7 @@ CASES = [
     ("castle_talon", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "3260", "--screenshot", "{shot}"]),
     ("castle_crate", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "4371", "--screenshot", "{shot}"]),
     ("castle_drain", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "4990", "--screenshot", "{shot}"]),
-    ("castle_wave", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "5127", "--screenshot", "{shot}"]),
+    ("castle_wave", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "5067", "--screenshot", "{shot}"]),
     # The same, caught (castle-egg): "Hey you!" (0x702D), the starburst circle shutting and the
     # throw-out by the gate (ENTR_HYRULE_CASTLE_4) opening.
     ("castle_caught", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-egg", "--script", "castle-caught", "--trace", "{trace}", "--screenshot", "{shot}"]),
@@ -283,13 +287,13 @@ CASES = [
     # (cavern-loop); the skull's eyes and jaw from the bridge (cavern-bomb-bag), the jaw opening;
     # the gravestone, door 20 and the fall to King Dodongo (cavern-jaw), the pull. And the sword's
     # trail (EffectBlure) mid-slash on the course.
-    ("cavern_pillar", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-lobby", "--script", "pillar", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("cavern_pillar_ride", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-lobby", "--script", "pillar", "--frames", "700", "--screenshot", "{shot}"]),
-    ("cavern_bomb_bag", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-loop", "--script", "bomb-bag", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("cavern_skull", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-bomb-bag", "--script", "skull", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("cavern_skull_jaw", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-bomb-bag", "--script", "skull", "--frames", "360", "--screenshot", "{shot}"]),
-    ("cavern_gravestone", S, ["--entrance", "ENTR_DODONGOS_CAVERN_1", "--child", "--preset", "cavern-jaw", "--script", "gravestone", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("cavern_gravestone_pull", S, ["--entrance", "ENTR_DODONGOS_CAVERN_1", "--child", "--preset", "cavern-jaw", "--script", "gravestone", "--frames", "100", "--screenshot", "{shot}"]),
+    ("cavern_pillar", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-lobby", "--script", "pillar", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("cavern_pillar_ride", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-lobby", "--script", "pillar", "--frames", "700", "--screenshot", "{shot}"]),
+    ("cavern_bomb_bag", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-loop", "--script", "bomb-bag", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("cavern_skull", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-bomb-bag", "--script", "skull", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("cavern_skull_jaw", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-bomb-bag", "--script", "skull", "--frames", "360", "--screenshot", "{shot}"]),
+    ("cavern_gravestone", M, ["--entrance", "ENTR_DODONGOS_CAVERN_1", "--child", "--preset", "cavern-jaw", "--script", "gravestone", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("cavern_gravestone_pull", M, ["--entrance", "ENTR_DODONGOS_CAVERN_1", "--child", "--preset", "cavern-jaw", "--script", "gravestone", "--frames", "100", "--screenshot", "{shot}"]),
     ("course_sword_trail", S, ["--script", "sword", "--frames", "8", "--screenshot", "{shot}"]),
     # GAME-09 milestone 4: King Dodongo's room. The floor bombed, the drop and his intro (the trace;
     # his roar with the title card); after his defeat the heart, the warp and the Goron's Ruby's
@@ -313,15 +317,15 @@ CASES = [
     ("summit_spin_charge", S, ["--entrance", "ENTR_DEATH_MOUNTAIN_TRAIL_4", "--child", "--preset", "fairy-magic", "--at=-179,3314,-4365,5097", "--script", "spin", "--frames", "70", "--screenshot", "{shot}"]),
     ("summit_spin_trail", S, ["--entrance", "ENTR_DEATH_MOUNTAIN_TRAIL_4", "--child", "--preset", "fairy-magic", "--at=-179,3314,-4365,5097", "--script", "spin", "--frames", "82", "--screenshot", "{shot}"]),
     # GAME-09 milestone 5: the rest of Dodongo's Cavern.
-    ("falling_stairs", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--script", "falling-stairs", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("falling_stairs_chain", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--script", "falling-stairs", "--frames", "150", "--screenshot", "{shot}"]),
-    ("falling_stairs_fall", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--script", "falling-stairs", "--frames", "300", "--screenshot", "{shot}"]),
-    ("silver_rupees", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--script", "silver-rupees", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("silver_rupees_door", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--script", "silver-rupees", "--frames", "160", "--screenshot", "{shot}"]),
-    ("shield_chest", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-stairs", "--script", "shield-chest", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("shield_chest_pulled", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-stairs", "--script", "shield-chest", "--frames", "160", "--screenshot", "{shot}"]),
-    ("time_blocks", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-song-of-time", "--script", "time-blocks", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("time_blocks_warp", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-song-of-time", "--script", "time-blocks", "--frames", "222", "--screenshot", "{shot}"]),
+    ("falling_stairs", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--script", "falling-stairs", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("falling_stairs_chain", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--script", "falling-stairs", "--frames", "150", "--screenshot", "{shot}"]),
+    ("falling_stairs_fall", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--script", "falling-stairs", "--frames", "300", "--screenshot", "{shot}"]),
+    ("silver_rupees", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--script", "silver-rupees", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("silver_rupees_door", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--script", "silver-rupees", "--frames", "160", "--screenshot", "{shot}"]),
+    ("shield_chest", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "mq:cavern-stairs", "--script", "shield-chest", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("shield_chest_pulled", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "mq:cavern-stairs", "--script", "shield-chest", "--frames", "160", "--screenshot", "{shot}"]),
+    ("time_blocks", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "mq:cavern-song-of-time", "--script", "time-blocks", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("time_blocks_warp", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "mq:cavern-song-of-time", "--script", "time-blocks", "--frames", "222", "--screenshot", "{shot}"]),
     # GAME-10 milestone 1: the bottle run (Zora's Domain's shallows): the milk drunk, a fish caught, let out.
     ("bottle", S, ["--entrance", "ENTR_ZORAS_DOMAIN_0", "--child", "--preset", "zora-bottle", "--script", "bottle", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("bottle_drink", S, ["--entrance", "ENTR_ZORAS_DOMAIN_0", "--child", "--preset", "zora-bottle", "--script", "bottle", "--frames", "90", "--screenshot", "{shot}"]),
@@ -338,18 +342,18 @@ CASES = [
     # GAME-10 milestone 4: Jabu-Jabu's Belly (Master Quest): room 0's cow (the slingshot equipped,
     # the shot, door 1), room 1's elevator (on it, down, under the wall, the yellow switch), room
     # 14's chest, door 14 after it; room 2's walls on their own bones (SDC_JABU_JABU's segment 0x0D).
-    ("jabu_cow", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-jabu", "--script", "jabu-cow", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("jabu_cow_shot", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-jabu", "--script", "jabu-cow", "--frames", "175", "--screenshot", "{shot}"]),
-    ("jabu_elevator", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-1", "--script", "jabu-elevator", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("jabu_elevator_ride", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-1", "--script", "jabu-elevator", "--frames", "300", "--screenshot", "{shot}"]),
-    ("jabu_boomerang", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-14", "--script", "jabu-boomerang", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("jabu_door_14", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-boomerang", "--script", "jabu-door-14", "--trace", "{trace}"]),
-    ("jabu_room2_walls", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-14", "--room", "2", "--at=0,-340,-2560,-32768", "--script", "still", "--frames", "45", "--screenshot", "{shot}"]),
-    ("jabu_ruto", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-boomerang", "--script", "jabu-ruto", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("jabu_ruto_meeting", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-boomerang", "--script", "jabu-ruto", "--frames", "400", "--screenshot", "{shot}"]),
-    ("jabu_web", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-7", "--script", "jabu-web", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("jabu_crystal", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-crystal", "--script", "jabu-crystal", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("jabu_tentacle_gray", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-web", "--room", "9", "--at=1120,-340,-4683,16384", "--script", "still", "--frames", "60", "--screenshot", "{shot}"]),
+    ("jabu_cow", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-jabu", "--script", "jabu-cow", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("jabu_cow_shot", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-jabu", "--script", "jabu-cow", "--frames", "175", "--screenshot", "{shot}"]),
+    ("jabu_elevator", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-1", "--script", "jabu-elevator", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("jabu_elevator_ride", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-1", "--script", "jabu-elevator", "--frames", "300", "--screenshot", "{shot}"]),
+    ("jabu_boomerang", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "mq:jabu-room-14", "--script", "jabu-boomerang", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("jabu_door_14", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-boomerang", "--script", "jabu-door-14", "--trace", "{trace}"]),
+    ("jabu_room2_walls", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "mq:jabu-room-14", "--room", "2", "--at=0,-340,-2560,-32768", "--script", "still", "--frames", "45", "--screenshot", "{shot}"]),
+    ("jabu_ruto", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-boomerang", "--script", "jabu-ruto", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("jabu_ruto_meeting", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-boomerang", "--script", "jabu-ruto", "--frames", "400", "--screenshot", "{shot}"]),
+    ("jabu_web", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-7", "--script", "jabu-web", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("jabu_crystal", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-crystal", "--script", "jabu-crystal", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("jabu_tentacle_gray", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "mq:jabu-web", "--room", "9", "--at=1120,-340,-4683,16384", "--script", "still", "--frames", "60", "--screenshot", "{shot}"]),
     # GAME-10 milestone 6: Barinade's intro (the run, and a shot mid-intro), his fight's start re-entered,
     # and the Sapphire's run (the run, a shot in Ruto's warp, one in the fountain's cutscene).
     ("barinade", S, ["--entrance", "ENTR_JABU_JABU_BOSS_0", "--child", "--preset", "jabu-barinade", "--script", "barinade", "--trace", "{trace}", "--screenshot", "{shot}"]),
@@ -370,12 +374,12 @@ CASES = [
     # GAME-10 milestone 8: Ruto carried onto room 3's blue switch (the run), carried to room 6 and
     # thrown onto Big Octo's platform (the run; a shot of the descent with Big Octo), Big Octo's
     # fight's start re-entered, room 6's Bari dropped and room 12's Tailpasarans risen (Link near).
-    ("jabu_switch", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-7", "--script", "jabu-switch", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("jabu_octo", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-7", "--script", "jabu-octo", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("jabu_octo_platform", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-7", "--script", "jabu-octo", "--frames", "2160", "--screenshot", "{shot}"]),
-    ("jabu_big_octo", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-big-octo", "--room", "6", "--at=-1130,-1025,-3500,-10136", "--script", "still", "--frames", "120", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("jabu_bari", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-web", "--room", "6", "--at=-1360,80,-2560,0", "--script", "still", "--frames", "150", "--screenshot", "{shot}"]),
-    ("jabu_tailpasaran", S, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-web", "--room", "12", "--at=-660,-340,-5450,-32768", "--script", "still", "--frames", "150", "--screenshot", "{shot}"]),
+    ("jabu_switch", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-7", "--script", "jabu-switch", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("jabu_octo", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-7", "--script", "jabu-octo", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("jabu_octo_platform", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-room-7", "--script", "jabu-octo", "--frames", "2160", "--screenshot", "{shot}"]),
+    ("jabu_big_octo", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "jabu-big-octo", "--room", "6", "--at=-1130,-1025,-3500,-10136", "--script", "still", "--frames", "120", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("jabu_bari", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "mq:jabu-web", "--room", "6", "--at=-1360,80,-2560,0", "--script", "still", "--frames", "150", "--screenshot", "{shot}"]),
+    ("jabu_tailpasaran", M, ["--entrance", "ENTR_JABU_JABU_0", "--child", "--preset", "mq:jabu-web", "--room", "12", "--at=-660,-340,-5450,-32768", "--script", "still", "--frames", "150", "--screenshot", "{shot}"]),
     ("frogs", S, ["--entrance", "ENTR_ZORAS_RIVER_0", "--child", "--preset", "ocarina-c", "--script", "frogs", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("frogs_game", S, ["--entrance", "ENTR_ZORAS_RIVER_0", "--child", "--preset", "ocarina-c", "--script", "frogs", "--frames", "3650", "--screenshot", "{shot}"]),
     ("bonooru", S, ["--entrance", "ENTR_LAKE_HYLIA_0", "--child", "--preset", "ocarina-c", "--script", "bonooru", "--trace", "{trace}", "--screenshot", "{shot}"]),
@@ -451,8 +455,8 @@ CASES = [
     ("minuet_warp", S, ["--entrance", "ENTR_HYRULE_FIELD_7", "--child", "--preset", "minuet", "--script", "minuet-warp", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("forest_temple", S, ["--entrance", "ENTR_SACRED_FOREST_MEADOW_0", "--child", "--preset", "minuet", "--script", "forest-temple", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("forest_temple_branch", S, ["--entrance", "ENTR_SACRED_FOREST_MEADOW_0", "--child", "--preset", "minuet", "--script", "forest-temple", "--frames", "80", "--screenshot", "{shot}"]),
-    ("cavern_dodongos", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--room", "5", "--at=-1960,531,-650,0", "--script", "still", "--frames", "120", "--screenshot", "{shot}"]),
-    ("cavern_beamos", S, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--room", "2", "--at=-1645,0,-1242,-32768", "--script", "still", "--frames", "54", "--screenshot", "{shot}"]),
+    ("cavern_dodongos", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--room", "5", "--at=-1960,531,-650,0", "--script", "still", "--frames", "120", "--screenshot", "{shot}"]),
+    ("cavern_beamos", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--room", "2", "--at=-1645,0,-1242,-32768", "--script", "still", "--frames", "54", "--screenshot", "{shot}"]),
     ("ranch_guays", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "lost-woods-games", "--time", "22:00", "--at=-727,0,550,0", "--script", "still", "--frames", "420", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("ranch_ingo", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "castle-egg", "--at=760,0,-2040,-12000", "--script", "still", "--frames", "300", "--screenshot", "{shot}"]),
     ("stable_night", S, ["--entrance", "ENTR_STABLE_0", "--child", "--preset", "lost-woods-games", "--time", "22:00", "--at=300,0,60,-32768", "--script", "still", "--frames", "90", "--screenshot", "{shot}"]),
@@ -491,23 +495,75 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def run_case(case, bins):
-    name, prog, args = case
-    d = OUT / name
-    d.mkdir(parents=True, exist_ok=True)
-    paths = {"sheet": d / "sheet.png", "trace": d / "trace.json", "shot": d / "shot.png", "sram": d / "sram.sra"}
-    for p in paths.values():
-        if p.exists():
-            p.unlink()
-    argv = [str(bins[prog])] + [a.format(**{k: str(v) for k, v in paths.items()}) for a in args]
+def all_names():
+    return {line.split(None, 1)[1].split("/")[0] for line in HASHES.read_text(encoding="utf-8").splitlines()}
+
+
+def group_cases(cases):
+    """Cases that are the same run stopped at different frames, together: one run takes all their
+    screenshots (`--shots-at`). Each group is (the run's own case, [(case name, frame)])."""
+    groups = {}
+    for c in cases:
+        name, prog, args = c
+        rest, frames = list(args), None
+        if prog != V and "--frames" in rest:
+            i = rest.index("--frames")
+            frames = int(rest[i + 1])
+            del rest[i:i + 2]
+        what = {rest[i + 1] for i in range(len(rest) - 1) if rest[i].startswith("--")}
+        key = (prog, *[x for x in rest if x not in ("--trace", "{trace}", "--screenshot", "{shot}")])
+        only_shot = "{shot}" in what and not what & {"{trace}", "{sheet}", "{sram}"}
+        groups.setdefault(key, []).append((c, frames, only_shot))
+    out = []
+    for members in groups.values():
+        # The run goes to the script's end if a case does, else to the last frame asked for.
+        lead = max(members, key=lambda m: float("inf") if m[1] is None else m[1])
+        shots = [m for m in members if m is not lead and m[2] and m[1] is not None]
+        out.append((lead[0], [(m[0][0], m[1]) for m in shots]))
+        out.extend((m[0], []) for m in members if m is not lead and m not in shots)
+    return out
+
+
+def run_group(group, bins):
+    """[(case name, its hashes or None, its error or None)] of a group's cases."""
+    (name, prog, args), shots = group
+    paths = {}
+    for n in [name] + [n for n, _ in shots]:
+        d = OUT / n
+        d.mkdir(parents=True, exist_ok=True)
+        paths[n] = {"sheet": d / "sheet.png", "trace": d / "trace.json", "shot": d / "shot.png", "sram": d / "sram.sra"}
+        for p in paths[n].values():
+            if p.exists():
+                p.unlink()
+    own = paths[name]
+    argv = [str(bins[prog])] + [a.format(**{k: str(v) for k, v in own.items()}) for a in args]
+    extra_shot = bool(shots) and "--screenshot" not in argv
+    if shots:
+        if extra_shot:
+            argv += ["--screenshot", str(own["shot"])]
+        argv += ["--shots-at", ",".join(str(f) for _, f in shots)]
+    if prog == M:
+        argv.append("--mq-fixture")
     r = subprocess.run(argv, cwd=ROOT, capture_output=True, text=True)
     if r.returncode != 0:
-        return name, None, f"exit {r.returncode}: {r.stderr.strip()[-2000:]}"
-    out = {}
-    for key, p in paths.items():
+        return [(n, None, f"exit {r.returncode}: {r.stderr.strip()[-2000:]}") for n in paths]
+    late = {}
+    for n, f in shots:
+        p = own["shot"].with_name(f"shot_{f}.png")
         if p.exists():
-            out[f"{name}/{p.name}"] = pixel_hash(p) if p.suffix == ".png" else file_hash(p)
-    return name, out, None
+            p.replace(paths[n]["shot"])
+        else:
+            late[n] = f"the run was over before frame {f}"
+    if extra_shot:
+        own["shot"].unlink(missing_ok=True)
+    out = []
+    for n, files in paths.items():
+        if n in late:
+            out.append((n, None, late[n]))
+            continue
+        got = {f"{n}/{p.name}": pixel_hash(p) if p.suffix == ".png" else file_hash(p) for p in files.values() if p.exists()}
+        out.append((n, got, None))
+    return out
 
 
 def main():
@@ -518,20 +574,37 @@ def main():
     ap.add_argument("--viewer", default="oot_viewer")
     ap.add_argument("--only", default=None, help="only cases whose name contains this")
     ap.add_argument("--jobs", type=int, default=4)
+    ap.add_argument("--shard", default=None, help="i/n: only every n-th case from the i-th (0/3, 1/3, 2/3), for check")
+    ap.add_argument("--times", action="store_true", help="print each case as it finishes, with its seconds")
     a = ap.parse_args()
     exe = ".exe" if sys.platform == "win32" else ""
-    bins = {S: ROOT / a.bin_dir / (a.sandbox + exe), V: ROOT / a.bin_dir / (a.viewer + exe)}
+    bins = {S: ROOT / a.bin_dir / (a.sandbox + exe), M: ROOT / a.bin_dir / (a.sandbox + exe),
+            V: ROOT / a.bin_dir / (a.viewer + exe)}
     for b in bins.values():
         if not b.exists():
             sys.exit(f"missing binary {b} (build it with cargo build --release)")
     cases = [c for c in CASES if a.only is None or a.only in c[0]]
+    if a.shard:
+        if a.mode == "record":
+            sys.exit("record writes every hash: no --shard")
+        i, n = map(int, a.shard.split("/"))
+        cases = [c for g in group_cases(cases)[i::n] for c in cases if c[0] == g[0][0] or c[0] in [s[0] for s in g[1]]]
     got, errors = {}, []
+
+    def timed(g):
+        t = time.monotonic()
+        r = run_group(g, bins)
+        if a.times:
+            print(f"{time.monotonic() - t:7.1f} s  {g[0][0]} (+{len(g[1])})", flush=True)
+        return r
+
     with cf.ThreadPoolExecutor(a.jobs) as ex:
-        for name, out, err in ex.map(lambda c: run_case(c, bins), cases):
-            if err:
-                errors.append(f"{name}: {err}")
-            else:
-                got.update(out)
+        for results in ex.map(timed, group_cases(cases)):
+            for name, out, err in results:
+                if err:
+                    errors.append(f"{name}: {err}")
+                else:
+                    got.update(out)
     for e in errors:
         print("ERROR", e)
     if a.mode == "record":
@@ -542,10 +615,12 @@ def main():
         HASHES.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
         print(f"recorded {len(got)} hashes from {len(cases)} cases to {HASHES.relative_to(ROOT)}")
         return
+    # A hash whose case is gone from CASES counts as missing on a whole check.
+    names = {c[0] for c in cases} | ({n for n in all_names() if n not in {c[0] for c in CASES}} if not (a.only or a.shard) else set())
     want = {}
     for line in HASHES.read_text(encoding="utf-8").splitlines():
         h, k = line.split(None, 1)
-        if a.only is None or a.only in k.split("/")[0]:
+        if k.split("/")[0] in names:
             want[k] = h
     same = [k for k in want if got.get(k) == want[k]]
     diff = [k for k in want if k in got and got[k] != want[k]]

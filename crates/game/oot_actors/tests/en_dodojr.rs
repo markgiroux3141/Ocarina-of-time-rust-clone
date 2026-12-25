@@ -26,11 +26,6 @@ use oot_game::play::{PlayState, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 /// `SCENE_DODONGOS_CAVERN` (`scene_table.h`: 0x01).
 const SCENE_DODONGOS_CAVERN: usize = 0x01;
 /// Room 7's two, and a spot out of reach of both (over 320 across).
@@ -128,7 +123,7 @@ fn hit(w: &mut PlayState, h: ActorHandle, damage: u8, reaction: u8) {
 
 #[test]
 fn buried_until_link_comes_within_320_then_it_surfaces_and_crawls() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room7(&a);
     let (east, west) = (dodojr_at(&w, EAST), dodojr_at(&w, WEST));
     // EnDodojr_Init: scale 0.02, the Baby Dodongo's Navi text, not targetable, one health
@@ -166,7 +161,7 @@ fn buried_until_link_comes_within_320_then_it_surfaces_and_crawls() {
 
 #[test]
 fn it_crawls_to_link_and_jumps_at_him_within_40() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = crawling(&a);
     let health = w.save.health;
     let start = w.player().actor.world_pos;
@@ -206,7 +201,7 @@ fn it_crawls_to_link_and_jumps_at_him_within_40() {
 
 #[test]
 fn a_hit_kills_it_and_it_blows_up_in_its_own_bomb() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = crawling(&a);
     // Damage with no reaction (a sword's: the table's Kokiri Sword entry 1): Enemy_StartFinishingBlow
     // (the freeze-flash 5), two frames' freeze, then NA_SE_EN_DODO_M_DEAD, untargetable, flipping
@@ -269,7 +264,7 @@ fn until_gone(w: &mut PlayState, h: ActorHandle, max: usize) -> usize {
 
 #[test]
 fn a_deku_nut_stuns_it_for_120_frames() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = crawling(&a);
     // Reaction 1 (the table's Deku Nut: damage 0): NA_SE_EN_GOMA_JR_FREEZE, stunTimer 120, blue
     // 120 frames, flipping (up at 10).
@@ -297,7 +292,7 @@ fn a_deku_nut_stuns_it_for_120_frames() {
 
 #[test]
 fn it_goes_for_a_bomb_and_eats_it_and_blows_up() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = crawling(&a);
     // A bomb (params 0, no parent) 45 ahead of it: EnDodojr_CheckNearbyBombs finds it; it turns
     // to it and within 30 eats it (EnDodojr_TryEatBomb: the bomb's parent set to it):
@@ -341,7 +336,7 @@ fn it_goes_for_a_bomb_and_eats_it_and_blows_up() {
 
 #[test]
 fn a_wall_sends_it_back_underground() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = crawling(&a);
     // Crawling with a wall hit (BGCHECKFLAG_WALL from its floor and wall check):
     // NA_SE_EN_DODO_M_DOWN, its shadow off, untargetable, its home where it is; 30 frames tipping

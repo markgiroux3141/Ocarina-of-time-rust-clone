@@ -1,6 +1,9 @@
 //! `Bg_Ydan_Maruta` (`ovl_Bg_Ydan_Maruta/z_bg_ydan_maruta.c`): the Deku Tree's rolling spiked
 //! log and falling ladder, of `object_ydan_objects`.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): the Deku Tree:
+//! room 2's 0x0123; room 5's 0x00FF.
+//!
 //! Params: bits 0..7 the switch flag (`switchFlag`), bits 8..15 the kind, which the init leaves
 //! in `params`.
 //!

@@ -145,7 +145,7 @@ fn room_0s_call_sets_navi_text_and_ends_with_her_talk() {
 
 #[test]
 fn elf_msgs_are_gone_with_their_flags() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 0, &[]);
     assert_eq!((elf_msgs(&w, 0x1F02).len(), elf_msgs(&w, 0x0103).len(), elf_msgs(&w, 0x8001).len()), (3, 2, 1));
     // 0x8001: rot (40, 6, 0): scale 1.6 across; a C-Up hint, +0x101.
@@ -168,7 +168,7 @@ fn elf_msgs_are_gone_with_their_flags() {
 
 #[test]
 fn an_elf_msg_with_its_flag_set_is_gone_from_its_init() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Room 2's three 0x1F02, with 0x1F already set: ElfMsg_Init's ElfMsg_KillCheck kills them
     // before anything else.
     let w = deku_tree_room(&a, 2, &[0x1F]);
@@ -179,7 +179,7 @@ fn an_elf_msg_with_its_flag_set_is_gone_from_its_init() {
 
 #[test]
 fn room_4s_tag_says_its_text_with_c_up() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_room(&a, 4, &[]);
     let tag_pos = Vec3::new(-281.0, -820.0, 881.0);
     let tags = elf_msg2s(&w);

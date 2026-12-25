@@ -1,6 +1,7 @@
 # 0062: The aim: the whole game, Master Quest throughout, captured for the game editor
 
-- **Status:** accepted (2026-10-13)
+- **Status:** accepted (2026-10-13); "Master Quest throughout" superseded by
+  [ADR 0099](0099-the-original-game.md) (2026-12-25: the original game)
 - **Date:** 2026-10-13
 - **Builds on:** [ADR 0028](0028-phase-6-master-quest-and-the-decomp-upgrade.md) (Master Quest's
   Deku Tree), [ADR 0035](0035-custom-levels-from-the-overworld-editor.md) (custom levels from the

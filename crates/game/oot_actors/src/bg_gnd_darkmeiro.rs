@@ -23,6 +23,9 @@
 //! through the Lens (`LENS_MODE_SHOW_ACTORS`), or outside its room. The draws are
 //! `Gfx_DrawDListXlu`'s (the lists set their own render modes).
 //!
+//! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
+//! above are the tests'.
+//!
 //! Params: `type` bits 0 to 7 (`DarkmeiroType`: 0 `DARKMEIRO_INVISIBLE_PATH`, 1
 //! `DARKMEIRO_CLEAR_BLOCK`, 2 `DARKMEIRO_BLOCK_TIMER`; another does nothing and isn't drawn);
 //! `switchFlag` bits 8 to 13 (a clear block's flag, 0x3F: always there; the timer's N); bits 14

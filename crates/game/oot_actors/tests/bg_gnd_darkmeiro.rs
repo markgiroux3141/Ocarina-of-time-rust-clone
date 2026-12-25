@@ -24,11 +24,6 @@ use oot_game::play::{PlayState, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 const STATIC_BLOCK: Vec3 = Vec3::new(1193.0, 66.0, -3841.0);
 const SWITCH_BLOCK: Vec3 = Vec3::new(1273.0, 16.0, -3841.0);
 
@@ -82,7 +77,7 @@ fn drawn(w: &PlayState, h: ActorHandle) -> bool {
 
 #[test]
 fn room_8s_clear_blocks() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room8(&a);
     assert_eq!(blocks(&w).len(), 2);
     let s = at_home(&w, STATIC_BLOCK);
@@ -105,7 +100,7 @@ fn room_8s_clear_blocks() {
 
 #[test]
 fn flag_0x19_brings_the_switch_block_which_goes_64_frames_after_it_clears() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room8(&a);
     let h = at_home(&w, SWITCH_BLOCK);
     let bg = d(&w, h).bg;
@@ -140,7 +135,7 @@ fn flag_0x19_brings_the_switch_block_which_goes_64_frames_after_it_clears() {
 
 #[test]
 fn the_block_timer_holds_its_flag_while_a_timer_runs() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room8(&a);
     // A timer of flag 0x10 (DARKMEIRO_BLOCK_TIMER: params 0x1002), spawned in room 8 (its object's
     // there): flags 0x11 and 0x12 clear, it clears 0x10 at init.
@@ -184,7 +179,7 @@ fn the_block_timer_holds_its_flag_while_a_timer_runs() {
 /// the static one (116), and down onto the west platform (76) where `En_Holl` 4 is.
 #[test]
 fn the_switch_block_is_the_step_to_the_west_platform() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room8(&a);
     for h in w.actors.all() {
         if w.actors.downcast::<EnAm>(h).is_some() {
@@ -233,7 +228,7 @@ fn the_switch_block_is_the_step_to_the_west_platform() {
 /// does. The chain's last blast hits the crystal: 0x19, and the switch block comes.
 #[test]
 fn an_armos_blast_by_the_south_wall_sets_off_the_bomb_flowers_up_to_crystal_0x19() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room8(&a);
     let h = w.actors.all().into_iter().find(|&h| w.actors.downcast::<EnAm>(h).is_some_and(|x| x.actor.home_pos == Vec3::new(1290.0, 16.0, -3942.0))).expect("the southmost Armos");
     // Link by the south wall east of it; the Armos woken (as his touch does), then killed (a

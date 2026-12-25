@@ -28,6 +28,20 @@ pub fn pack() -> Option<&'static GamePack> {
     .as_ref()
 }
 
+/// The game's assets from the Master Quest fixture (`oot import --mq-fixture`, ADR 0099), or None
+/// (the test skips, saying so) without one. For the actors' tests written in Master Quest's rooms:
+/// the actor and its C are the same in both games, only where the rooms put it differs. A test of
+/// the game's own layouts, routes or starts uses the game's pack.
+pub fn mq_assets() -> Option<Arc<oot_game::play_scene::GameAssets>> {
+    match GamePack::open_mq() {
+        Ok(p) => Some(oot_actors::game_assets(p).expect("the Master Quest fixture's tables")),
+        Err(e) => {
+            eprintln!("skipping (no Master Quest fixture): {e:#}");
+            None
+        }
+    }
+}
+
 /// Player's draw rules from the pack.
 pub fn rules() -> Option<Arc<PlayerRules>> {
     static RULES: OnceLock<Option<Arc<PlayerRules>>> = OnceLock::new();

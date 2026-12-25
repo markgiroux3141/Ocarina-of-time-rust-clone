@@ -45,7 +45,7 @@ fn idle(w: &mut PlayState, n: usize) {
 fn jabu(a: &Arc<GameAssets>, room: i8, flags: &[i32]) -> PlayState {
     let e = a.scenes.entrance_index("ENTR_JABU_JABU_0").expect("entrance");
     let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
-    save.apply_preset("jabu-boomerang").unwrap();
+    save.apply_preset("mq:jabu-boomerang").unwrap();
     let audio = oot_game::audio::GameAudio::boot_logged(a.audio.clone(), a.audio_tables.clone(), true);
     let mut w = PlayState::play_init_with(a.clone(), data().unwrap(), rules().unwrap(), save, audio).expect("Play_Init");
     idle(&mut w, 2);
@@ -146,7 +146,7 @@ fn assert_chain(b: &EnBa) {
 
 #[test]
 fn the_three_tentacles_hang_in_rooms_8_9_and_10() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     for (room, ty, flag, home, yaw) in [(8, EN_BA_TENTACLE_RED, 0x0B, RED_HOME, 0), (9, EN_BA_TENTACLE_GRAY, 0x0A, GRAY_HOME, -16384), (10, EN_BA_TENTACLE_GREEN, 0x0C, GREEN_HOME, 16384)] {
         let w = jabu(&a, room, &[]);
         let hs = tentacles(&w);
@@ -179,7 +179,7 @@ fn the_three_tentacles_hang_in_rooms_8_9_and_10() {
 
 #[test]
 fn with_its_flag_set_the_tentacle_isnt_there() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // EnBa_Init: Flags_GetSwitch(upperParams): Actor_Kill.
     let w = jabu(&a, 8, &[0x0B]);
     assert!(tentacles(&w).is_empty());
@@ -187,7 +187,7 @@ fn with_its_flag_set_the_tentacle_isnt_there() {
 
 #[test]
 fn a_sword_passes_through_it_and_four_boomerang_hits_kill_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 8, &[]);
     let h = tentacles(&w)[0];
     ba_mut(&mut w, h).actor.xz_dist_to_player = 1000.0;
@@ -334,7 +334,7 @@ fn it_swings_at_link_within_175_and_knocks_him_back() {
 
 #[test]
 fn a_dead_tentacles_blobs_fall_squash_and_go_and_the_room_is_cleared() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 8, &[]);
     let h = tentacles(&w)[0];
     // Its last hit (func_809B75A0) as the update runs it.

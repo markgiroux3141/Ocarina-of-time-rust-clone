@@ -81,11 +81,11 @@ echo    37  game-crawlspace      At the crawlspace's mouth: through it and out (
 echo    46  game-deku-baba       Inside the Deku Tree by a Deku Baba: its bite, its stem cut, death and the game over
 echo    47  game-deku-baba-fairy The same with a fairy in a bottle: dying, it revives Link
 echo    48  game-dummy           The training dummy, its touch hurting Link (asks which kind)
-echo    51  game-combat          Inside the Deku Tree by a withered Deku Baba and a Keese: the shield (R), the battle camera
+echo    51  game-combat          Inside the Deku Tree by the Deku Babas on its ground floor: the shield (R), the battle camera
 echo    54  game-enemies         Inside the Deku Tree by an enemy of milestone 3b (asks which)
-echo    57  game-dungeon         Inside the Deku Tree at a room's debug start: the switch, the doors (asks where)
+echo    57  game-dungeon         Inside the Deku Tree at a room's debug start: the web, the slingshot, the rooms (asks where)
 echo    60  game-sticks          Inside the Deku Tree with Deku Sticks on C-Left (J), by a torch (asks where)
-echo    63  game-push            Inside the Deku Tree by room 3's push block, or room 7's or room 2's extras (asks where)
+echo    63  game-push            Inside the Deku Tree by room 3's push block or room 5's (asks where)
 echo    66  game-slingshot       Inside the Deku Tree with the slingshot (L), nuts (K) and sticks (J), by an eye switch (asks where)
 echo    69  game-pause           Inside the Deku Tree with the slingshot on no button: the pause menu (Enter) to equip it
 echo    72  game-dungeon-map     Inside the Deku Tree with the compass: the pause menu's map page (Enter, then R)
@@ -111,12 +111,12 @@ echo   127  game-lost-woods      The Lost Woods' Skull Kids and target with Sari
 echo   130  game-ranch           Lon Lon Ranch: Malon, the foal, Talon's cucco game (asks: or Malon, night, the stable, Ingo, the house)
 echo   133  game-bombs           Dodongo's Cavern's entrance with the bracelet and bombs (asks: or Hyrule Field)
 echo   136  game-goron           Death Mountain Trail and Goron City (asks: or city, darunia, cliff, cavern, bombs)
-echo   139  game-cavern          Dodongo's Cavern, the whole loop (asks: or lizalfos, pillar, upper, web, bag, skull, gravestone, boss)
+echo   139  game-cavern          Dodongo's Cavern, the way to King Dodongo (asks: or lobby, lizalfos, stairs, traps, bag, skull, boss and more)
 echo   142  game-kingdodongo     King Dodongo's room (asks: or fight, beaten, ruby, trail)
 echo   145  game-summit          Death Mountain's summit and the Great Fairy (asks: or rocks, wall, fountain, revisit, owl)
 echo   147  editor               The game editor: levels, props and the game's actors; Play runs them in the game
 echo   148  editor-actors        The actors as the editor draws them: captured from the game, a contact sheet of them all
-echo   150  game-cavern-rooms    Dodongo's Cavern's rest from room 2 (asks: or stairs, rupees, beamos, dodongos, larvae, scrubs, poe, blocks)
+echo   150  game-cavern-rooms    Dodongo's Cavern's side rooms (asks: a Beamos, or scrub, keese, compass, scrubs, shield, blocks, gold)
 echo   153  game-water           Zora's Domain's shallows with milk and the fish (asks: or lake, river, tunnel)
 echo   155  game-zora            The diving game (asks: or shop, king, jabu, lake, lab, river, boomerang)
 echo.
@@ -130,16 +130,16 @@ echo    27  audio-wav            WAVs of Kokiri Forest's music, a note and a dru
 echo    30  sandbox-audio-log    The new file's run with its audio log and WAV, into out\run (opens the WAV)
 echo    34  sandbox-mido-shop-audio  The Mido and shop run's audio log and WAV, into out\run (opens the WAV)
 echo    35  ootx-sfx             Look a sound effect up by id or name
-echo    49  sandbox-deku-baba    The Deku Baba run's trace and screenshots, into out\run
-echo    52  sandbox-combat       The combat run's trace and screenshots, into out\run
-echo    55  sandbox-scrub        The Mad Scrub run's trace and screenshots, into out\run
-echo    58  sandbox-shutter      The switch and sliding door run's trace and screenshots, into out\run
-echo    61  sandbox-stick        The Deku Stick run's trace and screenshots (the torch, the web, room 1), into out\run
+echo    49  sandbox-deku-baba    The Deku Baba run's trace and screenshots (Master Quest rooms), into out\run
+echo    52  sandbox-combat       The combat run's trace and screenshots (Master Quest rooms), into out\run
+echo    55  sandbox-scrub        The Mad Scrub run's trace and screenshots (Master Quest rooms), into out\run
+echo    58  sandbox-shutter      The switch and sliding door run's trace and screenshots (Master Quest rooms), into out\run
+echo    61  sandbox-stick        The Deku Stick run's trace and screenshots (the torch, the web, room 1) (Master Quest rooms), into out\run
 echo    64  sandbox-push         The push block run's trace and screenshots (pushed into the pit, climbed), into out\run
-echo    67  sandbox-slingshot    The slingshot run's trace and screenshots (the eye shot, the door, room 2), into out\run
+echo    67  sandbox-slingshot    The slingshot run's trace and screenshots (the eye shot, the door, room 2) (Master Quest rooms), into out\run
 echo    70  sandbox-pause        The pause menu run's trace and screenshots (the item page, the equip, the map page), into out\run
 echo    73  sandbox-dungeon-map  The map page run's trace and screenshots (1F, then 2F), into out\run
-echo    75  sandbox-game-over    The game over run's trace and screenshots (the message, the prompts), into out\run
+echo    75  sandbox-game-over    The game over run's trace and screenshots (the message, the prompts) (Master Quest rooms), into out\run
 echo    78  sandbox-save         The save run's trace, screenshots and SRAM image (saved, reset, loaded), into out\run
 echo    82  sandbox-gohma        The Gohma run's trace and screenshots (the card, the stun, her decay, the heart), into out\run
 echo    85  sandbox-blue-warp    The blue warp run's trace and screenshots (the warp, the float, the arrival), into out\run
@@ -161,15 +161,15 @@ echo   128  sandbox-lost-woods   The Lost Woods run's trace and screenshots (the
 echo   131  sandbox-ranch        The ranch run's trace and screenshots (Malon, the foal, the cucco game), into out\run
 echo   134  sandbox-bombs        The bombs run's trace and screenshots (the flower, the wall, the bomb), into out\run
 echo   137  sandbox-goron        The Darunia and boulder runs' traces and screenshots, into out\run
-echo   140  sandbox-cavern       The cavern's four runs' traces and screenshots (pillar, bag, skull, gravestone), into out\run
+echo   140  sandbox-cavern       The cavern's four runs' traces and screenshots (pillar, bag, skull, gravestone) (Master Quest rooms), into out\run
 echo   143  sandbox-kingdodongo  King Dodongo's two runs' traces and screenshots (the intro, the Ruby), into out\run
 echo   146  sandbox-summit       The summit's three runs' traces and screenshots (the wall, the fairy, the owl), into out\run
-echo   151  sandbox-cavern-rooms The cavern's rest's four runs' traces and screenshots (stairs, rupees, chest, blocks), into out\run
+echo   151  sandbox-cavern-rooms The cavern's rest's four runs' traces and screenshots (stairs, rupees, chest, blocks) (Master Quest rooms), into out\run
 echo   154  sandbox-water        The bottle run's trace and screenshots (the milk, the fish caught and let out), into out\run
 echo   156  sandbox-zora-runs    The river, King Zora and Jabu-Jabu runs' traces and screenshots, into out\run
-echo   157  game-jabu            Jabu-Jabu's room 0 (asks: or elevator, flobbery, pit, spout, platform, room2, room14, boomerang, door14, ruto, carry, stick, barriers, gray, red, green, crates, crystal, room5, door0)
+echo   157  game-jabu            Jabu-Jabu's room 0 (asks: or elevator, ruto, carry, boomerang, tentacle1 to 3, octo, bigocto, door0 and more)
 echo   158  test-jabu            Jabu-Jabu's draw config, switches, lifts, spouts, enemies, Ruto, tentacles and runs (cargo test)
-echo   159  sandbox-jabu-runs    The Jabu-Jabu runs' traces and screenshots (the cow, the elevator, the boomerang, door 14, Ruto, the web, the crystal), into out\run
+echo   159  sandbox-jabu-runs    The Jabu-Jabu runs' traces and screenshots (the cow, the elevator, the boomerang, door 14, Ruto, the web, the crystal) (Master Quest rooms), into out\run
 echo   160  game-barinade        Barinade's room (asks: or fight, beaten, fountain, sapphire)
 echo   161  test-barinade        Barinade, Ruto's warp, the Sapphire's cutscene and the runs (cargo test)
 echo   162  sandbox-barinade     The Barinade and Sapphire runs' traces and screenshots, into out\run
@@ -429,7 +429,7 @@ goto menu
 
 :cavern
 set "which="
-set /p "which=Which (empty: the cavern's entrance; lizalfos, pillar, upper, web, bag, skull, gravestone or boss): "
+set /p "which=Which (empty: the cavern's entrance; lobby, babies, lizalfos, dodongos, stairs, armos, upper, traps, flames, lizalfos2, flames2, bag, skull, block or boss): "
 call "%~dp0game-cavern.bat" %which%
 echo game-cavern finished (exit code %errorlevel%).
 pause
@@ -437,7 +437,7 @@ goto menu
 
 :cavernrooms
 set "which="
-set /p "which=Which (empty: room 2 by its south door; stairs, rupees, beamos, dodongos, larvae, scrubs, poe or blocks): "
+set /p "which=Which (empty: the lobby by a Beamos; scrub, keese, compass, scrubs, shield, blocks or gold): "
 call "%~dp0game-cavern-rooms.bat" %which%
 echo game-cavern-rooms finished (exit code %errorlevel%).
 pause
@@ -461,7 +461,7 @@ goto menu
 
 :jabu
 set "which="
-set /p "which=Which (empty: room 0; elevator, flobbery, pit, spout, platform, room2, room14, boomerang, door14, ruto, carry, stick, barriers, gray, red, green, crates, crystal, room5 or door0): "
+set /p "which=Which (empty: room 0; elevator, pit, ruto, carry, room13, room14, room7, switches, boomerang, tentacle1, tentacle2, tentacle3, bubbles, octo, sapphire, bigocto, room4, platform, door9, room5 or door0): "
 call "%~dp0game-jabu.bat" %which%
 echo game-jabu finished (exit code %errorlevel%).
 pause
@@ -715,7 +715,7 @@ goto menu
 
 :enemies
 set "who="
-set /p "who=Enemy (scrub, hint, shop, skulltula, walltula, gold, larva): "
+set /p "who=Enemy (scrub, hint, skulltula, walltula, gold, larva, withered): "
 call "%~dp0game-enemies.bat" %who%
 echo game-enemies finished (exit code %errorlevel%).
 pause
@@ -723,7 +723,7 @@ goto menu
 
 :dungeon
 set "where="
-set /p "where=Where (switch, lobby-top, lobby, room1 to room10): "
+set /p "where=Where (top, lobby, slingshot, room1 to room10): "
 call "%~dp0game-dungeon.bat" %where%
 echo game-dungeon finished (exit code %errorlevel%).
 pause
@@ -731,7 +731,7 @@ goto menu
 
 :sticks
 set "where="
-set /p "where=Where (torch, room3, room10, room5, room2): "
+set /p "where=Where (room3, room5, room6, room7, room10, room2): "
 call "%~dp0game-sticks.bat" %where%
 echo game-sticks finished (exit code %errorlevel%).
 pause
@@ -739,7 +739,7 @@ goto menu
 
 :push
 set "where="
-set /p "where=Where (room3, room7, room2): "
+set /p "where=Where (room3, room5): "
 call "%~dp0game-push.bat" %where%
 echo game-push finished (exit code %errorlevel%).
 pause
@@ -755,7 +755,7 @@ goto menu
 
 :slingshot
 set "where="
-set /p "where=Where (room1, room3, room2, room10): "
+set /p "where=Where (room2, room4, top): "
 call "%~dp0game-slingshot.bat" %where%
 echo game-slingshot finished (exit code %errorlevel%).
 pause

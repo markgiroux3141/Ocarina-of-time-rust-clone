@@ -139,7 +139,7 @@ pub fn decode_texture(f: &AssetFile, data: &Arc<[u8]>, t: &Symbol, files: &Files
 /// segment 0 (KSEG0 pointers): zeros up to the address's low 24 bits, then the file. Returns
 /// the image and the overlay's VRAM start.
 fn overlay_ram_image(p: &Project, files: &Files, name: &str) -> Result<(std::sync::Arc<[u8]>, u32)> {
-    let v = crate::version::VersionConfig::load(&p.config.decomp)?;
+    let v = crate::version::VersionConfig::load(&p.config.decomp, p.version)?;
     let vram = v.segment_vram.get(name).copied().with_context(|| format!("segments.csv: no VRAM for {name}"))?;
     let data = files.get(name).with_context(|| format!("{name} not in the ROM"))?;
     Ok((ram_image_at(&data, vram), vram))
@@ -240,7 +240,7 @@ pub struct ObjectSegments {
 
 impl ObjectSegments {
     pub fn load(p: &Project) -> ObjectSegments {
-        let overlay_vram = crate::version::VersionConfig::load(&p.config.decomp)
+        let overlay_vram = crate::version::VersionConfig::load(&p.config.decomp, p.version)
             .map(|v| v.segment_vram.into_iter().filter(|(n, _)| n.starts_with("ovl_")).collect())
             .unwrap_or_default();
         ObjectSegments {

@@ -23,10 +23,8 @@ use crate::version::VersionConfig;
 /// 0x200 bytes (found by matching mupen64plus-rsp-hle's `RESAMPLE_LUT` against this ROM's
 /// `aspMainData`; docs/adr/0025-audio-mixer.md).
 pub const RESAMPLE_LUT_OFFSET: usize = 0xE0;
-/// `code`'s VRAM start in gc-eu-mq-dbg (as `crate::room`'s `CODE_VRAM`).
+/// `code`'s VRAM start in both debug ROMs (as `crate::room`'s `CODE_VRAM`).
 const CODE_VRAM: u32 = 0x8001_CE60;
-/// `AudioThread_Update`, where `gWaveSamples[8]` starts (`audio/internal/thread.c`'s `AudioThread_UpdateImpl`).
-const FUNC_800E4FE0: u32 = 0x800E_4FE0;
 /// How much of `code` the noise reads: the random offset (up to 0xFFF0) plus what a frame's
 /// updates load from there.
 const NOISE_LEN: usize = 0x11000;
@@ -83,7 +81,7 @@ impl LoadAudioData for AudioData {
         };
         // The tables are in `code` at config.yml's addresses: an `AudioTable` is a 0x10 header
         // (`s16 numEntries` first) and 0x10 per entry; gSequenceFontTable runs to gSequenceTable.
-        let v = VersionConfig::load(decomp)?;
+        let v = VersionConfig::load(decomp, p.version)?;
         let table = |name: &str| -> Result<Vec<u8>> {
             let vram = v.variable(name)?;
             let head = v.bytes(rom, "code", vram, 2)?;
@@ -273,11 +271,12 @@ impl LoadAudioData for AudioData {
             }
         }
 
-        // The noise: code from AudioThread_Update on.
+        // The noise: code from AudioThread_Update on, where gWaveSamples[8] starts.
+        let update = p.version.audio_thread_update();
         let code = rom.file_by_name("code")?;
-        let at = (FUNC_800E4FE0 - CODE_VRAM) as usize;
+        let at = (update - CODE_VRAM) as usize;
         t.noise_code = code.get(at..(at + NOISE_LEN).min(code.len())).context("code is too short for AudioThread_Update")?.to_vec();
-        t.noise_code_vram = FUNC_800E4FE0;
+        t.noise_code_vram = update;
 
         Ok(AudioData { tables: t, audiobank: file("Audiobank")?, audioseq: file("Audioseq")?, audiotable: file("Audiotable")? })
     }
@@ -447,7 +446,7 @@ pub fn audio_game_tables(decomp: &Path) -> Result<oot_game::audio::AudioGameTabl
     for bank in &order {
         let at = params_c.find(&format!("SfxParams {bank}[]")).with_context(|| format!("sfx_params.c: no {bank}"))?;
         let inc = params_c[at..].split("#include \"").nth(1).and_then(|r| r.split('"').next()).with_context(|| format!("{bank}'s table"))?;
-        // As gc-eu-mq-dbg builds it: some rows come in `#if` pairs.
+        // As gc-eu-dbg builds it: some rows come in `#if` pairs.
         let table = read_c(decomp, &format!("include/{inc}"))?;
         let mut rows = Vec::new();
         for (m, args) in crate::csrc::define_rows_nested(&table) {

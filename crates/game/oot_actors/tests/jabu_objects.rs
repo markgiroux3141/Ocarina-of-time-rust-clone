@@ -122,7 +122,7 @@ const ROOM_4_BLUE: Vec3 = Vec3::new(-813.0, 79.0, -1707.0);
 
 #[test]
 fn a_yellow_switch_stepped_on_sets_its_flag_and_stays_down() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 1);
     // Room 1's 0x1902: yellow (type 2), flag 0x19 (door 2).
     let h = find::<BgBdanSwitch>(&w, 0x1902, ROOM_1_YELLOW);
@@ -175,7 +175,7 @@ fn a_yellow_switch_stepped_on_sets_its_flag_and_stays_down() {
 
 #[test]
 fn a_blue_switch_holds_its_flag_while_pressed() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 4);
     // Room 4's 0x1200: blue (type 0), flag 0x12.
     let h = find::<BgBdanSwitch>(&w, 0x1200, ROOM_4_BLUE);
@@ -204,7 +204,7 @@ fn a_blue_switch_holds_its_flag_while_pressed() {
 
 #[test]
 fn the_tall_switch_hit_shrinks_and_grows_back_with_its_flag() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 1);
     // Room 1's 0x0F03: tall yellow (type 3), flag 0x0F (the compass's chest).
     let h = find::<BgBdanSwitch>(&w, 0x0F03, ROOM_1_TALL);
@@ -484,7 +484,7 @@ const ROOM_1_SPOUT: Vec3 = Vec3::new(341.0, -1233.0, -1704.0);
 
 #[test]
 fn a_lowering_spout_lifts_link_and_drops_on_its_flag_and_for_good_on_its_chest() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 1);
     // Room 1's 0x15C6 before door 14, rot (5, 5, 5): lowering, switch 0x17, chest 6 (the
     // boomerang's); 200 high (5 x 40), down 100 frames (5 x 20), scale.x 5 / 1.73 x 0.1, .z 0.25.
@@ -545,7 +545,7 @@ fn a_lowering_spout_lifts_link_and_drops_on_its_flag_and_for_good_on_its_chest()
 
 #[test]
 fn a_rising_spout_stands_400_high_for_300_frames_on_its_flag() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 1);
     // Room 3's 0x0EBF (rising, switch 0x3A), spawned here at the room-1 spout's place.
     let h = w.actor_spawn(siofuki::ACTOR_EN_SIOFUKI, ROOM_1_SPOUT + Vec3::X * 300.0, [0, 0, 3], 0x0EBF).expect("spawned");
@@ -568,7 +568,7 @@ fn a_rising_spout_stands_400_high_for_300_frames_on_its_flag() {
 #[test]
 fn room_2s_floor_drifts_link_towards_its_holes() {
     use oot_game::surface::SurfaceType;
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 2);
     // Room 2's floor (y -340) holds 80 conveyor polys (speed 3, FLOOR_CONVEYOR: `sIsFloorConveyor`)
     // round its six holes down to room 3; this one's direction is 32 (64ths of a turn: 0x8000,

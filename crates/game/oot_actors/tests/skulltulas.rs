@@ -110,7 +110,7 @@ const PLAYER_STATE1_21: u32 = 1 << 21;
 
 #[test]
 fn a_skullwalltula_finds_its_wall_and_turns_on_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree_init(&a);
     // The frame its object is in and EnSw_Init runs (Actor_UpdateAll then skips its update).
     let mut n = 0;
@@ -197,7 +197,7 @@ fn s_roll(w: &PlayState, h: ActorHandle) -> i16 {
 
 #[test]
 fn a_skullwalltula_dashes_at_link_climbing_its_vines() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a);
     let h = sw_near(&w, SW_PLACED).expect("the Skullwalltula");
     let home = sw(&w, h).actor.home_pos;
@@ -346,7 +346,7 @@ fn slash_until(w: &mut PlayState, prev: &mut PadState, max: usize, mut done: imp
 
 #[test]
 fn a_sword_slash_kills_a_skullwalltula_which_falls_bounces_and_drops_from_table_3() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a);
     let h = sw_near(&w, SW_PLACED).expect("the Skullwalltula");
     // Driven: moved down its vines to 30 up (where func_80B0DFFC would put it: 6 out from the
@@ -434,7 +434,7 @@ fn a_sword_slash_kills_a_skullwalltula_which_falls_bounces_and_drops_from_table_
 
 #[test]
 fn a_gold_skulltula_takes_two_slashes_and_leaves_its_token() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a);
     let h = sw_near(&w, GOLD_PLACED).expect("the Gold Skulltula");
     // It's shut in room 0's large crate (Obj_Kibako2 0xFFFF at (279, 360, 333)), which only a

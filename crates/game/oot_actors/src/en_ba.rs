@@ -40,6 +40,9 @@
 //! two tiles scrolling. The spheres' places (`Collider_UpdateSpheres`, in the draw) are set in
 //! `draw_update`. One bake for each colour and one for the blob.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 8's 0x0A01; room 10's 0x0B00; room 11's 0x0C02.
+//!
 //! Params: `type` bits 0 to 7 (`EnBaType`: 0 the red tentacle, 1 the green, 2 the gray, 3 a
 //! blob, spawned by a dying one; any higher a blob too: the unused cutscene layer (4) places three
 //! 0x3FFF in rooms 8, 10 and 11, which fall and are gone; `params &= 0xFF` at init);

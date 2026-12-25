@@ -29,8 +29,13 @@
 //!
 //! The whole overlay is ported but the rumble (`Rumble_Request`, the controller's).
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 0's 0x3B04; room 1's 0x3A00; room 5's 0x3D04; room 7's 0x3800 and 0x1C01; room 14's
+//! 0x3C04 and 0x3902.
+//!
 //! Params: `type` bits 0 to 7 (`BgBdanSwitchType`: 0 blue, 1 yellow heavy, 2 yellow, 3 tall yellow,
-//! 4 tall yellow toggle; others kill it at init); `switchFlag` bits 8 to 13.
+//! 4 tall yellow toggle; others kill it at init); `switchFlag` bits 8 to 13. `shape.rot.x` and
+//! `shape.rot.z`: its tilt (Jabu-Jabu hangs three tall ones upside down from the ceiling, -0x8000).
 //! Flags: reads, sets and clears switch flag `switchFlag`.
 
 use std::sync::Arc;
@@ -43,7 +48,7 @@ use eng_math::cos_s;
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_SWITCH, ActorImpl, ActorProfile, audio_play_actor_sfx2};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, Source};
 use oot_game::audio::sfx::{NA_SE_SY_CORRECT_CHIME, NA_SE_SY_TRE_BOX_APPEAR};
 use oot_game::collision_check::*;
 use oot_game::pack::keys;
@@ -82,9 +87,13 @@ pub const TYPE: Field = Field::params(
 /// `PARAMS_GET_U(params, 8, 6)`.
 pub const SWITCH_FLAG: Field = Field::params("switchFlag", 8, 6, Kind::SwitchFlag, "set when it's pressed or hit; cleared when a blue one is let go or a toggle hit again");
 
+/// `shape.rot.x`, `shape.rot.z`: its tilt.
+pub const ROT_X: Field = Field::rot("shape.rot.x", Source::RotX, 0, 16, Kind::Rotation, "its pitch (-0x8000: hung from the ceiling, as Jabu-Jabu's room 5's)");
+pub const ROT_Z: Field = Field::rot("shape.rot.z", Source::RotZ, 0, 16, Kind::Rotation, "its roll (-0x8000: hung from the ceiling, as Jabu-Jabu's rooms 0 and 14's)");
+
 /// Bg_Bdan_Switch's configuration (docs/adr/0066-the-actor-schema.md).
 pub const SCHEMA: ActorSchema = ActorSchema {
-    fields: &[TYPE, SWITCH_FLAG],
+    fields: &[TYPE, SWITCH_FLAG, ROT_X, ROT_Z],
     flags: &[FlagUse::new(Flag::Switch("switchFlag")).reads().sets().clears().note("set pressed or hit; a blue one clears it let go, the toggle hit again")],
     todo: false,
     objects: &[],

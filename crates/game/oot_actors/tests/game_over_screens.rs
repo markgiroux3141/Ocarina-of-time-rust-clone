@@ -232,7 +232,7 @@ fn every_quad_and_rectangle_of_the_game_over_is_baked() {
 #[test]
 fn exit_the_game_over_run() {
     use oot_actors::playthrough::{Playthrough, Route, Step};
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let route = Route::GameOver;
     let e = a.scenes.entrance_index(route.entrance()).unwrap();
     let mut w = oot_actors::play_entrance(a.clone(), data().unwrap(), rules().unwrap(), route.save(e)).expect("Play_Init");

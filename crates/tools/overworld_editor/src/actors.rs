@@ -290,6 +290,7 @@ pub const NAMES: &[(&str, &str, Group)] = &[
     ("Bg_Spot08_Bakudankabe", "Fountain's bombable wall", Group::Object),
     ("Bg_Spot03_Taki", "Zora's River waterfall", Group::SetPiece),
     ("En_Rr", "Like Like", Group::Enemy),
+    ("En_Trap", "Blade trap", Group::Object),
     ("En_Bubble", "Shabom", Group::Enemy),
     ("En_Bili", "Biri", Group::Enemy),
     ("En_Brob", "Flobbery", Group::Enemy),

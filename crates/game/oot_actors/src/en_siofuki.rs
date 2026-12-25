@@ -30,6 +30,9 @@
 //! in room 1 before door 14 and twice in room 14 (by the boomerang's ledge, 200 high), 0x0EBF
 //! (rising, switch 0x3A, room 3) and 0x0F7F (rising, switch 0x3D, room 12).
 //!
+//! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
+//! above are the tests'.
+//!
 //! Params: `chestFlag` bits 0 to 5 (lowering: down for good once it's set); `switchFlag` bits 6 to
 //! 11; `type` bits 12 to 15 (0 rising, 1 lowering; others kill it). Rotation: `shape.rot.x` the
 //! lowering one's height in 40s, `shape.rot.y` how long it stays down in 20-frame units,

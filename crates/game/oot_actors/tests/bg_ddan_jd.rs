@@ -88,7 +88,7 @@ fn until(w: &mut PlayState, h: ActorHandle, max: usize, f: impl Fn(&BgDdanJd) ->
 
 #[test]
 fn a_plain_pillar_idles_100_frames_and_moves_140_up_and_down_at_1() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern_with(&a, |_| {});
     let h = pillar_at(&w, PLAIN_HOME);
     let p = pillar(&w, h);
@@ -151,7 +151,7 @@ fn flag_0x3f_makes_a_0x00ff_pillar_the_shortcut_only_at_init() {
 
 #[test]
 fn switch_0x0a_makes_the_pillar_the_shortcut_to_700_up() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern_with(&a, |_| {});
     let h = pillar_at(&w, SHORTCUT_HOME);
     assert_eq!((pillar(&w, h).y_speed, pillar(&w, h).action), (DEFAULT_Y_SPEED, Action::Idle));
@@ -191,7 +191,7 @@ fn switch_0x0a_makes_the_pillar_the_shortcut_to_700_up() {
 
 #[test]
 fn switch_0x0a_set_while_it_moves_jumps_it_to_the_middle() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern_with(&a, |_| {});
     let h = pillar_at(&w, SHORTCUT_HOME);
     until(&mut w, h, 200, |p| p.action == Action::Move);
@@ -211,7 +211,7 @@ fn switch_0x0a_set_while_it_moves_jumps_it_to_the_middle() {
 
 #[test]
 fn entered_with_switch_0x0a_it_rises_to_the_middle_then_shuttles_to_the_top() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern_with(&a, |s| s.scene_flags[SCENE_DODONGOS_CAVERN].swch |= 1 << SHORTCUT_FLAG);
     let h = pillar_at(&w, SHORTCUT_HOME);
     // BgDdanJd_Init with its flag set: ySpeed 5, from the bottom: up to the middle (28 frames at
@@ -228,7 +228,7 @@ fn entered_with_switch_0x0a_it_rises_to_the_middle_then_shuttles_to_the_top() {
 
 #[test]
 fn at_its_top_the_shortcut_is_29_above_the_upper_level_and_170_short_of_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = cavern_with(&a, |_| {});
     let h = pillar_at(&w, SHORTCUT_HOME);
     w.flags.set_switch(SHORTCUT_FLAG);

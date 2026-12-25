@@ -28,11 +28,6 @@ use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 use oot_game::shadow::ShadowDraw;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 /// Room 1's three (`ootx scene-info --scene bdan --layer 0`).
 const HOMES: [Vec3; 3] = [Vec3::new(-172.0, -340.0, -1553.0), Vec3::new(-233.0, -330.0, -1707.0), Vec3::new(-177.0, -340.0, -1858.0)];
 
@@ -143,7 +138,7 @@ fn wobbling(w: &mut PlayState) -> ActorHandle {
 
 #[test]
 fn room_1s_three_half_size_and_the_full_size_ones() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_1(&a);
     assert_eq!(brobs(&w).len(), 3);
     for home in HOMES {
@@ -180,7 +175,7 @@ fn room_1s_three_half_size_and_the_full_size_ones() {
 
 #[test]
 fn link_within_300_brings_it_up_then_it_wobbles() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_1(&a);
     let h = at_home(&w, HOMES[1]);
     // 300 or more: down, nothing registered.
@@ -227,7 +222,7 @@ fn link_within_300_brings_it_up_then_it_wobbles() {
 
 #[test]
 fn standing_on_it_throws_link_off_as_it_rises() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_1(&a);
     let h = at_home(&w, HOMES[0]);
     let bg = br(&w, h).bg;
@@ -247,7 +242,7 @@ fn standing_on_it_throws_link_off_as_it_rises() {
 
 #[test]
 fn up_1200_frames_with_link_over_500_away_it_sinks() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_1(&a);
     let h = wobbling(&mut w);
     // NA_SE_EN_BROB_WAVE at frames 6 and 15 of each loop.
@@ -293,7 +288,7 @@ fn up_1200_frames_with_link_over_500_away_it_sinks() {
 
 #[test]
 fn touching_link_up_it_shocks_ten_loops_of_four_bolts() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_1(&a);
     let h = wobbling(&mut w);
     let bolts = effects(&w, EFFECT_SS_LIGHTNING);
@@ -326,7 +321,7 @@ fn touching_link_up_it_shocks_ten_loops_of_four_bolts() {
 
 #[test]
 fn touching_link_as_it_rises_throws_him_off_unless_he_blocked() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_1(&a);
     let h = at_home(&w, HOMES[1]);
     br_mut(&mut w, h).actor.xz_dist_to_player = 100.0;
@@ -349,7 +344,7 @@ fn touching_link_as_it_rises_throws_him_off_unless_he_blocked() {
 
 #[test]
 fn a_boomerang_stuns_it_down_for_200_frames() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_1(&a);
     let h = wobbling(&mut w);
     hit(&mut w, h, 1, DMG_BOOMERANG);
@@ -388,7 +383,7 @@ fn a_boomerang_stuns_it_down_for_200_frames() {
 
 #[test]
 fn its_draw_puts_the_cylinders_on_limbs_3_and_8() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_1(&a);
     let h = wobbling(&mut w);
     for _ in 0..10 {

@@ -61,6 +61,9 @@
 //! stretched along x by its length factor. One bake for each combiner of the core, the nucleus,
 //! the hood, and the skeleton. `ACTOR_FLAG_IGNORE_QUAKE`: it's drawn shaken with the view.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 2's 0xFFFF (×2).
+//!
 //! Params: `params` whole: placed 0xFFFF, written 0 at init (any value placed is lost); 1 is set
 //! when a sword's hit sets off its shock (`EnVali_Electrify` then damages it), 0 again once it's
 //! damaged.

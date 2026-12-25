@@ -9,8 +9,6 @@
 
 mod common;
 
-use std::sync::Arc;
-
 use common::*;
 use eng_input::pad::{BTN_A, BTN_B, BTN_R, PadState};
 use glam::Vec3;
@@ -28,13 +26,7 @@ use oot_game::collision_check as cc;
 use oot_game::effect::{EFFECT_SS_DEAD_DB, EFFECT_SS_HAHEN};
 use oot_game::message::{TEXT_STATE_AWAITING_NEXT, TEXT_STATE_CHOICE, TEXT_STATE_DONE, TEXT_STATE_DONE_HAS_NEXT, TEXT_STATE_EVENT};
 use oot_game::play::{PlayState, scripted_input};
-use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
-
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
 
 const NONE: PadState = PadState { button: 0, stick_x: 0, stick_y: 0 };
 const A: PadState = PadState { button: BTN_A, stick_x: 0, stick_y: 0 };
@@ -50,7 +42,7 @@ impl Run {
     /// Inside the Deku Tree (`deku-tree-inside`: the Kokiri Sword and the Deku Shield worn), the
     /// sound log on, changed to `room` and Link at `pos` facing `yaw`, the room's actors in.
     fn enter(room: i8, pos: Vec3, yaw: i16, f: impl FnOnce(&mut SaveContext)) -> Option<Run> {
-        let a = assets()?;
+        let a = mq_assets()?;
         let e = a.scenes.entrance_index("ENTR_DEKU_TREE_0").expect("entrance");
         let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
         save.apply_preset("deku-tree-inside").unwrap();

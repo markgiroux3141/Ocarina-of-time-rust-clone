@@ -72,7 +72,7 @@ impl PlayerPos for PlayState {
 
 #[test]
 fn room_0s_west_cow_shot_opens_door_1() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run) = run(&a, Route::JabuCow);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();
     assert_eq!(steps, vec![Step::MenuOpened, Step::CursorOnItem, Step::ItemEquipped, Step::MenuClosed, Step::SlingshotDrawn, Step::CowShot, Step::DoorOpened, Step::ThroughDoor]);
@@ -80,22 +80,22 @@ fn room_0s_west_cow_shot_opens_door_1() {
     assert!(w.flags.get_switch(0x15));
     assert_eq!(w.room_ctx.cur.num, 1);
     // Less the debug start's room 0 clear (Flags_SetClear: the save keeps the scene's).
-    ends_as_preset(&mut w, "jabu-room-1", |s| s.scene_flags[0x02].clear &= !(1 << 0));
+    ends_as_preset(&mut w, "mq:jabu-room-1", |s| s.scene_flags[0x02].clear &= !(1 << 0));
 }
 
 #[test]
 fn room_1s_elevator_down_and_the_yellow_switch() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run) = run(&a, Route::JabuElevator);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();
     assert_eq!(steps, vec![Step::ElevatorLevel, Step::OnElevator, Step::ElevatorDown, Step::Dived, Step::YellowSwitch]);
     assert!(w.flags.get_switch(0x19));
-    ends_as_preset(&mut w, "jabu-room-14", |s| s.scene_flags[0x02].clear &= !(1 << 1));
+    ends_as_preset(&mut w, "mq:jabu-room-14", |s| s.scene_flags[0x02].clear &= !(1 << 1));
 }
 
 #[test]
 fn room_14s_chest_holds_the_boomerang() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run) = run(&a, Route::JabuBoomerang);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();
     assert_eq!(steps, vec![Step::BoomerangChest]);
@@ -105,7 +105,7 @@ fn room_14s_chest_holds_the_boomerang() {
     assert_eq!(w.save.inventory.items[0x0C], oot_game::item::ITEM_BOOMERANG);
     // The boomerang's get-item text (sGetItemTable's GI_BOOMERANG: 0x35).
     assert!(run.texts.contains(&0x35), "{:x?}", run.texts);
-    ends_as_preset(&mut w, "jabu-boomerang", |s| s.scene_flags[0x02].clear &= !(1 << 14));
+    ends_as_preset(&mut w, "mq:jabu-boomerang", |s| s.scene_flags[0x02].clear &= !(1 << 14));
 }
 
 #[test]
@@ -153,31 +153,31 @@ fn the_hand_tests_starts_stand_on_a_floor_in_their_room() {
 
 #[test]
 fn room_5s_crystal_door_0_and_the_fall_to_barinade() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run) = run(&a, Route::JabuCrystal);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();
     assert_eq!(steps, vec![Step::DoorOpened, Step::ThroughDoor, Step::SlingshotDrawn, Step::CrystalShot, Step::DoorOpened, Step::BarinadesRoom]);
     // SCENE_JABU_JABU_BOSS (scene_table.h: 0x13).
     assert_eq!(w.scene_id, 0x13);
     // Less the debug start's room 1 and 5 clears.
-    ends_as_preset(&mut w, "jabu-barinade", |s| s.scene_flags[0x02].clear &= !((1 << 1) | (1 << 5)));
+    ends_as_preset(&mut w, "mq:jabu-barinade", |s| s.scene_flags[0x02].clear &= !((1 << 1) | (1 << 5)));
 }
 
 #[test]
 fn room_11s_stick_lit_and_carried_to_room_7s_web() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run) = run(&a, Route::JabuWeb);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();
     assert_eq!(steps, vec![Step::StickChest, Step::MenuOpened, Step::CursorOnItem, Step::ItemEquipped, Step::MenuClosed, Step::StickOut, Step::StickLit, Step::DoorOpened, Step::ThroughDoor, Step::WebBurnt]);
     // Bg_Ydan_Sp 0x1FD6: its isDestroyedSwitchFlag 0x16.
     assert!(w.flags.get_switch(0x16));
     assert_eq!(w.room_ctx.cur.num, 7);
-    ends_as_preset(&mut w, "jabu-web", |s| s.scene_flags[0x02].clear &= !(1 << 11));
+    ends_as_preset(&mut w, "mq:jabu-web", |s| s.scene_flags[0x02].clear &= !(1 << 11));
 }
 
 #[test]
 fn room_2_ruto_met_and_the_cow_freed_open_door_4() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run) = run(&a, Route::JabuRuto);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();
     assert_eq!(
@@ -187,5 +187,5 @@ fn room_2_ruto_met_and_the_cow_freed_open_door_4() {
     // Her texts in gRutoFirstMeetingCs: 0x404B, 0x401E.
     assert!(run.texts.contains(&0x404B) && run.texts.contains(&0x401E), "{:x?}", run.texts);
     assert_eq!(w.room_ctx.cur.num, 7);
-    ends_as_preset(&mut w, "jabu-room-7", |s| s.scene_flags[0x02].clear &= !(1 << 2));
+    ends_as_preset(&mut w, "mq:jabu-room-7", |s| s.scene_flags[0x02].clear &= !(1 << 2));
 }

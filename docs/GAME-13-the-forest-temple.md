@@ -21,6 +21,10 @@ review).
 
 ## The survey
 
+> **The temple is the original's since 2026-12-25 ([ADR 0099](adr/0099-the-original-game.md)).** The
+> rooms' table, the route and the milestones' temple parts below were redone for it from the
+> original's pack (`ootx scene-info --scene Bmori1`). Milestones 1 and 2 don't touch a dungeon.
+
 Checked against the decomp (52a510f) and the pack (`out/data28`). `ootx scene-info` was run on every
 layer of `Bmori1` and `moribossroom` (one setup each), `kenjyanoma` (0 to 6), and the adult layers
 of `spot04`, `link_home`, the Kokiri houses and shop, `spot10`, `spot05`, `spot02` and
@@ -48,37 +52,41 @@ Hyrule Field by day.
 | `spot05` (Sacred Forest Meadow) | 2, 3 | **6 `En_Mb`** (5 spear Moblins on paths, 1 club Moblin), `En_Xc` 6 (Sheik: a placeholder), `Bg_Mjin`, `Door_Warp1` 6 | `En_Xc` 6 starts `gMeadowMinuetCs` once Link's z < -2225 (`z_en_xc.c:325-332`): `EVENTCHKINF_50`, the Minuet. Exit 2: `ENTR_FOREST_TEMPLE_0` (the ledge, by the hookshot) |
 | `spot02` (graveyard) | 2, 3 | 3 `En_Poh`, `Bg_Spot02_Objects` (the grave's stone gone for an adult) | all ported |
 | `hakasitarelay` (Dampé's grave) | 2, 3 | **`En_Po_Relay`** (Dampé's ghost), 4 `En_Rd`, the doors `Bg_Relay_Objects`, room 4's **hookshot chest** (`En_Box` 0x1100: `GI_HOOKSHOT`, room-clear) | the race: Dampé opens doors (switches 0x35-0x37) and drops fire (**`En_Honotrap`** flame drop). The first race `Flags_SetTempClear(4)` brings out the chest; later ones, 60 seconds or less, the heart piece (`z_en_po_relay.c:366-384`) |
-| `Bmori1` (the Forest Temple, MQ) | one setup | 23 rooms: the table below | |
+| `Bmori1` (the Forest Temple) | one setup | 23 rooms: the table below | |
 | `moribossroom` | one setup | **`Boss_Ganondrof`** | exit to `ENTR_FOREST_TEMPLE_1` (room 17) |
 | `kenjyanoma` (the Chamber) | 0 to 3 | `Demo_Sa` 0 (Saria's Forest Medallion: a log only, BACKLOG #110) | |
 
-**The Forest Temple's rooms** (MQ; the dungeon helper's table, chests decoded with `ENBOX_GET_*`):
+**The Forest Temple's rooms** (the original; chests decoded with `ENBOX_GET_*`):
 
 | Room | Unported | Key contents |
 |---|---|---|
-| 0 entrance | | `En_Sw`, `En_St`, a switch dropping a small key |
-| 1 hall | | 3 `En_St`; locked door to the lobby |
-| 2 lobby | `Bg_Po_Syokudai` ×4 (the sisters' torches), `Bg_Mori_Elevator` | eye switches to the courtyards; the hole to the basement |
-| 3 east hall, 4 north hall | | `En_Light`; a Song of Time block |
-| 5 west hall | `En_Test` (Stalfos) | `Obj_Roomtimer`: flag 0x13 when cleared |
-| 6 the bow's room | `Bg_Mori_Bigst` | 2 `En_Wf` (a key); up top 3 Stalfos and the falling ceiling, then flag 0x15: **the bow's chest** (0xB08C, `GI_BOW`) |
-| 7, 8 courtyards | `Bg_Mori_Idomizu` (the well's water) | Deku Babas, Octoroks, hookshot targets, 3 keys, a web |
-| 9 well, 10 bridge | | a key; the big `En_St` |
-| 11 west block room | 2 `Obj_Blockstop`, 2 `En_Bb` (Blue Bubbles), `Bg_Mori_Hineri` | `Obj_Oshihiki` blocks, crystal switches (one toggles 0x13) |
-| 12, 13 Joelle's and Beth's rooms | `Bg_Po_Event` (the paintings) | the map, the compass |
-| 14 east upper room | `Bg_Mori_Hashira4` (rotating pillars), `Bg_Mori_Hineri` | a frozen eye switch (**`Obj_Ice_Poly`**, a lit arrow) |
-| 15 falling ceiling | `Bg_Mori_Rakkatenjo` | 7 `En_St`, arrows |
-| 16 Amy's room | `Bg_Po_Event` (her timed block puzzle) | |
-| 17 basement | `Bg_Mori_Kaitenkabe` (the rotating wall), `Bg_Mori_Hashira4` gates ×3 | the boss door (flag 0x14) |
-| 18 | | `En_Rd`, a key |
-| 19, 20 twisted corridors | `En_Wallmas`, 2 `En_Bb` (Green), `Bg_Mori_Hineri` | 19 spawns **the boss key** once straightened |
-| 21 | `En_Floormas` | |
-| 22 boss antechamber | | to `moribossroom` |
+| 0 entrance | | 2 `En_Wf`; up the vines a chest with a **small key** (3), a Gold Skulltula |
+| 1 corridor | | `En_St` |
+| 2 lobby | `Bg_Po_Syokudai` ×4 (the sisters' torches), `Bg_Mori_Elevator` | the eye switch (0x25) over the east courtyard's door (`Door_Shutter` 16); a Song of Time block by the west courtyard's; a Gold Skulltula; the hole to the basement |
+| 3 east corridor | | `En_St`, `En_Light` ×4 |
+| 4 north corridor | `En_Bb` (Blue) | |
+| 5 west corridor | | the locked door from the lobby; `En_St`, `En_Light` ×4 |
+| 6 the Stalfos' room | 2 `En_Test`, `Bg_Mori_Bigst` | below: two Stalfos, then a **small key** (0). Up top (from rooms 12 and 13): the falling platform and its Stalfos, then **the bow** (chest 12, `GI_BOW`), flag 0x15 |
+| 7 east courtyard | `Bg_Mori_Idomizu` (the well's water, flag 0x26) | the switch that drains the well (0x26) on the balcony; 2 `Obj_Hsblock`, `En_Kakasi2`, `En_Okuta`, 2 `En_Dekubaba`; a heart's chest; a Gold Skulltula |
+| 8 west courtyard | `Bg_Mori_Idomizu` | `En_Okuta`, 2 `En_Dekubaba`, 3 `En_Sw` on the vines; a Gold Skulltula |
+| 9 the well | `Bg_Mori_Idomizu` | drained, a **small key** (9) |
+| 10 the walkway over the courtyards | `En_Bb` (Blue) | the dungeon map |
+| 11 the block room | 3 `En_Bb` (Blue), 2 `Obj_Blockstop`, `Bg_Mori_Hineri` | 4 `Obj_Oshihiki` up the storeys; the eye switch (0x20) that twists the west corridor; arrows |
+| 12 the first painting (Joelle) | `Bg_Po_Event`, `Bg_Po_Syokudai` | cleared, a **small key** (13) |
+| 13 the second painting (Beth) | `Bg_Po_Event`, `Bg_Po_Syokudai` | cleared, the compass |
+| 14 the frozen eye's room | `Bg_Mori_Hashira4` (rotating pillars), `Bg_Mori_Hineri` | the eye switch (0x21, frozen: it spawns **`Obj_Ice_Poly`**; a torch for a lit arrow) that twists the east corridor |
+| 15 the falling ceiling | `Bg_Mori_Rakkatenjo` | 3 `En_St`, a floor switch (0x2B) for the door on; arrows |
+| 16 Amy's room | 3 `Bg_Po_Event` (her timed block puzzle), `Bg_Po_Syokudai` | |
+| 17 the basement | `Bg_Mori_Kaitenkabe` (the rotating wall), `Bg_Mori_Hashira4` gates ×3, `Bg_Mori_Elevator` | switches 0x10 to 0x12, one a gate; a Gold Skulltula; the boss door (flag 0x14) |
+| 18 | `En_Floormas` | then a **small key** (2) |
+| 19, 20 the twisted corridors | 2 `En_Wallmas`, 2 `En_Bb` (Green), 2 `Bg_Mori_Hineri` | 19, straightened (0x20), has **the boss key** (chest 14, spawned by `Bg_Mori_Hineri`) |
+| 21 | 2 `En_Bb` (Blue) | |
+| 22 the boss's antechamber | | to `moribossroom` |
 
-Six small keys for six locked doors, five Gold Skulltulas. Spawned, not placed: **`En_Po_Sisters`**
+Five small keys for five locked doors (door 14 from the lobby, shutters 5, 25, 26 and 27), five Gold Skulltulas. Spawned, not placed: **`En_Po_Sisters`**
 (Meg, Joelle, Beth, Amy), **`En_fHG`** (Phantom Ganon's horse and intro), **`En_Fhg_Fire`** (his
 lightning and energy balls), **`Arms_Hook`** (the hookshot), **`En_Honotrap`** (Dampé's fire),
-**`Obj_Ice_Poly`**.
+**`Obj_Ice_Poly`** (by room 14's switch).
 
 **Coverage:** COVERAGE's Phase 14 row is right (22 placed, 1 ported). Proposed correction: `En_Hs`
 (Grog: the adult trade) and `En_Mm2` (the marathon) to Phase 20 (the user's call 2).
@@ -95,11 +103,13 @@ lightning and energy balls), **`Arms_Hook`** (the hookshot), **`En_Honotrap`** (
    meadow (`ENTR_SACRED_FOREST_MEADOW_0`).
 4. **The meadow's maze** past the Moblins' patrols to the top: Sheik and the Minuet; the hookshot to
    the ledge; the temple (`ENTR_FOREST_TEMPLE_0`).
-5. **The temple** (the dungeon helper's order; parts unsure, to settle at their milestones): the
-   front and the lobby (the sisters steal the flames); north to the bow; with the bow the eye
-   switches, the courtyards and the paintings (Joelle, Beth); west to the straightened corridor and
-   the boss key; east to Amy's blocks and the frozen eye; Meg; the elevator down; the rotating wall,
-   the gates; the boss door.
+5. **The temple** (from the rooms' doors and flags; parts to settle at their milestones): the front
+   and the lobby (the sisters steal the flames); north to the two Stalfos' key; the courtyards, the
+   well drained for its key; west by the locked door to the block room, up it and along the twisted
+   corridor to Joelle's stairs, the upper Stalfos and the bow; with the bow the paintings (Joelle,
+   Beth), the eye switches that twist the corridors, the boss key; east through the frozen eye's
+   room and the falling ceiling to Amy's blocks; Meg; the elevator down; the rotating wall, the
+   gates; the boss door.
 6. **Phantom Ganon**, the blue warp: `EVENTCHKINF_48`, the Forest Medallion, the Chamber
    (`CHAMBER_CS_FOREST`: Saria), then Kokiri Forest's Sprout cutscenes (`CS_INDEX_8`) and its layer 3.
 
@@ -128,7 +138,7 @@ lightning and energy balls), **`Arms_Hook`** (the hookshot), **`En_Honotrap`** (
 | **The bow** | Player's (shared with the slingshot), `En_Arrow` | nearly all | tests (adult, first person, from horseback) |
 | **Dampé's race** | `En_Po_Relay` (458), `En_Honotrap`'s flame drop (about 250 of 559) | the doors, timers, `HS_DAMPE_RACE`, the room-clear chest | about 700 |
 | **The meadow** | `En_Mb` (1,630: the spear patrols' sight, the club's shockwave), `En_Xc` 6 (about 225) | the effects `En_Mb` uses; `En_Xc`'s song half (types 2's actions) | about 1,850 |
-| **The twisted corridors** | `Bg_Mori_Hineri` (288): the corridor's mesh rolled by Link's z, swapped on flags 0x13 and 0x18 with one-points 3260 and 3261 | `CAM_SET_CS_C`, dynapoly | the actor and its one-points |
+| **The twisted corridors** | `Bg_Mori_Hineri` (288): the corridor's mesh rolled by Link's z, swapped on flags 0x20 and 0x21 with one-points 3260 and 3261 | `CAM_SET_CS_C`, dynapoly | the actor and its one-points |
 | **The temple's set pieces** | `Bg_Mori_Elevator` (282), `_Bigst` (269), `_Rakkatenjo` (256), `_Idomizu` (194), `_Kaitenkabe` (187), `_Hashira4` (186), `Obj_Blockstop` (69), `SDC_FOREST_TEMPLE` (about 30) | water boxes, crushing, the push state | about 1,750 |
 | **The Poe sisters** | `En_Po_Sisters` (1,433), `Bg_Po_Event` (647: the paintings, Amy's timed blocks), `Bg_Po_Syokudai` (197) | the intro's one-point 3140, the HUD timer | about 2,280 |
 | **The temple's enemies** | `En_Test` (2,080, whole: shared code), `En_Bb` (about 1,180 of 1,377: Blue and Green; Red and White later), `En_Floormas` (1,155), `En_Wallmas` (677) | the grabs, respawn | about 5,100 |
@@ -154,19 +164,19 @@ is about 13,500.
 
 ### Things to check (for the user, or at a milestone's start)
 
-- **Fights everywhere.** Dampé's race, the Moblins, two Wolfos, four Stalfos (three for the bow),
-  four Poe sisters (Meg with her fakes), Bubbles, a Wallmaster, a Floormaster, a ReDead, Phantom
-  Ganon. By the standing rule none is scripted: the runs start past them on debug presets with the
+- **Fights everywhere.** Dampé's race, the Moblins, two Wolfos, the Stalfos (two below, more on the
+  bow's platform), four Poe sisters (Meg with her fakes), Bubbles, two Wallmasters, a Floormaster,
+  Phantom Ganon. By the standing rule none is scripted: the runs start past them on debug presets with the
   flags set (0x15 for the bow's chest, 0x1D to 0x1F for Meg, the boss key), and the fights are the
   hand test's.
-- **The temple is long:** 23 rooms, six keys. Runs per area from debug starts, never end to end.
+- **The temple is long:** 23 rooms, five keys. Runs per area from debug starts, never end to end.
 - **`Rand`:** the paintings' order (`Bg_Po_Event`) and Meg's fakes. Their cases' sequences depend on
   the call order.
 - **Mido needs Saria's Song** (`EVENTCHKINF_0A` isn't set by the story so far): a Lost Woods run
   plays it, as GAME-08's `Route::Meadow` start does for a child.
-- **To settle at the temple's milestones:** how Link reaches room 0's switch and the Song of Time
-  blocks in rooms 4 and 6; flag 0x13 is shared by room 5's timer and room 11's crystal switch (which
-  corridor state the boss key wants); the meadow tree's hookshot polygon.
+- **To settle at the temple's milestones:** in which order the
+  corridors' twists (0x20, 0x21) are wanted, and what `Bg_Mori_Hineri`'s params (0x7F20, 0x0320,
+  0xFF21, 0x8521) pick.
 - **Goldens:** adult Kokiri Forest cases (`spot04_*`, `golden.py:47-60`) may move with `Obj_Mure3`
   (its ring is within about 840 of spawns 4 and 11); `blue_warp*` share `Door_Warp1`'s draw with the
   adult crystal; hookshot edits to the shared upper actions could touch the slingshot cases. Child

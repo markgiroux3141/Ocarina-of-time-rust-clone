@@ -2,6 +2,9 @@
 //! DynaPoly actor of `object_d_lift` (`gCollapsingPlatformCol`, `DYNA_TRANSFORM_POS`: it carries
 //! him) drawn with `gCollapsingPlatformDL`.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): the Deku Tree:
+//! room 2's 0x0050.
+//!
 //! Params: bit 1 the size (0: scale 0.1, falling 18 a check; 1: 0.05, 9), bits 2..7 the switch
 //! flag set once it's broken (a broken one isn't spawned again), bits 8..10 the frames Link
 //! stands on it before it shakes (`sFallTimerDurations`: 0 to 60; 7 falls without shaking).

@@ -1,5 +1,8 @@
 # GAME-05: the Deku Tree
 
+> **Since [ADR 0099](adr/0099-the-original-game.md) (2026-12-25) the game is the original, not Master
+> Quest.** The dungeon rooms, flags and routes below are Master Quest's, as this was built.
+
 **Goal:** Phase 6 of the [roadmap](ROADMAP.md): the first dungeon, the Deku Tree, as the debug
 ROM has it (Master Quest), up to Gohma's defeat. Decided in
 [ADR 0028](adr/0028-phase-6-master-quest-and-the-decomp-upgrade.md): gc-eu-mq-dbg stays the only

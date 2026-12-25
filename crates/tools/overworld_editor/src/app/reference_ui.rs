@@ -448,7 +448,7 @@ impl App {
                 let tris: usize = l.rooms.iter().map(|r| r.tris).sum();
                 ui.label(RichText::new(format!("{}_scene · {} rooms · {} triangles", DUNGEONS[l.dungeon].scene, l.rooms.len(), tris)).size(11.5).color(MUTED));
                 ui.label(RichText::new(format!("{} collision polys · {} water boxes · {} actors", l.polys.len(), l.water.len(), l.actors.len())).size(11.5).color(MUTED));
-                ui.label(RichText::new("Master Quest, as the ROM has it").size(11.0).color(FAINT));
+                ui.label(RichText::new("The original, as the ROM has it").size(11.0).color(FAINT));
             }
         });
         let Some(l) = &r.loaded else {

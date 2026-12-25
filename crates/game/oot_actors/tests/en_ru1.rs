@@ -399,7 +399,7 @@ fn in_deep_water_she_bobs_sinks_and_in_another_room_fades_and_is_gone() {
 
 #[test]
 fn on_a_blue_switch_she_presses_it_and_with_flag_0x38_sets_placed_on_switch() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = jabu(&a, 3, &[ru1::INFTABLE_RUTO_MET_FIRST_TIME]);
     let h = ruto(&w, 0x0203);
     // Room 3's own blue switch, 0x3C00: dropped on it she holds it down (its flag 0x3C), but

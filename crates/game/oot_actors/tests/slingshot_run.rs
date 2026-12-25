@@ -6,8 +6,6 @@
 
 mod common;
 
-use std::sync::Arc;
-
 use common::*;
 use eng_input::pad::PadState;
 use oot_actors::PlayExt;
@@ -15,16 +13,10 @@ use oot_actors::playthrough::{ROOM1_EYE_FLAG, Playthrough, Route, Step};
 use oot_game::camera::{CAM_ID_MAIN, CAM_MODE_AIM_CHILD};
 use oot_game::item::ITEM_SLINGSHOT;
 use oot_game::play::scripted_input;
-use oot_game::play_scene::GameAssets;
-
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
 
 #[test]
 fn exit_a_seed_into_room_1s_eye_and_through_its_door() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let route = Route::Slingshot;
     let e = a.scenes.entrance_index(route.entrance()).expect("entrance");
     let save = route.save(e);

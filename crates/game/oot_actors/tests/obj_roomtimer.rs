@@ -37,7 +37,7 @@ fn idle(w: &mut PlayState, n: usize) {
 fn room_8(a: &Arc<GameAssets>) -> PlayState {
     let e = a.scenes.entrance_index("ENTR_JABU_JABU_0").expect("entrance");
     let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
-    save.apply_preset("jabu-boomerang").unwrap();
+    save.apply_preset("mq:jabu-boomerang").unwrap();
     let audio = oot_game::audio::GameAudio::boot_logged(a.audio.clone(), a.audio_tables.clone(), true);
     let mut w = PlayState::play_init_with(a.clone(), data().unwrap(), rules().unwrap(), save, audio).expect("Play_Init");
     idle(&mut w, 2);
@@ -88,7 +88,7 @@ fn kill_the_tentacle(w: &mut PlayState) {
 
 #[test]
 fn room_8s_timer_sets_the_red_flag_once_the_tentacle_is_gone() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_8(&a);
     let hs = timers(&w);
     assert_eq!(hs.len(), 1);
@@ -173,7 +173,7 @@ fn a_timed_one_stops_the_timer_when_the_room_is_cleared_or_it_goes() {
 
 #[test]
 fn alone_in_a_room_it_clears_it_at_once() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_8(&a);
     // Room 8's timer and tentacle taken out before the timer sees the room clear.
     for h in timers(&w) {

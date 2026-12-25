@@ -31,11 +31,6 @@ use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 use oot_game::shadow::ShadowDraw;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 /// Room 14's Like Like (layer 0).
 const ROOM_14: Vec3 = Vec3::new(1246.0, -1293.0, -2470.0);
 /// The Zora Tunic's equip value (`EQUIP_VALUE_TUNIC_ZORA`, `save.h`: 3).
@@ -150,7 +145,7 @@ fn catch(w: &mut PlayState, h: ActorHandle, mouth: Vec3) {
 
 #[test]
 fn it_initialises_as_the_c_does() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (w, h) = belly(&a);
     let o = rr(&w, h);
     // sInitChain: NAVI_ENEMY_LIKE_LIKE, ATTENTION_RANGE_2, lockOnArrowOffset 30; health 4, mass
@@ -177,7 +172,7 @@ fn it_initialises_as_the_c_does() {
 
 #[test]
 fn it_creeps_at_link_then_reaches_for_him_in_stages() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = belly(&a);
     // Link 300 across: off at 2 (slowed 0.1 the same frame), NA_SE_EN_LIKE_WALK; no reach.
     set_link(&mut w, h, 300.0, 0);
@@ -220,7 +215,7 @@ fn it_creeps_at_link_then_reaches_for_him_in_stages() {
 
 #[test]
 fn touching_link_it_swallows_him_toward_its_mouth() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = belly(&a);
     let start = w.player().actor.world_pos;
     let mouth = start + Vec3::new(100.0, 50.0, -10.0);
@@ -264,7 +259,7 @@ fn touching_link_it_swallows_him_toward_its_mouth() {
 
 #[test]
 fn spat_out_link_loses_his_deku_shield_but_not_the_kokiri_tunic() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = belly(&a);
     wear(&mut w, EQUIP_VALUE_SHIELD_DEKU, EQUIP_VALUE_TUNIC_KOKIRI);
     assert_eq!(w.player().current_shield, 1);
@@ -304,7 +299,7 @@ fn spat_out_link_loses_his_deku_shield_but_not_the_kokiri_tunic() {
 
 #[test]
 fn it_eats_a_zora_tunic_and_a_hylian_shield_but_never_the_mirror_shield() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = belly(&a);
     // The Hylian Shield and the Zora Tunic: both eaten (the Kokiri Tunic put on), 0x3061.
     wear(&mut w, EQUIP_VALUE_SHIELD_HYLIAN, EQUIP_VALUE_TUNIC_ZORA);
@@ -339,7 +334,7 @@ fn it_eats_a_zora_tunic_and_a_hylian_shield_but_never_the_mirror_shield() {
 
 #[test]
 fn a_hit_while_it_holds_link_lets_him_go_and_hurts_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = belly(&a);
     let mouth = w.player().actor.world_pos;
     catch(&mut w, h, mouth);
@@ -369,7 +364,7 @@ fn a_hit_while_it_holds_link_lets_him_go_and_hurts_it() {
 
 #[test]
 fn its_mouth_clanks_the_boomerang_stuns_and_fire_burns() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = belly(&a);
     // The mouth (AC_HARD): sparks and NA_SE_IT_SHIELD_REFLECT_SW, nothing else.
     {
@@ -428,7 +423,7 @@ fn its_mouth_clanks_the_boomerang_stuns_and_fire_burns() {
 
 #[test]
 fn dead_it_drops_what_it_ate_and_its_own() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = belly(&a);
     // It ate a Deku Shield and a Zora Tunic; a light arrow (15, RR_DMG_REACT_LIGHT_ARROW) kills it:
     // dropType 4 (a purple rupee); EnRr_SetupDeath: NA_SE_EN_LIKE_DEAD, lock-on off, frames from 0.
@@ -474,7 +469,7 @@ fn dead_it_drops_what_it_ate_and_its_own() {
 
 #[test]
 fn its_draw_stacks_the_rings_and_puts_the_mouth_on_top() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = belly(&a);
     // At rest (heights 0, no turns, full size), facing 0: each ring 1000 above the last in model
     // units, × 0.013: the mouth 52 up.

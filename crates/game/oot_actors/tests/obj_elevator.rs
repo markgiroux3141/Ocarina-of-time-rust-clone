@@ -21,11 +21,6 @@ use oot_game::play::{PlayState, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 /// `SCENE_DODONGOS_CAVERN` (`scene_table.h`: 0x01).
 const SCENE_DODONGOS_CAVERN: usize = 0x01;
 
@@ -78,7 +73,7 @@ fn top(w: &PlayState, home: Vec3) -> f32 {
 
 #[test]
 fn room_1_s_0x1201_rises_80_at_4_when_stood_on_and_goes_back_when_stepped_on_again() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let home = Vec3::new(2140.0, -159.0, -480.0);
     let off = Vec3::new(2140.0, 0.0, -650.0);
     let mut w = cavern_room(&a, 1, off);
@@ -140,7 +135,7 @@ fn room_1_s_0x1201_rises_80_at_4_when_stood_on_and_goes_back_when_stepped_on_aga
 
 #[test]
 fn room_1_s_0x0001_never_moves() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let home = Vec3::new(2140.0, -159.0, -361.0);
     let mut w = cavern_room(&a, 1, Vec3::new(2140.0, 0.0, -650.0));
     let h = lift_at(&w, home);
@@ -160,7 +155,7 @@ fn room_1_s_0x0001_never_moves() {
 
 #[test]
 fn room_2_s_0x2200_rises_160() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let home = Vec3::new(-1957.0, -97.0, -1800.0);
     // The lift is a column whose top (480) is the falling stairs' (Bg_Ddan_Kd 0x000B) before they
     // fall: with their flag 0x0B they start 220 down, the lift's top clear.

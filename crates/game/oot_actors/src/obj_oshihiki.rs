@@ -2,6 +2,10 @@
 //! `gameplay_dangeon_keep` (`gPushBlockCol`, `DYNA_TRANSFORM_POS`: it carries Link) drawn with
 //! `gPushBlockDL`, its texture on segment 8 by size and its colour by scene.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): the Deku Tree:
+//! room 5's 0xFFC0. Dodongo's Cavern: room 7's 0x2040 and 0x2044; room 8's 0xFF40 (×3); room 9's
+//! 0xFF00.
+//!
 //! Params: bits 0..3 the type (`PushBlockType`: small, medium, large, huge, each "start on" or
 //! "start off"), bits 6..7 the colour's column, bits 8..15 a switch flag (0..0x3F: with it set
 //! the "start on" kinds aren't there, with it clear the "start off" ones).

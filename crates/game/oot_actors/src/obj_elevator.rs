@@ -15,6 +15,9 @@
 //!
 //! The whole overlay is ported (the debug build's `PRINTF`s logged).
 //!
+//! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
+//! above are the tests'.
+//!
 //! Params: `size` bit 0 (`PARAMS_GET_U(params, 0, 1)`: 0 large, scale 0.1; 1 small, 0.05);
 //! `speed` bits 8 to 11 (`PARAMS_GET_U(params, 8, 4)`: twice it the most it moves a frame; 0
 //! doesn't move); `rise` bits 12 to 15 (`PARAMS_GET_U(params, 12, 4)`: how far above its home it

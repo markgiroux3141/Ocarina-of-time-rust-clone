@@ -3,6 +3,9 @@
 //! its text; when the text closes it's gone, setting its switch flag (or, with `rot.z` 1, it
 //! waits to be asked again).
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): the Deku Tree:
+//! room 2's 0x3F04; room 10's 0x3F06. Jabu-Jabu's Belly: room 6's 0x3F3A.
+//!
 //! Params: the low byte the text (0x100 plus it); bits 8 to 13 a switch flag (0x3F: none), set
 //! when it's done and killing it once set. Its rotation is more data: `rot.x` 1 to 7 the attention
 //! range (`attentionRangeType` `rot.x - 1`); `rot.y` 1 to 0x40: gone once switch flag

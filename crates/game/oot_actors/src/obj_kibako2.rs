@@ -1,6 +1,9 @@
 //! `Obj_Kibako2` (`ovl_Obj_Kibako2/z_obj_kibako2.c`): the large crate, a DynaPoly actor of
 //! `object_kibako2` (`gLargeCrateCol`, flags 0) drawn with `gLargeCrateDL`.
 //!
+//! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
+//! above are the tests'.
+//!
 //! Params: bit 15 clear spawns a Gold Skulltula (`En_Sw`, `params | 0x8000`) where it breaks.
 //! `home.rot.x` is the collectible it drops (`ITEM00_*`, none outside `0..ITEM00_MAX`) and
 //! `home.rot.z & 0x3F` its collectible flag; the init zeroes `rot.x` and `rot.z` after.

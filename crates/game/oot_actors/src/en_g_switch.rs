@@ -29,6 +29,9 @@
 //! yaw anywhere in ±32767 radians, the pitch about -13000); its spins too (15 to 25 radians a
 //! frame).
 //!
+//! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
+//! above are the tests'.
+//!
 //! Params: `type` bits 12 to 15 (0 the tracker, 1 a silver rupee, 2 an archery pot, 3 a gallery
 //! rupee); `switchFlag` bits 0 to 5 (the tracker's and its rupees': set when all are taken);
 //! `silverCount` bits 6 to 11 (the tracker's: how many rupees). Master Quest's Dodongo's Cavern

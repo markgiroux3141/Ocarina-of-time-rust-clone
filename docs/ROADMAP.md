@@ -19,8 +19,9 @@ Decided 2026-10-13 ([ADR 0062](adr/0062-the-aim-master-quest-and-the-game-editor
   make our own version of the game with the editor.** The faithful port (the C's functions,
   constants and bugs; tests from the C) is how the dynamics are captured exactly. What it serves
   is a game whose every object and behaviour the editor can place, configure and play.
-- **Master Quest throughout:** every dungeon is the debug ROM's Master Quest dungeon (ADR 0028's
-  call for the Deku Tree, now for all of them).
+- **The original game throughout** (2026-12-25, [ADR 0099](adr/0099-the-original-game.md)): every
+  dungeon is the original's. Until then they were Master Quest's (ADR 0028), as the phases below up
+  to 13 describe them; Master Quest stays only as a test fixture.
 - **The game editor:** the overworld editor is the first mode of an editor for every part of the
   game ("The game editor track", below).
 
@@ -948,7 +949,7 @@ The rest of the game in the story's order, as phases. This is the order and the 
 split: each phase is surveyed and split into milestones when it starts (below), and the survey
 corrects the outline. [COVERAGE.md](COVERAGE.md) lists the actors each phase's scenes place, and
 which are ported; its phases come from `scripts/coverage.py`'s `SCENES` table, which changes with
-this outline. The dungeons are Master Quest's.
+this outline. The dungeons are the original's (ADR 0099).
 
 | Phase | Places | Dungeon and boss | What it brings | Exit |
 |---|---|---|---|---|

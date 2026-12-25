@@ -24,11 +24,6 @@ use oot_game::play_scene::GameAssets;
 const EYE: Vec3 = Vec3::new(-1775.0, 5.0, 95.0);
 const FLOOR: f32 = -63.0;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 fn idle(w: &mut PlayState, n: usize) {
     for _ in 0..n {
         w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -75,7 +70,7 @@ fn sfx_since(w: &PlayState, from: usize, id: u16) -> bool {
 
 #[test]
 fn the_eyes_are_placed_shut() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Link far off (the room's east end, no eye sees him there: over 750 from the west one).
     let w = room0(&a, Vec3::new(-700.0, FLOOR, -200.0));
     let all = traps(&w);
@@ -95,7 +90,7 @@ fn the_eyes_are_placed_shut() {
 
 #[test]
 fn the_eye_opens_shoots_and_shuts() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Link 300 off, 68 below, a little west of straight in front of it (a pit's edge is 50 west
     // of it): an s32 angle of about 0x660 from its facing.
     let link = Vec3::new(EYE.x - 15.0, FLOOR, EYE.z - 300.0);
@@ -161,7 +156,7 @@ fn the_eye_opens_shoots_and_shuts() {
 
 #[test]
 fn the_eye_does_not_see_one_side_of_its_front() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // @bug (game): Link a little east of straight in front of it, as much as the other test's
     // west, is at a yaw from it of about +0x79A0: the s32 angle (yaw + 0x8000) is past 0x4000.
     // Never seen.
@@ -174,7 +169,7 @@ fn the_eye_does_not_see_one_side_of_its_front() {
 
 #[test]
 fn the_eyes_flame_flies_at_link() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let link = Vec3::new(EYE.x - 15.0, FLOOR, EYE.z - 300.0);
     let mut w = room0(&a, link);
     let h = eye(&w);
@@ -210,7 +205,7 @@ fn the_eyes_flame_flies_at_link() {
 
 #[test]
 fn the_eye_hit_bursts() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let link = Vec3::new(EYE.x - 15.0, FLOOR, EYE.z - 300.0);
     let mut w = room0(&a, link);
     let h = eye(&w);

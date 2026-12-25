@@ -51,6 +51,9 @@
 //! no damage. `@bug (game)`: a Deku Nut's freeze sound for each part above the one hit is played
 //! at the one hit (`Actor_PlaySfx(&this->actor, ..)` in the parents' loop): kept.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 7's 0xFFFF (×5).
+//!
 //! Params: `type` whole: -1 the head (placed), 0 a segment (the head's spawn), 10 a remnant (a
 //! dying segment's spawn); 11 and 12 are set as a segment and the head die.
 //! Flags: none.

@@ -275,7 +275,7 @@ fn the_pause_menu_puts_owned_sticks_on_c_left() {
 
 #[test]
 fn a_stick_lit_at_the_torch_burns_down_in_210_frames() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, "deku-tree-sticks", 0, None);
     take_stick(&mut w);
     assert_eq!(lit_timer(&w, STICK_TORCH_HOME), -1);
@@ -392,7 +392,7 @@ fn a_slash_with_the_stick_breaks_it_on_a_wall() {
 
 #[test]
 fn room_4s_timed_torches_lit_with_a_stick_open_its_door() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Room 4, between its torches (0x1099: count 2, flag 0x19; the door to room 5, transition 8,
     // type 2 SHUTTER_FRONT_SWITCH on 0x19).
     let mut w = deku_tree(&a, "deku-tree-sticks", 4, Some((Vec3::new(-230.0, -880.0, 961.0), 0x4000)));
@@ -423,7 +423,7 @@ fn room_4s_timed_torches_lit_with_a_stick_open_its_door() {
 
 #[test]
 fn room_10s_timed_torch_lit_from_its_wooden_one_drops_the_chest() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Room 10: the wooden torch 0x2400 (always lit) at (-653, 800, -105), the timed one 0x1053
     // (count 1, flag 0x13) at (-1067, 720, -5), the Deku Shield's chest falling on 0x13.
     let wooden = Vec3::new(-653.0, 800.0, -105.0);

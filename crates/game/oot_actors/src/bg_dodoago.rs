@@ -37,6 +37,9 @@
 //! cylinder (the error's `return` skips registering the cylinders that frame), each time 30 more
 //! on `sTimer` and 3065 again.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Dodongo's
+//! Cavern: room 0's 0x001A.
+//!
 //! Params: `switchFlag` bits 0 to 5 (`PARAMS_GET_U(params, 0, 6)`: set when both eyes are lit;
 //! set at init, the jaw's open). Master Quest's lobby's is 0x001A.
 //! Flags: reads and sets switch flag `switchFlag`; reads EVENTCHKINF_B0 (the entrance wall broken:

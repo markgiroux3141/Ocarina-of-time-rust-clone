@@ -27,11 +27,6 @@ use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 use oot_game::shadow::ShadowDraw;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 /// Room 12's three heads (`ootx scene-info --scene bdan --layer 0`).
 const HOMES: [Vec3; 3] = [Vec3::new(-551.0, -340.0, -5752.0), Vec3::new(-766.0, -340.0, -5754.0), Vec3::new(-662.0, -340.0, -5555.0)];
 
@@ -152,7 +147,7 @@ fn hit(w: &mut PlayState, h: ActorHandle, damage: u8, reaction: u8, flags: u32) 
 
 #[test]
 fn room_12s_three_heads_each_with_seven_segments_as_init_sets_them() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room_12(&a);
     assert_eq!(heads(&w).len(), 3);
     assert_eq!(tps(&w).len(), 24);
@@ -193,7 +188,7 @@ fn room_12s_three_heads_each_with_seven_segments_as_init_sets_them() {
 
 #[test]
 fn waiting_it_rises_toward_link_within_200_then_hovers_and_far_it_sinks_back() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_12(&a);
     let h = head_at(&w, HOMES[0]);
     let home = HOMES[0];
@@ -237,7 +232,7 @@ fn waiting_it_rises_toward_link_within_200_then_hovers_and_far_it_sinks_back() {
 
 #[test]
 fn the_60_frames_out_it_hovers_then_attacks_then_dives() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_12(&a);
     let h = head_at(&w, HOMES[1]);
     set_link(&mut w, h, 100.0, 0);
@@ -273,7 +268,7 @@ fn the_60_frames_out_it_hovers_then_attacks_then_dives() {
 
 #[test]
 fn diving_it_plunges_then_comes_back_up_at_its_place_with_its_segments() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_12(&a);
     let h = head_at(&w, HOMES[2]);
     let home = HOMES[2];
@@ -316,7 +311,7 @@ fn diving_it_plunges_then_comes_back_up_at_its_place_with_its_segments() {
 
 #[test]
 fn its_segments_sway_under_it_waiting_and_trail_it_flying() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_12(&a);
     let h = head_at(&w, HOMES[0]);
     let home = HOMES[0];
@@ -358,7 +353,7 @@ fn its_segments_sway_under_it_waiting_and_trail_it_flying() {
 
 #[test]
 fn a_sword_on_a_segment_kills_the_whole_tailpasaran_segment_by_segment() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_12(&a);
     let h = head_at(&w, HOMES[0]);
     let segs = segments(&w, h);
@@ -428,7 +423,7 @@ fn a_sword_on_a_segment_kills_the_whole_tailpasaran_segment_by_segment() {
 
 #[test]
 fn a_deku_nut_stuns_the_whole_of_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_12(&a);
     let h = head_at(&w, HOMES[1]);
     let segs = segments(&w, h);
@@ -461,7 +456,7 @@ fn a_deku_nut_stuns_the_whole_of_it() {
 
 #[test]
 fn hits_with_no_effect_and_the_heads_hard_shell() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_12(&a);
     let h = head_at(&w, HOMES[2]);
     let segs = segments(&w, h);
@@ -486,7 +481,7 @@ fn hits_with_no_effect_and_the_heads_hard_shell() {
 
 #[test]
 fn every_part_sparks_every_eighth_frame() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room_12(&a);
     let h = head_at(&w, HOMES[0]);
     let s = segments(&w, h)[0];
@@ -505,7 +500,7 @@ fn every_part_sparks_every_eighth_frame() {
 
 #[test]
 fn its_draw_and_its_spheres() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     for b in bakes() {
         let d: eng_gfx::DrawList = a.pack.assets.get(&oot_game::pack::keys::bake(&b.name)).expect(&b.name);
         assert!(d.triangle_count() > 0 && d.stats.unresolved_addresses.is_empty(), "{}", b.name);

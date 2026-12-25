@@ -174,7 +174,7 @@ fn gliding(w: &mut PlayState) -> ActorHandle {
 
 #[test]
 fn room_14_places_two_wanderers_under_its_floor() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room14(&a);
     assert_eq!(eiyers(&w).len(), 2);
     for home in [EAST, WEST] {
@@ -210,7 +210,7 @@ fn room_14_places_two_wanderers_under_its_floor() {
 
 #[test]
 fn it_comes_up_to_its_home_then_wanders_backing_about_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room14(&a);
     let h = at_home(&w, EAST);
     // EnEiyer_AppearFromGround: 0.75 a frame; 40 / 0.75: home on the 54th.
@@ -244,7 +244,7 @@ fn it_comes_up_to_its_home_then_wanders_backing_about_it() {
 
 #[test]
 fn touching_link_it_jumps_out_and_glides() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room14(&a);
     let h = wandering(&mut w);
     let splashes = effects(&w, EFFECT_SS_G_SPLASH);
@@ -293,7 +293,7 @@ fn touching_link_it_jumps_out_and_glides() {
 
 #[test]
 fn over_link_it_somersaults_and_dives_then_burrows() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room14(&a);
     let h = gliding(&mut w);
     // Link on the floor under its home.
@@ -370,7 +370,7 @@ fn over_link_it_somersaults_and_dives_then_burrows() {
 
 #[test]
 fn out_of_the_ground_nuts_stun_it_and_swords_hurt_then_kill_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room14(&a);
     let h = gliding(&mut w);
     // A Deku nut (damage 0, reaction 1): stunned (blue 80 frames, falling, 8 taller,
@@ -419,7 +419,7 @@ fn out_of_the_ground_nuts_stun_it_and_swords_hurt_then_kill_it() {
 
 #[test]
 fn under_the_ground_the_boomerang_brings_it_out_and_a_bomb_kills_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room14(&a);
     let h = wandering(&mut w);
     // The boomerang (damage 0, reaction 1), under the ground: it jumps out.
@@ -441,7 +441,7 @@ fn under_the_ground_the_boomerang_brings_it_out_and_a_bomb_kills_it() {
 
 #[test]
 fn dead_they_fade_and_the_last_one_gone_clears_room_14() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room14(&a);
     // The Lizalfos and the Like Like gone first.
     for h in w.actors.category(ACTORCAT_ENEMY).to_vec() {

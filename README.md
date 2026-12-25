@@ -32,7 +32,7 @@ Crates live in one folder per layer. The engine knows nothing about Zelda, and `
 
 ## Setup
 
-1. Copy `oot.example.toml` to `oot.toml` and point it at your ROM and decomp checkout: zeldaret/oot at commit `52a510f` ([ADR 0031](docs/adr/0031-decomp-main.md)), the ROM gc-eu-mq-dbg (already done on this machine; `oot.toml` is git-ignored).
+1. Copy `oot.example.toml` to `oot.toml` and point it at your ROM and decomp checkout: zeldaret/oot at commit `52a510f` ([ADR 0031](docs/adr/0031-decomp-main.md)), the ROM gc-eu-dbg, the original game's debug ROM (already done on this machine; `oot.toml` is git-ignored). `mq_rom` (gc-eu-mq-dbg, Master Quest's) is optional and only for tests ([ADR 0099](docs/adr/0099-the-original-game.md)).
 2. `rust-toolchain.toml` pins Rust 1.95 for this directory only (egui 0.36 needs it). Your global default is untouched.
 3. Build the asset pack once: `target/release/oot import` (about 9 s). The game launches it by itself if there's no pack.
 
@@ -60,6 +60,7 @@ cargo build --release
 
 # The asset pack
 target/release/oot import                     # from oot.toml's ROM and decomp (or --rom / --decomp)
+target/release/oot import --mq-fixture        # optional: the Master Quest pack some tests need (packs/mq.pak), never the game's
 target/release/oot import --loose out/pack    # loose records instead, for inspecting and diffing
 target/release/ootx import                    # the same, plus the manifest in out/import_manifest.json
 

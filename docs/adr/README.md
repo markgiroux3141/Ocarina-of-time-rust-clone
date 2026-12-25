@@ -6,7 +6,7 @@ One file per decision: the context, what was decided, and what follows from it. 
 |---|---|---|
 | [0001](0001-spike-baseline.md) | The spikes are committed and tagged `spikes-complete`, and their renders are hashed | Accepted |
 | [0002](0002-crate-layout.md) | Crate layout: engine, import, game, content, apps, tools; a test enforces the layering | Accepted |
-| [0003](0003-rom-version.md) | Target ROM: gc-eu-mq-dbg for development | Accepted; dungeons: Master Quest (ADR 0028) |
+| [0003](0003-rom-version.md) | Target ROM: gc-eu-mq-dbg for development | Superseded by ADR 0099 |
 | [0004](0004-decomp-commit.md) | Decomp commit: stay on `2f4c25d` through the asset pack | Superseded by 0031 |
 | [0005](0005-engine-name.md) | Engine name: the `eng_` placeholder prefix | Accepted |
 | [0006](0006-rendering-model.md) | Rendering model: hybrid (baked meshes plus a draw API, runtime display lists where needed) | Accepted; draw submission built |
@@ -102,3 +102,4 @@ One file per decision: the context, what was decided, and what follows from it. 
 | [0096](0096-the-hookshot-and-dampes-race.md) | The hookshot and Dampé's race (GAME-13 milestone 1): `Arms_Hook` and Player's hookshot whole (the flight, `CAM_MODE_HOOKSHOT_FLY`, the reticle), `Camera_Special5`, `SurfaceType_CanHookshot`; `En_Po_Relay`, `En_Honotrap`; the runs `dampe-race` and `hookshot` (its preset); pack format 37 | Accepted, built |
 | [0097](0097-the-window-on-directx-12-and-batched-material-writes.md) | The window on DirectX 12 (Windows; `WGPU_BACKEND` overrides) and `GpuModel::set_draw_values` writing only changed uniforms in one write: the hand tests' 15 fps (0.45 ms per Vulkan buffer write) to well over 60 | Accepted, built |
 | [0098](0098-the-lost-woods-the-meadow-and-the-minuet.md) | The Lost Woods, the meadow and the Minuet (GAME-13 milestone 2): `En_Mb` whole (the meadow's spear patrols and club Moblin, the Spirit Temple's), `En_Xc` type 6 (Sheik's Minuet: the trigger, the fall, the walk), `Obj_Mure3`; the meadow's tree takes the hookshot (the temple's ledge by its branch); the runs `lost-woods-adult`, `minuet`, `minuet-warp`, `forest-temple` and the preset `minuet`; pack format 38 | Accepted, built |
+| [0099](0099-the-original-game.md) | The original game, not Master Quest: `oot import` takes gc-eu-dbg; the importer knows both versions; Master Quest stays as a test fixture (`oot import --mq-fixture`, `mq:` presets, the sandbox's `--mq-fixture`); dungeon presets, debug starts and `En_Trap` for the original | Accepted, built |

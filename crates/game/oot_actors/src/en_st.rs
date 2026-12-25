@@ -43,6 +43,9 @@
 //! `oot_game::effect::blure`'s (GAME-09 milestone 3). The circle shadow (14) is the shape's
 //! (`ActorShape_Init`'s, drawn by `Actor_Draw`).
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): the Deku Tree:
+//! room 0's 0x0001 (×3); room 5's 0x0000; room 7's 0x0000; room 8's 0x0000; room 10's 0x0000.
+//!
 //! Params: `params` the whole params (0 the normal one; 1 the big one, 1.4 times the size: its
 //! scale, colliders and hover height, and Navi's `NAVI_ENEMY_BIG_SKULLTULA`; 2 the invisible one,
 //! `ACTOR_FLAG_REACT_TO_LENS`). The Deku Tree's two (MQ: room 2 at (-1257, 748, 1249), room 5 at

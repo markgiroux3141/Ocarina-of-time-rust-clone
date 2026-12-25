@@ -2,7 +2,7 @@
 //! display-list groups are taken from `z_player_lib.c` rather than copied by hand.
 //!
 //! Handles `type name[..][..] = { ... };` with nested braces, identifiers, numbers and
-//! comments. [`read_c`] gives the source as gc-eu-mq-dbg builds it: its preprocessor
+//! comments. [`read_c`] gives the source as gc-eu-dbg builds it: its preprocessor
 //! conditionals evaluated ([`preprocess`]), `FRAMERATE_CONST` resolved; otherwise the first
 //! definition wins, which for the decomp is the non-`AVOID_UB` (as-shipped) variant.
 
@@ -11,10 +11,12 @@ use std::path::Path;
 
 use anyhow::{Context, Result, bail};
 
-/// The defines a gc-eu-mq-dbg build has: the Makefile's (`-DPLATFORM_GC=1 -DOOT_VERSION=GC_EU_MQ_DBG
+use crate::symbols::Version;
+
+/// The defines a gc-eu-dbg build has: the Makefile's (`-DPLATFORM_GC=1 -DOOT_VERSION=GC_EU_DBG
 /// -DOOT_REVISION=15 -DOOT_REGION=REGION_EU -DDEBUG_FEATURES=1 ...`), the version and region
 /// numbers of `include/versions.h` and `include/region.h`, and what `versions.h` derives (PAL,
-/// not the 50 Hz N64 PAL, Master Quest, the debug ROM's assets).
+/// not the 50 Hz N64 PAL, not Master Quest, the debug ROM's assets).
 pub const VERSION_DEFINES: &[(&str, i64)] = &[
     ("PLATFORM_N64", 0),
     ("PLATFORM_GC", 1),
@@ -35,7 +37,7 @@ pub const VERSION_DEFINES: &[(&str, i64)] = &[
     ("GC_EU_MQ", 14),
     ("GC_JP_CE", 15),
     ("IQUE_CN", 16),
-    ("OOT_VERSION", 11),
+    ("OOT_VERSION", 12),
     ("OOT_REVISION", 15),
     ("REGION_NULL", 0),
     ("REGION_JP", 1),
@@ -65,17 +67,23 @@ pub const VERSION_DEFINES: &[(&str, i64)] = &[
     ("OOT_NTSC", 0),
     ("OOT_PAL", 1),
     ("OOT_PAL_N64", 0),
-    ("OOT_MQ", 1),
+    ("OOT_MQ", 0),
     ("DEBUG_ASSETS", 1),
 ];
 
-/// A decomp C file as gc-eu-mq-dbg compiles it, for the readers here: comments stripped, the
+/// A decomp C file as gc-eu-dbg compiles it, for the readers here: comments stripped, the
 /// preprocessor's conditionals evaluated ([`preprocess`]), and `FRAMERATE_CONST(a, b)` (the
 /// 60 Hz value unless `OOT_PAL_N64`, `include/versions.h`) as `(a)`. Lines are kept.
 pub fn read_c(decomp: &Path, rel: &str) -> Result<String> {
+    read_c_for(Version::Original, decomp, rel)
+}
+
+/// [`read_c`] as `version` compiles it: for the sources with an `#if OOT_MQ` the importer reads
+/// (`z_scene_table.c`, `spec`). Everything else is the same in both.
+pub fn read_c_for(version: Version, decomp: &Path, rel: &str) -> Result<String> {
     let p = decomp.join(rel);
     let text = std::fs::read_to_string(&p).with_context(|| format!("reading {}", p.display()))?;
-    Ok(prepare(&text))
+    Ok(framerate_const(&preprocess_for(version, &strip_comments(&text))))
 }
 
 /// [`read_c`] on source already read.
@@ -129,10 +137,18 @@ fn framerate_const(src: &str) -> String {
 }
 
 /// Drops the lines of the `#if` / `#ifdef` / `#ifndef` / `#elif` / `#else` branches a
-/// gc-eu-mq-dbg build doesn't take ([`VERSION_DEFINES`]), and the directives; the line count
+/// gc-eu-dbg build doesn't take ([`VERSION_DEFINES`]), and the directives; the line count
 /// stays. Expect comments stripped first.
 pub fn preprocess(src: &str) -> String {
-    let defines: HashMap<&str, i64> = VERSION_DEFINES.iter().copied().collect();
+    preprocess_for(Version::Original, src)
+}
+
+fn preprocess_for(version: Version, src: &str) -> String {
+    let mut defines: HashMap<&str, i64> = VERSION_DEFINES.iter().copied().collect();
+    if version.is_mq() {
+        defines.insert("OOT_VERSION", defines["GC_EU_MQ_DBG"]);
+        defines.insert("OOT_MQ", 1);
+    }
     // (taking this branch, a branch was taken, the enclosing block is live)
     let mut stack: Vec<(bool, bool, bool)> = Vec::new();
     let live = |stack: &[(bool, bool, bool)]| stack.iter().all(|s| s.0);
@@ -1139,10 +1155,11 @@ mod tests {
     }
 
     #[test]
-    fn takes_the_gc_eu_mq_dbg_branches() {
+    fn takes_the_gc_eu_dbg_branches() {
         let src = "a\n#if OOT_VERSION < PAL_1_0\nntsc\n#elif PLATFORM_GC && DEBUG_FEATURES\ngc_dbg\n#else\nother\n#endif\n#if !OOT_MQ\nvanilla\n#endif\n#ifdef AVOID_UB\nub\n#else\nshipped\n#endif\nz";
         let out = preprocess(src);
-        assert_eq!(out.lines().filter(|l| !l.is_empty()).collect::<Vec<_>>(), vec!["a", "gc_dbg", "shipped", "z"]);
+        assert_eq!(out.lines().filter(|l| !l.is_empty()).collect::<Vec<_>>(), vec!["a", "gc_dbg", "vanilla", "shipped", "z"]);
+        assert_eq!(preprocess_for(Version::MasterQuest, src).lines().filter(|l| !l.is_empty()).collect::<Vec<_>>(), vec!["a", "gc_dbg", "shipped", "z"]);
         assert_eq!(out.lines().count(), src.lines().count());
         assert_eq!(prepare("x = FRAMERATE_CONST(1000, 1200), FRAMERATE_CONST(F(1, 2), 3);"), "x = (1000), (F(1, 2));");
     }

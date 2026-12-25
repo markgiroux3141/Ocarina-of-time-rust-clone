@@ -1,5 +1,8 @@
 # GAME-09: Death Mountain, Goron City and Dodongo's Cavern
 
+> **Since [ADR 0099](adr/0099-the-original-game.md) (2026-12-25) the game is the original, not Master
+> Quest.** The dungeon rooms, flags and routes below are Master Quest's, as this was built.
+
 **Goal:** Phase 10 of the [roadmap](ROADMAP.md): child Link with Zelda's letter up Death Mountain
 Trail to Goron City, Darunia's dance and the Goron's Bracelet, the bomb flower that opens Dodongo's
 Cavern (Master Quest), the cavern and its bomb bag, King Dodongo, the blue warp and the Goron's

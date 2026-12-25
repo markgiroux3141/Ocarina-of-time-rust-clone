@@ -147,7 +147,7 @@ void ").next().unwrap_or(body);
 }
 
 impl SceneTables {
-    pub fn load(decomp: &Path) -> Result<SceneTables> {
+    pub fn load(decomp: &Path, version: crate::symbols::Version) -> Result<SceneTables> {
         let read = |p: &Path| std::fs::read_to_string(p).with_context(|| format!("reading {}", p.display()));
         let mut scenes = Vec::new();
         let mut scene_ids = HashMap::new();
@@ -163,8 +163,8 @@ impl SceneTables {
             .map(|(mac, a)| if mac == "DEFINE_OBJECT_UNSET" { String::new() } else { a.first().cloned().unwrap_or_default() })
             .collect();
         let sdc_enum = parse_enum(&read(&decomp.join("include/scene.h"))?, "SDC_DEFAULT");
-        // As gc-eu-mq-dbg compiles it (`#if !OOT_MQ` picks some scenes' textures).
-        let program = drawcfg::Program::parse(&crate::csrc::read_c(decomp, "src/code/z_scene_table.c")?);
+        // As the version compiles it (`#if !OOT_MQ` picks some scenes' textures).
+        let program = drawcfg::Program::parse(&crate::csrc::read_c_for(version, decomp, "src/code/z_scene_table.c")?);
         let mut sdc_funcs = HashMap::new();
         if let Some(list) = program.arrays.get("sSceneDrawConfigs") {
             for (i, f) in list.names.iter().enumerate() {
@@ -371,21 +371,20 @@ impl Room {
 // Segment binding (shared with the extractor)
 // ---------------------------------------------------------------------------------------------
 
-/// VRAM start of `code` in gc-eu-mq-dbg. Room DLs sometimes hold raw KSEG0 pointers into
-/// `code` (Jabu-Jabu loads `gIdentityMtx` at 0x8012DB20); the interpreter maps 0x80xxxxxx to
+/// VRAM start of `code` in both debug ROMs. Room DLs sometimes hold raw KSEG0 pointers into
+/// `code` (Jabu-Jabu loads `gIdentityMtx`); the interpreter maps 0x80xxxxxx to
 /// segment 0, so segment 0 gets a RAM image of `code`.
 const CODE_VRAM: u32 = 0x8001_CE60;
-const GMTXCLEAR_VRAM: u32 = 0x8012_DB20;
 
 /// RAM image of `code` from 0x80000000, with ENDDL bytes below it so stray segment-0
 /// references stop immediately. None unless gIdentityMtx is where this ROM layout expects it.
 pub fn code_ram_image(p: &Project) -> Option<Arc<[u8]>> {
     let code = p.rom.file_by_name("code").ok()?;
-    let at = (GMTXCLEAR_VRAM - CODE_VRAM) as usize;
+    let at = (crate::version::VersionConfig::load(&p.config.decomp, p.version).ok()?.variable("gIdentityMtx").ok()?.checked_sub(CODE_VRAM)?) as usize;
     let m = code.get(at..at + 64)?;
     let ident = m[..32].chunks(2).enumerate().all(|(i, c)| u16::from_be_bytes([c[0], c[1]]) == if i % 5 == 0 { 1 } else { 0 }) && m[32..].iter().all(|&b| b == 0);
     if !ident {
-        log::warn!("scenes: code layout differs from gc-eu-mq-dbg; KSEG0 pointers stay unresolved");
+        log::warn!("scenes: gIdentityMtx isn't where config.yml has it; KSEG0 pointers stay unresolved");
         return None;
     }
     let pad = (CODE_VRAM & 0x00FF_FFFF) as usize;

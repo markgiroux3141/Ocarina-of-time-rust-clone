@@ -29,11 +29,6 @@ use oot_game::play::{PlayState, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 /// Room 5's three (`ootx scene-info --scene ddan`): west, north-east, south-east.
 const WEST: Vec3 = Vec3::new(-2168.0, 531.0, -360.0);
 const NORTH_EAST: Vec3 = Vec3::new(-1823.0, 531.0, -129.0);
@@ -163,7 +158,7 @@ fn fires(w: &PlayState) -> Vec<&oot_game::effect::EffectSs> {
 
 #[test]
 fn init_matches_the_c() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (w, h) = room5(&a, WEST);
     let d = dodongo(&w, h);
     // EnDodongo_Init: ATTENTION_RANGE_3, sInitChain (NAVI_ENEMY_DODONGO, gravity -1,
@@ -190,7 +185,7 @@ fn init_matches_the_c() {
 
 #[test]
 fn it_idles_until_its_timer_is_out_at_the_waits_frame_0_then_walks() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     // EnDodongo_Idle: DECR(timer) each frame; out, at the loop's frame 0 (Animation_OnFrame(0):
     // the frame wrapping to 0), EnDodongo_SetupWalk. From (timer t, frame f): the first k >= t
@@ -215,7 +210,7 @@ fn it_idles_until_its_timer_is_out_at_the_waits_frame_0_then_walks() {
 
 #[test]
 fn walking_it_turns_to_link_within_400_of_its_home_else_it_wanders_untargetable() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     until(&mut w, h, 400, |d| d.action == Action::Walk);
     // Link in the corner (over 400 from home): untargetable, the timer counting.
@@ -246,7 +241,7 @@ fn walking_it_turns_to_link_within_400_of_its_home_else_it_wanders_untargetable(
 
 #[test]
 fn it_breathes_fire_at_link_within_100_and_the_quad_burns_him() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     until(&mut w, h, 400, |d| d.action == Action::Walk);
     // Link 80 ahead, face to face: within 100, its face within 0x1388, not 60 above: the fire
@@ -308,7 +303,7 @@ fn it_breathes_fire_at_link_within_100_and_the_quad_burns_him() {
 
 #[test]
 fn link_burns_in_the_fire() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     until(&mut w, h, 400, |d| d.action == Action::Walk);
     link_at(&mut w, h, 80.0, 0);
@@ -322,7 +317,7 @@ fn link_burns_in_the_fire() {
 
 #[test]
 fn a_sword_hit_sweeps_its_tail_with_its_at_and_trail() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     // Link 200 behind it (0x8000 off its facing: ABS(yaw) 0x4000 or more).
     link_at(&mut w, h, 200.0, i16::MIN);
@@ -396,7 +391,7 @@ fn a_sword_hit_sweeps_its_tail_with_its_at_and_trail() {
 
 #[test]
 fn facing_link_after_a_hit_it_breathes_fire_instead() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     link_at(&mut w, h, 200.0, 0);
     hit(&mut w, h, 1, 0);
@@ -409,7 +404,7 @@ fn facing_link_after_a_hit_it_breathes_fire_instead() {
 
 #[test]
 fn the_metal_head_turns_a_hit_away() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     // The head's triangles bounced it (AC_BOUNCED) the same frame as a body hit: the body's hit
     // cancelled, the bounce cleared.
@@ -423,7 +418,7 @@ fn the_metal_head_turns_a_hit_away() {
 
 #[test]
 fn a_deku_nut_stuns_it_for_80_frames() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     // Reaction 1 (the table's Deku Nut, 0 damage): blue 80 frames, EnDodongo_SetupStunned (the
     // fire held at 25, NA_SE_EN_GOMA_JR_FREEZE), no ice.
@@ -448,7 +443,7 @@ fn a_deku_nut_stuns_it_for_80_frames() {
 
 #[test]
 fn ice_freezes_it_and_at_no_health_it_dies_when_it_thaws() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     // An ice arrow (4, 0xF): blue, the 4 damage (no health), stunned with 36 frames of ice: the
     // draw holds its colour (colorFilterTimer up one as the update takes one) and every 4 frames
@@ -491,7 +486,7 @@ fn light_arrow_hit(w: &mut PlayState, h: ActorHandle, damage: u8) {
 
 #[test]
 fn dead_it_blows_up_in_its_own_bomb_and_drops_from_table_4() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     // The Giant's Knife's 4 (no health left): red 8, EnDodongo_SetupDeath.
     hit(&mut w, h, 4, 0);
@@ -531,7 +526,7 @@ fn dead_it_blows_up_in_its_own_bomb_and_drops_from_table_4() {
 
 #[test]
 fn killed_by_a_light_arrow_it_drops_the_purple_rupee() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     // A light arrow's 2 twice: dropFlag 0x20 (Actor_SetDropFlagJntSph), so its
     // Item_DropCollectibleRandom (given the Dodongo) drops ITEM00_RUPEE_PURPLE.
@@ -548,7 +543,7 @@ fn killed_by_a_light_arrow_it_drops_the_purple_rupee() {
 
 #[test]
 fn a_bomb_at_its_mouth_is_swallowed_and_blows_up_inside() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, h) = room5(&a, WEST);
     // A bomb held by Link (his child: parent set) at its mouth isn't eaten
     // (EnDodongo_AteBomb skips an explosive with a parent).
@@ -612,7 +607,7 @@ fn a_bomb_at_its_mouth_is_swallowed_and_blows_up_inside() {
 
 #[test]
 fn d_fire_update_and_draw() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, _h) = room5(&a, WEST);
     // EffectSsDFire_SpawnFixedScale: scale 100, step 35, life 8; the texture
     // (state.frames % 4) ^ 3; prim (255, 255, 50, alpha).

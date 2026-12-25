@@ -44,7 +44,7 @@ fn ctx() -> Option<&'static Ctx> {
                 return None;
             }
         };
-        let tables = SceneTables::load(&p.config.decomp).expect("scene tables");
+        let tables = SceneTables::load(&p.config.decomp, p.version).expect("scene tables");
         Some(Ctx { p, pack, tables })
     })
     .as_ref()
@@ -365,15 +365,15 @@ fn the_import_covers_the_xmls_and_the_scans() {
     // overlay's. The curve animations: the 4 listed but an overlay's.
     assert_eq!(m.counts["Skeleton"], (194, 193));
     assert_eq!(m.counts["CurveAnimation"], (4, 3));
-    // `ootx scan-scenes --all-layers`: 141 distinct headers, 456 rooms, 2533 entries in the game
+    // `ootx scan-scenes --all-layers`: 141 distinct headers, 456 rooms, 2438 entries in the game
     // layers; the 106 cutscene layers of 30 scenes add 106 headers, 199 rooms and 1489 entries
-    // (docs/adr/0023); 168,566 triangles in the main headers, 0 unknown opcodes, the 4 unresolved
+    // (docs/adr/0023); 168,566 triangles in the main headers, 0 unknown opcodes, the 3 unresolved
     // references.
     let s = &m.scenes;
-    assert_eq!((s.scenes, s.headers, s.rooms, s.entries), (110, 141 + 106, 456 + 199, 2533 + 1489));
+    assert_eq!((s.scenes, s.headers, s.rooms, s.entries), (110, 141 + 106, 456 + 199, 2438 + 1489));
     assert_eq!(s.main_triangles, 168_566);
     assert_eq!(s.unknown_opcodes, 0);
-    assert_eq!(s.unresolved.len(), 4, "{:?}", s.unresolved);
+    assert_eq!(s.unresolved.len(), 3, "{:?}", s.unresolved);
     // Every record the manifest counts is in the pack.
     assert_eq!(c.pack.assets.names("tex/").len(), m.counts["Texture"].1);
     assert_eq!(c.pack.assets.names("scene/").len(), 110);
@@ -711,7 +711,7 @@ fn the_audio_data_is_the_roms_and_the_cs() {
         assert_eq!([row[0], row[1], row[2], row[3]], [mirror[3], mirror[2], mirror[1], mirror[0]], "phase {i}");
     }
     // The noise starts at AudioThread_Update's first instruction (`addiu sp, sp, -n`).
-    assert_eq!(t.noise_code_vram, 0x800E_4FE0);
+    assert_eq!(t.noise_code_vram, 0x800E_5000);
     assert_eq!(&t.noise_code[..2], &[0x27, 0xBD], "AudioThread_Update starts its stack frame");
 }
 
@@ -891,9 +891,9 @@ fn the_one_point_tables_are_the_roms() {
 fn the_map_tables_are_the_roms() {
     let Some(c) = ctx() else { return };
     let t = c.pack.map_tables().unwrap();
-    assert_eq!(t, oot_import::map::load(&c.p.config.decomp, &c.p.rom).unwrap());
+    assert_eq!(t, oot_import::map::load(&c.p.config.decomp, c.p.version, &c.p.rom).unwrap());
     let d = &t.data;
-    let vc = oot_import::version::VersionConfig::load(&c.p.config.decomp).unwrap();
+    let vc = oot_import::version::VersionConfig::load(&c.p.config.decomp, c.p.version).unwrap();
     let be16 = |v: &[i16]| -> Vec<u8> { v.iter().flat_map(|x| x.to_be_bytes()).collect() };
     let beu16 = |v: &[u16]| -> Vec<u8> { v.iter().flat_map(|x| x.to_be_bytes()).collect() };
     let bef32 = |v: &[f32]| -> Vec<u8> { v.iter().flat_map(|x| x.to_bits().to_be_bytes()).collect() };
@@ -962,7 +962,7 @@ fn the_map_tables_are_the_roms() {
     assert_eq!((d.ow_entrance_flag[0], d.ow_entrance_flag[1]), (0xFFFF, 8), "INFTABLE_1A8_SHIFT");
 
     // gMapMarkDataTable (MapMarkData: 3 x 0x26 bytes) in ovl_map_mark_data.
-    assert_eq!(oot_import::map::map_mark_data_file(&c.p.config.decomp).unwrap(), "src/overlays/misc/ovl_map_mark_data/z_map_mark_data_mq.c");
+    assert_eq!(oot_import::map::map_mark_data_file(&c.p.config.decomp, c.p.version).unwrap(), "src/overlays/misc/ovl_map_mark_data/z_map_mark_data.c");
     let names = ["sMapMarkDekuTree", "sMapMarkDodongosCavern", "sMapMarkJabuJabuBelly", "sMapMarkForestTemple", "sMapMarkFireTemple", "sMapMarkWaterTemple", "sMapMarkSpiritTemple", "sMapMarkShadowTemple", "sMapMarkBottomWell", "sMapMarkIceCavern"];
     assert_eq!(t.marks.len(), names.len());
     let mark_arrays: Vec<(&str, Vec<u8>)> = t
@@ -988,14 +988,14 @@ fn the_map_tables_are_the_roms() {
     for (k, name) in names.iter().enumerate() {
         assert_eq!(vc.file_offset("ovl_map_mark_data", table[k]).unwrap(), at[k], "gMapMarkDataTable's {name}");
     }
-    // The Deku Tree's (MQ): room 0's chest (flag 3, at 71, 50), room 5's two; dgnMinimapCount's 13 rooms.
+    // The Deku Tree's: room 0's chest (flag 3, at 71, 50), room 2's two; dgnMinimapCount's 13 rooms.
     let dt = &t.marks[0];
     assert_eq!(dt.len(), 13);
     assert_eq!(dt.len(), d.dgn_minimap_count[0] as usize);
     assert_eq!((dt[0][0].mark_type, dt[0][0].count, dt[0][0].points[0]), (oot_game::map::MAP_MARK_CHEST, 1, oot_game::map::MapMarkPoint { chest_flag: 3, x: 71, y: 50 }));
     assert_eq!(dt[0][1].mark_type, oot_game::map::MAP_MARK_NONE);
     assert_eq!(dt[1][0].mark_type, oot_game::map::MAP_MARK_NONE);
-    assert_eq!((dt[5][0].count, dt[5][0].points[1].chest_flag), (2, 5));
+    assert_eq!((dt[2][0].count, dt[2][0].points[0].chest_flag, dt[2][0].points[1].chest_flag), (2, 1, 5));
 }
 
 /// The pause map's tables against the ROM: `gPauseMapMarkDataTable` in `ovl_kaleido_scope`
@@ -1006,8 +1006,8 @@ fn the_map_tables_are_the_roms() {
 fn the_pause_map_tables_are_the_roms() {
     let Some(c) = ctx() else { return };
     let t = c.pack.map_tables().unwrap();
-    assert_eq!(oot_import::map::pause_map_mark_data_file(&c.p.config.decomp).unwrap(), "src/overlays/misc/ovl_kaleido_scope/z_lmap_mark_data_mq.c");
-    let vc = oot_import::version::VersionConfig::load(&c.p.config.decomp).unwrap();
+    assert_eq!(oot_import::map::pause_map_mark_data_file(&c.p.config.decomp, c.p.version).unwrap(), "src/overlays/misc/ovl_kaleido_scope/z_lmap_mark_data.c");
+    let vc = oot_import::version::VersionConfig::load(&c.p.config.decomp, c.p.version).unwrap();
     let ovl = c.p.rom.file_by_name("ovl_kaleido_scope").unwrap();
     // The table's bytes, its pointers left out (None) to be checked after.
     let mut bytes: Vec<Option<u8>> = Vec::new();
@@ -1051,7 +1051,7 @@ fn the_pause_map_tables_are_the_roms() {
             assert_eq!(&ovl[v..v + d.vtx.len() * 16], vtx_bytes(&d.vtx).as_slice(), "entry {k}'s Vtx");
         }
     }
-    // The Master Quest Deku Tree's (z_lmap_mark_data_mq.c): map 0 (3F) chests 2 and 6, map 2 (1F)
+    // The Deku Tree's (z_lmap_mark_data.c): map 0 (3F) chests 2 and 6, map 2 (1F)
     // chest 3 at (84, -39), map 4 (B2) the boss at (55, 0); every mark's quad 8 square with its
     // whole texture (tc 0 to 256: 8 texels).
     let m = &t.pause_marks;

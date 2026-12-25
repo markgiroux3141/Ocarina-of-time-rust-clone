@@ -510,7 +510,7 @@ fn the_aim_is_camera_subj3_behind_links_focus() {
 fn room_10s_chest_gives_the_slingshot() {
     use oot_actors::en_box::EnBox;
     use oot_actors::playthrough::ROOM10_SLINGSHOT_CHEST_HOME;
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // Room 10 with only Deku Sticks (no slingshot yet): its enemies killed, the last one sets the
     // room's temporary clear, and En_Box 0x10A6 (type 1, ENBOX_TYPE_ROOM_CLEAR_BIG) falls into
     // place with its camera (EnBox_FallOnSwitchFlag's clear branch).
@@ -561,7 +561,7 @@ fn room_10s_chest_gives_the_slingshot() {
 #[test]
 fn the_room2_start_shoots_the_ladder() {
     use oot_actors::playthrough::{Playthrough, ROOM2_LADDER_FLAG, ROOM2_LADDER_HOME, SLINGSHOT_STARTS};
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     // `game-slingshot.bat room2`: from there a seed reaches the ladder (Bg_Ydan_Maruta 0x0121) over
     // the lift, aimed 67 above its home, and drops it (flag 0x21).
     let (room, pos, yaw, _) = SLINGSHOT_STARTS[2];

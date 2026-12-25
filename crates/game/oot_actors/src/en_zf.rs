@@ -56,6 +56,9 @@
 //! the bombchu (`En_Bom_Chu`, the Dinolfos's check of one) and the hookshot
 //! (`Actor_GetProjectileActor` sees arrows and seeds only).
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Dodongo's
+//! Cavern: room 3's 0x0500, 0x0501, 0x0600, 0x0601.
+//!
 //! Params: `type` bits 0 to 7, sign-extended (`EnZfType`: -2 the Dinolfos, -1 a single Lizalfos,
 //! 0 and 1 the paired mini-boss's A and B), written over the params at init. `switchFlag` bits 8
 //! to 15 (a pair's).

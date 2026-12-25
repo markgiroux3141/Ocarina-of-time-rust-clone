@@ -125,7 +125,7 @@ fn effects(w: &PlayState, ty: u8) -> Vec<&oot_game::effect::EffectSs> {
 
 #[test]
 fn init_its_colliders_scale_and_ceiling() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (w, h) = deku_tree_room(&a, 5);
     let s = st(&w, h);
     assert_eq!((s.actor.home_pos, s.actor.params), (HOME5, 0));

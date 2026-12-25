@@ -44,6 +44,9 @@
 //! spheres at its middle with radius `16 × (expansionWidth + 1)`: `func_809CC774`) are in
 //! `draw_update`.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 0's 0xFFFF (×2); room 12's 0xFFFF (×9); room 14's 0xFFFF (×7).
+//!
 //! Params: `params` whole, read by nothing (every placement 0xFFFF).
 //! Flags: none.
 

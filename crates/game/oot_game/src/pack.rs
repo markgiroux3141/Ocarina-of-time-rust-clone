@@ -344,6 +344,18 @@ pub fn save_path(rom_sha1: &str) -> PathBuf {
     dir.join(format!("{}.sra", rom_sha1.to_ascii_lowercase()))
 }
 
+/// The pack header's `info` key for the ROM's version (the decomp's name for it), and the two
+/// there are. A pack without it is from before the original game's ROM: Master Quest's.
+pub const INFO_VERSION: &str = "rom_version";
+pub const VERSION_ORIGINAL: &str = "gc-eu-dbg";
+pub const VERSION_MQ: &str = "gc-eu-mq-dbg";
+
+/// The Master Quest debug ROM's pack (`oot import --mq-fixture`): only the tests', for the actors'
+/// tests written in Master Quest's rooms (docs/adr/0099-the-original-game.md).
+pub fn mq_pack_path() -> Result<PathBuf> {
+    Ok(packs_dir()?.join("mq.pak"))
+}
+
 /// The file naming the ROM of the pack to use (written by the last import).
 fn default_marker() -> Result<PathBuf> {
     Ok(packs_dir()?.join("default"))
@@ -377,7 +389,7 @@ pub fn is_current(path: &Path, rom_sha1: Option<&str>) -> bool {
     } else {
         eng_asset::PackFile::read_header(path).ok()
     };
-    header.is_some_and(|h| h.is_current(FORMAT_VERSION, IMPORTER, IMPORTER_VERSION, rom_sha1))
+    header.is_some_and(|h| h.is_current(FORMAT_VERSION, IMPORTER, IMPORTER_VERSION, rom_sha1) && h.info.get(INFO_VERSION).is_some_and(|v| v == VERSION_ORIGINAL))
 }
 
 /// The game's view of an asset pack.
@@ -404,7 +416,22 @@ impl GamePack {
 
     /// Opens `default_pack_path()`.
     pub fn open_default() -> Result<GamePack> {
-        Self::open(&default_pack_path()?)
+        let p = Self::open(&default_pack_path()?)?;
+        let v = p.header().info.get(INFO_VERSION).map(String::as_str);
+        if std::env::var_os(ENV_PACK).is_none_or(|v| v.is_empty()) && v != Some(VERSION_ORIGINAL) {
+            bail!("the default pack is {}'s, not the original game's: run `oot import` again", v.unwrap_or("Master Quest"));
+        }
+        Ok(p)
+    }
+
+    /// Opens the tests' Master Quest pack ([`mq_pack_path`]), checking that's what it is.
+    pub fn open_mq() -> Result<GamePack> {
+        let p = Self::open(&mq_pack_path()?)?;
+        let v = p.header().info.get(INFO_VERSION).map(String::as_str);
+        if v != Some(VERSION_MQ) {
+            bail!("the Master Quest fixture is {v:?}, not {VERSION_MQ}");
+        }
+        Ok(p)
     }
 
     pub fn header(&self) -> &PackHeader {

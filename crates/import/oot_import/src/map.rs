@@ -11,6 +11,8 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
+
+use crate::symbols::Version;
 use oot_game::kaleido::gfx::Vtx;
 use oot_game::map::{MAP_COMPASS_ROOMS, MAP_FLOOR_PALETTES, MAP_FLOORS, MAP_ROOM_PALETTES, MAP_SWITCHES, MapData, MapMarkIconData, MapMarkPoint, MapTables, PauseMapMarkData, PauseMapMarkPoint};
 
@@ -129,20 +131,20 @@ pub fn load_map_data(decomp: &Path) -> Result<MapData> {
 
 /// The C file `spec` builds `ovl_map_mark_data` from for this version (`z_map_mark_data.c`, or
 /// `z_map_mark_data_mq.c` for Master Quest), from its segment's `include` line.
-pub fn map_mark_data_file(decomp: &Path) -> Result<String> {
-    segment_source(decomp, "ovl_map_mark_data", "")
+pub fn map_mark_data_file(decomp: &Path, version: Version) -> Result<String> {
+    segment_source(version, decomp, "ovl_map_mark_data", "")
 }
 
 /// The C file `spec` builds `ovl_kaleido_scope`'s pause map marks from for this version
 /// (`z_lmap_mark_data.c`, or `z_lmap_mark_data_mq.c` for Master Quest).
-pub fn pause_map_mark_data_file(decomp: &Path) -> Result<String> {
-    segment_source(decomp, "ovl_kaleido_scope", "/z_lmap_mark_data")
+pub fn pause_map_mark_data_file(decomp: &Path, version: Version) -> Result<String> {
+    segment_source(version, decomp, "ovl_kaleido_scope", "/z_lmap_mark_data")
 }
 
 /// The first C file `segment`'s `include` lines name (once the version's `#if`s are applied)
 /// whose path contains `part`.
-fn segment_source(decomp: &Path, segment: &str, part: &str) -> Result<String> {
-    let spec = read_c(decomp, "spec/overlays.inc")?;
+fn segment_source(version: Version, decomp: &Path, segment: &str, part: &str) -> Result<String> {
+    let spec = crate::csrc::read_c_for(version, decomp, "spec/overlays.inc")?;
     let name = format!("name \"{segment}\"");
     let seg = spec.split("beginseg").find(|s| s.contains(&name)).with_context(|| format!("spec: no {segment} segment"))?;
     let seg = seg.split("endseg").next().unwrap_or(seg);
@@ -191,8 +193,8 @@ fn icon(init: &Init, m: &Macros) -> Result<MapMarkIconData> {
 
 /// `gMapMarkDataTable`: by dungeon, its `MapMarkData` per room's minimap (three
 /// `MapMarkIconData` each, zero-filled).
-pub fn load_map_marks(decomp: &Path) -> Result<Vec<Vec<[MapMarkIconData; 3]>>> {
-    let file = map_mark_data_file(decomp)?;
+pub fn load_map_marks(decomp: &Path, version: Version) -> Result<Vec<Vec<[MapMarkIconData; 3]>>> {
+    let file = map_mark_data_file(decomp, version)?;
     let src = read_c(decomp, &file)?;
     let m = Macros::read(decomp, &["include/map_mark.h"])?;
     let mut out = Vec::new();
@@ -232,8 +234,8 @@ fn vtx_array(src: &str, m: &Macros, name: &str) -> Result<Vec<Vtx>> {
 /// `gPauseMapMarkDataTable`: by floor's map, its three `PauseMapMarkData` (`{ markType, unk_04,
 /// vtx, vtxCount, count, { { chestFlag, x, y }, ... } }`), zero-filled, each with the `Vtx` array
 /// it points at.
-pub fn load_pause_map_marks(decomp: &Path) -> Result<Vec<[PauseMapMarkData; 3]>> {
-    let file = pause_map_mark_data_file(decomp)?;
+pub fn load_pause_map_marks(decomp: &Path, version: Version) -> Result<Vec<[PauseMapMarkData; 3]>> {
+    let file = pause_map_mark_data_file(decomp, version)?;
     let src = read_c(decomp, &file)?;
     let m = Macros::read(decomp, &["include/pause.h"])?;
     let int = |i: Option<&Init>| -> Result<i64> {
@@ -274,11 +276,11 @@ pub fn load_pause_map_marks(decomp: &Path) -> Result<Vec<[PauseMapMarkData; 3]>>
 }
 
 /// `table/map`: the tables from the C, `map_48x85_static` from the ROM.
-pub fn load(decomp: &Path, rom: &crate::rom::Rom) -> Result<MapTables> {
+pub fn load(decomp: &Path, version: Version, rom: &crate::rom::Rom) -> Result<MapTables> {
     Ok(MapTables {
         data: load_map_data(decomp).context("z_map_data.c")?,
-        marks: load_map_marks(decomp).context("gMapMarkDataTable")?,
-        pause_marks: load_pause_map_marks(decomp).context("gPauseMapMarkDataTable")?,
+        marks: load_map_marks(decomp, version).context("gMapMarkDataTable")?,
+        pause_marks: load_pause_map_marks(decomp, version).context("gPauseMapMarkDataTable")?,
         map_48x85_static: rom.file_by_name("map_48x85_static").context("map_48x85_static")?.to_vec(),
     })
 }

@@ -291,7 +291,7 @@ Recommended defaults. The first session confirms or changes them with the user a
 | Decision | Recommendation | Why |
 |---|---|---|
 | Commit the spikes before restructuring | Yes, and tag it `spikes-complete` | Moving files over uncommitted work loses history |
-| ROM version to target | Keep gc-eu-mq-dbg for development. Decide early whether the game should have the vanilla (non-MQ) dungeons, which needs a different ROM version | The debug ROM's dungeons are Master Quest. Overworld areas like Kokiri Forest are the same |
+| ROM version to target | Keep gc-eu-mq-dbg for development. Decide early whether the game should have the vanilla (non-MQ) dungeons, which needs a different ROM version | The debug ROM's dungeons are Master Quest. Overworld areas like Kokiri Forest are the same. (Settled 2026-12-25: the original, ADR 0099) |
 | Decomp commit | Stay on the current commit through Phase 1, then evaluate upgrading (named functions such as `Player_Action_*`, multi-version support) with a name map for the existing citations | An upgrade now would churn every citation mid-restructure |
 | Rendering model | Hybrid (§3.4) | Faithful where it matters, clean where it can be |
 | Actor ownership | Generational arena, take-out-during-update | Lets decomp-style cross-actor access work under Rust's borrow rules without `RefCell` everywhere |

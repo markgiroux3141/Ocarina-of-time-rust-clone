@@ -60,7 +60,7 @@ fn ends_as_preset(w: &mut PlayState, preset: &str, extra: impl Fn(&mut SaveConte
 
 #[test]
 fn the_lobby_s_big_chest_holds_the_bomb_bag() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run, start) = run(&a, Route::BombBag);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();
     assert_eq!(steps, vec![Step::BombBag]);
@@ -71,12 +71,12 @@ fn the_lobby_s_big_chest_holds_the_bomb_bag() {
     assert_eq!(w.save.inventory.ammo[oot_game::item::slot(oot_game::item::ITEM_BOMB)], 20);
     assert!(w.flags.get_treasure(4));
     assert_eq!(w.save.health, start.health);
-    ends_as_preset(&mut w, "cavern-bomb-bag", |_| {});
+    ends_as_preset(&mut w, "mq:cavern-bomb-bag", |_| {});
 }
 
 #[test]
 fn the_gravestone_off_its_switch_opens_the_way_down_to_king_dodongo() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run, start) = run(&a, Route::Gravestone);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();
     assert_eq!(steps, vec![Step::StonePulled, Step::BossPathOpen, Step::DoorOpened, Step::BossFall]);
@@ -87,12 +87,12 @@ fn the_gravestone_off_its_switch_opens_the_way_down_to_king_dodongo() {
     assert_eq!(w.save.health, start.health - 8);
     // Switch 0x20 is a temporary flag (0x20 to 0x3F): lost with the scene. The run's end is
     // `cavern-boss`, milestone 4's start.
-    ends_as_preset(&mut w, "cavern-boss", |_| {});
+    ends_as_preset(&mut w, "mq:cavern-boss", |_| {});
 }
 
 #[test]
 fn the_island_s_flower_blows_the_pit_boulder_and_the_pillar_takes_link_up() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, run, start) = run(&a, Route::Pillar);
     let steps: Vec<Step> = run.steps.iter().map(|s| s.0).collect();
     use Step::*;
@@ -108,7 +108,7 @@ fn the_island_s_flower_blows_the_pit_boulder_and_the_pillar_takes_link_up() {
     // FLOOR_TYPE_2: Player's hot floor, a quarter heart) and the throw is made from there; the
     // flower lands 66 from the boulder, Link out of the blast's reach.
     assert_eq!(w.save.health, start.health - 4);
-    ends_as_preset(&mut w, "cavern-upper", |_| {});
+    ends_as_preset(&mut w, "mq:cavern-upper", |_| {});
 }
 
 #[test]
@@ -157,5 +157,5 @@ fn bombs_through_the_bridge_s_holes_light_the_skull_s_eyes_and_open_its_jaw() {
     // The blasts on the head, 280 below the bridge: Link unhurt.
     assert_eq!(w.save.health, start.health);
     assert_eq!(w.save.inventory.ammo[oot_game::item::SLOT_BOMB], 18);
-    ends_as_preset(&mut w, "cavern-jaw", |_| {});
+    ends_as_preset(&mut w, "mq:cavern-jaw", |_| {});
 }

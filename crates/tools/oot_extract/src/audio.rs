@@ -34,11 +34,11 @@ use crate::{sanitize, write_json};
 // (the game decodes as it plays, in eng_audio's microcode).
 use eng_audio::adpcm::{Book, capacity_samples, decode_sample};
 
-// ROM offsets (gc-eu-mq-dbg, uncompressed) from the decomp's data/audio_tables.rodata.s.
-const SOUNDFONT_TABLE: (usize, usize) = (0xBCC270, 0x270);
-const SEQUENCE_FONT_TABLE: (usize, usize) = (0xBCC4E0, 0x1C0);
-const SEQUENCE_TABLE: (usize, usize) = (0xBCC6A0, 0x6F0);
-const SAMPLE_BANK_TABLE: (usize, usize) = (0xBCCD90, 0x80);
+// The tables in `code` (config.yml's `variables`), and their sizes.
+const SOUNDFONT_TABLE: (&str, usize) = ("gSoundFontTable", 0x270);
+const SEQUENCE_FONT_TABLE: (&str, usize) = ("gSequenceFontTable", 0x1C0);
+const SEQUENCE_TABLE: (&str, usize) = ("gSequenceTable", 0x6F0);
+const SAMPLE_BANK_TABLE: (&str, usize) = ("gSampleBankTable", 0x80);
 
 /// The synthesis output rate; a tuning of 1.0 plays a sample at this rate.
 const OUTPUT_RATE: f64 = 32000.0;
@@ -94,11 +94,11 @@ struct Entry {
     d3: u16,
 }
 
-fn parse_table(rom: &[u8], (off, len): (usize, usize)) -> Result<Vec<Entry>> {
-    let t = rom.get(off..off + len).context("audio table outside ROM")?;
+fn parse_table(t: &[u8]) -> Result<Vec<Entry>> {
+    let len = t.len();
     let n = rd_u16(t, 0)? as usize;
     if 16 + n * 16 > len {
-        bail!("audio table at 0x{off:X} claims {n} entries but is only 0x{len:X} bytes");
+        bail!("audio table claims {n} entries but is only 0x{len:X} bytes");
     }
     (0..n)
         .map(|i| {
@@ -2317,11 +2317,12 @@ fn probe_sfx(seq0: &[u8], fonts: &[SimFont], alias: &[usize], raw_fonts: &[u8], 
 pub fn extract(p: &Project, out: &Path) -> Result<serde_json::Value> {
     let out = out.join("audio");
     std::fs::create_dir_all(&out)?;
-    let rom = &p.rom.data;
-    let font_table = parse_table(rom, SOUNDFONT_TABLE).context("gSoundFontTable")?;
-    let seq_table = parse_table(rom, SEQUENCE_TABLE).context("gSequenceTable")?;
-    let bank_table = parse_table(rom, SAMPLE_BANK_TABLE).context("gSampleBankTable")?;
-    let seq_font_table = rom.get(SEQUENCE_FONT_TABLE.0..SEQUENCE_FONT_TABLE.0 + SEQUENCE_FONT_TABLE.1).context("gSequenceFontTable")?;
+    let version = oot_import::version::VersionConfig::load(&p.config.decomp, p.version)?;
+    let table = |(name, len): (&str, usize)| version.bytes(&p.rom, "code", version.variable(name)?, len);
+    let font_table = parse_table(&table(SOUNDFONT_TABLE)?).context("gSoundFontTable")?;
+    let seq_table = parse_table(&table(SEQUENCE_TABLE)?).context("gSequenceTable")?;
+    let bank_table = parse_table(&table(SAMPLE_BANK_TABLE)?).context("gSampleBankTable")?;
+    let seq_font_table = table(SEQUENCE_FONT_TABLE).context("gSequenceFontTable")?;
     let audiobank = p.rom.file_by_name("Audiobank").context("Audiobank")?;
     let audioseq = p.rom.file_by_name("Audioseq").context("Audioseq")?;
     let audiotable = p.rom.file_by_name("Audiotable").context("Audiotable")?;
@@ -2562,7 +2563,7 @@ pub fn extract(p: &Project, out: &Path) -> Result<serde_json::Value> {
     // --- sequences
     let names = sequence_names(&p.config.decomp);
     let seq_fonts = |i: usize| -> (Vec<u8>, Vec<u8>) {
-        let off = be16_at(seq_font_table, i * 2) as usize;
+        let off = be16_at(&seq_font_table, i * 2) as usize;
         let n = seq_font_table.get(off).copied().unwrap_or(0) as usize;
         let raw = seq_font_table.get(off..off + 1 + n).map(|s| s.to_vec()).unwrap_or_default();
         (raw.get(1..).map(|s| s.to_vec()).unwrap_or_default(), raw)

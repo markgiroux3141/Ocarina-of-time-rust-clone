@@ -59,6 +59,9 @@
 //! leader (`this->actor.parent`); the port leaves such a clone waiting (none placed in layers 0
 //! to 3).
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
+//! Belly: room 9's 0x000A (×4); room 14's 0x000A (×3).
+//!
 //! Params: `params` whole (0 a leader with three clones circling its home; 1 to 3 the clones,
 //! spawned by it; 10 a wanderer. Jabu-Jabu places 0xA; its unused layer 4 0xA and 0).
 //! Flags: none.

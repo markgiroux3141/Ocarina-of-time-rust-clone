@@ -32,11 +32,6 @@ use oot_game::play::{PlayState, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 /// Room 8's seven (`ootx scene-info --scene ddan --layer 0`), north to south.
 const HOMES: [Vec3; 7] = [
     Vec3::new(1339.0, 16.0, -3744.0),
@@ -154,7 +149,7 @@ fn hit(w: &mut PlayState, h: ActorHandle, damage: u8, reaction: u8) {
 
 #[test]
 fn room_8s_seven_armos_sleep_as_statues() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let w = room8(&a);
     let hs = all_armos(&w);
     assert_eq!(hs.len(), 7);
@@ -184,7 +179,7 @@ fn room_8s_seven_armos_sleep_as_statues() {
 
 #[test]
 fn link_bumping_into_an_armos_wakes_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room8(&a);
     let h = at_home(&w, HOMES[3]);
     let others: Vec<ActorHandle> = all_armos(&w).into_iter().filter(|&o| o != h).collect();
@@ -230,7 +225,7 @@ fn link_bumping_into_an_armos_wakes_it() {
 
 #[test]
 fn an_awake_armos_hops_at_link_three_times_and_rests() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room8(&a);
     let h = at_home(&w, HOMES[3]);
     // Link 200 east of it on the south floor, still.
@@ -293,7 +288,7 @@ fn an_awake_armos_hops_at_link_three_times_and_rests() {
 
 #[test]
 fn its_metal_turns_the_kokiri_sword_away() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room8(&a);
     let h = at_home(&w, HOMES[3]);
     // Asleep: the slash bounces off its block cylinder (AC_HARD, the Kokiri slash 0x100 in its
@@ -341,7 +336,7 @@ fn its_metal_turns_the_kokiri_sword_away() {
 
 #[test]
 fn a_deku_nut_stuns_it_and_then_the_sword_kills_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room8(&a);
     let h = at_home(&w, HOMES[3]);
     wake(&mut w, h);
@@ -422,7 +417,7 @@ fn death_and_blast(w: &mut PlayState, h: ActorHandle) {
 
 #[test]
 fn a_bomb_kills_an_awake_armos_and_its_own_blast_hurts_link_and_wakes_and_kills_others() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room8(&a);
     // Two awake: the middle one (3) and its southern neighbour (4), 43 apart.
     let h = at_home(&w, HOMES[3]);
@@ -470,7 +465,7 @@ fn spawn_statue(w: &mut PlayState, pos: Vec3) -> ActorHandle {
 
 #[test]
 fn the_statue_slides_as_link_pushes_it() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room8(&a);
     let at = Vec3::new(1500.0, 16.0, -3560.0);
     let h = spawn_statue(&mut w, at);
@@ -539,7 +534,7 @@ fn the_statue_slides_as_link_pushes_it() {
 
 #[test]
 fn its_sword_hurts_link_in_the_air_of_a_lunge() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room8(&a);
     let h = at_home(&w, HOMES[3]);
     // Link 45 east of it, facing it, still: its hops come at him.

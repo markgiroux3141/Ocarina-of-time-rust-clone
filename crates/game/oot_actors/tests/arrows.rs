@@ -479,7 +479,7 @@ fn skulltula_on_the_ground(a: &Arc<GameAssets>) -> (PlayState, ActorHandle) {
 /// stun's later frames don't stun it again (`stunTimer` isn't 0).
 #[test]
 fn a_nuts_en_m_fire1_stuns_a_skulltula() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let (mut w, st) = skulltula_on_the_ground(&a);
     let sp = w.actors.downcast::<EnSt>(st).unwrap().actor.world_pos;
     let (floor, _) = w.col.entity_raycast_down(Vec3::new(sp.x - 40.0, sp.y + 50.0, sp.z));
@@ -552,7 +552,7 @@ fn shoot_at(w: &mut PlayState, start: Vec3, target: Vec3, by: ActorHandle, react
 /// `ObjSwitch_SetOn` (flag 0x0C, `NA_SE_SY_CORRECT_CHIME`); then shut (`ObjSwitch_EyeClosed`).
 #[test]
 fn a_seed_closes_room_1s_eye() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 1);
     let sw = switch_with(&w, 0x0C02);
     let s = w.actors.downcast::<ObjSwitch>(sw).unwrap();
@@ -588,7 +588,7 @@ fn a_seed_closes_room_1s_eye() {
 /// the fall to 280 (tests/maruta.rs follows them frame by frame).
 #[test]
 fn a_seed_drops_room_2s_ladder() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 2);
     let lad = w.actors.all().into_iter().find(|&h| w.actors.downcast::<BgYdanMaruta>(h).is_some_and(|m| m.actor.params == bg_ydan_maruta::MARUTA_LADDER)).expect("the ladder");
     let home = Vec3::new(-1066.0, 560.0, 1066.0);
@@ -615,7 +615,7 @@ fn a_seed_drops_room_2s_ladder() {
 /// negative (up). `ObjSwitch_EyeIsHit`: `ABS(0 - -0x8000)` 0x8000. Flag 0x15, closing.
 #[test]
 fn a_seed_from_below_front_closes_room_3s_eye() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a, 3);
     let sw = switch_with(&w, 0x1502);
     let home = w.actors.downcast::<ObjSwitch>(sw).unwrap().actor.home_pos;

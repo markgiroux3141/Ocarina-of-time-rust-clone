@@ -49,6 +49,9 @@
 //! 0.19 after whole turns, 11°), not a half turn; kept. `EnVm_Wait`'s ten frames count any frame
 //! the head's difference is at most 5460, so one it turns the other way by any amount counts.
 //!
+//! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Dodongo's
+//! Cavern: room 0's 0x0401 (×2) and 0x0501.
+//!
 //! Params: `type` bits 0 to 7 (`BeamosType`: 0 `BEAMOS_LARGE`, any other the small one,
 //! `BEAMOS_SMALL` 1); `sightRange` bits 8 to 15, signed (`params >> 8`), × 40 the distance across
 //! it sees Link within.

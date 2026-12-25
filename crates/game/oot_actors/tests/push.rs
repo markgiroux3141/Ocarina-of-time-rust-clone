@@ -535,7 +535,7 @@ fn walk_until_grab(w: &mut PlayState, n: usize) -> PadState {
 /// climbs onto it. In Master Quest they're pulled only by injection.
 #[test]
 fn room_7s_sunk_gravestones_are_too_low_to_hold() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room7(&a, Vec3::new(-2079.0, -760.0, 200.0));
     let mut seen_wall = None;
     let mut prev = PadState::default();
@@ -564,7 +564,7 @@ fn room_7s_sunk_gravestones_are_too_low_to_hold() {
 /// `PLAYER_STATE2_4` and the pull, and takes none again (`BgHaka_IdleOpened`).
 #[test]
 fn link_pulls_a_gravestone() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = room7(&a, Vec3::new(-1990.0, -760.0, 100.0));
     let home = Vec3::new(-1990.0, -760.0, 200.0);
     let stone = w.actor_spawn(oot_actors::bg_haka::ACTOR_BG_HAKA, home, [0; 3], 0).expect("a gravestone");

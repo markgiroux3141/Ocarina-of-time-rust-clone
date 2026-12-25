@@ -23,11 +23,6 @@ use oot_game::play::{PlayState, scripted_input};
 use oot_game::play_scene::GameAssets;
 use oot_game::save::SaveContext;
 
-fn assets() -> Option<Arc<GameAssets>> {
-    let pack = oot_game::pack::GamePack::open_default().ok()?;
-    Some(oot_actors::game_assets(pack).expect("the pack's tables"))
-}
-
 fn idle(w: &mut PlayState, n: usize) {
     for _ in 0..n {
         w.tick_with(scripted_input(PadState::default(), PadState::default()));
@@ -81,7 +76,7 @@ const CHILD_UPRIGHT_DMG: u32 = ((1 << 8 | 1 << 9 | 1 << 10 | 1 << 22 | 1 << 23 |
 
 #[test]
 fn a_withered_deku_baba_springs_up_sways_and_spins() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a);
     let h = nearest::<EnKarebaba>(&w, BABA_HOME);
     assert_eq!(w.actors.actor(h).unwrap().home_pos, BABA_HOME);
@@ -186,7 +181,7 @@ fn a_withered_deku_baba_springs_up_sways_and_spins() {
 
 #[test]
 fn a_sword_slash_kills_the_withered_deku_baba_which_leaves_a_stick_and_regrows() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a);
     let h = nearest::<EnKarebaba>(&w, BABA_HOME);
     // Link 40 in front of it (+z), facing it (yaw 0x8000: -z).
@@ -269,7 +264,7 @@ fn keese(w: &PlayState, h: ActorHandle) -> &EnFirefly {
 
 #[test]
 fn a_perched_keese_dives_at_link_then_flies_about() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a);
     let h = nearest::<EnFirefly>(&w, KEESE_HOME);
     // EN_FIREFLY_TYPE_NORMAL_PERCHED (3): EnFirefly_Perched, homeY 100 above home, sDamageTable,
@@ -312,7 +307,7 @@ fn a_perched_keese_dives_at_link_then_flies_about() {
 
 #[test]
 fn a_sword_slash_kills_a_keese_and_it_disappears_dropping_from_table_14() {
-    let Some(a) = assets() else { return };
+    let Some(a) = mq_assets() else { return };
     let mut w = deku_tree(&a);
     let h = nearest::<EnFirefly>(&w, KEESE_HOME);
     let link = KEESE_HOME * Vec3::new(1.0, 0.0, 1.0) + Vec3::new(0.0, 0.0, 100.0);
