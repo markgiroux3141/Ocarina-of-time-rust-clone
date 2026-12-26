@@ -162,7 +162,12 @@ Actor draw code in the decomp builds display lists at runtime. There are three w
 - Numbers come from the decomp/ROM, never guessed.
 - Tests derive their expected values from the C, not from the port.
 - Visual checks are headless contact sheets in the git-ignored `out/`.
-- Rust 1.95 is pinned. Existing files are CRLF; keep line endings. `CARGO_TARGET_DIR=target/<session>` keeps concurrent sessions apart.
+- Rust 1.95 is pinned. Existing files are CRLF; keep line endings.
+- **Reuse build folders; never make one per milestone, session or helper.** Each grows to 5-25 GB, and by December 2026 they had filled 300 GB.
+  - The main session always builds into `target/game26` (`TARGET_NAME` in `scripts/run/_env.bat`), debug and tests included.
+  - Work that has to build at the same time uses `target/helper1` or `target/helper2`, and reuses them.
+  - A build kept to compare against goes in `target/proof`.
+  - Whoever used `helper1`, `helper2`, `proof` or a worktree's own `target` deletes it when the work is merged or the comparison is done, once nothing is running from it.
 
 ## 5. Phases
 

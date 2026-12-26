@@ -135,7 +135,7 @@ cargo test -p layering                                     # the crate layering 
 python scripts/golden.py check --bin-dir target/release
 ```
 
-Concurrent sessions build into their own folder: `CARGO_TARGET_DIR=target/<name> cargo build --release`.
+Build into `target/game26`, as `scripts/run` does: `CARGO_TARGET_DIR=target/game26 cargo build --release`. Don't make a folder per milestone (docs/ARCHITECTURE-PLAN.md, section 4).
 
 Play controls: N64 stick to move, A to roll / jump / dive, B for the sword, Z to target, C-left/C-right to turn the follow camera. On keyboard: WASD/arrows, Shift to walk, Space for A, E for B, Q for Z, J/L for C-left/right. F1 toggles the collision wireframe, F2 the HUD, F3 switches between the game camera and spike 03's follow camera, F4 toggles foot IK, P the placeholder markers, Tab switches age (entering again), Backspace respawns (in a scene entered by an entrance: `Play_TriggerVoidOut`, back to where Link came in). Enter (Start) opens the pause menu (its frame and item page; ADR 0047): WASD moves the cursor, J/K/L equip the item under it on C-Left/Down/Right, R and Q (R and Z) turn the pages, Enter closes it. Closing it equips every owned piece of a type with nothing worn, the sword also on B (the equipment page's stand-in; ADR 0019). At a crawlspace's mouth A says Enter: the stick forward crawls, back backs out.
 

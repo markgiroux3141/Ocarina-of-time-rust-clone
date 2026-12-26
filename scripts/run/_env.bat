@@ -1,8 +1,8 @@
 @rem Shared settings for the scripts in this folder. Each script calls this after its
 @rem setlocal, so nothing leaks into your terminal. Don't run it on its own.
 @rem
-@rem A session that builds into a new target folder, or imports a new pack format into a new
-@rem data folder, changes these two names.
+@rem Keep TARGET_NAME: every session reuses this build folder (docs/ARCHITECTURE-PLAN.md,
+@rem section 4). A session that imports a new pack format into a new data folder changes DATA_NAME.
 set "TARGET_NAME=game26"
 set "DATA_NAME=data38"
 
