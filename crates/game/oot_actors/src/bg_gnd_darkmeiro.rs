@@ -18,9 +18,8 @@
 //!   flag N is set while either timer is 64 or more (the clear blocks of flag N with it), the
 //!   timer's tick (`Actor_PlaySfx_FlaggedTimer`) while either runs.
 //!
-//! The whole overlay is ported. The Lens (`play->actorCtx.lensActive`) isn't ported: as the C reads
-//! it false, `Actor_DrawAll` doesn't draw the invisible path in a room that shows lens actors only
-//! through the Lens (`LENS_MODE_SHOW_ACTORS`), or outside its room. The draws are
+//! The whole overlay is ported. `Actor_DrawAll` draws the invisible path through the Lens of
+//! Truth alone in a room whose `lensMode` is `LENS_MODE_SHOW_ACTORS` (`oot_game::lens`). The draws are
 //! `Gfx_DrawDListXlu`'s (the lists set their own render modes).
 //!
 //! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
@@ -97,9 +96,6 @@ pub const DARKMEIRO_BLOCK_TIMER: i16 = 2;
 
 /// `NA_SE_EV_RED_EYE` (`environmentbank_table.h`: 0x2881).
 pub const NA_SE_EV_RED_EYE: u16 = 0x2881;
-
-/// `LENS_MODE_SHOW_ACTORS` (`room.h`: 0): lens actors only seen through the Lens.
-const LENS_MODE_SHOW_ACTORS: u8 = 0;
 
 const BAKE_BLOCK: &str = "Bg_Gnd_Darkmeiro/block";
 const BAKE_PATH: &str = "Bg_Gnd_Darkmeiro/path";
@@ -193,7 +189,6 @@ impl BgGndDarkmeiro {
             DARKMEIRO_INVISIBLE_PATH => {
                 this.draw_func = Some(DrawFunc::InvisiblePath);
                 this.actor.flags |= ACTOR_FLAG_REACT_TO_LENS;
-                log::debug!("Bg_Gnd_Darkmeiro: the Lens of Truth (actorCtx.lensActive) isn't ported: the invisible path is drawn only where Actor_DrawAll draws lens actors without it");
             }
             DARKMEIRO_CLEAR_BLOCK => {
                 this.bg = match crate::obj_kibako2::load_collision(play, OBJECT, COLLISION) {
@@ -310,13 +305,6 @@ impl BgGndDarkmeiro {
         }
     }
 
-    /// `Actor_DrawAll`'s test for `ACTOR_FLAG_REACT_TO_LENS` with the Lens off (`lensActive`
-    /// false: the Lens isn't ported): not drawn in a room that shows lens actors only through it,
-    /// nor out of its room (those go to `invisibleActors`, drawn only with the Lens on).
-    // shared: Actor_DrawAll's lens check (z_actor.c), as `en_rd.rs` has it.
-    fn lens_hidden(&self, play: &PlayState) -> bool {
-        self.actor.flags & ACTOR_FLAG_REACT_TO_LENS != 0 && (play.room_ctx.cur.lens_mode == LENS_MODE_SHOW_ACTORS || self.actor.room != play.room_ctx.cur.num)
-    }
 }
 
 impl ActorImpl for BgGndDarkmeiro {
@@ -363,9 +351,9 @@ impl ActorImpl for BgGndDarkmeiro {
     /// `BgGndDarkmeiro_DrawInvisiblePath` (`gShadowTrialPathDL`, unless the Lens would be needed),
     /// `_DrawSwitchBlock` (while `timer1` runs) and `_DrawStaticBlock` (`gClearBlockDL`):
     /// `Gfx_DrawDListXlu`.
-    fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
+    fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         let bake = match rs.switches.first().copied() {
-            Some(rs::PATH) if !self.lens_hidden(play) => BAKE_PATH,
+            Some(rs::PATH) => BAKE_PATH,
             Some(rs::BLOCK) => BAKE_BLOCK,
             _ => return,
         };

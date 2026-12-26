@@ -14,8 +14,8 @@
 //!   changes.
 //! - The actors ask through the play state ([`PlayState::magic_request_change`] and the rest).
 //!
-//! The Lens of Truth isn't ported: nothing asks for `MAGIC_CONSUME_LENS` yet, and
-//! `actorCtx.lensActive` (`ActorContext::lens_active`) stays false; its state is ported as written.
+//! The Lens of Truth (`crate::lens`) asks for `MAGIC_CONSUME_LENS` and turns
+//! `actorCtx.lensActive` (`ActorContext::lens_active`) on.
 
 use crate::audio::GameAudio;
 use crate::audio::sfx::{NA_SE_SY_ERROR, SFX_FLAG};

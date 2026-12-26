@@ -1,5 +1,11 @@
-//! `Demo_Im` (`ovl_Demo_Im/z_demo_im.c`): Impa. Ported for the child's story (the user's scope,
-//! GAME-07): types 5, 3 and 4.
+//! `Demo_Im` (`ovl_Demo_Im/z_demo_im.c`): Impa, whole (types 5, 3 and 4 in GAME-07, the rest in
+//! GAME-17).
+//! - **Type 0, the Chamber of Sages** (and any type not below): 10000 of her own heights below the
+//!   floor until `chamberCutsceneNum` is `CHAMBER_CS_SHADOW` outside a cutscene layer:
+//!   `gShadowMedallionCs` starts (`cutsceneTrigger` 2), the medallion given (`Item_Give`), Link
+//!   turned to face her. Channel 5's cue 2: up through a sages' blue warp (`Door_Warp1`), 83.3 a
+//!   frame; cue 3: her arms raised, then held; channel 6's cue 2: the medallion over Link
+//!   (`Demo_Effect` 0xD), given again.
 //! - **Type 5, Zelda's courtyard:** hidden until Link has Zelda's Letter
 //!   (`EVENTCHKINF_OBTAINED_ZELDAS_LETTER`), then standing at the courtyard's east end, her head on
 //!   Link. Link within 130 west of her (and no cutscene): `gZeldasCourtyardLullabyCs`,
@@ -12,11 +18,13 @@
 //! - **Type 3:** the lullaby's whistle on its own (the same cues).
 //! - **Type 4, Hyrule Field's layer 12** (`gHyruleFieldImpaCs`): shown (2), the Deku Nut thrown
 //!   (10: `En_Arrow`'s `ARROW_CS_NUT`, 30 in front of her, as the throw ends), gone (11).
+//! - **Type 2, Ganon's sealing and the Shadow trial's barrier:** channel 5's cue 4 fades her in over
+//!   10 frames; any other fades her out and leaves her ball of light (`Demo_6K` 6), once.
+//! - **Type 6, the ending:** channel 5's cue 12 places and fades her in, 13 turns her.
 //!
 //! Her head and torso turn to Link (`Npc_TrackPoint`, preset 12) while she can talk; she blinks
-//! every 60 to 120 frames. Not ported: types 0 to 2 and 6 (the Chamber of Sages' Shadow Medallion,
-//! Ganon's sealing, the ending: `Door_Warp1`'s sages' warp, `Demo_6K`, the translucent draw); they
-//! log and stay hidden.
+//! every 60 to 120 frames. `DEBUG_FEATURES`' `func_80984C8C` (type 2 starts again once a script
+//! ends) is in, as `En_Ru2`'s is: the debug ROM's.
 //!
 //! Params: `params` whole, the type (0 and any other not below: the Chamber of Sages, the Shadow
 //! Medallion's; 2: Ganon's sealing and the Shadow trial's barrier, `Demo_6K`'s light ball; 3: the
@@ -25,13 +33,13 @@
 //! Flags: type 5 sets EVENTCHKINF_59 (the lullaby's cutscene seen) and reads it,
 //! EVENTCHKINF_OBTAINED_ZELDAS_LETTER and EVENTCHKINF_ZELDA_FLED_CASTLE; an unreachable branch sets
 //! EVENTCHKINF_4C (after reading the letter's flag). Type 0 reads `gSaveContext.chamberCutsceneNum`
-//! (`CHAMBER_CS_SHADOW`: the Shadow Medallion's cutscene; not ported).
+//! (`CHAMBER_CS_SHADOW`: the Shadow Medallion's cutscene).
 
 use std::sync::Arc;
 
 use eng_anim::skeleton::Skeleton;
 use eng_collision::math3d::Cylinder16;
-use eng_gfx::{DrawCmd, DrawImage, DrawParams, MeshKey, SourceImage};
+use eng_gfx::{DrawCmd, DrawImage, DrawParams, MeshKey, SegmentValues, SourceImage};
 use eng_math::smooth_step_to_s;
 use glam::{Mat4, Vec3};
 use oot_game::actor::{ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_INSIDE_CULLING_VOLUME, ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor, BGCHECKFLAG_GROUND, UPDBGCHECKINFO_FLAG_0, UPDBGCHECKINFO_FLAG_2};
@@ -50,6 +58,7 @@ use oot_game::surface::SurfaceType;
 use oot_game::transition::{TCA_STARBURST, TCC_BLACK, TCS_FAST, TRANS_TRIGGER_START, trans_type_circle};
 
 use crate::en_arrow::{ACTOR_EN_ARROW, ARROW_CS_NUT};
+use crate::demo_sa::NA_SE_SY_WHITE_OUT_T;
 use crate::en_heishi1::EVENTCHKINF_ZELDA_FLED_CASTLE;
 use crate::en_zl4::EVENTCHKINF_OBTAINED_ZELDAS_LETTER;
 
@@ -88,7 +97,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         FlagUse::new(event_chk_inf!(EVENTCHKINF_59)).reads().sets().note("type 5: the lullaby's cutscene seen"),
         FlagUse::new(event_chk_inf!(EVENTCHKINF_ZELDA_FLED_CASTLE)).reads().note("type 5: gone once Zelda has fled"),
         FlagUse::new(event_chk_inf!(EVENTCHKINF_4C)).sets().note("an unreachable branch"),
-        FlagUse::new(Flag::Other("gSaveContext.chamberCutsceneNum")).reads().note("type 0: CHAMBER_CS_SHADOW, the Shadow Medallion's (not ported)"),
+        FlagUse::new(Flag::Other("gSaveContext.chamberCutsceneNum")).reads().note("type 0: CHAMBER_CS_SHADOW, outside a cutscene layer: the Shadow Medallion's cutscene (gShadowMedallionCs), the medallion given"),
     ],
     todo: false,
     objects: &[],
@@ -124,6 +133,22 @@ const SEG_EYE_9: u32 = 0x0900_0000;
 pub const BAKE: &str = "Demo_Im/skel";
 pub const BAKE_POINTING: &str = "Demo_Im/skel_pointing";
 
+/// `DemoIm_DrawTranslucent`'s bakes, one to an eye texture: `gActorSetupXluDL` on segment 0xC, the
+/// env alpha (segment 0xE, run before the skeleton) the draw's.
+const SEG_ALPHA: u8 = 0x0E;
+pub fn bake_xlu(eye: usize) -> String {
+    format!("Demo_Im/xlu_eye{eye}")
+}
+
+/// `kREG(5) + 10`, `kREG(17) + 10` (the debug registers start zeroed): the fades' frames.
+const FADE: f32 = 10.0;
+
+/// The overlay's static `D_8098783C`: a cutscene was running (`func_80984C8C`).
+#[derive(Debug, Default)]
+struct Statics {
+    cs_was_running: bool,
+}
+
 /// `D_809887D8`: the focus's offset from her head.
 const FOCUS_OFFSET: Vec3 = Vec3::new(0.0, 10.0, 0.0);
 
@@ -145,6 +170,18 @@ pub fn bakes() -> Vec<MeshBake> {
                 limbs: hand.map(|s| vec![LimbOverride { limb: (IMPA_LIMB_RIGHT_HAND - 1) as u8, file: OBJECT.into(), symbol: s.into() }]).unwrap_or_default(),
             },
         })
+        .chain((0..EYE_TEXTURES.len()).map(|eye| MeshBake {
+            name: bake_xlu(eye),
+            object: OBJECT.into(),
+            segments: vec![
+                (0x08, tex(EYE_TEXTURES[eye])),
+                (0x09, tex(EYE_TEXTURES[eye])),
+                (0x0C, BakeSegment::Commands(crate::demo_sa::actor_setup_xlu_dl())),
+                (SEG_ALPHA, BakeSegment::DynamicColor { env: true, prim: false }),
+            ],
+            prelude: vec![SEG_ALPHA],
+            body: BakeBody::Skeleton { file: OBJECT.into(), symbol: "gImpaSkel".into(), limbs: Vec::new() },
+        }))
         .collect()
 }
 
@@ -188,8 +225,14 @@ pub struct DemoIm {
     whistling: Anim,
     start_whistling: Anim,
     throw_deku_nut: Anim,
+    raise_arms: Anim,
+    present_medallion: Anim,
+    prepare_seal: Anim,
+    seal: Anim,
+    /// `object_im_Anim_0101C8`, `object_im_Anim_00FB10`: the ending's turn, and what follows it.
+    ending_turn: Anim,
+    ending_turned: Anim,
     eyes: Vec<DrawImage>,
-    not_ported_logged: bool,
 }
 
 /// `DECR`.
@@ -214,14 +257,22 @@ impl DemoIm {
             let skeleton = assets.skeleton(OBJECT, "gImpaSkel")?;
             let anim = |s: &str| assets.animation(OBJECT, s);
             let anims = (anim("gImpaIdleAnim")?, anim("gImpaWhistlingAnim")?, anim("gImpaStartWhistlingAnim")?, anim("gImpaThrowDekuNutAnim")?);
+            let sages = [
+                anim("gImpaRaiseArmsAnim")?,
+                anim("gImpaPresentShadowMedallionAnim")?,
+                anim("gImpaPrepareSealGanonAnim")?,
+                anim("gImpaSealGanonAnim")?,
+                anim("object_im_Anim_0101C8")?,
+                anim("object_im_Anim_00FB10")?,
+            ];
             let mut eyes = Vec::new();
             for s in EYE_TEXTURES {
                 let t = assets.pack.texture(OBJECT, s)?;
                 eyes.push(DrawImage { width: t.width, height: t.height, rgba: t.rgba.clone().into() });
             }
-            Ok((skeleton, anims, eyes))
+            Ok((skeleton, anims, sages, eyes))
         })();
-        let (skeleton, (idle, whistling, start_whistling, throw_deku_nut), eyes) = match loaded {
+        let (skeleton, (idle, whistling, start_whistling, throw_deku_nut), [raise_arms, present_medallion, prepare_seal, seal, ending_turn, ending_turned], eyes) = match loaded {
             Ok(x) => x,
             Err(e) => {
                 log::error!("Demo_Im: {e:#}");
@@ -252,8 +303,13 @@ impl DemoIm {
             whistling,
             start_whistling,
             throw_deku_nut,
+            raise_arms,
+            present_medallion,
+            prepare_seal,
+            seal,
+            ending_turn,
+            ending_turned,
             eyes,
-            not_ported_logged: false,
             actor,
         };
         this.actor.shape_init(0.0, oot_game::shadow::ShadowDraw::Circle, 30.0);
@@ -263,16 +319,9 @@ impl DemoIm {
             3 => this.func_80985e60(),
             4 => this.func_8098652c(),
             5 => this.func_809869b0(),
-            p => {
-                // func_80985860 (2), func_80987018 (6), func_80985310 (0, 1): the Chamber of Sages and
-                // the ending, not ported.
-                log::warn!("Demo_Im: type {p} (the Chamber of Sages, Ganon's sealing, the ending) isn't ported");
-                this.action = -1;
-                // func_8098544C (func_80985310's types: 0, 1 and any other but 2 and 6).
-                if !matches!(p, 2 | 6) && play.save.chamber_cutscene_num == oot_game::save::CHAMBER_CS_SHADOW && !play.is_cutscene_layer() {
-                    log::warn!("Demo_Im: chamberCutsceneNum CHAMBER_CS_SHADOW: the Shadow Medallion's cutscene (gShadowMedallionCs) would start (Phase 17)");
-                }
-            }
+            2 => this.func_80985860(),
+            6 => this.func_80987018(),
+            _ => this.func_80985310(),
         }
         Box::new(this)
     }
@@ -362,6 +411,241 @@ impl DemoIm {
     fn update_collider(&mut self, play: &mut PlayState) {
         self.collider.update(&self.actor);
         play.collision_check_set_oc(&self.actor, 0, &mut self.collider);
+    }
+
+    /// `func_809850E8`: channel `channel`'s cue is `id`.
+    fn func_809850e8(play: &PlayState, id: u16, channel: usize) -> bool {
+        Self::get_cue(play, channel).is_some_and(|c| c.action == id)
+    }
+
+    /// `func_80985134`: channel `channel` has a cue, another than `id`.
+    fn func_80985134(play: &PlayState, id: u16, channel: usize) -> bool {
+        Self::get_cue(play, channel).is_some_and(|c| c.action != id)
+    }
+
+    fn spawn_child(&mut self, play: &mut PlayState, id: i16, pos: Vec3, params: i16) {
+        if let Err(e) = play.actor_spawn_as_child(&mut self.actor, id, pos, [0; 3], params) {
+            log::debug!("Demo_Im's child {id:#x} ({params}): {e:?}");
+        }
+    }
+
+    // Type 0: the Chamber of Sages.
+
+    /// `func_80985310` (type 0's init): far under the floor.
+    fn func_80985310(&mut self) {
+        self.change_anim(self.idle.clone(), ANIMMODE_LOOP, 0.0, false);
+        self.actor.shape_y_offset = -10000.0;
+    }
+
+    /// `func_809853B4`: the medallion 80 above Link, given.
+    fn func_809853b4(&mut self, play: &mut PlayState) {
+        let pos = Self::player_pos(play) + Vec3::new(0.0, 80.0, 0.0);
+        self.spawn_child(play, crate::demo_effect::ACTOR_DEMO_EFFECT, pos, crate::demo_effect::DEMO_EFFECT_MEDAL_SHADOW as i16);
+        oot_game::item::item_give(&mut play.save, Some(&mut play.audio), oot_game::item::ITEM_MEDALLION_SHADOW);
+    }
+
+    /// `func_8098544C`: `CHAMBER_CS_SHADOW` outside a cutscene layer: the Shadow Medallion's
+    /// cutscene.
+    fn func_8098544c(&mut self, play: &mut PlayState) {
+        if play.save.chamber_cutscene_num != oot_game::save::CHAMBER_CS_SHADOW || play.is_cutscene_layer() {
+            return;
+        }
+        self.action = 1;
+        play.cs_ctx.segment = play.cutscene_script("gShadowMedallionCs");
+        play.save.cutscene_trigger = 2;
+        oot_game::item::item_give(&mut play.save, Some(&mut play.audio), oot_game::item::ITEM_MEDALLION_SHADOW);
+        let yaw = self.actor.world_rot.y.wrapping_add(i16::MIN);
+        if let Some(p) = play.player.and_then(|h| play.actors.actor_mut(h)) {
+            p.shape_rot.y = yaw;
+            p.world_rot.y = yaw;
+        }
+    }
+
+    /// `func_809854DC` (`func_80985358`): channel 5's cue 2, the sages' blue warp.
+    fn func_809854dc(&mut self, play: &mut PlayState) {
+        if Self::func_809850e8(play, 2, 5) {
+            self.change_anim(self.idle.clone(), ANIMMODE_LOOP, 0.0, false);
+            self.action = 2;
+            self.draw_config = 1;
+            let pos = self.actor.world_pos;
+            self.spawn_child(play, crate::boss_goma::ACTOR_DOOR_WARP1, pos, crate::door_warp1::WARP_SAGES);
+        }
+    }
+
+    /// `func_8098557C`: risen.
+    fn func_8098557c(&mut self) {
+        if self.actor.shape_y_offset >= 0.0 {
+            self.action = 3;
+            self.actor.shape_y_offset = 0.0;
+        }
+    }
+
+    /// `func_809855A8`: channel 5's cue 3, her arms raised.
+    fn func_809855a8(&mut self, play: &PlayState) {
+        if Self::func_809850e8(play, 3, 5) {
+            self.change_anim(self.raise_arms.clone(), ANIMMODE_ONCE, 4.0, false);
+            self.action = 4;
+        }
+    }
+
+    /// `func_80985640`: held up once raised.
+    fn func_80985640(&mut self, anim_finished: bool) {
+        if anim_finished {
+            self.change_anim(self.present_medallion.clone(), ANIMMODE_LOOP, 0.0, false);
+            self.action = 5;
+        }
+    }
+
+    /// `func_809856AC`: channel 6's cue 2, the medallion.
+    fn func_809856ac(&mut self, play: &mut PlayState) {
+        if Self::func_809850e8(play, 2, 6) {
+            self.action = 6;
+            self.func_809853b4(play);
+        }
+    }
+
+    // Type 2: Ganon's sealing, the Shadow trial.
+
+    /// `func_80985860` (type 2's init).
+    fn func_80985860(&mut self) {
+        self.change_anim(self.idle.clone(), ANIMMODE_LOOP, 0.0, false);
+        self.action = 7;
+        self.actor.shape_shadow_alpha = 0;
+    }
+
+    /// `func_80984C8C` (`DEBUG_FEATURES`; `func_80984C68`): the script over, type 2 starts again.
+    fn func_80984c8c(&mut self, play: &mut PlayState) {
+        let idle = play.cs_ctx.state == CS_STATE_IDLE;
+        let was = play.overlay_static::<Statics>(ACTOR_DEMO_IM);
+        if idle {
+            if was.cs_was_running {
+                if TYPE.get(self.actor.params) == 2 {
+                    self.action = 7;
+                    self.draw_config = 0;
+                    self.alpha = 0;
+                    self.unk_270 = 0;
+                    self.actor.shape_shadow_alpha = 0;
+                    self.unk_268 = 0.0;
+                }
+                was.cs_was_running = false;
+            }
+        } else {
+            was.cs_was_running = true;
+        }
+    }
+
+    /// `func_80985948` (`func_809858A8`): channel 5's cue 4, fading in.
+    fn func_80985948(&mut self, play: &mut PlayState) {
+        if Self::func_809850e8(play, 4, 5) {
+            self.change_anim(self.prepare_seal.clone(), ANIMMODE_ONCE, 0.0, false);
+            self.action = 8;
+            self.draw_config = 2;
+            self.alpha = 0;
+            self.actor.shape_shadow_alpha = 0;
+            self.unk_268 = 0.0;
+            play.audio.play_sfx_centered2(NA_SE_SY_WHITE_OUT_T);
+        }
+    }
+
+    /// `func_809859E0`: in while the cue lasts, out after.
+    fn func_809859e0(&mut self, play: &PlayState) {
+        if Self::func_809850e8(play, 4, 5) {
+            self.unk_268 += 1.0;
+            if self.unk_268 >= FADE {
+                self.action = 9;
+                self.draw_config = 1;
+                self.unk_268 = FADE;
+                self.alpha = 255;
+                self.actor.shape_shadow_alpha = 255;
+                return;
+            }
+        } else {
+            self.unk_268 -= 1.0;
+            if self.unk_268 <= 0.0 {
+                self.action = 7;
+                self.draw_config = 0;
+                self.unk_268 = 0.0;
+                self.alpha = 0;
+                self.actor.shape_shadow_alpha = 0;
+                return;
+            }
+        }
+        self.alpha = ((self.unk_268 / FADE) * 255.0) as i32;
+        self.actor.shape_shadow_alpha = self.alpha as u8;
+    }
+
+    /// `func_80985B34` (`DemoIm_SpawnLightBall`): another cue: out, her ball of light left once.
+    fn func_80985b34(&mut self, play: &mut PlayState) {
+        if Self::func_80985134(play, 4, 5) {
+            self.change_anim(self.seal.clone(), ANIMMODE_ONCE, -8.0, false);
+            self.action = 8;
+            self.draw_config = 2;
+            self.unk_268 = FADE;
+            self.alpha = 255;
+            if self.unk_270 == 0 {
+                // kREG(17) + 24.
+                let pos = self.actor.world_pos + Vec3::new(0.0, 24.0, 0.0);
+                self.spawn_child(play, crate::demo_6k::ACTOR_DEMO_6K, pos, 6);
+                self.unk_270 = 1;
+            }
+            self.actor.shape_shadow_alpha = 255;
+        }
+    }
+
+    // Type 6: the ending.
+
+    /// `func_80987018` (type 6's init).
+    fn func_80987018(&mut self) {
+        self.change_anim(self.idle.clone(), ANIMMODE_LOOP, 0.0, false);
+        self.action = 27;
+        self.draw_config = 0;
+        self.actor.shape_shadow_alpha = 0;
+    }
+
+    /// `func_80987064`.
+    fn func_80987064(&mut self) {
+        self.unk_268 += 1.0;
+        self.alpha = if self.unk_268 >= FADE { 255 } else { ((self.unk_268 / FADE) * 255.0) as i32 };
+        self.actor.shape_shadow_alpha = self.alpha as u8;
+    }
+
+    /// `func_80987128`.
+    fn func_80987128(&mut self) {
+        if self.unk_268 >= FADE {
+            self.action = 29;
+            self.draw_config = 1;
+        }
+    }
+
+    /// `func_809871B4`.
+    fn func_809871b4(&mut self, anim_finished: bool) {
+        if anim_finished {
+            self.change_anim(self.ending_turned.clone(), ANIMMODE_LOOP, 0.0, false);
+        }
+    }
+
+    /// `func_809871E8`: a new cue on channel 5: 12 placed and faded in (`func_809870F0`), 13 turning
+    /// (`func_80987174`).
+    fn func_809871e8(&mut self, play: &PlayState) {
+        if let Some(cue) = Self::get_cue(play, 5) {
+            let next = cue.action as u32;
+            if next != self.cue_id {
+                match next {
+                    12 => {
+                        // func_80985200, the same as func_80985180.
+                        self.func_80985180(play, 5);
+                        self.action = 28;
+                        self.draw_config = 2;
+                    }
+                    13 => {
+                        self.change_anim(self.ending_turn.clone(), ANIMMODE_ONCE, -8.0, false);
+                        self.action = 30;
+                    }
+                    _ => log::debug!("Demo_Im_inEnding_Check_DemoMode: There is no such action!!!!!!!!"),
+                }
+                self.cue_id = next;
+            }
+        }
     }
 
     // Types 3 and 5: the lullaby.
@@ -681,9 +965,68 @@ impl DemoIm {
         }
     }
 
-    /// `sActionFuncs[action]` for the ported types' actions.
+    /// `sActionFuncs[action]`.
     fn run_action(&mut self, play: &mut PlayState) {
         match self.action {
+            // func_809856F8.
+            0 => self.func_8098544c(play),
+            // func_80985718.
+            1 => self.func_809854dc(play),
+            // func_80985738 (func_80985430: 250 / 3 up a frame).
+            2 => {
+                self.actor.shape_y_offset += 250.0 / 3.0;
+                self.skel.update();
+                self.func_80984be0(play);
+                self.func_8098557c();
+            }
+            // func_80985770.
+            3 => {
+                self.update_bg_check_info(play);
+                self.skel.update();
+                self.func_80984be0(play);
+                self.func_809855a8(play);
+            }
+            // func_809857B0.
+            4 => {
+                self.update_bg_check_info(play);
+                let done = self.skel.update();
+                self.func_80984be0(play);
+                self.func_80985640(done);
+            }
+            // func_809857F0.
+            5 => {
+                self.update_bg_check_info(play);
+                self.skel.update();
+                self.func_80984be0(play);
+                self.func_809856ac(play);
+            }
+            // func_80985830.
+            6 => {
+                self.update_bg_check_info(play);
+                self.skel.update();
+                self.func_80984be0(play);
+            }
+            // func_80985C10.
+            7 => {
+                self.func_80985948(play);
+                self.func_80984c8c(play);
+            }
+            // func_80985C40.
+            8 => {
+                self.update_bg_check_info(play);
+                self.skel.update();
+                self.func_80984be0(play);
+                self.func_809859e0(play);
+                self.func_80984c8c(play);
+            }
+            // func_80985C94.
+            9 => {
+                self.update_bg_check_info(play);
+                self.skel.update();
+                self.func_80984be0(play);
+                self.func_80985b34(play);
+                self.func_80984c8c(play);
+            }
             // func_809863BC.
             10 => self.func_809862e0(play),
             // func_809863DC.
@@ -792,12 +1135,31 @@ impl DemoIm {
                 self.update_collider(play);
                 self.func_80986cfc(play);
             }
-            a => {
-                if !self.not_ported_logged {
-                    log::warn!("Demo_Im: action {a} isn't ported");
-                    self.not_ported_logged = true;
-                }
+            // func_80987288.
+            27 => self.func_809871e8(play),
+            // func_809872A8.
+            28 => {
+                self.update_bg_check_info(play);
+                self.skel.update();
+                self.func_80984be0(play);
+                self.func_80987064();
+                self.func_80987128();
             }
+            // func_809872F0.
+            29 => {
+                self.update_bg_check_info(play);
+                self.skel.update();
+                self.func_80984be0(play);
+                self.func_809871e8(play);
+            }
+            // func_80987330.
+            30 => {
+                self.update_bg_check_info(play);
+                let done = self.skel.update();
+                self.func_80984be0(play);
+                self.func_809871b4(done);
+            }
+            _ => log::debug!("The main mode is wrong!!!!!!!!!!!!!!!!!!!!!!!!!"),
         }
     }
 
@@ -835,13 +1197,6 @@ impl ActorImpl for DemoIm {
     }
     /// `DemoIm_Update`.
     fn update(&mut self, play: &mut PlayState) {
-        if !(0..31).contains(&self.action) {
-            if !self.not_ported_logged {
-                log::debug!("The main mode is wrong!!!!!!!!!!!!!!!!!!!!!!!!!");
-                self.not_ported_logged = true;
-            }
-            return;
-        }
         self.run_action(play);
     }
     /// `DemoIm_PostLimbDraw`: the focus 10 above her head.
@@ -863,16 +1218,30 @@ impl ActorImpl for DemoIm {
         let (h, t) = (self.interact_info.head, self.interact_info.torso);
         rs.angles = vec![h[0], h[1], h[2], t[0], t[1], t[2]];
         rs.switches = vec![self.draw_config.max(0) as u32, self.eye_index.clamp(0, 2) as u32, self.unk_280 as u32, self.unk_2d0 as u32];
+        rs.values = vec![self.alpha as f32];
         rs
     }
-    /// `DemoIm_Draw`: by `drawConfig`, nothing or `DemoIm_DrawSolid` (the translucent draw is type 2's
-    /// and 6's, not ported).
+    /// `DemoIm_Draw`: by `drawConfig`, nothing, `DemoIm_DrawSolid` or `DemoIm_DrawTranslucent` (types 2
+    /// and 6's fades; its skeleton without the head and torso turns).
     fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         if rs.switches.len() < 4 {
             return;
         }
         let Some(joints) = &rs.joints else { return };
-        if rs.angles.len() < 6 || rs.switches[0] != 1 {
+        if rs.angles.len() < 6 || rs.switches[0] == 0 {
+            return;
+        }
+        if rs.switches[0] == 2 {
+            let Some(alpha) = rs.values.first() else { return };
+            let mut sv = SegmentValues::default();
+            sv.env[SEG_ALPHA as usize] = Some([0, 0, 0, alpha.clamp(0.0, 255.0) as u8]);
+            let bones = Self::pose(&self.skeleton, &joints.rot, None);
+            out.xlu.push(DrawCmd {
+                mesh: MeshKey::named(keys::bake(&bake_xlu((rs.switches[1] as usize).min(EYE_TEXTURES.len() - 1)))),
+                transform: actor_draw_matrix(rs),
+                bones,
+                params: DrawParams { segments: Some(sv), ..Default::default() },
+            });
             return;
         }
         let a = &rs.angles;

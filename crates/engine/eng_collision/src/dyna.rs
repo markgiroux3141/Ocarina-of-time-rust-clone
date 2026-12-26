@@ -211,6 +211,11 @@ impl Dyna {
         slot as u16
     }
 
+    /// `DynaPoly_InvalidateLookup`: the next `DynaPoly_UpdateContext` rebuilds the lookup whole.
+    pub fn invalidate_lookup(&mut self) {
+        self.invalidate = true;
+    }
+
     /// `DynaPoly_DeleteBgActor`: marks bg actor `bg` for deletion (`BGACTOR_1`). It keeps
     /// colliding until the next `DynaPoly_UpdateContext` frees the slot. An id that isn't a
     /// bg actor in use (`BGACTOR_NEG_ONE`, a failed `set_bg_actor`) is ignored, as the C only

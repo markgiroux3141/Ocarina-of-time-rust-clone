@@ -36,6 +36,7 @@ pub(crate) struct PipelineKey {
     pub(crate) depth_test: bool,
     pub(crate) depth_write: bool,
     pub(crate) decal: bool,
+    pub(crate) color_write: bool,
 }
 
 fn wrap(w: WrapMode) -> wgpu::AddressMode {
@@ -272,7 +273,7 @@ impl Renderer {
                     targets: &[Some(wgpu::ColorTargetState {
                         format: COLOR_FORMAT,
                         blend: key.translucent.then_some(wgpu::BlendState::ALPHA_BLENDING),
-                        write_mask: wgpu::ColorWrites::ALL,
+                        write_mask: if key.color_write { wgpu::ColorWrites::ALL } else { wgpu::ColorWrites::empty() },
                     })],
                 }),
                 multiview_mask: None,

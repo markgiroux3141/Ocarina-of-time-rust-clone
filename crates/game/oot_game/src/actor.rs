@@ -34,7 +34,7 @@ pub const ACTOR_FLAG_UPDATE_CULLING_DISABLED: u32 = 1 << 4;
 pub const ACTOR_FLAG_DRAW_CULLING_DISABLED: u32 = 1 << 5;
 /// In view this frame (set by `Actor_CullingVolumeTest`'s culling).
 pub const ACTOR_FLAG_INSIDE_CULLING_VOLUME: u32 = 1 << 6;
-/// Seen only with the Lens of Truth (drawn in `Actor_DrawAll`'s lens pass: not ported).
+/// Seen only with the Lens of Truth (`crate::lens`).
 pub const ACTOR_FLAG_REACT_TO_LENS: u32 = 1 << 7;
 /// A talk request was made (`Actor_TalkOfferAccepted` answers it).
 pub const ACTOR_FLAG_TALK: u32 = 1 << 8;
@@ -191,6 +191,9 @@ pub struct Actor {
     /// `isDrawn`: `Actor_DrawAll` drew it this frame (its init done, and in its culling volume or
     /// `ACTOR_FLAG_DRAW_CULLING_DISABLED`).
     pub is_drawn: bool,
+    /// `Actor_DrawAll` put it among the `invisibleActors` and the Lens of Truth is on:
+    /// `Actor_DrawLensActors` drew it this frame (`crate::lens`; `isDrawn` stays off, as in the C).
+    pub lens_drawn: bool,
     /// `sfx`: a sound the actor asks `Actor_DrawAll` to play this frame (`Actor_PlaySfx_Flagged2` and
     /// the rest, `Actor_UpdateFlaggedAudio`); `Actor_UpdateAll` clears it first.
     pub sfx: u16,
@@ -280,6 +283,7 @@ impl Actor {
             culling_volume_scale: 350.0,
             culling_volume_downward: 700.0,
             is_drawn: false,
+            lens_drawn: false,
             sfx: 0,
             color_filter_params: 0,
             color_filter_timer: 0,

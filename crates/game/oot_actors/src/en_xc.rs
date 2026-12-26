@@ -110,6 +110,16 @@
 //! (`gSheikAnim_01A048`) and is gone at cue 9; from the kneel on, channel 0's cues play
 //! `NA_SE_PL_SKIP` (2) and the splash with its three rings (3, `EnXc_LakeHyliaDive`).
 //!
+//! **Type 5, the Nocturne** (Kakariko's layer 4, `gKakarikoVillageNocturnePart1Cs`, a first visit
+//! with the three medallions; `func_80B40590`): from channel 4's cues (`EnXc_SetupNocturneState`, each
+//! new one): 1 hidden; 6 idling at the cue, squinting (`EnXc_DrawSquintingEyes`); 20 on guard
+//! (`gSheikDefenseStanceAnim`, morph -8); 18 shaken about by what's out of the well
+//! (`gSheikContortionsAnim`, her root's motion moving her, her cries on the script's frames 869 and
+//! 939); 14 thrown down (`gSheikFallingFromContortionsAnim`, her bounces); 19 and 15 on the ground (held
+//! on the first frame, then up; Link's scream on frame 1455); 16 kneeling by him; 17 the song: the
+//! shared 6 to 18 again as 65 to 77, gone at cue 9. The graveyard's half of the script gives the song
+//! (`oot_game::cutscene`'s `CS_DEST_NOCTURNE_PART_2`).
+//!
 //! Ported, besides the above: the shared code they use (`EnXc_InitCollider`, `_UpdateCollider`,
 //! `_Destroy`, `_CalculateHeadTurn`, `_SetEyePattern`, `_BgCheck`, `_UpdateSkelAnime`,
 //! `_GetCue`, `_CheckForCue`, `_CheckForNoCue`, `func_80B3C588`, `_ChangeAnimation`,
@@ -120,9 +130,9 @@
 //! `func_80B3D730`, actions 0 to 18 and their setups, `EnXc_SetupDialogueAction`,
 //! `func_80B41798`, `_Update`, `_Init`, `_OverrideLimbDraw`, `_PostLimbDraw`, `_DrawNothing`,
 //! `_DrawDefault`, `_Draw`). **Not ported (the user's call):** the other types, placeholders
-//! chosen at init (`EnXc_Init`'s switch: their checks, then a `log::info!`): 5 (the Nocturne, Kakariko: Phase 17), 4 (the reveal, the Temple of
+//! chosen at init (`EnXc_Init`'s switch: their checks, then a `log::info!`): 4 (the reveal, the Temple of
 //! Time's layers 12 and 13: Phase 19), 0 (the songs' scripts on their cutscene layers: Phases 14
-//! to 16) and any other. The Triforce's draw and the squint are theirs.
+//! to 16) and any other. The Triforce's draw is theirs.
 //!
 //! Params: `params` whole, the type (`EnXcType`: 0 the songs' scripts, 1 the awakening, 2 the
 //! Prelude, 3 Lake Hylia, 4 the reveal, 5 the Nocturne, 6 the Minuet, 7 the Bolero, 8 the
@@ -141,7 +151,7 @@ use glam::{Mat4, Vec3};
 use oot_game::actor::{ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor, BGCHECKFLAG_GROUND, UPDBGCHECKINFO_FLAG_2};
 use oot_game::actor_ctx::{ACTORCAT_NPC, ActorHandle, ActorImpl, ActorProfile};
 use oot_game::actor_schema::{ActorSchema, Field, FlagUse, Kind, TextLine};
-use oot_game::audio::sfx::{NA_SE_EV_DIVE_INTO_WATER, NA_SE_PL_SKIP, NA_SE_PL_WALK_GROUND, SfxPos};
+use oot_game::audio::sfx::{NA_SE_EV_DIVE_INTO_WATER, NA_SE_PL_BOUND, NA_SE_PL_SKIP, NA_SE_PL_WALK_GROUND, SfxPos};
 use oot_game::collision_check::*;
 use oot_game::cutscene::{CS_STATE_IDLE, CsCmdActorCue};
 use oot_game::event_chk_inf;
@@ -157,6 +167,14 @@ use crate::en_arrow::{ACTOR_EN_ARROW, ARROW_CS_NUT};
 use crate::en_light::ACTOR_EN_LIGHT;
 use crate::en_md::EVENTCHKINF_48;
 
+/// `NA_SE_VO_SK_CRY_0`, `_CRY_1`, `_CRASH` (`voicebank_table.h`).
+pub const NA_SE_VO_SK_CRY_0: u16 = 0x6870;
+pub const NA_SE_VO_SK_CRY_1: u16 = 0x6871;
+pub const NA_SE_VO_SK_CRASH: u16 = 0x6872;
+/// `SURFACE_SFX_OFFSET_GRASS` (`bgcheck.h`).
+pub const SURFACE_SFX_OFFSET_GRASS: u16 = 8;
+/// `SEQ_CS_EFFECTS_BONGO_HURL_LINK` (`sequence.h`).
+const SEQ_CS_EFFECTS_BONGO_HURL_LINK: u8 = 7;
 /// `NA_SE_VO_SK_SHOUT` (`voicebank_table.h`: 0x6874).
 pub const NA_SE_VO_SK_SHOUT: u16 = 0x6874;
 /// `SCENE_DEATH_MOUNTAIN_CRATER` (`scene_table.h`: 0x61).
@@ -214,7 +232,7 @@ pub const TYPE: Field = Field::whole(
         (8, "the Ice Cavern: the Serenade"),
         (9, "the Temple of Time: the awakening, the Prelude, the pedestal"),
     ]),
-    "which of Sheik's scenes (1, 2, 6, 7 and 9 ported, the others placeholders)",
+    "which of Sheik's scenes (0 and 4 placeholders)",
 );
 
 /// En_Xc's configuration (docs/adr/0066-the-actor-schema.md).
@@ -288,6 +306,28 @@ pub const SHEIK_ACTION_49: i32 = 49;
 pub const SHEIK_ACTION_KNEEL: i32 = 50;
 pub const SHEIK_ACTION_51: i32 = 51;
 pub const SHEIK_ACTION_52: i32 = 52;
+pub const SHEIK_ACTION_NOCTURNE_INIT: i32 = 57;
+pub const SHEIK_ACTION_NOCTURNE_IDLE: i32 = 58;
+pub const SHEIK_ACTION_DEFENSE_STANCE: i32 = 59;
+pub const SHEIK_ACTION_CONTORT: i32 = 60;
+pub const SHEIK_ACTION_NOCTURNE_FALL: i32 = 61;
+pub const SHEIK_ACTION_NOCTURNE_HIT_GROUND: i32 = 62;
+pub const SHEIK_ACTION_63: i32 = 63;
+pub const SHEIK_ACTION_NOCTURNE_KNEEL: i32 = 64;
+pub const SHEIK_ACTION_65: i32 = 65;
+pub const SHEIK_ACTION_66: i32 = 66;
+pub const SHEIK_ACTION_67: i32 = 67;
+pub const SHEIK_ACTION_68: i32 = 68;
+pub const SHEIK_ACTION_69: i32 = 69;
+pub const SHEIK_ACTION_70: i32 = 70;
+pub const SHEIK_ACTION_71: i32 = 71;
+pub const SHEIK_ACTION_72: i32 = 72;
+pub const SHEIK_ACTION_NOCTURNE_REVERSE_ACCEL: i32 = 73;
+pub const SHEIK_ACTION_NOCTURNE_REVERSE_WALK: i32 = 74;
+pub const SHEIK_ACTION_NOCTURNE_REVERSE_HALT: i32 = 75;
+pub const SHEIK_ACTION_NOCTURNE_THROW_NUT: i32 = 76;
+pub const SHEIK_ACTION_77: i32 = 77;
+pub const SHEIK_ACTION_78: i32 = 78;
 pub const SHEIK_ACTION_BLOCK_PEDESTAL: i32 = 79;
 pub const SHEIK_ACTION_IN_DIALOGUE: i32 = 80;
 /// `ARRAY_COUNT(sActionFuncs)`.
@@ -298,9 +338,12 @@ pub const SHEIK_DRAW_NOTHING: i32 = 0;
 pub const SHEIK_DRAW_DEFAULT: i32 = 1;
 pub const SHEIK_DRAW_PULLING_OUT_HARP: i32 = 2;
 pub const SHEIK_DRAW_HARP: i32 = 3;
+pub const SHEIK_DRAW_SQUINT: i32 = 5;
 
 /// `sEyeTextures`.
 pub const EYE_TEXTURES: [&str; 3] = ["gSheikEyeOpenTex", "gSheikEyeHalfClosedTex", "gSheikEyeShutTex"];
+/// `EnXc_DrawSquintingEyes`' eye.
+pub const SQUINTING_EYE: &str = "gSheikEyeSquintingTex";
 /// The eye's segment (8; `EnXc_DrawDefault` binds 9 to the same, her lists only call 8), where a
 /// draw puts the blink's texture in the bake's place.
 const SEG_EYE: u32 = 0x0800_0000;
@@ -376,7 +419,10 @@ pub struct EnXc {
     /// `unk_30C`: the head and torso turns drawn.
     pub unk_30c: i32,
     pub interact_info: NpcTrack,
+    /// `unk_26C`: the Nocturne's last cue on channel 4.
+    pub unk_26c: u16,
     anims: Anims,
+    /// `sEyeTextures`, then the squint.
     eyes: Vec<DrawImage>,
     /// Root motion queued this frame (`AnimTaskQueue_AddActorMovement`).
     movement_queued: bool,
@@ -408,6 +454,10 @@ struct Anims {
     kneeling: Anim,
     /// `gSheikAnim_01A048`: the dive.
     dive: Anim,
+    defense_stance: Anim,
+    contortions: Anim,
+    falling_from_contortions: Anim,
+    hitting_ground: Anim,
 }
 
 impl Anims {
@@ -424,6 +474,10 @@ impl Anims {
             throwing_nut: a("gSheikThrowingNutAnim")?,
             kneeling: a("gSheikKneelingAnim")?,
             dive: a("gSheikAnim_01A048")?,
+            defense_stance: a("gSheikDefenseStanceAnim")?,
+            contortions: a("gSheikContortionsAnim")?,
+            falling_from_contortions: a("gSheikFallingFromContortionsAnim")?,
+            hitting_ground: a("gSheikHittingGroundAnim")?,
         })
     }
 }
@@ -445,9 +499,8 @@ impl EnXc {
         let mut actor = actor;
         let ty = TYPE.get(actor.params);
         let what = match ty {
-            SHEIK_TYPE_1 | SHEIK_TYPE_2 | SHEIK_TYPE_3 | SHEIK_TYPE_MINUET | SHEIK_TYPE_BOLERO | SHEIK_TYPE_SERENADE | SHEIK_TYPE_9 => None,
+            SHEIK_TYPE_1 | SHEIK_TYPE_2 | SHEIK_TYPE_3 | SHEIK_TYPE_5 | SHEIK_TYPE_MINUET | SHEIK_TYPE_BOLERO | SHEIK_TYPE_SERENADE | SHEIK_TYPE_9 => None,
             SHEIK_TYPE_4 => Some("func_80B3FA08: the reveal, the Temple of Time (Phase 19)"),
-            SHEIK_TYPE_5 => Some("func_80B40590: the Nocturne, Kakariko (Phase 17)"),
             SHEIK_TYPE_0 => Some("EnXc_DoNothing: the songs' scripts on their cutscene layers (Phases 14 to 16)"),
             _ => Some("En_Oa2 arg_data is wrong (EnXc_DoNothing)"),
         };
@@ -463,7 +516,7 @@ impl EnXc {
             let skeleton = assets.skeleton(OBJECT, "gSheikSkel")?;
             let anims = Anims::load(&assets)?;
             let mut eyes = Vec::new();
-            for s in EYE_TEXTURES {
+            for s in EYE_TEXTURES.into_iter().chain([SQUINTING_EYE]) {
                 let t = assets.pack.texture(OBJECT, s)?;
                 eyes.push(DrawImage { width: t.width, height: t.height, rgba: t.rgba.clone().into() });
             }
@@ -491,6 +544,7 @@ impl EnXc {
             collider: ColliderCylinder::new(&CYLINDER_INIT),
             unk_30c: 0,
             interact_info: NpcTrack::default(),
+            unk_26c: 0,
             anims,
             eyes,
             movement_queued: false,
@@ -510,6 +564,8 @@ impl EnXc {
             SHEIK_TYPE_2 => this.func_80b3ee64(),
             // func_80B3F3C8.
             SHEIK_TYPE_3 => this.action = SHEIK_ACTION_45,
+            // func_80B40590.
+            SHEIK_TYPE_5 => (this.action, this.draw_mode) = (SHEIK_ACTION_NOCTURNE_INIT, SHEIK_DRAW_SQUINT),
             SHEIK_TYPE_SERENADE => this.setup_serenade_action(play),
             SHEIK_TYPE_MINUET => this.func_80b3ca38(play),
             SHEIK_TYPE_BOLERO => this.func_80b3cb58(play),
@@ -1275,6 +1331,222 @@ impl EnXc {
         self.setup_disappear(play);
     }
 
+    // Type 5, the Nocturne (channel 4's cues; `EnXc_SetupNocturneState`).
+
+    /// `EnXc_SetThrownAroundSFX`: her two bounces, a cry and two steps, all on grass.
+    fn set_thrown_around_sfx(&self, play: &mut PlayState) {
+        if self.skel.on_frame(9.0) {
+            Self::play_sfx(play, NA_SE_PL_BOUND + SURFACE_SFX_OFFSET_GRASS);
+            Self::play_sfx(play, NA_SE_VO_SK_CRASH);
+        } else if self.skel.on_frame(26.0) {
+            Self::play_sfx(play, NA_SE_PL_BOUND + SURFACE_SFX_OFFSET_GRASS);
+        } else if self.skel.on_frame(28.0) || self.skel.on_frame(34.0) {
+            Self::play_sfx(play, NA_SE_PL_WALK_GROUND + SURFACE_SFX_OFFSET_GRASS);
+        }
+    }
+
+    /// `EnXc_SetCrySFX`: her cries as she's thrown about, on the script's frames 869 and 939.
+    fn set_cry_sfx(play: &mut PlayState) {
+        match play.cs_ctx.frames {
+            869 => Self::play_sfx(play, NA_SE_VO_SK_CRY_0),
+            939 => Self::play_sfx(play, NA_SE_VO_SK_CRY_1),
+            _ => {}
+        }
+    }
+
+    /// The end of each Nocturne setup: her action, drawn by `draw_mode`, her shadow back.
+    fn nocturne_action(&mut self, action: i32, draw_mode: i32) {
+        self.action = action;
+        self.draw_mode = draw_mode;
+        self.actor.shape_shadow_alpha = 255;
+    }
+
+    /// `EnXc_SetupIdleInNocturne`, `_SetupHittingGroundInNocturne`, `func_80B40A78`,
+    /// `EnXc_SetupKneelInNocturne`, `func_80B40BB4`: still at the cue's start, in `animation`.
+    fn setup_still_in_nocturne(&mut self, play: &PlayState, animation: Anim, mode: u8, action: i32, draw_mode: i32) {
+        self.func_80b3c9dc();
+        self.func_80b3c588(play, 4);
+        self.change_forward(animation, mode, 0.0);
+        self.nocturne_action(action, draw_mode);
+    }
+
+    /// `EnXc_SetupContortions`, `_SetupFallInNocturne`: from the cue's start, `animation`'s root
+    /// moving her (its base the idle's first frame).
+    fn setup_moved_in_nocturne(&mut self, play: &PlayState, animation: Anim, action: i32) {
+        self.change_forward(self.anims.idle.clone(), ANIMMODE_LOOP, 0.0);
+        self.func_80b3c588(play, 4);
+        self.func_80b3c964();
+        self.change_forward(animation, ANIMMODE_ONCE, 0.0);
+        self.nocturne_action(action, SHEIK_DRAW_DEFAULT);
+    }
+
+    /// `EnXc_SetupNocturneState`: a new cue on channel 4 sets her up for it; whether there was one.
+    fn setup_nocturne_state(&mut self, play: &PlayState) -> bool {
+        let Some(cue) = Self::get_cue(play, 4) else { return false };
+        if cue.action == self.unk_26c {
+            return false;
+        }
+        let a = &self.anims;
+        match cue.action {
+            // func_80B406F8.
+            1 => {
+                self.nocturne_action(SHEIK_ACTION_NOCTURNE_INIT, SHEIK_DRAW_NOTHING);
+                self.actor.shape_shadow_alpha = 0;
+            }
+            6 => self.setup_still_in_nocturne(play, a.idle.clone(), ANIMMODE_LOOP, SHEIK_ACTION_NOCTURNE_IDLE, SHEIK_DRAW_SQUINT),
+            // EnXc_SetupDefenseStance (her shadow as it is).
+            20 => {
+                self.change_forward(a.defense_stance.clone(), ANIMMODE_ONCE, -8.0);
+                self.action = SHEIK_ACTION_DEFENSE_STANCE;
+                self.draw_mode = SHEIK_DRAW_DEFAULT;
+            }
+            18 => self.setup_moved_in_nocturne(play, a.contortions.clone(), SHEIK_ACTION_CONTORT),
+            14 => self.setup_moved_in_nocturne(play, a.falling_from_contortions.clone(), SHEIK_ACTION_NOCTURNE_FALL),
+            19 => self.setup_still_in_nocturne(play, a.hitting_ground.clone(), ANIMMODE_ONCE, SHEIK_ACTION_NOCTURNE_HIT_GROUND, SHEIK_DRAW_DEFAULT),
+            15 => self.setup_still_in_nocturne(play, a.hitting_ground.clone(), ANIMMODE_ONCE, SHEIK_ACTION_63, SHEIK_DRAW_DEFAULT),
+            16 => self.setup_still_in_nocturne(play, a.kneeling.clone(), ANIMMODE_LOOP, SHEIK_ACTION_NOCTURNE_KNEEL, SHEIK_DRAW_DEFAULT),
+            17 => self.setup_still_in_nocturne(play, a.idle.clone(), ANIMMODE_LOOP, SHEIK_ACTION_65, SHEIK_DRAW_DEFAULT),
+            9 => self.actor.kill(),
+            id => log::debug!("En_Oa2_Stalker_Check_DemoMode: There is no such action!!!!!!!! ({id})"),
+        }
+        self.unk_26c = cue.action;
+        true
+    }
+
+    /// `EnXc_SetupReverseHaltInNocturneCS`: 140 from Link, idling (morph -12).
+    fn setup_reverse_halt_in_nocturne_cs(&mut self) {
+        if KREG_5 + 140.0 <= self.actor.xz_dist_to_player {
+            self.change_forward(self.anims.idle.clone(), ANIMMODE_LOOP, -12.0);
+            self.action = SHEIK_ACTION_NOCTURNE_REVERSE_HALT;
+            self.timer = 0.0;
+        }
+    }
+
+    /// `sActionFuncs`' 57 to 78, type 5's.
+    fn nocturne_update(&mut self, play: &mut PlayState) {
+        match self.action {
+            // EnXc_InitialNocturneAction.
+            SHEIK_ACTION_NOCTURNE_INIT => {
+                self.setup_nocturne_state(play);
+            }
+            // EnXc_IdleInNocturne.
+            SHEIK_ACTION_NOCTURNE_IDLE => {
+                self.func_80b3c588(play, 4);
+                self.update_skel_anime();
+                self.bg_check(play);
+                self.setup_nocturne_state(play);
+            }
+            // EnXc_DefenseStance, EnXc_KneelInNocturneCS.
+            SHEIK_ACTION_DEFENSE_STANCE | SHEIK_ACTION_NOCTURNE_KNEEL => {
+                self.update_skel_anime();
+                self.bg_check(play);
+                self.set_eye_pattern(play);
+                self.setup_nocturne_state(play);
+            }
+            // EnXc_Contort: her root's motion throughout (func_80B3C924).
+            SHEIK_ACTION_CONTORT => {
+                Self::set_cry_sfx(play);
+                self.update_skel_anime();
+                self.set_eye_pattern(play);
+                if !self.setup_nocturne_state(play) {
+                    self.skel.movement_flags |= ANIM_FLAG_UPDATE_XZ | ANIM_FLAG_UPDATE_Y;
+                    self.movement_queued = true;
+                    self.bg_check(play);
+                }
+            }
+            // EnXc_FallInNocturne.
+            SHEIK_ACTION_NOCTURNE_FALL => {
+                self.update_skel_anime();
+                self.set_eye_pattern(play);
+                self.set_thrown_around_sfx(play);
+                if !self.setup_nocturne_state(play) {
+                    self.func_80b3c8cc();
+                    self.bg_check(play);
+                }
+            }
+            // EnXc_HitGroundInNocturne: held on her animation's first frame.
+            SHEIK_ACTION_NOCTURNE_HIT_GROUND => {
+                self.bg_check(play);
+                self.set_eye_pattern(play);
+                self.setup_nocturne_state(play);
+            }
+            // EnXc_ActionFunc63 (EnXc_PlayLinkScreamSFX).
+            SHEIK_ACTION_63 => {
+                self.update_skel_anime();
+                if play.cs_ctx.frames == 1455 {
+                    play.audio.play_cutscene_effects_sequence(SEQ_CS_EFFECTS_BONGO_HURL_LINK);
+                }
+                self.bg_check(play);
+                self.set_eye_pattern(play);
+                self.setup_nocturne_state(play);
+            }
+            // EnXc_ActionFunc65 .. 72: the songs' 6 to 13 (func_80B40C50 .. func_80B40D50).
+            SHEIK_ACTION_65 => {
+                self.action_func6(play);
+                self.func_80b3c588(play, 4);
+                self.check_and_set_action(SHEIK_ACTION_65, SHEIK_ACTION_66);
+            }
+            SHEIK_ACTION_66 => {
+                self.action_func7(play);
+                self.check_and_set_action(SHEIK_ACTION_66, SHEIK_ACTION_67);
+            }
+            SHEIK_ACTION_67 => {
+                self.action_func8(play);
+                self.check_and_set_action(SHEIK_ACTION_67, SHEIK_ACTION_68);
+            }
+            SHEIK_ACTION_68 => {
+                self.action_func9(play);
+                self.check_and_set_action(SHEIK_ACTION_68, SHEIK_ACTION_69);
+            }
+            SHEIK_ACTION_69 => {
+                self.action_func10(play);
+                self.func_80b3c7d4(SHEIK_ACTION_69, SHEIK_ACTION_70, SHEIK_ACTION_68);
+            }
+            SHEIK_ACTION_70 => {
+                self.action_func11(play);
+                self.check_and_set_action(SHEIK_ACTION_70, SHEIK_ACTION_71);
+            }
+            SHEIK_ACTION_71 => {
+                self.action_func12(play);
+                self.check_and_set_action(SHEIK_ACTION_71, SHEIK_ACTION_72);
+            }
+            SHEIK_ACTION_72 => {
+                self.action_func13(play);
+                self.check_and_set_action(SHEIK_ACTION_72, SHEIK_ACTION_NOCTURNE_REVERSE_ACCEL);
+            }
+            // EnXc_ReverseAccelInNocturneCS (func_80B40D74).
+            SHEIK_ACTION_NOCTURNE_REVERSE_ACCEL => {
+                self.reverse_accelerate(play);
+                self.check_and_set_action(SHEIK_ACTION_NOCTURNE_REVERSE_ACCEL, SHEIK_ACTION_NOCTURNE_REVERSE_WALK);
+            }
+            // EnXc_ReverseWalkInNocturneCS: no steps heard.
+            SHEIK_ACTION_NOCTURNE_REVERSE_WALK => {
+                self.func_80b3d710();
+                self.update_skel_anime();
+                self.bg_check(play);
+                self.set_eye_pattern(play);
+                self.setup_reverse_halt_in_nocturne_cs();
+            }
+            // EnXc_ReverseHaltInNocturneCS (func_80B40E40).
+            SHEIK_ACTION_NOCTURNE_REVERSE_HALT => {
+                self.halt_and_wait_to_throw_nut(play);
+                self.check_and_set_action(SHEIK_ACTION_NOCTURNE_REVERSE_HALT, SHEIK_ACTION_NOCTURNE_THROW_NUT);
+            }
+            // EnXc_ThrowNutInNocturneCS (func_80B40E64).
+            SHEIK_ACTION_NOCTURNE_THROW_NUT => {
+                self.throw_nut(play);
+                self.check_and_set_action(SHEIK_ACTION_NOCTURNE_THROW_NUT, SHEIK_ACTION_77);
+            }
+            // EnXc_DeleteInNocturneCS (func_80B40E88).
+            SHEIK_ACTION_77 => {
+                self.delete(play);
+                self.check_and_set_action(SHEIK_ACTION_77, SHEIK_ACTION_78);
+            }
+            // EnXc_KillInNocturneCS.
+            _ => self.actor.kill(),
+        }
+    }
+
     // Type 2.
 
     /// `func_80B3EE64`.
@@ -1691,6 +1963,7 @@ impl ActorImpl for EnXc {
                 }
             }
             SHEIK_ACTION_52 => self.func_80b3f59c(play),
+            SHEIK_ACTION_NOCTURNE_INIT..=SHEIK_ACTION_78 => self.nocturne_update(play),
             // EnXc_BlockingPedestalAction.
             SHEIK_ACTION_BLOCK_PEDESTAL => {
                 self.bg_check(play);
@@ -1754,8 +2027,8 @@ impl ActorImpl for EnXc {
         rs
     }
 
-    /// `EnXc_Draw`: by `drawMode`, nothing, `EnXc_DrawDefault`, `EnXc_DrawPullingOutHarp` or
-    /// `EnXc_DrawHarp` (the Triforce's and the squint's are the other types').
+    /// `EnXc_Draw`: by `drawMode`, nothing, `EnXc_DrawDefault`, `EnXc_DrawPullingOutHarp`,
+    /// `EnXc_DrawHarp` or `EnXc_DrawSquintingEyes` (the Triforce's is type 4's).
     fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         if rs.switches.len() < 4 || rs.angles.len() < 6 {
             return;
@@ -1766,7 +2039,7 @@ impl ActorImpl for EnXc {
         let default = match rs.switches[0] as i32 {
             SHEIK_DRAW_NOTHING => return,
             SHEIK_DRAW_DEFAULT => true,
-            SHEIK_DRAW_PULLING_OUT_HARP | SHEIK_DRAW_HARP => false,
+            SHEIK_DRAW_PULLING_OUT_HARP | SHEIK_DRAW_HARP | SHEIK_DRAW_SQUINT => false,
             m => {
                 log::debug!("En_Xc: draw mode {m} (the other types') isn't ported");
                 return;
@@ -1775,7 +2048,9 @@ impl ActorImpl for EnXc {
         let a = &rs.angles;
         let turns = (default && rs.switches[2] != 0).then_some(([a[0], a[1], a[2]], [a[3], a[4], a[5]]));
         let bones = Self::pose(&self.skeleton, &joints.rot, turns);
-        let eye = self.eyes[(rs.switches[1] as usize).min(EYE_TEXTURES.len() - 1)].clone();
+        // EnXc_DrawSquintingEyes: the one eye.
+        let eye = if rs.switches[0] as i32 == SHEIK_DRAW_SQUINT { EYE_TEXTURES.len() } else { (rs.switches[1] as usize).min(EYE_TEXTURES.len() - 1) };
+        let eye = self.eyes[eye].clone();
         let mesh = if rs.switches[3] != 0 { HARP_BAKE } else { BAKE };
         out.opa.push(DrawCmd {
             mesh: MeshKey::named(keys::bake(mesh)),

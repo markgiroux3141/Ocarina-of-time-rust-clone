@@ -101,7 +101,7 @@ struct Cli {
     /// --preset deku-tree-slingshot-owned `pause` (GAME-05 5b's run: the pause menu, the slingshot
     /// onto C-Right, the map page, closed), and with any items `pause-pages` (the menu opened, its
     /// pages turned right four times, closed). Or `pad:` and steps typed in, each its held
-    /// buttons and its frames (`pad:n10,u28,zd4,a1`): u d l r the stick, z a b, s for R, n nothing.
+    /// buttons and its frames (`pad:n10,u28,zd4,a1`): u d l r the stick, z a b, s for R, x c v the C buttons, n nothing.
     #[arg(long, default_value = "run-roll")]
     script: String,
     /// Headless: one screenshot after the script, from the chase camera.
@@ -376,7 +376,7 @@ fn script(name: &str) -> Result<(Vec<PadState>, Option<(Vec3, i16)>)> {
             start = None;
         }
         // `pad:u40,n5,zd12`: each step its held letters and its frames. u d l r the stick's ways,
-        // z a b s (R) the buttons, n nothing.
+        // z a b s (R) the buttons, x c v C-Left, C-Down and C-Right, n nothing.
         _ if name.starts_with("pad:") => {
             for step in name[4..].split(',') {
                 let digits = step.trim_start_matches(|c: char| c.is_ascii_alphabetic());
@@ -392,6 +392,9 @@ fn script(name: &str) -> Result<(Vec<PadState>, Option<(Vec3, i16)>)> {
                         'a' => p.button |= BTN_A,
                         'b' => p.button |= eng_input::pad::BTN_B,
                         's' => p.button |= eng_input::pad::BTN_R,
+                        'x' => p.button |= eng_input::pad::BTN_CLEFT,
+                        'c' => p.button |= eng_input::pad::BTN_CDOWN,
+                        'v' => p.button |= eng_input::pad::BTN_CRIGHT,
                         'n' => {}
                         c => panic!("--script {name}: no pad letter {c:?}"),
                     }

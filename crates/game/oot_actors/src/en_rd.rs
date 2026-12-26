@@ -36,9 +36,8 @@
 //! body turned (`EnRd_OverrideLimbDraw`), opaque at full alpha (recording ten fire positions,
 //! `EnRd_PostLimbDraw`) or translucent fading (`gActorSetupXluDL`), its env alpha set; four bakes
 //! (each skeleton, opaque and translucent). The invisible type (3) has `ACTOR_FLAG_REACT_TO_LENS`:
-//! `Actor_DrawAll` draws it only where the room shows lens actors by default (`lensMode`
-//! `LENS_MODE_HIDE_ACTORS`, in its own room); the Lens of Truth isn't ported, so it's never seen
-//! elsewhere.
+//! seen only through the Lens of Truth, or, in a room whose `lensMode` is `LENS_MODE_HIDE_ACTORS`,
+//! only without it (`oot_game::lens`).
 //!
 //! Its draw puts its circle shadow down itself (`func_80033C30`, 0.25, at its alpha:
 //! `oot_game::shadow::func_80033c30`); the shape has none (`ActorShape_Init(.., NULL, 0)`).
@@ -1207,11 +1206,6 @@ impl EnRd {
         })
     }
 
-    /// Hidden by `Actor_DrawAll` for want of the Lens of Truth: `ACTOR_FLAG_REACT_TO_LENS` in a
-    /// room whose lens actors show only through it (`LENS_MODE_SHOW_ACTORS`), or out of its room.
-    fn lens_hidden(&self, play: &PlayState) -> bool {
-        self.actor.flags & ACTOR_FLAG_REACT_TO_LENS != 0 && (play.room_ctx.cur.lens_mode == 0 || self.actor.room != play.room_ctx.cur.num)
-    }
 }
 
 impl ActorImpl for EnRd {
@@ -1264,7 +1258,7 @@ impl ActorImpl for EnRd {
     /// (300 along each of ten limbs, while burning or red), then the burn: the colour kept on,
     /// a flame every 4 frames on the next body part down (`EffectSsEnFire_SpawnVec3s`, 0x4B).
     fn draw_update(&mut self, play: &mut PlayState) {
-        if self.alpha != 255 || self.lens_hidden(play) {
+        if self.alpha != 255 {
             return;
         }
         let Some(skeleton) = self.skeleton.clone() else { return };
@@ -1318,9 +1312,6 @@ impl ActorImpl for EnRd {
     fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         let (Some(joints), Some(skeleton)) = (&rs.joints, &self.skeleton) else { return };
         let ([head, upper], [alpha], [gibdo, xlu]) = (rs.angles.as_slice(), rs.values.as_slice(), rs.switches.as_slice()) else { return };
-        if self.lens_hidden(play) {
-            return;
-        }
         let xlu = *xlu != 0;
         let alpha = alpha.clamp(0.0, 255.0) as u8;
         let bones = Self::pose(skeleton, &joints.rot, *head, *upper);

@@ -92,6 +92,10 @@ fn sgami_mut(w: &mut PlayState, h: ActorHandle) -> &mut BgHakaSgami {
 fn drawn(w: &PlayState, h: ActorHandle) -> (Vec<String>, Vec<String>) {
     let mut out = DrawOut::default();
     let b = sgami(w, h);
+    // Put aside (Actor_DrawAll), nothing draws it but the Lens.
+    if w.is_lens_actor(&b.actor) && !w.actors.lens_active {
+        return (vec![], vec![]);
+    }
     b.draw(&b.render_state(), w, &ViewInfo::new(Vec3::ZERO, Mat4::IDENTITY), &mut out);
     let names = |v: &[eng_gfx::DrawCmd]| v.iter().map(|c| format!("{:?}", c.mesh)).collect();
     (names(&out.opa), names(&out.xlu))

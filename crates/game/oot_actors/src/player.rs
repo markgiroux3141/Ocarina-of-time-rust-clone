@@ -234,6 +234,11 @@ pub enum PlayRequest {
     RoomDrawParam0,
     /// `func_80842A28`'s `play->actorCtx.unk_02 = 4`: the hammer's shock wave.
     HammerShock,
+    /// `Player_UseItem`'s Lens of Truth: on or off (`Magic_RequestChange(play, 0,
+    /// MAGIC_CONSUME_LENS)`), or the error.
+    UseLens,
+    /// `Actor_DisableLens(play)`.
+    DisableLens,
     /// `Player_RequestQuake(play, speed, y, duration)`: a decaying quake (type 3) on the main
     /// camera (`crate::quake`).
     Quake { speed: i32, y: i32, duration: i32 },
@@ -3312,7 +3317,7 @@ impl Player {
         self.start_anim_movement(0x9B);
         self.actor.parent = Some(h);
         self.func_80832224();
-        // (Actor_DisableLens: the Lens of Truth is Phase 17's.)
+        self.play_requests.push(PlayRequest::DisableLens);
         true
     }
 
@@ -8753,8 +8758,8 @@ impl Player {
     /// weapon or nothing asked for, or no item action at all), and not swimming (but nothing, or
     /// the hookshot on the ground):
     /// - no stick, bean or explosive left (or three explosives out): `NA_SE_SY_ERROR`;
-    /// - nuts thrown (`func_8083C61C`); the lens, spells, masks, the ocarina and the bottles their
-    ///   own ways (none can be on a button yet: what they'd start is logged);
+    /// - nuts thrown (`func_8083C61C`); the lens turned on or off (`PlayState::player_use_lens`); spells, masks,
+    ///   the ocarina and the bottles their own ways (the spells logged);
     /// - another item: the change animation (`PLAYER_STATE1_START_CHANGING_HELD_ITEM`), or the
     ///   item at once when the two hold alike;
     /// - the item in hand: used (`sUseHeldItem`).
@@ -8781,7 +8786,7 @@ impl Player {
             // Out of ammo, or three explosives out already.
             self.sfx(PlayerSfx::NoPos(NA_SE_SY_ERROR));
         } else if item_action == it.ap("LENS_OF_TRUTH") {
-            self.note("Player_UseItem: the Lens of Truth (Magic_RequestChange, actorCtx.lensActive) isn't ported");
+            self.play_requests.push(PlayRequest::UseLens);
         } else if item_action == it.ap("DEKU_NUT") {
             if self.ammo(ITEM_DEKU_NUT) != 0 {
                 self.func_8083c61c(data);
@@ -10363,7 +10368,7 @@ impl Player {
                 && let Some(t) = entry
             {
                 self.sliding_door_bg_cam_index = t.sides[if door_direction > 0 { 0 } else { 1 }].1 as i16;
-                // (Actor_DisableLens: there's no lens.)
+                self.play_requests.push(PlayRequest::DisableLens);
             }
         } else {
             self.open_door_with_handle(env, dh, &mut door_direction, sp78, sp74, entry);
@@ -10430,7 +10435,7 @@ impl Player {
             return;
         }
         self.state1 |= STATE1_29;
-        // (Actor_DisableLens: there's no lens.)
+        self.play_requests.push(PlayRequest::DisableLens);
         let side = if door_direction > 0 { 0 } else { 1 };
         if crate::en_door::TYPE.get(door_params) as u16 == DOOR_SCENEEXIT {
             let check = Vec3::new(door_pos.x - sp6c * sp74, door_pos.y + 10.0, door_pos.z - sp6c * sp78);
@@ -14588,6 +14593,8 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
             }
         }
         PlayRequest::HammerShock => play.actors.unk_02 = 4,
+        PlayRequest::UseLens => play.player_use_lens(),
+        PlayRequest::DisableLens => play.actor_disable_lens(),
         PlayRequest::Blood { kind, pos } => play.collision_check_hit_fx(vec![cc::HitFx::Blood(kind, pos)]),
         PlayRequest::Quake { speed, y, duration } => {
             // Player_RequestQuake: the s32s passed on as the setters' s16s.

@@ -404,6 +404,7 @@ pub const ENTR_HYRULE_FIELD_0: u16 = 0x0CD;
 /// `SCENE_WATER_TEMPLE` (`scene_table.h`, 0x05): the scene whose switch 0x1E the new saves set
 /// (the water at its lowest).
 pub const SCENE_WATER_TEMPLE: usize = 0x05;
+pub const SCENE_SHADOW_TEMPLE: usize = 0x07;
 /// `FILENAME_SPACE` (`message.h`, `!OOT_NTSC`).
 pub const FILENAME_SPACE: u8 = 0x3E;
 /// `Sram_InitNewSave`'s and `Sram_InitDebugSave`'s Epona: Hyrule Field, (-1840, 72, 5497),
@@ -1147,6 +1148,55 @@ pub const SAVE_PRESETS: &[SavePreset] = &[
         },
     },
     SavePreset {
+        name: "nocturne",
+        about: "water-medallion past the lake: the Forest, Fire and Water Medallions' blue warps taken (EVENTCHKINF_48, _49, _4A) and no EVENTCHKINF_AA: an adult at ENTR_KAKARIKO_VILLAGE_0 finds the village burning, the Nocturne's cutscene",
+        apply: nocturne,
+    },
+    SavePreset {
+        name: "shadow-temple",
+        about: "nocturne with it heard (EVENTCHKINF_AA, _54, Item_Give(ITEM_SONG_NOCTURNE)) and the Bottom of the Well's Lens of Truth, on C-Down, by the ocarina and the Longshot, the Goron Tunic off: the Shadow Temple's debug start, ENTR_SHADOW_TEMPLE_0",
+        apply: shadow_temple,
+    },
+    SavePreset {
+        name: "shadow-hover",
+        about: "shadow-temple with the Hover Boots (Dead Hand's chest, room 4) worn, the boss key, the map, the compass and five small keys (a debug start: the temple's doors and flags are as a new visit finds them)",
+        apply: shadow_hover,
+    },
+    SavePreset {
+        name: "shadow-boss-beaten",
+        about: "shadow-hover with Bongo Bongo beaten: his room (SCENE_SHADOW_TEMPLE_BOSS, room 1) cleared, so Boss_Sst's init leaves the adult's blue warp and the heart container; the Shadow Medallion not given yet, GAME-17's exit's debug start",
+        apply: |s| {
+            shadow_hover(s);
+            s.scene_flags[0x18].clear |= 1 << 1;
+        },
+    },
+    SavePreset {
+        name: "shadow-medallion",
+        about: "shadow-boss-beaten with the blue warp taken (DoorWarp1_AdultWarpOut: the Shadow Medallion, chamberCutsceneNum CHAMBER_CS_SHADOW): entered at ENTR_CHAMBER_OF_THE_SAGES_0, Impa's gShadowMedallionCs and the graveyard after it; GAME-17's end",
+        apply: |s| {
+            let beaten = SAVE_PRESETS.iter().find(|p| p.name == "shadow-boss-beaten").expect("a preset above");
+            (beaten.apply)(s);
+            crate::item::item_give(s, None, crate::item::ITEM_MEDALLION_SHADOW);
+            s.chamber_cutscene_num = CHAMBER_CS_SHADOW;
+        },
+    },
+    SavePreset {
+        name: "well",
+        about: "child-again with the Song of Storms (Item_Give(ITEM_SONG_STORMS)) and Kakariko's well drained (EVENTCHKINF_DRAINED_WELL), the ocarina on C-Left, the slingshot on C-Down, the bombs on C-Right: the Bottom of the Well's start, ENTR_BOTTOM_OF_THE_WELL_0",
+        apply: well,
+    },
+    SavePreset {
+        name: "well-lens",
+        about: "well with the Lens of Truth (Dead Hand's chest, room 4), on C-Down",
+        apply: |s| {
+            use crate::item::{ITEM_LENS_OF_TRUTH, item_give, slot};
+            well(s);
+            item_give(s, None, ITEM_LENS_OF_TRUTH);
+            s.equips.button_items[2] = ITEM_LENS_OF_TRUTH;
+            s.equips.c_button_slots[1] = slot(ITEM_LENS_OF_TRUTH) as u8;
+        },
+    },
+    SavePreset {
         name: "malon-record",
         about: "epona-won with Malon's obstacle course just ridden in 45 seconds, the first time (her thanks and the course's offer heard: INFTABLE_B8, _B9; EVENTINF_HORSES_0A, timerSeconds 45 and TIMER_STATE_UP_FREEZE, as EnHorseGameCheck_UpdateMalonRace's success leaves them; the race word as Ingo's init clears it at the ranch's gateway): entered at ENTR_LON_LON_RANCH_7, Malon at once: the record (0x208F), the cow's unlock (EVENTCHKINF_HORSE_RACE_COW_UNLOCK), the high score (HS_HORSE_RACE) 45",
         apply: malon_record,
@@ -1853,6 +1903,48 @@ fn water_longshot(s: &mut SaveContext) {
     s.equips.button_items[3] = ITEM_LONGSHOT;
     s.equips.c_button_slots[2] = slot(ITEM_LONGSHOT) as u8;
     s.inventory.dungeon_items[SCENE_WATER_TEMPLE] |= 0b111;
+}
+
+/// `nocturne`'s save: `water-medallion`'s, out of the Chamber.
+fn nocturne(s: &mut SaveContext) {
+    let water = SAVE_PRESETS.iter().find(|p| p.name == "water-medallion").expect("a preset above");
+    (water.apply)(s);
+}
+
+/// `shadow-temple`'s save, a debug start: `nocturne` with the Nocturne and the Lens of Truth.
+fn shadow_temple(s: &mut SaveContext) {
+    use crate::item::{ITEM_LENS_OF_TRUTH, ITEM_SONG_NOCTURNE, item_give, slot};
+    nocturne(s);
+    s.set_event_chk_inf(0xAA);
+    s.set_event_chk_inf(0x54);
+    item_give(s, None, ITEM_SONG_NOCTURNE);
+    item_give(s, None, ITEM_LENS_OF_TRUTH);
+    // Inventory_ChangeEquipment(EQUIP_TYPE_TUNIC, EQUIP_VALUE_TUNIC_KOKIRI).
+    s.equips.equipment = s.equips.equipment & !0x0F00 | 1 << 8;
+    s.equips.button_items[2] = ITEM_LENS_OF_TRUTH;
+    s.equips.c_button_slots[1] = slot(ITEM_LENS_OF_TRUTH) as u8;
+}
+
+/// `shadow-hover`'s save, a debug start: `shadow-temple` with its Hover Boots, keys and map.
+fn shadow_hover(s: &mut SaveContext) {
+    shadow_temple(s);
+    crate::item::item_give(s, None, crate::item::ITEM_BOOTS_HOVER);
+    // Inventory_ChangeEquipment(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_HOVER).
+    s.equips.equipment = s.equips.equipment & !0xF000 | 3 << 12;
+    s.inventory.dungeon_items[SCENE_SHADOW_TEMPLE] |= 0b111;
+    s.inventory.dungeon_keys[SCENE_SHADOW_TEMPLE] = 5;
+}
+
+/// `well`'s save, a debug start: `child-again` with the well drained.
+fn well(s: &mut SaveContext) {
+    use crate::item::{ITEM_BOMB, ITEM_OCARINA_OF_TIME, ITEM_SLINGSHOT, ITEM_SONG_STORMS, item_give, slot};
+    child_again(s);
+    item_give(s, None, ITEM_SONG_STORMS);
+    s.set_event_chk_inf(0x67);
+    for (button, item) in [(1, ITEM_OCARINA_OF_TIME), (2, ITEM_SLINGSHOT), (3, ITEM_BOMB)] {
+        s.equips.button_items[button] = item;
+        s.equips.c_button_slots[button - 1] = slot(item) as u8;
+    }
 }
 
 /// `malon-record`'s save, a debug start: `epona-won` with the obstacle course just won in 45

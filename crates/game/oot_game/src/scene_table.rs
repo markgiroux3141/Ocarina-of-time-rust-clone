@@ -835,6 +835,23 @@ fn draw_config_water_temple_boss(st: &mut DrawConfigState, b: &mut Buffers) {
     // gDPSetEnvColor(POLY_XLU_DISP, 128, 128, 128, 145): already in the meshes.
 }
 
+/// `SCENE_SHADOW_TEMPLE_BOSS` (`scene_table.h`).
+const SCENE_SHADOW_TEMPLE_BOSS: u16 = 0x18;
+
+/// `Scene_DrawConfigShadowTempleAndWell`: a scroll on segment 8: in Bongo Bongo's room the OPA
+/// buffer's, elsewhere (the Shadow Temple, the Bottom of the Well) the XLU's.
+fn draw_config_shadow_temple_and_well(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f2 = st.gameplay_frames.wrapping_mul(2) % 128;
+    let scroll = gfx_two_tex_scroll(G_TX_RENDERTILE, f2, 0, 32, 32, 1, f2, 0, 32, 32);
+    if st.scene_id == SCENE_SHADOW_TEMPLE_BOSS {
+        b.opa.insert(0x08, scroll);
+    } else {
+        b.xlu.insert(0x08, scroll);
+    }
+    // gDPSetEnvColor(POLY_OPA_DISP / POLY_XLU_DISP, 128, 128, 128, 128): straight into the
+    // buffers, so already in the meshes.
+}
+
 type DrawConfigFn = fn(&mut DrawConfigState, &mut Buffers);
 
 /// The ported draw configs, by `SDC_*` name.
@@ -874,6 +891,7 @@ const PORTED: &[(&str, DrawConfigFn)] = &[
     ("SDC_ICE_CAVERN", draw_config_ice_doukutu),
     ("SDC_DEATH_MOUNTAIN_CRATER", draw_config_spot17),
     ("SDC_WATER_TEMPLE_BOSS", draw_config_water_temple_boss),
+    ("SDC_SHADOW_TEMPLE_AND_WELL", draw_config_shadow_temple_and_well),
 ];
 
 /// Whether the draw config `sdc` (an `SDC_*` name) is ported.

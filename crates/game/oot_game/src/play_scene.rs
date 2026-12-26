@@ -881,10 +881,12 @@ impl PlayState {
     /// `Scene_ExecuteCommands` on the current room's header.
     fn execute_room_commands(&mut self) {
         let Some(room) = self.scene.as_ref().and_then(|s| s.room(self.room_ctx.cur.num)).cloned() else { return };
-        // SCENE_CMD_ID_ROOM_BEHAVIOR, _ECHO_SETTINGS.
+        // SCENE_CMD_ID_ROOM_BEHAVIOR (Scene_CommandRoomBehavior), _ECHO_SETTINGS.
         let cur = &mut self.room_ctx.cur;
         cur.behavior_type1 = room.behavior[0];
         cur.behavior_type2 = room.behavior[1];
+        cur.lens_mode = room.lens_mode;
+        self.msg_ctx.disable_warp_songs = room.disable_warp_songs as i16;
         cur.echo = room.echo;
         // SCENE_CMD_ID_SKYBOX_DISABLES, _TIME_SETTINGS (crate::clock).
         self.env_ctx.skybox_disabled = room.skybox_disabled;

@@ -72,6 +72,8 @@ pub mod ac {
     pub const ENVIRONMENT: u32 = 5;
     pub const ONE: u32 = 6;
     pub const ZERO: u32 = 7;
+    /// The multiplier's (the third) 6.
+    pub const PRIM_LOD_FRAC: u32 = 6;
 }
 
 /// A display list being written: `(w0, w1)` pairs.

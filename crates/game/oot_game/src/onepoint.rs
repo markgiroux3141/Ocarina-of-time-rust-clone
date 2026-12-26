@@ -540,13 +540,26 @@ impl PlayState {
         }
     }
 
+    /// `player->actor.shape.rot.y = player->actor.world.rot.y = player->yaw = yaw`.
+    fn player_face(&mut self, player: Option<ActorHandle>, yaw: i16) {
+        let Some(h) = player else { return };
+        if let Some(a) = self.actors.actor_mut(h) {
+            a.shape_rot.y = yaw;
+            a.world_rot.y = yaw;
+        }
+        if let Some(p) = self.actors.get_mut(h).and_then(|p| p.as_player_mut()) {
+            p.set_yaw(yaw);
+        }
+    }
+
     /// `OnePointCutscene_SetInfo`: the camera's setting and data for `cs_id`.
     ///
     /// Ported: the cutscenes of the scenes played so far and Phase 6's Deku Tree, and the
     /// generic ones Player, `z_play.c` and the cameras start (1000, 1010, 1020, 1030, 1100, 3010,
     /// 3020, 3040, 3140, 4500, 4510, 5000, 5010, 5110, 5120, 9500, 9601, 9602, 9703, 9704, 9705, 9806, 9908;
     /// Phase 10's 3050, 3060, 3065, 3380, 4180, 4210, 4220, 4221, 8603, 8604; Phase 11's 4100, 4110, 3100, 2260, 2270 and 2280; the Forest Temple's 3150 to 3240, 3260,
-    /// 3261 and 6010; the Fire Temple's 3290 and 3310 to 3360, Death Mountain's 4190 and 4200; the Water Temple's 3120 and 3130). The
+    /// 3261 and 6010; the Fire Temple's 3290 and 3310 to 3360, Death Mountain's 4190 and 4200; the Water Temple's 3120 and 3130;
+    /// the Shadow Temple's 3390 and 3400, the Well's 6001). The
     /// others are logged as the C logs an unknown number (the camera keeps `Camera_Init`'s
     /// `CAM_SET_FREE0`).
     pub fn onepoint_cutscene_set_info(&mut self, sub: i16, cs_id: i16, actor: Option<CamActor>, timer: i16) -> i32 {
@@ -1004,6 +1017,58 @@ impl PlayState {
                 self.quake_set_perturbations(i, 2, 0, 0, 0);
                 self.quake_set_duration(i, 160);
             }
+            3390 => {
+                // The Shadow Temple's ship leaving (Bg_Haka_Ship): Link turned to its bow, nine
+                // keyframes (D_80121DB4: the ship from its stern, its deck, then with Link,
+                // PLAYER_CSACTION_57 and 56), Player held (PLAYER_CSACTION_8) with the actors.
+                self.player_face(player, -0x3FD9);
+                set_cs_info(self, "D_80121DB4", 9);
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            3400 => {
+                // The great bird statue falling (Bg_Haka_Zou): two splines (D_801204D4 the at's,
+                // D_801205B4 the eye's), D_80120698 (190) frames, action D_8012069C (8) | 0x2000,
+                // Player held (PLAYER_CSACTION_8), the main camera at their second-to-last points, a
+                // quake on the sub camera all but the last 20.
+                self.camera_change_setting(sub, CAM_SET_CS_3);
+                self.player_set_cs_action(player, 8);
+                let (at, eye) = (self.onepoint.point_list("D_801204D4"), self.onepoint.point_list("D_801205B4"));
+                let action = self.onepoint.short("D_8012069C") | 0x2000;
+                let init_timer = self.onepoint.short("D_80120698");
+                if let Some(c) = self.camera_mut(sub) {
+                    c.set_cs_cam_points(action, init_timer, at, eye);
+                }
+                let n = self.onepoint.short("D_80120694") as usize;
+                let v = |p: &CutsceneCameraPoint| Vec3::new(p.pos[0] as f32, p.pos[1] as f32, p.pos[2] as f32);
+                if let (Some(a), Some(e)) = (at, eye) {
+                    self.game_camera.eye = v(&self.onepoint.points[e][n - 2]);
+                    self.game_camera.at = v(&self.onepoint.points[a][n - 2]);
+                }
+                let i = self.quake_request(sub, crate::quake::QUAKE_TYPE_1);
+                self.quake_set_speed(i, 0x4E20);
+                self.quake_set_perturbations(i, 1, 0, 50, 0);
+                self.quake_set_duration(i, init_timer - 20);
+            }
+            6001 => {
+                // A coffin of the Bottom of the Well opening (Bg_Haka_Huta): two splines (D_801206A0
+                // the at's; the eye's D_80120820 south of -750, D_80120760 north of it), D_801208E4
+                // (90) frames, action D_801208E8 (8), Player held (PLAYER_CSACTION_8) with the
+                // actors, a quake on the sub camera all but the last 10.
+                self.camera_change_setting(sub, CAM_SET_CS_3);
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                let south = actor.is_some_and(|a| a.world_pos.z > -750.0);
+                let (at, eye) = (self.onepoint.point_list("D_801206A0"), self.onepoint.point_list(if south { "D_80120820" } else { "D_80120760" }));
+                let action = self.onepoint.short("D_801208E8");
+                let init_timer = self.onepoint.short("D_801208E4");
+                if let Some(c) = self.camera_mut(sub) {
+                    c.set_cs_cam_points(action, init_timer, at, eye);
+                }
+                let i = self.quake_request(sub, crate::quake::QUAKE_TYPE_1);
+                self.quake_set_speed(i, 32000);
+                self.quake_set_perturbations(i, 0, 0, 20, 0);
+                self.quake_set_duration(i, init_timer - 10);
+            }
             3060 => {
                 // Dodongo's Cavern's shortcut pillar rising (Bg_Ddan_Jd): two keyframes, Player
                 // held (PLAYER_CSACTION_8).
@@ -1065,15 +1130,7 @@ impl PlayState {
                 // Link turned east first (shape.rot.y, world.rot.y and yaw 0x3FFC), held
                 // (PLAYER_CSACTION_8) with the actors.
                 set_cs_info(self, "D_801225D4", 5);
-                if let Some(h) = player {
-                    if let Some(a) = self.actors.actor_mut(h) {
-                        a.shape_rot.y = 0x3FFC;
-                        a.world_rot.y = 0x3FFC;
-                    }
-                    if let Some(pi) = self.actors.get_mut(h).and_then(|p| p.as_player_mut()) {
-                        pi.set_yaw(0x3FFC);
-                    }
-                }
+                self.player_face(player, 0x3FFC);
                 self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
                 self.player_set_cs_action_with_halted_actors(None, 8);
             }
@@ -1219,15 +1276,7 @@ impl PlayState {
                     c.fov = 75.0;
                 }
                 let yaw = sp_d0.yaw.wrapping_add(0x7FFF);
-                if let Some(h) = player {
-                    if let Some(a) = self.actors.actor_mut(h) {
-                        a.shape_rot.y = yaw;
-                        a.world_rot.y = yaw;
-                    }
-                    if let Some(pi) = self.actors.get_mut(h).and_then(|p| p.as_player_mut()) {
-                        pi.set_yaw(yaw);
-                    }
-                }
+                self.player_face(player, yaw);
                 self.player_set_cs_action_with_halted_actors(None, 8);
             }
             3230 => {
@@ -1300,15 +1349,7 @@ impl PlayState {
                 k.fov_target_init = view.fov;
                 if cs_id == 3290 {
                     let Some(yaw) = actor.map(|a| a.focus_rot[1]) else { return 0 };
-                    if let Some(h) = player {
-                        if let Some(a) = self.actors.actor_mut(h) {
-                            a.shape_rot.y = yaw;
-                            a.world_rot.y = yaw;
-                        }
-                        if let Some(pi) = self.actors.get_mut(h).and_then(|p| p.as_player_mut()) {
-                            pi.set_yaw(yaw);
-                        }
-                    }
+                    self.player_face(player, yaw);
                 }
                 set_cs_info(self, name, 4);
                 if cs_id == 3340 {

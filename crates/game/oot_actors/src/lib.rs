@@ -263,6 +263,10 @@ pub mod boss_fd;
 pub mod boss_fd2;
 pub mod boss_mo;
 pub mod boss_mo_effects;
+pub mod boss_sst;
+pub mod boss_sst_effects;
+pub mod boss_sst_hands;
+pub mod bg_sst_floor;
 pub mod en_vb_ball;
 pub mod bg_vb_sima;
 pub mod bg_dodoago;
@@ -340,17 +344,32 @@ pub mod en_kakasi;
 pub mod en_kakasi2;
 pub mod en_kakasi3;
 pub mod en_tubo_trap;
+pub mod haka_objects;
+pub mod bg_haka_megane;
+pub mod bg_haka_meganebg;
+pub mod bg_haka_gate;
+pub mod bg_haka_huta;
+pub mod bg_haka_ship;
+pub mod bg_haka_trap;
+pub mod bg_haka_tubo;
+pub mod bg_haka_water;
+pub mod bg_haka_zou;
+pub mod bg_spot01_idosoko;
 pub mod bg_haka_sgami;
 pub mod en_fz;
 pub mod en_sb;
 pub mod en_ny;
+pub mod en_dh;
+pub mod en_dha;
+pub mod demo_shd;
+pub mod en_syateki_niw;
 use bg_ydan_hasi::BgYdanHasi;
 use dummy_target::DummyTarget;
 use player::Player;
 
 /// The profiles of the actors this crate ports.
 pub const PROFILES: &[ActorProfile] =
-    &[player::PROFILE, en_holl::PROFILE, bg_ydan_hasi::PROFILE, dummy_target::PROFILE, obj_hana::PROFILE, en_ishi::PROFILE, en_kusa::PROFILE, en_kanban::PROFILE, en_ko::PROFILE, en_door::PROFILE, en_wonder_talk2::PROFILE, en_item00::PROFILE, bg_treemouth::PROFILE, en_box::PROFILE, en_wonder_item::PROFILE, en_goroiwa::PROFILE, en_md::PROFILE, en_ossan::PROFILE, en_girla::PROFILE, en_tana::PROFILE, en_elf::PROFILE, en_river_sound::PROFILE, demo_tre_lgt::PROFILE, bg_spot00_hanebasi::PROFILE, en_viewer::PROFILE, object_kankyo::PROFILE, en_dekubaba::PROFILE, en_karebaba::PROFILE, en_firefly::PROFILE, en_nutsball::PROFILE, item_shield::PROFILE, en_dekunuts::PROFILE, en_hintnuts::PROFILE, en_shopnuts::PROFILE, en_dns::PROFILE, en_st::PROFILE, en_goma::PROFILE, en_sw::PROFILE, en_si::PROFILE, door_shutter::PROFILE, bg_ydan_sp::PROFILE, obj_switch::PROFILE, obj_syokudai::PROFILE, elf_msg::PROFILE, elf_msg2::PROFILE, obj_kibako2::PROFILE, obj_lift::PROFILE, bg_ydan_maruta::PROFILE, obj_oshihiki::PROFILE, obj_makeoshihiki::PROFILE, bg_haka::PROFILE, obj_timeblock::PROFILE, obj_bombiwa::PROFILE, en_arrow::PROFILE, en_m_fire1::PROFILE, boss_goma::PROFILE, item_b_heart::PROFILE, door_warp1::PROFILE, demo_effect::PROFILE, demo_kankyo::PROFILE, bg_spot09_obj::PROFILE, bg_spot16_doughnut::PROFILE, demo_sa::PROFILE, obj_bean::PROFILE, en_owl::PROFILE, en_wood02::PROFILE, obj_mure2::PROFILE, obj_mure3::PROFILE, en_a_obj::PROFILE, door_ana::PROFILE, en_encount1::PROFILE, en_part::PROFILE, en_skb::PROFILE, en_peehat::PROFILE, en_hy::PROFILE, en_heishi4::PROFILE, en_dog::PROFILE, en_ma1::PROFILE, en_mu::PROFILE, en_tg::PROFILE, en_niw::PROFILE, en_niw_girl::PROFILE, en_gs::PROFILE, en_butte::PROFILE, obj_mure::PROFILE, en_wonder_talk::PROFILE, bg_toki_hikari::PROFILE, bg_mjin::PROFILE, en_heishi3::PROFILE, en_heishi2::PROFILE, bg_spot15_saku::PROFILE, bg_gate_shutter::PROFILE, en_light::PROFILE, obj_tsubo::PROFILE, bg_spot15_rrbox::PROFILE, en_ta::PROFILE, oceff_wipe::PROFILE, oceff_wipe2::PROFILE, oceff_wipe3::PROFILE, oceff_wipe4::PROFILE, oceff_spot::PROFILE, oceff_storm::PROFILE, en_okarina_effect::PROFILE, shot_sun::PROFILE, en_okarina_tag::PROFILE, en_heishi1::PROFILE, en_ex_ruppy::PROFILE, en_zl4::PROFILE, demo_im::PROFILE, en_cow::PROFILE, en_fu::PROFILE, bg_relay_objects::PROFILE, en_niw_lady::PROFILE, en_attack_niw::PROFILE, en_daiku_kakariko::PROFILE, en_toryo::PROFILE, en_hs2::PROFILE, en_ani::PROFILE, bg_spot01_fusya::PROFILE, bg_spot01_idohashira::PROFILE, bg_spot01_idomizu::PROFILE, bg_spot01_objects2::PROFILE, en_ssh::PROFILE, en_sth::PROFILE, en_cs::PROFILE, obj_makekinsuta::PROFILE, bg_spot02_objects::PROFILE, en_weather_tag::PROFILE, bg_breakwall::PROFILE, en_tk::PROFILE, en_it::PROFILE, en_rd::PROFILE, bg_spot05_soko::PROFILE, en_wf::PROFILE, en_sa::PROFILE, en_skj::PROFILE, en_skjneedle::PROFILE, en_dnt_nomal::PROFILE, en_ex_item::PROFILE, en_crow::PROFILE, en_in::PROFILE, en_ma2::PROFILE, en_ma3::PROFILE,en_horse_link_child::PROFILE, en_horse_normal::PROFILE, en_bom::PROFILE, en_bombf::PROFILE, en_tite::PROFILE, bg_spot18_obj::PROFILE, bg_spot18_shutter::PROFILE, en_du::PROFILE, bg_bombwall::PROFILE, bg_spot16_bombstone::PROFILE, en_hata::PROFILE, en_go2::PROFILE, bg_spot18_basket::PROFILE, bg_spot18_futa::PROFILE, en_gm::PROFILE, obj_hamishi::PROFILE, obj_hsblock::PROFILE, en_poh::PROFILE, en_po_field::PROFILE, bg_ddan_jd::PROFILE, bg_dodoago::PROFILE, en_dodojr::PROFILE, obj_elevator::PROFILE, en_zf::PROFILE, bg_gnd_darkmeiro::PROFILE, bg_hidan_curtain::PROFILE, en_am::PROFILE, boss_dodongo::PROFILE, en_bdfire::PROFILE, demo_du::PROFILE, demo_go::PROFILE, en_encount2::PROFILE, en_fire_rock::PROFILE, bg_dy_yoseizo::PROFILE, en_dy_extra::PROFILE, en_m_thunder::PROFILE, eff_dust::PROFILE, bg_ddan_kd::PROFILE, en_g_switch::PROFILE, en_vm::PROFILE, en_dodongo::PROFILE, en_fish::PROFILE, en_insect::PROFILE, en_boom::PROFILE, arms_hook::PROFILE, en_diving_game::PROFILE, en_jj::PROFILE, bg_spot08_bakudankabe::PROFILE, bg_spot03_taki::PROFILE, en_okuta::PROFILE, en_kz::PROFILE, en_zo::PROFILE, obj_comb::PROFILE, bg_spot07_taki::PROFILE, item_etcetera::PROFILE, bg_spot06_objects::PROFILE, en_mk::PROFILE, en_ms::PROFILE, bg_bdan_switch::PROFILE, bg_bdan_objects::PROFILE, en_siofuki::PROFILE, en_weiyer::PROFILE, en_eiyer::PROFILE, en_bubble::PROFILE, en_bili::PROFILE, en_brob::PROFILE, en_rr::PROFILE, en_ba::PROFILE, en_bx::PROFILE, obj_kibako::PROFILE, obj_roomtimer::PROFILE, en_ru1::PROFILE, boss_va::PROFILE, item_ocarina::PROFILE, en_ganon_mant::PROFILE, en_bigokuta::PROFILE, en_vali::PROFILE, en_tp::PROFILE, en_trap::PROFILE, en_kakasi::PROFILE, en_kakasi2::PROFILE, en_kakasi3::PROFILE, en_fr::PROFILE, bg_toki_swd::PROFILE, door_toki::PROFILE, en_rl::PROFILE, demo_6k::PROFILE, en_xc::PROFILE, bg_spot00_break::PROFILE, en_horse::PROFILE, bg_umajump::PROFILE, bg_ingate::PROFILE, en_horse_game_check::PROFILE, en_po_relay::PROFILE, en_honotrap::PROFILE, en_mb::PROFILE, en_test::PROFILE, bg_mori_hineri::PROFILE, bg_mori_bigst::PROFILE, bg_mori_elevator::PROFILE, bg_mori_kaitenkabe::PROFILE, bg_mori_rakkatenjo::PROFILE, bg_mori_hashigo::PROFILE, bg_mori_hashira4::PROFILE, bg_mori_idomizu::PROFILE, obj_blockstop::PROFILE, obj_ice_poly::PROFILE, obj_dekujr::PROFILE, en_wallmas::PROFILE, en_floormas::PROFILE, en_bb::PROFILE, en_mag::PROFILE, en_po_sisters::PROFILE, bg_po_event::PROFILE, bg_po_syokudai::PROFILE, boss_ganondrof::PROFILE, en_fhg::PROFILE, en_fhg_fire::PROFILE, bg_hidan_dalm::PROFILE, bg_hidan_firewall::PROFILE, bg_hidan_fslift::PROFILE, bg_hidan_fwbig::PROFILE, bg_hidan_hamstep::PROFILE, bg_hidan_hrock::PROFILE, bg_hidan_kousi::PROFILE, bg_hidan_kowarerukabe::PROFILE, bg_hidan_rock::PROFILE, bg_hidan_rsekizou::PROFILE, bg_hidan_sekizou::PROFILE, bg_hidan_sima::PROFILE, bg_hidan_syoku::PROFILE, obj_warp2block::PROFILE, bg_spot17_bakudankabe::PROFILE, bg_spot17_funen::PROFILE, efc_erupc::PROFILE, en_fd::PROFILE, en_fd_fire::PROFILE, en_fw::PROFILE, en_bw::PROFILE, door_killer::PROFILE, en_yukabyun::PROFILE, boss_fd::PROFILE, boss_fd2::PROFILE, boss_mo::PROFILE, en_vb_ball::PROFILE, bg_vb_sima::PROFILE, bg_ice_objects::PROFILE, bg_ice_shelter::PROFILE, bg_ice_shutter::PROFILE, bg_ice_turara::PROFILE, en_ice_hono::PROFILE, bg_mizu_bwall::PROFILE, bg_mizu_movebg::PROFILE, bg_mizu_shutter::PROFILE, bg_mizu_uzu::PROFILE, bg_mizu_water::PROFILE, en_blkobj::PROFILE, en_stream::PROFILE, bg_spot08_iceblock::PROFILE, en_ru2::PROFILE, en_torch2::PROFILE, en_tubo_trap::PROFILE, bg_haka_sgami::PROFILE, en_fz::PROFILE, en_sb::PROFILE, en_ny::PROFILE];
+    &[player::PROFILE, en_holl::PROFILE, bg_ydan_hasi::PROFILE, dummy_target::PROFILE, obj_hana::PROFILE, en_ishi::PROFILE, en_kusa::PROFILE, en_kanban::PROFILE, en_ko::PROFILE, en_door::PROFILE, en_wonder_talk2::PROFILE, en_item00::PROFILE, bg_treemouth::PROFILE, en_box::PROFILE, en_wonder_item::PROFILE, en_goroiwa::PROFILE, en_md::PROFILE, en_ossan::PROFILE, en_girla::PROFILE, en_tana::PROFILE, en_elf::PROFILE, en_river_sound::PROFILE, demo_tre_lgt::PROFILE, bg_spot00_hanebasi::PROFILE, en_viewer::PROFILE, object_kankyo::PROFILE, en_dekubaba::PROFILE, en_karebaba::PROFILE, en_firefly::PROFILE, en_nutsball::PROFILE, item_shield::PROFILE, en_dekunuts::PROFILE, en_hintnuts::PROFILE, en_shopnuts::PROFILE, en_dns::PROFILE, en_st::PROFILE, en_goma::PROFILE, en_sw::PROFILE, en_si::PROFILE, door_shutter::PROFILE, bg_ydan_sp::PROFILE, obj_switch::PROFILE, obj_syokudai::PROFILE, elf_msg::PROFILE, elf_msg2::PROFILE, obj_kibako2::PROFILE, obj_lift::PROFILE, bg_ydan_maruta::PROFILE, obj_oshihiki::PROFILE, obj_makeoshihiki::PROFILE, bg_haka::PROFILE, obj_timeblock::PROFILE, obj_bombiwa::PROFILE, en_arrow::PROFILE, en_m_fire1::PROFILE, boss_goma::PROFILE, item_b_heart::PROFILE, door_warp1::PROFILE, demo_effect::PROFILE, demo_kankyo::PROFILE, bg_spot09_obj::PROFILE, bg_spot16_doughnut::PROFILE, demo_sa::PROFILE, obj_bean::PROFILE, en_owl::PROFILE, en_wood02::PROFILE, obj_mure2::PROFILE, obj_mure3::PROFILE, en_a_obj::PROFILE, door_ana::PROFILE, en_encount1::PROFILE, en_part::PROFILE, en_skb::PROFILE, en_peehat::PROFILE, en_hy::PROFILE, en_heishi4::PROFILE, en_dog::PROFILE, en_ma1::PROFILE, en_mu::PROFILE, en_tg::PROFILE, en_niw::PROFILE, en_niw_girl::PROFILE, en_gs::PROFILE, en_butte::PROFILE, obj_mure::PROFILE, en_wonder_talk::PROFILE, bg_toki_hikari::PROFILE, bg_mjin::PROFILE, en_heishi3::PROFILE, en_heishi2::PROFILE, bg_spot15_saku::PROFILE, bg_gate_shutter::PROFILE, en_light::PROFILE, obj_tsubo::PROFILE, bg_spot15_rrbox::PROFILE, en_ta::PROFILE, oceff_wipe::PROFILE, oceff_wipe2::PROFILE, oceff_wipe3::PROFILE, oceff_wipe4::PROFILE, oceff_spot::PROFILE, oceff_storm::PROFILE, en_okarina_effect::PROFILE, shot_sun::PROFILE, en_okarina_tag::PROFILE, en_heishi1::PROFILE, en_ex_ruppy::PROFILE, en_zl4::PROFILE, demo_im::PROFILE, en_cow::PROFILE, en_fu::PROFILE, bg_relay_objects::PROFILE, en_niw_lady::PROFILE, en_attack_niw::PROFILE, en_daiku_kakariko::PROFILE, en_toryo::PROFILE, en_hs2::PROFILE, en_ani::PROFILE, bg_spot01_fusya::PROFILE, bg_spot01_idohashira::PROFILE, bg_spot01_idomizu::PROFILE, bg_spot01_objects2::PROFILE, en_ssh::PROFILE, en_sth::PROFILE, en_cs::PROFILE, obj_makekinsuta::PROFILE, bg_spot02_objects::PROFILE, en_weather_tag::PROFILE, bg_breakwall::PROFILE, en_tk::PROFILE, en_it::PROFILE, en_rd::PROFILE, bg_spot05_soko::PROFILE, en_wf::PROFILE, en_sa::PROFILE, en_skj::PROFILE, en_skjneedle::PROFILE, en_dnt_nomal::PROFILE, en_ex_item::PROFILE, en_crow::PROFILE, en_in::PROFILE, en_ma2::PROFILE, en_ma3::PROFILE,en_horse_link_child::PROFILE, en_horse_normal::PROFILE, en_bom::PROFILE, en_bombf::PROFILE, en_tite::PROFILE, bg_spot18_obj::PROFILE, bg_spot18_shutter::PROFILE, en_du::PROFILE, bg_bombwall::PROFILE, bg_spot16_bombstone::PROFILE, en_hata::PROFILE, en_go2::PROFILE, bg_spot18_basket::PROFILE, bg_spot18_futa::PROFILE, en_gm::PROFILE, obj_hamishi::PROFILE, obj_hsblock::PROFILE, en_poh::PROFILE, en_po_field::PROFILE, bg_ddan_jd::PROFILE, bg_dodoago::PROFILE, en_dodojr::PROFILE, obj_elevator::PROFILE, en_zf::PROFILE, bg_gnd_darkmeiro::PROFILE, bg_hidan_curtain::PROFILE, en_am::PROFILE, boss_dodongo::PROFILE, en_bdfire::PROFILE, demo_du::PROFILE, demo_go::PROFILE, en_encount2::PROFILE, en_fire_rock::PROFILE, bg_dy_yoseizo::PROFILE, en_dy_extra::PROFILE, en_m_thunder::PROFILE, eff_dust::PROFILE, bg_ddan_kd::PROFILE, en_g_switch::PROFILE, en_vm::PROFILE, en_dodongo::PROFILE, en_fish::PROFILE, en_insect::PROFILE, en_boom::PROFILE, arms_hook::PROFILE, en_diving_game::PROFILE, en_jj::PROFILE, bg_spot08_bakudankabe::PROFILE, bg_spot03_taki::PROFILE, en_okuta::PROFILE, en_kz::PROFILE, en_zo::PROFILE, obj_comb::PROFILE, bg_spot07_taki::PROFILE, item_etcetera::PROFILE, bg_spot06_objects::PROFILE, en_mk::PROFILE, en_ms::PROFILE, bg_bdan_switch::PROFILE, bg_bdan_objects::PROFILE, en_siofuki::PROFILE, en_weiyer::PROFILE, en_eiyer::PROFILE, en_bubble::PROFILE, en_bili::PROFILE, en_brob::PROFILE, en_rr::PROFILE, en_ba::PROFILE, en_bx::PROFILE, obj_kibako::PROFILE, obj_roomtimer::PROFILE, en_ru1::PROFILE, boss_va::PROFILE, item_ocarina::PROFILE, en_ganon_mant::PROFILE, en_bigokuta::PROFILE, en_vali::PROFILE, en_tp::PROFILE, en_trap::PROFILE, en_kakasi::PROFILE, en_kakasi2::PROFILE, en_kakasi3::PROFILE, en_fr::PROFILE, bg_toki_swd::PROFILE, door_toki::PROFILE, en_rl::PROFILE, demo_6k::PROFILE, en_xc::PROFILE, bg_spot00_break::PROFILE, en_horse::PROFILE, bg_umajump::PROFILE, bg_ingate::PROFILE, en_horse_game_check::PROFILE, en_po_relay::PROFILE, en_honotrap::PROFILE, en_mb::PROFILE, en_test::PROFILE, bg_mori_hineri::PROFILE, bg_mori_bigst::PROFILE, bg_mori_elevator::PROFILE, bg_mori_kaitenkabe::PROFILE, bg_mori_rakkatenjo::PROFILE, bg_mori_hashigo::PROFILE, bg_mori_hashira4::PROFILE, bg_mori_idomizu::PROFILE, obj_blockstop::PROFILE, obj_ice_poly::PROFILE, obj_dekujr::PROFILE, en_wallmas::PROFILE, en_floormas::PROFILE, en_bb::PROFILE, en_mag::PROFILE, en_po_sisters::PROFILE, bg_po_event::PROFILE, bg_po_syokudai::PROFILE, boss_ganondrof::PROFILE, en_fhg::PROFILE, en_fhg_fire::PROFILE, bg_hidan_dalm::PROFILE, bg_hidan_firewall::PROFILE, bg_hidan_fslift::PROFILE, bg_hidan_fwbig::PROFILE, bg_hidan_hamstep::PROFILE, bg_hidan_hrock::PROFILE, bg_hidan_kousi::PROFILE, bg_hidan_kowarerukabe::PROFILE, bg_hidan_rock::PROFILE, bg_hidan_rsekizou::PROFILE, bg_hidan_sekizou::PROFILE, bg_hidan_sima::PROFILE, bg_hidan_syoku::PROFILE, obj_warp2block::PROFILE, bg_spot17_bakudankabe::PROFILE, bg_spot17_funen::PROFILE, efc_erupc::PROFILE, en_fd::PROFILE, en_fd_fire::PROFILE, en_fw::PROFILE, en_bw::PROFILE, door_killer::PROFILE, en_yukabyun::PROFILE, boss_fd::PROFILE, boss_fd2::PROFILE, boss_mo::PROFILE, boss_sst::PROFILE, bg_sst_floor::PROFILE, en_vb_ball::PROFILE, bg_vb_sima::PROFILE, bg_ice_objects::PROFILE, bg_ice_shelter::PROFILE, bg_ice_shutter::PROFILE, bg_ice_turara::PROFILE, en_ice_hono::PROFILE, bg_mizu_bwall::PROFILE, bg_mizu_movebg::PROFILE, bg_mizu_shutter::PROFILE, bg_mizu_uzu::PROFILE, bg_mizu_water::PROFILE, en_blkobj::PROFILE, en_stream::PROFILE, bg_spot08_iceblock::PROFILE, en_ru2::PROFILE, en_torch2::PROFILE, en_tubo_trap::PROFILE, bg_haka_sgami::PROFILE, bg_haka_megane::PROFILE, bg_haka_meganebg::PROFILE, bg_haka_gate::PROFILE, bg_haka_huta::PROFILE, bg_haka_ship::PROFILE, bg_haka_trap::PROFILE, bg_haka_tubo::PROFILE, bg_haka_water::PROFILE, bg_haka_zou::PROFILE, bg_spot01_idosoko::PROFILE, en_fz::PROFILE, en_sb::PROFILE, en_ny::PROFILE, en_dh::PROFILE, en_dha::PROFILE, demo_shd::PROFILE, en_syateki_niw::PROFILE];
 
 /// The constructors `Actor_Spawn` uses for ids this crate ports.
 pub fn overlays() -> Overlays {
@@ -555,6 +574,8 @@ pub fn overlays() -> Overlays {
     o.register(boss_fd::ACTOR_BOSS_FD, boss_fd::BossFd::init);
     o.register(boss_fd2::ACTOR_BOSS_FD2, boss_fd2::BossFd2::init);
     o.register(boss_mo::ACTOR_BOSS_MO, boss_mo::BossMo::init);
+    o.register(boss_sst::ACTOR_BOSS_SST, boss_sst::BossSst::init);
+    o.register(bg_sst_floor::ACTOR_BG_SST_FLOOR, bg_sst_floor::BgSstFloor::init);
     o.register(en_vb_ball::ACTOR_EN_VB_BALL, en_vb_ball::EnVbBall::init);
     o.register(bg_vb_sima::ACTOR_BG_VB_SIMA, bg_vb_sima::BgVbSima::init);
     o.register(bg_ice_objects::ACTOR_BG_ICE_OBJECTS, bg_ice_objects::BgIceObjects::init);
@@ -661,9 +682,23 @@ pub fn overlays() -> Overlays {
     o.register(en_horse_game_check::ACTOR_EN_HORSE_GAME_CHECK, en_horse_game_check::EnHorseGameCheck::init);
     o.register(en_tubo_trap::ACTOR_EN_TUBO_TRAP, en_tubo_trap::EnTuboTrap::init);
     o.register(bg_haka_sgami::ACTOR_BG_HAKA_SGAMI, bg_haka_sgami::BgHakaSgami::init);
+    o.register(bg_haka_megane::ACTOR_BG_HAKA_MEGANE, bg_haka_megane::BgHakaMegane::init);
+    o.register(bg_haka_meganebg::ACTOR_BG_HAKA_MEGANEBG, bg_haka_meganebg::BgHakaMeganeBG::init);
+    o.register(bg_haka_gate::ACTOR_BG_HAKA_GATE, bg_haka_gate::BgHakaGate::init);
+    o.register(bg_haka_huta::ACTOR_BG_HAKA_HUTA, bg_haka_huta::BgHakaHuta::init);
+    o.register(bg_haka_ship::ACTOR_BG_HAKA_SHIP, bg_haka_ship::BgHakaShip::init);
+    o.register(bg_haka_trap::ACTOR_BG_HAKA_TRAP, bg_haka_trap::BgHakaTrap::init);
+    o.register(bg_haka_tubo::ACTOR_BG_HAKA_TUBO, bg_haka_tubo::BgHakaTubo::init);
+    o.register(bg_haka_water::ACTOR_BG_HAKA_WATER, bg_haka_water::BgHakaWater::init);
+    o.register(bg_haka_zou::ACTOR_BG_HAKA_ZOU, bg_haka_zou::BgHakaZou::init);
+    o.register(bg_spot01_idosoko::ACTOR_BG_SPOT01_IDOSOKO, bg_spot01_idosoko::BgSpot01Idosoko::init);
     o.register(en_fz::ACTOR_EN_FZ, en_fz::EnFz::init);
     o.register(en_sb::ACTOR_EN_SB, en_sb::EnSb::init);
     o.register(en_ny::ACTOR_EN_NY, en_ny::EnNy::init);
+    o.register(en_dh::ACTOR_EN_DH, en_dh::EnDh::init);
+    o.register(en_dha::ACTOR_EN_DHA, en_dha::EnDha::init);
+    o.register(demo_shd::ACTOR_DEMO_SHD, demo_shd::DemoShd::init);
+    o.register(en_syateki_niw::ACTOR_EN_SYATEKI_NIW, en_syateki_niw::EnSyatekiNiw::init);
     o
 }
 
@@ -720,6 +755,7 @@ pub fn bakes() -> Vec<oot_game::pack::MeshBake> {
     // z_kankyo.c's rain and lightning bolts.
     v.extend(oot_game::weather::bakes());
     v.extend(oot_game::env_draw::bakes());
+    v.extend(oot_game::lens::bakes());
     // The effects (z_effect_soft_sprite.c's overlays and z_effect.c's).
     v.extend(oot_game::effect::bakes());
     // z_actor.c's shadows (ActorShadow_Draw's lists).
@@ -827,12 +863,17 @@ pub fn bakes() -> Vec<oot_game::pack::MeshBake> {
     v.extend(boss_fd::bakes());
     v.extend(boss_fd2::bakes());
     v.extend(boss_mo::bakes());
+    v.extend(boss_sst::bakes());
+    v.extend(bg_sst_floor::bakes());
     v.extend(en_vb_ball::bakes());
     v.extend(bg_vb_sima::bakes());
     v.extend(bg_ice_shelter::bakes());
     v.extend(bg_mizu_bwall::bakes());
     v.extend(bg_mizu_movebg::bakes());
     v.extend(bg_mizu_water::bakes());
+    v.extend(bg_haka_gate::bakes());
+    v.extend(bg_haka_tubo::bakes());
+    v.extend(bg_haka_water::bakes());
     v.extend(en_blkobj::bakes());
     v.extend(en_stream::bakes());
     v.extend(en_zf::bakes());
@@ -875,6 +916,9 @@ pub fn bakes() -> Vec<oot_game::pack::MeshBake> {
     v.extend(en_fz::bakes());
     v.extend(en_sb::bakes());
     v.extend(en_ny::bakes());
+    v.extend(en_dh::bakes());
+    v.extend(en_dha::bakes());
+    v.extend(demo_shd::bakes());
     v
 }
 

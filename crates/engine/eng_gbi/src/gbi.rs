@@ -99,6 +99,9 @@ pub struct Interpreter {
 }
 
 
+/// `G_TP_PERSP` (`gbi.h`: 1 << `G_MDSFT_TEXTPERSP`, 19).
+const G_TP_PERSP: u32 = 1 << 19;
+
 impl Interpreter {
     pub fn new() -> Interpreter {
         Interpreter {
@@ -108,7 +111,8 @@ impl Interpreter {
             mv: ModelView { bone: NO_BONE, local: Mat4::IDENTITY, site: false },
             mv_stack: Vec::new(),
             geometry_mode: 0,
-            othermode_h: 0,
+            // G_TP_PERSP, what every setup list but the 2D ones and the sun's asks for.
+            othermode_h: G_TP_PERSP,
             othermode_l: 0,
             combine: 0,
             prim: [255; 4],
@@ -635,7 +639,11 @@ impl Interpreter {
             ((l >> 30) & 3, (l >> 26) & 3, (l >> 22) & 3, (l >> 18) & 3)
         };
         let alpha_blend = p == 0 && a == 0 && m == 1 && b == 0;
-        let blend = if alpha_blend && (l & FORCE_BL != 0 || l & ZMODE_MASK == ZMODE_XLU) {
+        // (The blend colour times G_BL_0, plus memory times one minus it: memory kept.)
+        let keeps_memory = (p, a, m, b) == (2, 3, 1, 0);
+        let blend = if keeps_memory && l & Z_UPD != 0 {
+            BlendMode::DepthOnly(self.blend_color[3].max(1))
+        } else if alpha_blend && (l & FORCE_BL != 0 || l & ZMODE_MASK == ZMODE_XLU) {
             BlendMode::Translucent
         } else if l & 3 == 1 {
             BlendMode::Cutout(self.blend_color[3].max(1))
@@ -696,7 +704,10 @@ impl Interpreter {
     fn tri(&mut self, a: u32, b: u32, c: u32) {
         let mat = self.material();
         let tex = self.texture_slots();
-        let scale = self.tex_scale;
+        // Without G_TP_PERSP the RDP takes the coordinates undivided, half what they are with it
+        // (gSunDL's, over its three strips of one star: `SETUPDL_54`'s G_TP_NONE).
+        let persp = if self.othermode_h & G_TP_PERSP != 0 { 1.0 } else { 0.5 };
+        let scale = self.tex_scale.map(|s| s * persp);
         let texgen = self.geometry_mode & G_TEXTURE_GEN != 0;
         let make = |rv: &RawVertex| -> Vertex {
             let mut uv = [Vec2::ZERO; 2];

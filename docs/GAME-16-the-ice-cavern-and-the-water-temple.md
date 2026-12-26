@@ -17,7 +17,7 @@ standing order ("just keep working through this list"): the recommended call tak
 | 3 | Dark Link and the Longshot | built (2026-12-25), the hand test owed |
 | 4 | Morpha and the Water Medallion (the exit) | built (2026-12-25), the hand test owed |
 
-Scripts: `scripts\run\game-water.bat` (menu 205), `test-water.bat` (206), `sandbox-water.bat` (207).
+Scripts: `scripts\run\game-water-temple.bat` (menu 205), `test-water-temple.bat` (206), `sandbox-water-temple.bat` (207).
 [ADR 0104](adr/0104-the-ice-cavern-and-the-water-temple.md).
 
 ## The survey
@@ -119,16 +119,16 @@ texture scale of a shiny surface; a scene's draw parameters (`roomCtx.drawParams
 ## How to check
 
 ```
-scripts\run\test-water.bat
+scripts\run\test-water-temple.bat
 cargo test --release --workspace
 cargo test -p layering
 python scripts\golden.py check --bin-dir target\game26\release
-scripts\run\sandbox-water.bat
+scripts\run\sandbox-water-temple.bat
 ```
 
 ## By hand
 
-`scripts\run\game-water.bat` (menu 205). WASD the stick (Shift walks), Space A, E B, Q Z, R R, J
+`scripts\run\game-water-temple.bat` (menu 205). WASD the stick (Shift walks), Space A, E B, Q Z, R R, J
 C-Left (**blue fire** up to `boots`, the ocarina after), K C-Down (the hammer), L C-Right (the
 ocarina; **the longshot** from `river` on), I C-Up, Enter Start (the boots are on the equipment page).
 

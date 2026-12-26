@@ -12,9 +12,8 @@
 //!
 //! Also ported: the chests that appear on a switch flag, on the room's clear flag, or fall on a
 //! switch flag, and those Zelda's Lullaby and the Sun's Song make appear (types 9 and 10:
-//! `EnBox_AppearOnCorrectSong`, the ocarina's free play near them). Not ported: the
-//! lens-hidden chests' drawing (types 4 and 6 with `ACTOR_FLAG_REACT_TO_LENS`: the Lens of Truth isn't
-//! ported, so they aren't drawn until opened), and the effects (the
+//! `EnBox_AppearOnCorrectSong`, the ocarina's free play near them), and the chests only the
+//! Lens of Truth shows till they're opened (types 4 and 6, `oot_game::lens`). Not ported: the effects (the
 //! falling chests' dust, the ice trap's smoke: their `Rand_ZeroOne` calls are made). The light
 //! (`Demo_Tre_Lgt`, `crate::demo_tre_lgt`) is ported but its draw; the sparkles (`Demo_Kankyo`)
 //! spawn as a placeholder.
@@ -709,8 +708,8 @@ impl ActorImpl for EnBox {
     }
 
     /// `EnBox_Draw`: opaque at full alpha (types 4 and 6: once the lens flag is gone), else
-    /// translucent with the alpha as the env's. The lens-hidden chests aren't drawn (the lens
-    /// isn't ported).
+    /// translucent with the alpha as the env's (types 4 and 6, which only the Lens shows, in their own
+    /// render mode).
     fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         let (Some(skeleton), Some(joints)) = (&self.skeleton, &rs.joints) else { return };
         let alpha = rs.values.first().copied().unwrap_or(0.0) as i32 as u8;
@@ -721,13 +720,11 @@ impl ActorImpl for EnBox {
         if (alpha == 255 && !lens_type) || (!flag7 && lens_type) {
             let name = if self.ty == ENBOX_TYPE_DECORATED_BIG { BAKE_OPA_BOSS_KEY } else { BAKE_OPA };
             out.opa.push(DrawCmd { mesh: MeshKey::named(keys::bake(name)), transform: m, bones, params: DrawParams::default() });
-        } else if alpha != 0 && !lens_type {
+        } else if alpha != 0 {
             let mut sv = SegmentValues::default();
             sv.env[SEG_ENV as usize] = Some([0, 0, 0, alpha]);
-            out.xlu.push(DrawCmd { mesh: MeshKey::named(keys::bake(BAKE_XLU)), transform: m, bones, params: DrawParams { segments: Some(sv), ..Default::default() } });
+            out.xlu.push(DrawCmd { mesh: MeshKey::named(keys::bake(if lens_type { BAKE_XLU_46 } else { BAKE_XLU })), transform: m, bones, params: DrawParams { segments: Some(sv), ..Default::default() } });
         }
-        // (Types 4 and 6 with ACTOR_FLAG_REACT_TO_LENS, BAKE_XLU_46's render mode: drawn by the lens only.)
-        let _ = BAKE_XLU_46;
     }
 
     /// `DynaPoly_GetActor` finds it by its bg id; `Actor_UpdateAll` clears its interact flags after

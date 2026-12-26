@@ -274,6 +274,9 @@ pub struct RoomData {
     pub index: usize,
     /// `SCENE_CMD_ID_ROOM_BEHAVIOR`: behaviorType1, behaviorType2.
     pub behavior: [u8; 2],
+    /// Its `lensMode` (`gpFlag2` bit 8: 1, the Lens hides actors here) and `disableWarpSongs` (bit 10).
+    pub lens_mode: u8,
+    pub disable_warp_songs: bool,
     pub echo: u8,
     /// `SCENE_CMD_ID_TIME_SETTINGS`: hour, minute, time speed (0xFF = keep).
     pub time: Option<[u8; 3]>,

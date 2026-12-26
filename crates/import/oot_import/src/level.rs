@@ -466,6 +466,8 @@ pub fn load(dir: &Path) -> Result<Level> {
         file: format!("{name}_room_0"),
         index: 0,
         behavior: [0, 0],
+        lens_mode: 0,
+        disable_warp_songs: false,
         echo: 0,
         time: None,
         wind: None,
@@ -800,6 +802,8 @@ pub fn write_scene(level: &Level, pack: &oot_game::pack::GamePack, src: &eng_ass
     let mut room = RoomData { file: format!("{SCENE_FILE}_room_0"), ..level.room.clone() };
     if let Some(r) = first {
         room.behavior = r.behavior;
+        room.lens_mode = r.lens_mode;
+        room.disable_warp_songs = r.disable_warp_songs;
         room.echo = r.echo;
         room.time = r.time;
         room.wind = r.wind;

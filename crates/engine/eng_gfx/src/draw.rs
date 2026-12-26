@@ -53,6 +53,9 @@ pub enum BlendMode {
     /// Alpha test with threshold in 0..=255.
     Cutout(u8),
     Translucent,
+    /// Alpha test with threshold in 0..=255, writing the depth and leaving the colour as it is
+    /// (the blender's `G_BL_CLR_BL * 0 + G_BL_CLR_MEM * 1`: the Lens of Truth's mask).
+    DepthOnly(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

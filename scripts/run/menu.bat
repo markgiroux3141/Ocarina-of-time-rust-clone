@@ -215,9 +215,12 @@ echo   201  sandbox-title        The title's run and demos, traces and screensho
 echo   202  game-fire            Death Mountain as an adult, the Fire Temple (asks: or city, bolero, dancer, ..., boss)
 echo   203  test-fire            The Fire Temple's runs, set pieces, enemies and Volvagia, the hammer (cargo test)
 echo   204  sandbox-fire         The seven runs' traces and screenshots, into out\run
-echo   205  game-water           The Ice Cavern and the Water Temple (asks: or domain, king, cavern, ..., darklink, boss)
-echo   206  test-water           The cavern's and temple's runs, set pieces and enemies, Dark Link, Morpha (cargo test)
-echo   207  sandbox-water        The six runs' traces and screenshots, into out\run
+echo   205  game-water-temple    The Ice Cavern and the Water Temple (asks: or domain, king, cavern, ..., darklink, boss)
+echo   206  test-water-temple    The cavern's and temple's runs, set pieces and enemies, Dark Link, Morpha (cargo test)
+echo   207  sandbox-water-temple The six runs' traces and screenshots, into out\run
+echo   208  game-shadow          The Nocturne, the Well, the Shadow Temple (asks: or nocturne, lens, ..., ship, boss, well)
+echo   209  test-shadow          The Shadow Temple's runs, set pieces, Dead Hand, Bongo Bongo, the Lens (cargo test)
+echo   210  sandbox-shadow       The four runs' traces and screenshots, into out\run
 echo.
 echo     0  quit (or an empty line)
 echo.
@@ -433,8 +436,11 @@ if "%pick%"=="202" goto fire
 if "%pick%"=="203" set "script=test-fire"
 if "%pick%"=="204" set "script=sandbox-fire"
 if "%pick%"=="205" goto water16
-if "%pick%"=="206" set "script=test-water"
-if "%pick%"=="207" set "script=sandbox-water"
+if "%pick%"=="206" set "script=test-water-temple"
+if "%pick%"=="207" set "script=sandbox-water-temple"
+if "%pick%"=="208" goto shadow
+if "%pick%"=="209" set "script=test-shadow"
+if "%pick%"=="210" set "script=sandbox-shadow"
 if not defined script goto menu
 echo.
 call "%~dp0%script%.bat"
@@ -531,8 +537,18 @@ set "where="
 echo Where: empty (the temple's door), domain, king, fountain, cavern, freezards, scythe, block, map, boots,
 echo lake, ruto, triforce, platforms, dragons, darklink, river, whirl, boulders, blocks, jets, ramp,
 set /p "where=boss or beaten: "
-call "%~dp0game-water.bat" %where%
-echo game-water finished (exit code %errorlevel%).
+call "%~dp0game-water-temple.bat" %where%
+echo game-water-temple finished (exit code %errorlevel%).
+pause
+goto menu
+
+:shadow
+set "where="
+echo Where: empty (the temple's door), nocturne, graveyard, lens, beamos, deadhand, scythe, guillotine,
+echo platforms, umbrella, spikes, pots, likelike, fans, ship, statue, maze, walls, skull, door, boss,
+set /p "where=beaten; a child: well, welllens, welldeadhand, coffins or basement: "
+call "%~dp0game-shadow.bat" %where%
+echo game-shadow finished (exit code %errorlevel%).
 pause
 goto menu
 

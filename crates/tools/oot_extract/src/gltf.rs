@@ -188,6 +188,7 @@ impl Gltf {
         let tex_alpha = alpha_uses_texture(m) || bakeable;
         match m.blend {
             BlendMode::Opaque => {}
+            BlendMode::DepthOnly(_) => {}
             BlendMode::Cutout(_) if !tex_alpha => {}
             BlendMode::Cutout(t) => {
                 mat["alphaMode"] = json!("MASK");

@@ -154,7 +154,8 @@ fn effects(w: &PlayState, ty: u8) -> usize {
 fn drawn(w: &PlayState, h: ActorHandle) -> DrawOut {
     let mut out = DrawOut::default();
     let o = fm(w, h);
-    if o.has_draw() {
+    // Put aside (Actor_DrawAll), nothing draws it but the Lens.
+    if o.has_draw() && (!w.is_lens_actor(&o.actor) || w.actors.lens_active) {
         o.draw(&o.render_state(), w, &ViewInfo::new(Vec3::ZERO, Mat4::IDENTITY), &mut out);
     }
     out

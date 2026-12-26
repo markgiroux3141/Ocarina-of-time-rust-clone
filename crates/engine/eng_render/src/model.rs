@@ -132,6 +132,7 @@ impl Renderer {
                 depth_test: mat.depth_test,
                 depth_write: mat.depth_write,
                 decal: mat.decal,
+                color_write: !matches!(mat.blend, BlendMode::DepthOnly(_)),
             };
             self.pipeline(device, pkey);
             draws.push((base.len() as u32, batch.vertices.len() as u32, batch.material as u32, tbg, pkey));

@@ -34,9 +34,8 @@
 //!   (`play->damagePlayer(play, -8)`, `NA_SE_PL_BODY_HIT`), a knockdown
 //!   (`Actor_SetPlayerKnockbackLargeNoDamage`), and it spins for 30 frames.
 //!
-//! The whole overlay is ported, with `Effect_Ss_Blast` (`oot_game::effect::blast`). Not
-//! reached: the Lens of Truth (params 2 sets `ACTOR_FLAG_REACT_TO_LENS`; `Actor_DrawAll`'s lens
-//! handling isn't ported, so it's drawn as any actor; no Deku Tree placement uses it), arrows
+//! The whole overlay is ported, with `Effect_Ss_Blast` (`oot_game::effect::blast`). Params 2
+//! is seen only through the Lens of Truth (`oot_game::lens`). Not reached: arrows
 //! (`ACTOR_FLAG_ATTACHED_TO_ARROW` is never set, and no arrow hits it), a burning Deku Stick
 //! (Player's `unk_860` stays 0), the hammer's shock wave (`play->actorCtx.unk_02`). The spin's
 //! trail (`EnSt_CreateBlureEffect`, `EnSt_AddBlurVertex`, `EnSt_AddBlurSpace`) is

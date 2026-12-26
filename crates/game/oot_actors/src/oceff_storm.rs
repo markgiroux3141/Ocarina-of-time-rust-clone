@@ -79,6 +79,8 @@ pub fn bakes() -> Vec<MeshBake> {
     // primColorAlpha) (dynamic), sMaterialDL, the scroll, the rectangle.
     let mut setup = setup_dl::setup_dl_64();
     dither_noise(&mut setup);
+    // G_TP_PERSP: a rectangle's coordinates, on triangles (`oot_game::sprite`'s way).
+    setup.othermode_h(19, 1, 1 << 19);
     setup.end();
     let mut vtx = Vec::new();
     // The unit quad from (0, 0) to (1, -1) (crate::sprite's way), its texture coordinates the

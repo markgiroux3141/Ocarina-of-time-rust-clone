@@ -228,6 +228,10 @@ impl RenderState {
 pub struct RenderFrame {
     /// In `Actor_DrawAll` order.
     pub actors: Vec<(ActorHandle, RenderState)>,
+    /// With the Lens of Truth on, the room's `lensMode` (`crate::lens`), and the actors
+    /// `Actor_DrawLensActors` draws.
+    pub lens: Option<u8>,
+    pub lens_actors: Vec<(ActorHandle, RenderState)>,
     pub view: CamView,
     /// The spike's follow camera, for its own render mode.
     pub follow: FollowCamera,
@@ -249,15 +253,18 @@ impl RenderFrame {
             dy += std::f32::consts::TAU;
         }
         follow.yaw = self.follow.yaw + dy * t;
-        RenderFrame {
-            actors: next
-                .actors
-                .iter()
-                .map(|(h, b)| match self.actors.iter().find(|(p, _)| p == h) {
-                    Some((_, a)) => (*h, a.lerp(b, t)),
+        let blend = |next: &[(ActorHandle, RenderState)]| -> Vec<(ActorHandle, RenderState)> {
+            next.iter()
+                .map(|(h, b)| match self.actor(*h) {
+                    Some(a) => (*h, a.lerp(b, t)),
                     None => (*h, b.clone()),
                 })
-                .collect(),
+                .collect()
+        };
+        RenderFrame {
+            actors: blend(&next.actors),
+            lens: next.lens,
+            lens_actors: blend(&next.lens_actors),
             view: if next.view_cut {
                 next.view
             } else {
@@ -275,7 +282,7 @@ impl RenderFrame {
     }
 
     pub fn actor(&self, h: ActorHandle) -> Option<&RenderState> {
-        self.actors.iter().find(|(x, _)| *x == h).map(|(_, r)| r)
+        self.actors.iter().chain(&self.lens_actors).find(|(x, _)| *x == h).map(|(_, r)| r)
     }
 }
 
@@ -434,6 +441,8 @@ pub struct PlayState {
     /// What `Play_Draw` draws of the environment this frame: the sun and the moon, the skybox
     /// filters, the lens flare (`crate::env_draw`).
     pub env_draw: crate::env_draw::EnvDraw,
+    /// `Actor_DrawLensActors` ran this frame, in a room of this `lensMode` (`crate::lens`).
+    pub lens_drawn: Option<u8>,
     /// `gVisMonoColor` (`z_play.c`): the screen's monochrome tint (`VisMono`) a cutscene sets.
     pub vis_mono_color: [u8; 4],
     /// `transitionFadeFlash`: the screen's flash (a Deku Nut's), a `TransitionFade` of the flash
@@ -445,6 +454,9 @@ pub struct PlayState {
     /// its alpha's step (`TransitionFade_Update`). A debug register: it outlives the play state
     /// (`reinit` carries it over).
     pub trans_fade_flash_alpha_step: i16,
+    /// `shootingGalleryStatus`: 0 outside the shooting gallery's game, its arrows left and one
+    /// while it's on (the gallery itself isn't ported: only `En_Syateki_Niw` reads it).
+    pub shooting_gallery_status: i8,
     /// `haltAllActors`: the actors frozen (`Actor_UpdateAll` skipped).
     pub halt_all_actors: bool,
     /// `pauseCtx`: the game over menu's stand-in (`crate::kaleido`; the pause menu itself isn't
@@ -589,9 +601,11 @@ impl PlayState {
             lightning_flash: None,
             rain: Default::default(),
             env_draw: Default::default(),
+            lens_drawn: None,
             vis_mono_color: [0; 4],
             transition_fade_flash: Default::default(),
             trans_fade_flash_alpha_step: 0,
+            shooting_gallery_status: 0,
             halt_all_actors: false,
             pause_ctx: Default::default(),
             game_over_ctx: Default::default(),
@@ -972,8 +986,12 @@ impl PlayState {
                 if let Some(mut a) = self.actors.take(h) {
                     // (The culling test first, then `actor->draw != NULL`, as the C.)
                     let drawn = actor_draw_all_cull(a.base_mut(), vp) && a.as_any().downcast_ref::<Uninit>().is_none() && a.has_draw();
-                    a.base_mut().is_drawn = drawn;
-                    if drawn {
+                    // The Lens's actors are put aside, and drawn last with it on (crate::lens).
+                    let lens = drawn && self.is_lens_actor(a.base());
+                    let lens_drawn = lens && self.actors.lens_active;
+                    a.base_mut().is_drawn = drawn && !lens;
+                    a.base_mut().lens_drawn = lens_drawn;
+                    if (drawn && !lens) || lens_drawn {
                         self.cur_actor = Some(h);
                         a.draw_update(self);
                         self.cur_actor = None;
@@ -984,6 +1002,11 @@ impl PlayState {
             self.flush_effect_ss_stops();
             // The end of Actor_DrawAll: Effect_DrawAll, then EffectSs_DrawAll.
             self.effect_draw_all();
+            // Actor_DrawLensActors, then the Lens off with a cutscene on.
+            self.lens_drawn = self.actors.lens_active.then_some(self.room_ctx.cur.lens_mode);
+            if self.lens_drawn.is_some() && self.play_in_cs_mode() {
+                self.actor_disable_lens();
+            }
             // After Actor_DrawAll: the sun's lens flare (crate::env_draw).
             if self.assets.is_some() {
                 self.environment_draw_lens_flares_update();
@@ -1116,7 +1139,7 @@ impl PlayState {
         use crate::audio::sfx::{SfxF32, SfxPos, SfxS8, SFX_FLAG};
         for h in self.actors.all() {
             let Some(a) = self.actors.actor_mut(h) else { continue };
-            let (sfx, flags, drawn) = (a.sfx, a.flags, a.is_drawn);
+            let (sfx, flags, drawn) = (a.sfx, a.flags, a.is_drawn || a.lens_drawn);
             if sfx != 0 {
                 // Actor_UpdateFlaggedAudio.
                 let au = &mut self.audio;
@@ -1721,11 +1744,13 @@ impl PlayState {
     /// The render state of every actor and the camera now.
     fn capture(&mut self) -> RenderFrame {
         let mut actors = Vec::new();
+        let mut lens_actors = Vec::new();
         for h in self.actors.all() {
-            // Only what Actor_DrawAll drew this frame (isDrawn).
+            // Only what Actor_DrawAll drew this frame (isDrawn, or through the Lens).
             if let Some(a) = self.actors.get_mut(h)
-                && a.base().is_drawn
+                && (a.base().is_drawn || a.base().lens_drawn)
             {
+                let lens = a.base().lens_drawn;
                 let mut rs = a.render_state();
                 rs.color_filter = (a.base().color_filter_params, a.base().color_filter_timer);
                 // ActorShadow_DrawFeet's floors, found once a game frame (crate::shadow).
@@ -1734,13 +1759,13 @@ impl PlayState {
                 {
                     s.feet_floor = Some(s.feet_pos.map(|f| crate::shadow::floor_under(&self.col, f + Vec3::Y * 50.0)));
                 }
-                actors.push((h, rs));
+                if lens { &mut lens_actors } else { &mut actors }.push((h, rs));
                 a.base_mut().teleported = false;
             }
         }
         if let Some(view) = self.file_select_view() {
             // (A turning sky, 60 times a second: no cut.)
-            return RenderFrame { actors, view, follow: self.follow_camera, letterbox: 0.0, view_cut: false };
+            return RenderFrame { actors, lens: None, lens_actors, view, follow: self.follow_camera, letterbox: 0.0, view_cut: false };
         }
         let view = match self.camera_kind {
             CameraKind::Game => self.active_camera().shaken_view(),
@@ -1756,7 +1781,7 @@ impl PlayState {
             }
         }
         let view_cut = view_cut && self.camera_kind == CameraKind::Game;
-        RenderFrame { actors, view, follow: self.follow_camera, letterbox: self.letterbox.rows() as f32, view_cut }
+        RenderFrame { actors, lens: self.lens_drawn, lens_actors, view, follow: self.follow_camera, letterbox: self.letterbox.rows() as f32, view_cut }
     }
 
     /// Starts blending afresh from now (after spawning, respawning or switching cameras).
@@ -1803,7 +1828,7 @@ impl PlayState {
         match (&self.prev, &self.cur) {
             (Some(p), Some(c)) => p.lerp(c, t),
             (_, Some(c)) => c.clone(),
-            _ => RenderFrame { actors: Vec::new(), view: CamView::new(Vec3::ZERO, Vec3::Z, 60.0), follow: self.follow_camera, letterbox: 0.0, view_cut: false },
+            _ => RenderFrame { actors: Vec::new(), lens: None, lens_actors: Vec::new(), view: CamView::new(Vec3::ZERO, Vec3::Z, 60.0), follow: self.follow_camera, letterbox: 0.0, view_cut: false },
         }
     }
 
@@ -1812,18 +1837,10 @@ impl PlayState {
         self.cur.clone().unwrap_or_else(|| self.render_frame())
     }
 
-    /// `Actor_DrawAll` (every actor from its render state `frame`), then the target reticle.
-    /// `Actor_Draw` binds the light list's point lights at the actor's position
-    /// (`Lights_BindAll`; none with `ACTOR_FLAG_IGNORE_POINT_LIGHTS`) for everything the actor draws.
-    pub fn draw(&self, frame: &RenderFrame, view: &ViewInfo, out: &mut DrawOut) {
-        if self.file_select.is_some() {
-            self.file_select_draw(out);
-            return;
-        }
-        // Play_Draw's weather before Actor_DrawAll: the bolts (before the rooms in the C) and
-        // the rain.
-        crate::weather::draw(&self.rain, &self.lightning_bolts, view, out);
-        for (h, rs) in &frame.actors {
+    /// `Actor_Draw` for each of `actors`: its draw, its colour filter's fog, its shape's shadow, the
+    /// point lights bound at its place.
+    fn draw_actors(&self, actors: &[(ActorHandle, RenderState)], view: &ViewInfo, out: &mut DrawOut) {
+        for (h, rs) in actors {
             if let Some(a) = self.actors.get(*h)
                 && !a.base().killed
             {
@@ -1856,11 +1873,30 @@ impl PlayState {
                 }
             }
         }
-        let _ = view;
-        // The end of Actor_DrawAll: the effects (drawn in the game frame, crate::effect), then
+    }
+
+    /// `Actor_DrawAll` (every actor from its render state `frame`), then the target reticle.
+    /// `Actor_Draw` binds the light list's point lights at the actor's position
+    /// (`Lights_BindAll`; none with `ACTOR_FLAG_IGNORE_POINT_LIGHTS`) for everything the actor draws.
+    pub fn draw(&self, frame: &RenderFrame, view: &ViewInfo, out: &mut DrawOut) {
+        if self.file_select.is_some() {
+            self.file_select_draw(out);
+            return;
+        }
+        // Play_Draw's weather before Actor_DrawAll: the bolts (before the rooms in the C) and
+        // the rain.
+        crate::weather::draw(&self.rain, &self.lightning_bolts, view, out);
+        self.draw_actors(&frame.actors, view, out);
+        // The end of Actor_DrawAll: the effects (drawn in the game frame, crate::effect), the Lens
+        // of Truth's actors between its mask and its tint (Actor_DrawLensActors), then
         // TitleCard_Draw.
         out.opa.extend(self.effect_draws.opa.iter().cloned());
         out.xlu.extend(self.effect_draws.xlu.iter().cloned());
+        if let Some(mode) = frame.lens {
+            out.xlu.push(crate::lens::before_actors(mode));
+            self.draw_actors(&frame.lens_actors, view, out);
+            out.xlu.extend(crate::lens::after_actors(mode));
+        }
         // After Actor_DrawAll: the lens flare (crate::env_draw); and the pixel under the sun
         // whose depth Environment_GraphCallback reads once the frame is drawn.
         if self.assets.is_some() && !self.pause_bg_ready() {

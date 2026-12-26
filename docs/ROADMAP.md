@@ -967,6 +967,18 @@ Shell Blade, the Spike, the flying pot, the scythe, King Zora's thaw, Ruto as an
 Morpha, the lake filling; six runs from debug starts. The exit is met headless. **Phase 17 starts from
 the preset `water-medallion`.**
 
+## Phase 17: The Bottom of the Well and the Shadow Temple (GAME-17)
+
+**Goal:** from `water-medallion`, Kakariko burning and Sheik's Nocturne of Shadow, the child's Lens of
+Truth out of the Bottom of the Well, and the Shadow Temple: Dead Hand and the Hover Boots, the
+invisible walls, the ship, Bongo Bongo. Exit: the Shadow Medallion. See
+[GAME-17](GAME-17-the-bottom-of-the-well-and-the-shadow-temple.md).
+
+**Built whole** (2026-12-26, ADR 0105; the hand test owed, [HAND-TESTS-OWED](HAND-TESTS-OWED.md)): the
+Lens of Truth, the `Bg_Haka_*`, Dead Hand, Bongo Bongo, `En_Xc` type 5, Impa whole; the sun's picture
+put right; four runs from debug starts. The exit is met headless. The temple's own door waits for Din's
+Fire (the spells). **Phase 18 starts from the preset `shadow-medallion`.**
+
 ## The title screen and the file select (GAME-14)
 
 Taken out of Phase 20 ahead of its turn (2026-12-25), see

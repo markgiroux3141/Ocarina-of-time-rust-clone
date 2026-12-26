@@ -129,6 +129,8 @@ pub const CHARACTERS: &[Character] = &[
     c("White Wolfos", "En_Wf/white_eye0", Some(("object_wf", "gWolfosIdleAnim")), &[], &[18, 19, 20], &[12, 13, 14]),
     c("Moblin (spear)", "En_Mb/spear", Some(("object_mb", "gEnMbSpearStandStillAnim")), &[], &[8, 10, 11], &[13, 15, 16]),
     c("Moblin (club)", "En_Mb/club", Some(("object_mb", "gEnMbClubStandStillClubDownAnim")), &[], &[8, 10, 11], &[13, 15, 16]),
+    c("Dead Hand", "En_Dh/opa", Some(("object_dh", "object_dh_Anim_003A8C")), &[(0x0E, Env, [0, 0, 0, 255])], &[], &[]),
+    c("Dead Hand's hand", "En_Dha/arm", Some(("object_dh", "object_dh_Anim_0015B0")), &[], &[], &[]),
     c("Wallmaster", "En_Wallmas/hand", Some(("object_wallmaster", "gWallmasterWaitAnim")), &[], &[], &[]),
     c("Bubble", "En_Bb/skull", Some(("object_Bb", "object_Bb_Anim_000444")), &[], &[], &[]),
     // GAME-15: the Fire Temple's (the colours of full health on 0x0C; the slug's, its fire lit).
@@ -246,6 +248,10 @@ pub const CHARACTERS: &[Character] = &[
     skel("Bari", "object_bv", "gBarinadeBariSkel", Some(("object_bv", "gBarinadeBariAnim")), &[], &[]),
     // GAME-15: Volvagia out of a hole (Boss_Fd2), idle; the limbs his draw leaves out included.
     skel("Volvagia", "object_fd2", "gHoleVolvagiaSkel", Some(("object_fd2", "gHoleVolvagiaIdleAnim")), &[], &[]),
+    // GAME-17: Bongo Bongo's three (Boss_Sst): the head, its eye open, and the hands.
+    c("Bongo Bongo", "Boss_Sst/head", Some(("object_sst", "gBongoHeadEyeOpenIdleAnim")), &[], &[], &[]),
+    c("Bongo Bongo (Left Hand)", "Boss_Sst/left_hand", Some(("object_sst", "gBongoLeftHandIdleAnim")), &[], &[], &[]),
+    c("Bongo Bongo (Right Hand)", "Boss_Sst/right_hand", Some(("object_sst", "gBongoRightHandIdleAnim")), &[], &[], &[]),
     // GAME-10 milestone 8: the Bari (En_Vali), its skeleton whole (nucleus, core and hood limbs
     // included) idling.
     skel("Bari (Jellyfish)", "object_vali", "gBariSkel", Some(("object_vali", "gBariIdleAnim")), &[], &[]),

@@ -22,8 +22,8 @@
 //! - **Its fire or ice** (`EnFirefly_PostLimbDraw`): each wing's end trails flames or frost
 //!   (`func_8002843C`'s dust, drawn every frame from the draw).
 //!
-//! The whole overlay is ported. Not ported, so never reached: the Lens of Truth (a params 0x8000
-//! Keese is invisible: `play->actorCtx.lensActive` is never set), arrows (`ACTOR_FLAG_ATTACHED_TO_ARROW`
+//! The whole overlay is ported. A params 0x8000 Keese is seen only through the Lens
+//! of Truth (`oot_game::lens`). Never reached: arrows (`ACTOR_FLAG_ATTACHED_TO_ARROW`
 //! is never set) and the Skull Mask (`Player_GetMask` is always `PLAYER_MASK_NONE`). The
 //! draw's env colour (alpha 0 for a fire body, 255 else) doesn't reach the skeleton's mesh, whose
 //! combiner doesn't read it. The circle shadow (25) is the shape's (`ActorShape_Init`'s, drawn by
@@ -926,7 +926,7 @@ impl ActorImpl for EnFirefly {
             return;
         }
         let Some(skeleton) = self.skeleton.clone() else { return };
-        let xlu_hidden = self.draw_xlu; // && !play->actorCtx.lensActive (never set).
+        let xlu_hidden = self.draw_xlu && !play.actors.lens_active;
         let bones = keese_pose(&skeleton, &self.skel.joint_table, xlu_hidden);
         let model = self.actor_mtx(play.game_camera.quake_offset).to_mat4();
         // sFireEffPrimColor, sFireEffEnvColor, sIceEffPrimColor, sIceEffEnvColor, sEffVel, sEffAccel.
@@ -986,25 +986,31 @@ impl ActorImpl for EnFirefly {
         rs
     }
 
-    /// `EnFirefly_DrawOpa` (`EnFirefly_DrawXlu` for a Lens of Truth one, which draws nothing
-    /// without the lens): the skeleton, its root raised, and on a normal one's head the eyes
+    /// `EnFirefly_DrawOpa` (`EnFirefly_DrawXlu` for a Lens of Truth one, the same in the other list,
+    /// its lists NULL without the Lens): the skeleton, its root raised, and on a normal one's head the eyes
     /// (`gKeeseEyesDL`).
     fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         let (Some(joints), [body, xlu]) = (&rs.joints, rs.switches.as_slice()) else { return };
         let Some(skeleton) = &self.skeleton else { return };
-        if *xlu != 0 {
-            // Every limb's dList is set to NULL without the lens.
-            return;
-        }
+        let list = if *xlu != 0 {
+            // Every limb's dList is set to NULL without the lens (the eyes are drawn all the same,
+            // but Actor_DrawAll has put it aside then).
+            if !play.actors.lens_active {
+                return;
+            }
+            &mut out.xlu
+        } else {
+            &mut out.opa
+        };
         let mut model = oot_game::play::actor_draw_matrix(rs);
         // (The translation is the matrix's last column as it is.)
         model.w_axis = ignore_quake_translation(self.actor.flags, rs.pos, rs.y_offset * rs.scale.y, play.game_camera.quake_offset).extend(1.0);
         let bones = keese_pose(skeleton, &joints.rot, false);
         if *body as u8 == EN_FIREFLY_BODY_ELEMENTAL_TYPE_NORMAL {
             let head = model * bones[KEESE_LIMB_HEAD - 1];
-            out.opa.push(DrawCmd::new(MeshKey::named(keys::mesh(OBJECT, "gKeeseEyesDL")), head));
+            list.push(DrawCmd::new(MeshKey::named(keys::mesh(OBJECT, "gKeeseEyesDL")), head));
         }
-        out.opa.push(DrawCmd { mesh: MeshKey::named(keys::mesh(OBJECT, "gKeeseSkel")), transform: model, bones, params: Default::default() });
+        list.push(DrawCmd { mesh: MeshKey::named(keys::mesh(OBJECT, "gKeeseSkel")), transform: model, bones, params: Default::default() });
     }
 
     /// `firePos` (`EffectSsEnFire`): the body parts' positions at 0x14C.

@@ -835,6 +835,8 @@ pub fn layer_records(p: &Project, tables: &SceneTables, file: &str, layer: usize
             file: r.file_name.clone(),
             index: ri,
             behavior: r.behavior,
+            lens_mode: r.lens_mode,
+            disable_warp_songs: r.disable_warp_songs,
             echo: r.echo,
             time: r.time,
             wind: r.wind,

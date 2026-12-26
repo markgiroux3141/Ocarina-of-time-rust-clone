@@ -1169,11 +1169,6 @@ impl EnFloormas {
         }
     }
 
-    /// Hidden by `Actor_DrawAll` for want of the Lens of Truth: `ACTOR_FLAG_REACT_TO_LENS` in a
-    /// room whose lens actors show only through it (`LENS_MODE_SHOW_ACTORS`), or out of its room.
-    pub fn lens_hidden(&self, play: &PlayState) -> bool {
-        self.actor.flags & ACTOR_FLAG_REACT_TO_LENS != 0 && !play.actors.lens_active && (play.room_ctx.cur.lens_mode == 0 || self.actor.room != play.room_ctx.cur.num)
-    }
 }
 
 /// `func_80026230(play, &sMergeColor, actionTarget % 0x28, 0x28)` (and `func_80026690`, the XLU
@@ -1257,12 +1252,9 @@ impl ActorImpl for EnFloormas {
 
     /// `EnFloormas_Draw`, or `EnFloormas_DrawHighlighted` for the invisible one (the XLU list, by
     /// the lens only): the hand, green while it's hard.
-    fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
+    fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         let (Some(joints), Some(skeleton)) = (&rs.joints, &self.skeleton) else { return };
         let ([z_offset], [hard, action_target]) = (rs.values.as_slice(), rs.switches.as_slice()) else { return };
-        if self.lens_hidden(play) {
-            return;
-        }
         let mut cmds = draw_hand(skeleton, &joints.rot, *z_offset, actor_draw_matrix(rs));
         if *hard != 0 {
             for c in &mut cmds {

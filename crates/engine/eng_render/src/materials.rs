@@ -40,7 +40,11 @@ pub(crate) fn material_uniform_with(m: &Material, dynamic: Option<&SegmentValues
     let prim_lod_frac = dynamic.map_or(m.prim_lod_frac, |v| m.prim_lod_frac(v));
     let c = |c: [u8; 4]| c.map(|x| x as f32 / 255.0);
     let threshold = match m.blend {
-        BlendMode::Cutout(t) => t as f32 / 255.0,
+        BlendMode::Cutout(t) | BlendMode::DepthOnly(t) => t as f32 / 255.0,
+        // G_AC_THRESHOLD with G_ZS_PRIM (the Lens of Truth's mask): the depth it writes has to stop
+        // where the texture does. (Other translucent lists' G_AC_THRESHOLD only drops pixels too
+        // faint to see.)
+        BlendMode::Translucent if m.othermode_l & 7 == 5 => m.blend_color[3] as f32 / 255.0,
         _ => 0.0,
     };
     let mut flags = 0u32;

@@ -833,7 +833,7 @@ impl<'a> Dec<'a> {
                 v["behavior_type1"] = json!(d1);
                 v["behavior_type2"] = json!(w1 & 0xFF);
                 v["lens_mode"] = json!((w1 >> 8) & 1);
-                v["lens_mode_note"] = json!("1 = invisible actors are shown without the Lens of Truth");
+                v["lens_mode_note"] = json!("0 = the Lens of Truth shows its actors (LENS_MODE_SHOW_ACTORS), 1 = it hides them");
                 v["disable_warp_songs"] = json!((w1 >> 10) & 1 == 1);
             }
             0x0A => {

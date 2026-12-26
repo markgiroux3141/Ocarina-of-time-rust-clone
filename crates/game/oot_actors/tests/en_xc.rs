@@ -3,8 +3,8 @@
 //! awakening's script started), with `EVENTCHKINF_48` and no `_55` (the Prelude given, its script
 //! started), and after (the pedestal block); type 1's actions on their cues; the pedestal block's
 //! text by the hookshot and its talk; type 2's (the Prelude's) actions 29 to 44 on their cues,
-//! with the harp's draws; type 6's (the Minuet's) trigger, fall and walk (GAME-13 milestone 2); the
-//! other types as placeholders after their checks.
+//! with the harp's draws; type 6's (the Minuet's) trigger, fall and walk (GAME-13 milestone 2); type
+//! 5's (the Nocturne's) actions 57 to 65 on their cues (GAME-17); the other types as placeholders after their checks.
 //!
 //! The Temple of Time is entered at `ENTR_TEMPLE_OF_TIME_4` (room 0, the pedestal's step), where
 //! room 0 places `En_Xc` 9. Sheik's update runs alone (`Actor_UpdateAll`'s call), her cues put on
@@ -20,6 +20,7 @@ use glam::{IVec3, Vec3};
 use oot_actors::en_xc::*;
 use oot_game::actor::{ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_TALK};
 use oot_game::actor_ctx::ActorHandle;
+use oot_game::audio::sfx::NA_SE_PL_BOUND;
 use oot_game::cutscene::{CS_STATE_IDLE, CsCmdActorCue};
 use oot_game::item::{ITEM_HOOKSHOT, QUEST_SONG_MINUET};
 use oot_game::play::PlayState;
@@ -298,7 +299,7 @@ fn the_other_types_are_placeholders_after_their_checks() {
     });
     let at = Vec3::new(0.0, 71.0, 60.0);
     let live = |w: &PlayState, h: ActorHandle| !w.actors.actor(h).unwrap().killed;
-    for ty in [0, 4, 5] {
+    for ty in [0, 4] {
         let h = w.actor_spawn(ACTOR_EN_XC, at, [0; 3], ty).expect("spawned");
         assert!(w.actors.downcast::<EnXc>(h).is_none(), "type {ty} is a placeholder");
         assert!(live(&w, h));
@@ -327,6 +328,68 @@ fn the_other_types_are_placeholders_after_their_checks() {
     w.save.adult = false;
     let h = w.actor_spawn(ACTOR_EN_XC, at, [0; 3], SHEIK_TYPE_SERENADE).unwrap();
     assert!(!live(&w, h));
+}
+
+#[test]
+fn type_5_follows_its_cues_through_the_nocturne() {
+    let Some(a) = assets() else { return };
+    let mut w = temple(&a, true, |s| {
+        s.set_event_chk_inf(EVENTCHKINF_C5);
+        s.set_event_chk_inf(EVENTCHKINF_55);
+    });
+    w.audio.log = Some(oot_game::audio::AudioLog::default());
+    let h = w.actor_spawn(ACTOR_EN_XC, Vec3::new(0.0, 71.0, 60.0), [0; 3], SHEIK_TYPE_5).expect("spawned");
+    // func_80B40590: squinting (SHEIK_DRAW_SQUINT) until a cue; cue 1 hides her (func_80B406F8).
+    assert_eq!((xc(&w, h).action, xc(&w, h).draw_mode), (SHEIK_ACTION_NOCTURNE_INIT, SHEIK_DRAW_SQUINT));
+    cue(&mut w, 1, IVec3::ZERO, 0);
+    update(&mut w, h);
+    let x = xc(&w, h);
+    assert_eq!((x.action, x.draw_mode, x.actor.shape_shadow_alpha), (SHEIK_ACTION_NOCTURNE_INIT, SHEIK_DRAW_NOTHING, 0));
+    // Cue 6 (EnXc_SetupIdleInNocturne): at the cue, idling, squinting (SHEIK_DRAW_SQUINT).
+    let at = IVec3::new(-40, 71, 80);
+    cue(&mut w, 6, at, 0x1234);
+    update(&mut w, h);
+    let x = xc(&w, h);
+    assert_eq!((x.action, x.draw_mode, x.actor.shape_shadow_alpha), (SHEIK_ACTION_NOCTURNE_IDLE, SHEIK_DRAW_SQUINT, 255));
+    assert_eq!((x.actor.world_pos, x.actor.shape_rot.y), (Vec3::new(-40.0, 71.0, 80.0), 0x1234));
+    // Cue 20 (EnXc_SetupDefenseStance).
+    cue(&mut w, 20, at, 0x1234);
+    update(&mut w, h);
+    assert_eq!((xc(&w, h).action, xc(&w, h).draw_mode), (SHEIK_ACTION_DEFENSE_STANCE, SHEIK_DRAW_DEFAULT));
+    // Cue 18 (EnXc_SetupContortions): thrown about; EnXc_SetCrySFX: a cry on the script's frame 869.
+    cue(&mut w, 18, at, 0);
+    update(&mut w, h);
+    assert_eq!(xc(&w, h).action, SHEIK_ACTION_CONTORT);
+    w.cs_ctx.frames = 868;
+    update(&mut w, h);
+    assert_eq!(sfx(&w, NA_SE_VO_SK_CRY_0), 0);
+    w.cs_ctx.frames = 869;
+    update(&mut w, h);
+    assert_eq!(sfx(&w, NA_SE_VO_SK_CRY_0), 1);
+    // Cue 14 (EnXc_SetupFallInNocturne): on the grass on frames 9 and 26 of her fall.
+    cue(&mut w, 14, at, 0);
+    for _ in 0..40 {
+        update(&mut w, h);
+    }
+    assert_eq!(xc(&w, h).action, SHEIK_ACTION_NOCTURNE_FALL);
+    assert_eq!((sfx(&w, NA_SE_VO_SK_CRASH), sfx(&w, NA_SE_PL_BOUND + SURFACE_SFX_OFFSET_GRASS)), (1, 2));
+    // Cue 19 (EnXc_HitGroundInNocturne): no SkelAnime_Update: held on the first frame.
+    cue(&mut w, 19, at, 0);
+    for _ in 0..5 {
+        update(&mut w, h);
+    }
+    assert_eq!((xc(&w, h).action, xc(&w, h).skel.cur_frame), (SHEIK_ACTION_NOCTURNE_HIT_GROUND, 0.0));
+    // Cues 15, 16, 17: getting up, kneeling, then as the other songs' Sheiks.
+    for (c, act) in [(15, SHEIK_ACTION_63), (16, SHEIK_ACTION_NOCTURNE_KNEEL), (17, SHEIK_ACTION_65)] {
+        cue(&mut w, c, at, 0);
+        update(&mut w, h);
+        assert_eq!(xc(&w, h).action, act, "cue {c}");
+    }
+    // Cue 9: gone, on another that hears its cues.
+    let h = w.actor_spawn(ACTOR_EN_XC, Vec3::new(0.0, 71.0, 60.0), [0; 3], SHEIK_TYPE_5).expect("spawned");
+    cue(&mut w, 9, at, 0);
+    update(&mut w, h);
+    assert!(w.actors.actor(h).unwrap().killed);
 }
 
 #[test]

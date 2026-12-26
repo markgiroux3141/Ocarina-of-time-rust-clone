@@ -314,6 +314,9 @@ pub struct Room {
     pub shape: Option<RoomShape>,
     /// `SCENE_CMD_ID_ROOM_BEHAVIOR`: behaviorType1, behaviorType2.
     pub behavior: [u8; 2],
+    /// Its `lensMode` (`gpFlag2` bit 8: 1, the Lens hides actors here) and `disableWarpSongs` (bit 10).
+    pub lens_mode: u8,
+    pub disable_warp_songs: bool,
     pub echo: u8,
     /// `SCENE_CMD_ID_TIME_SETTINGS`: hour, minute, time speed (0xFF = keep).
     pub time: Option<[u8; 3]>,
@@ -339,6 +342,7 @@ impl Room {
         let find = |code: u8| header.iter().find(|c| c.code == code).copied();
         let shape_ptr = if headerless { Some(0x0300_0000) } else { find(scene::CMD_ROOM_SHAPE).map(|c| c.data2) };
         let shape = shape_ptr.and_then(|ptr| RoomShape::parse(&scene.file, &data, ptr));
+        let gp_flag2 = find(scene::CMD_ROOM_BEHAVIOR).map_or(0, |c| c.data2);
         let behavior = find(scene::CMD_ROOM_BEHAVIOR).map(|c| [c.data1, (c.data2 & 0xFF) as u8]).unwrap_or([0, 0]);
         let echo = find(scene::CMD_ECHO_SETTINGS).map(|c| (c.data2 & 0xFF) as u8).unwrap_or(0);
         let time = find(scene::CMD_TIME_SETTINGS).map(|c| {
@@ -363,7 +367,9 @@ impl Room {
                 (0..c.data1 as usize).filter_map(|i| be16(&data, o + i * 2).map(|v| v as i16)).collect()
             })
             .unwrap_or_default();
-        Ok(Room { index, file_name, data, header, shape, behavior, echo, time, wind, skybox_disabled, sun_moon_disabled, actors, objects })
+        let lens_mode = ((gp_flag2 >> 8) & 1) as u8;
+        let disable_warp_songs = (gp_flag2 >> 0xA) & 1 != 0;
+        Ok(Room { index, file_name, data, header, shape, behavior, lens_mode, disable_warp_songs, echo, time, wind, skybox_disabled, sun_moon_disabled, actors, objects })
     }
 }
 

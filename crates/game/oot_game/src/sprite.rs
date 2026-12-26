@@ -166,6 +166,10 @@ impl SpriteBake {
         }
         d.end();
         let mut setup = self.setup.clone();
+        // G_TP_PERSP: a rectangle's coordinates are the texels' whatever the mode says, but these
+        // are triangles, which G_TP_NONE halves (`eng_gbi`'s `tri`). The draws with their own
+        // vertices ask for it themselves (`SETUPDL_42`).
+        setup.othermode_h(19, 1, 1 << 19);
         setup.end();
         let mut segments = vec![(SEG_TEX, tex), (SEG_VTX, BakeSegment::Bytes(vtx)), (SEG_SETUP, BakeSegment::Commands(setup.0))];
         let mut prelude = vec![SEG_SETUP];

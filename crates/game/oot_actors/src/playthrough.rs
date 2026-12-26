@@ -910,6 +910,24 @@ pub enum Step {
     LakeRestored,
     /// Free at the lake after the Water Medallion.
     AfterWaterTemple,
+    /// Kakariko burning, the Nocturne's script begun.
+    VillageBurning,
+    /// The Nocturne of Shadow played back.
+    NocturnePlayed,
+    /// The Nocturne of Shadow learned, Link free in the village.
+    NocturneLearned,
+    /// The Nocturne of Shadow played (the warp's song).
+    NocturneWarpPlayed,
+    /// "Warp?" yes: warping.
+    NocturneWarpOut,
+    /// On the graveyard's warp pad, free.
+    NocturneWarped,
+    /// Bongo Bongo's intro begun.
+    BongoIntro,
+    /// It's over, the main camera back.
+    BongoFight,
+    /// Free at the graveyard after the Shadow Medallion.
+    AfterShadowTemple,
 }
 
 impl Step {
@@ -1267,6 +1285,15 @@ impl Step {
             Step::MorphaFight => "morpha_fight",
             Step::LakeRestored => "lake_restored",
             Step::AfterWaterTemple => "after_water_temple",
+            Step::VillageBurning => "village_burning",
+            Step::NocturnePlayed => "nocturne_played",
+            Step::NocturneLearned => "nocturne_learned",
+            Step::NocturneWarpPlayed => "nocturne_warp_played",
+            Step::NocturneWarpOut => "nocturne_warp_out",
+            Step::NocturneWarped => "nocturne_warped",
+            Step::BongoIntro => "bongo_intro",
+            Step::BongoFight => "bongo_fight",
+            Step::AfterShadowTemple => "after_shadow_temple",
             Step::BoleroPlayed => "bolero_played",
             Step::BoleroLearned => "bolero_learned",
             Step::BoleroWarpPlayed => "bolero_warp_played",
@@ -1791,6 +1818,18 @@ pub enum Route {
     /// Her room after her (`water-boss-beaten`): the heart container, the adult's blue warp, the
     /// Chamber of the Sages and Ruto's Water Medallion, Lake Hylia filling, free again there.
     WaterMedallion,
+    /// Kakariko with the three medallions (`nocturne`): the village burning, what comes out of the
+    /// well, Sheik's Nocturne played back, learned.
+    Nocturne,
+    /// The Nocturne of Shadow played in Hyrule Field (`shadow-temple`): the warp to the graveyard's
+    /// pad (`ENTR_GRAVEYARD_7`).
+    NocturneWarp,
+    /// A debug start over Bongo Bongo's drum (`shadow-hover`): the fall, and his intro. Ends as the
+    /// fight begins (the hand test's).
+    ShadowBoss,
+    /// His room after him (`shadow-boss-beaten`): the heart container, the adult's blue warp, the
+    /// Chamber of the Sages and Impa's Shadow Medallion, free again at the graveyard.
+    ShadowMedallion,
 }
 
 /// `Route::Meadow`'s tasks. The Lost Woods' rooms are clearings about 400 across on a grid of
@@ -3976,6 +4015,9 @@ impl Route {
             Route::SerenadeWarp => "ENTR_HYRULE_FIELD_7",
             Route::WaterRuto | Route::WaterLevel => "ENTR_WATER_TEMPLE_0",
             Route::WaterBoss | Route::WaterMedallion => "ENTR_WATER_TEMPLE_BOSS_0",
+            Route::Nocturne => "ENTR_KAKARIKO_VILLAGE_0",
+            Route::NocturneWarp => "ENTR_HYRULE_FIELD_7",
+            Route::ShadowBoss | Route::ShadowMedallion => "ENTR_SHADOW_TEMPLE_BOSS_0",
             // Spawn 0, room 1: Link falls in from room 15.
             Route::Barinade | Route::Sapphire => "ENTR_JABU_JABU_BOSS_0",
             // Spawn 0, by the drawbridge (the market's way out); the debug starts move Link.
@@ -4071,6 +4113,10 @@ impl Route {
             Route::SerenadeWarp | Route::WaterRuto | Route::WaterLevel => Some("water-temple"),
             Route::WaterBoss => Some("water-longshot"),
             Route::WaterMedallion => Some("water-boss-beaten"),
+            Route::Nocturne => Some("nocturne"),
+            Route::NocturneWarp => Some("shadow-temple"),
+            Route::ShadowBoss => Some("shadow-hover"),
+            Route::ShadowMedallion => Some("shadow-boss-beaten"),
             Route::SwordAgain => Some("child-again"),
             Route::Barinade => Some("jabu-barinade"),
             Route::Sapphire => Some("barinade-beaten"),
@@ -4174,6 +4220,8 @@ impl Route {
             Route::WaterRuto => Some((BY_RUTO, i16::MIN)),
             Route::WaterLevel => Some((BY_THE_TRIFORCE, 0)),
             Route::WaterBoss => Some((MORPHA_PLATFORM, 0)),
+            Route::ShadowBoss => Some((OVER_THE_DRUM, i16::MIN)),
+            Route::ShadowMedallion => Some((ON_THE_DRUM, i16::MIN)),
             Route::ForestLift => Some((SOUTH_OF_THE_LIFT, i16::MIN)),
             Route::ForestBow => Some((NORTH_OF_THE_BOW, 0)),
             Route::ForestTwist => Some((BELOW_THE_EYE, i16::MIN)),
@@ -4269,6 +4317,7 @@ impl Route {
             Route::FireDarunia => Some(2),
             Route::Serenade => Some(7),
             Route::WaterRuto | Route::WaterLevel => Some(17),
+            Route::ShadowBoss | Route::ShadowMedallion => Some(1),
             Route::MasterSwordPull | Route::TempleExit | Route::SwordBack => Some(0),
             _ => None,
         }
@@ -4481,6 +4530,10 @@ impl Route {
             Route::WaterLevel => "water-level",
             Route::WaterBoss => "water-boss",
             Route::WaterMedallion => "water-medallion",
+            Route::Nocturne => "nocturne",
+            Route::NocturneWarp => "nocturne-warp",
+            Route::ShadowBoss => "shadow-boss",
+            Route::ShadowMedallion => "shadow-medallion",
         }
     }
 
@@ -4564,12 +4617,12 @@ impl Route {
             Route::DampeRace => 2000,
             Route::LostWoodsAdult => 6000,
             Route::Minuet | Route::Bolero | Route::Serenade => 4000,
-            Route::MinuetWarp | Route::BoleroWarp | Route::SerenadeWarp => 3000,
+            Route::MinuetWarp | Route::BoleroWarp | Route::SerenadeWarp | Route::NocturneWarp | Route::ShadowBoss => 3000,
             Route::ForestTemple | Route::ForestLift | Route::ForestBow | Route::ForestTwist | Route::ForestWell | Route::ForestBasement => 2000,
             Route::ForestBoss | Route::FireTemple | Route::FireDarunia | Route::FireHammer => 1500,
             Route::FireBoss | Route::WaterBoss | Route::WaterRuto => 3000,
             Route::WaterLevel => 2000,
-            Route::ForestMedallion | Route::FireMedallion | Route::WaterMedallion => 8000,
+            Route::ForestMedallion | Route::FireMedallion | Route::WaterMedallion | Route::Nocturne | Route::ShadowMedallion => 8000,
             Route::IngoRace => 8000,
             _ => Playthrough::MAX_FRAMES,
         }
@@ -4578,12 +4631,12 @@ impl Route {
     /// Whether it needs the audio side running (the ocarina's routes: `AudioOcarina_Update` runs in
     /// `Audio_Update`, which a scene's audio spec holds until the audio side has loaded it).
     pub fn needs_audio(self) -> bool {
-        matches!(self, Route::Ocarina | Route::Zelda | Route::ZeldaTalk | Route::Graveyard | Route::Meadow | Route::LostWoods | Route::Ranch | Route::Darunia | Route::GreatFairy | Route::TimeBlocks | Route::ZorasRiver | Route::OcarinaOfTime | Route::Frogs | Route::Bonooru | Route::DoorOfTime | Route::Prelude | Route::PreludeWarp | Route::RideEpona | Route::FieldRide | Route::IngoRental | Route::IngoRace | Route::MalonCourse | Route::MalonSong | Route::BigPoe | Route::LostWoodsAdult | Route::Minuet | Route::MinuetWarp | Route::Bolero | Route::BoleroWarp | Route::Serenade | Route::SerenadeWarp | Route::WaterLevel)
+        matches!(self, Route::Ocarina | Route::Zelda | Route::ZeldaTalk | Route::Graveyard | Route::Meadow | Route::LostWoods | Route::Ranch | Route::Darunia | Route::GreatFairy | Route::TimeBlocks | Route::ZorasRiver | Route::OcarinaOfTime | Route::Frogs | Route::Bonooru | Route::DoorOfTime | Route::Prelude | Route::PreludeWarp | Route::RideEpona | Route::FieldRide | Route::IngoRental | Route::IngoRace | Route::MalonCourse | Route::MalonSong | Route::BigPoe | Route::LostWoodsAdult | Route::Minuet | Route::MinuetWarp | Route::Bolero | Route::BoleroWarp | Route::Serenade | Route::SerenadeWarp | Route::WaterLevel | Route::Nocturne | Route::NocturneWarp)
     }
 
     /// The route a sandbox script names.
     pub fn from_script(name: &str) -> Option<Route> {
-        [Route::DekuTree, Route::SwordChest, Route::MidoShop, Route::NewSaveDekuTree, Route::NewFileDekuTree, Route::DekuBaba, Route::Combat, Route::Scrub, Route::Shutter, Route::Stick, Route::Push, Route::Slingshot, Route::Pause, Route::DungeonMap, Route::GameOver, Route::Save, Route::Gohma, Route::BlueWarp, Route::BossRoom, Route::Emerald, Route::Creation, Route::Farewell, Route::Dusk, Route::Field, Route::FieldNight, Route::Market, Route::Castle, Route::CastleCaught, Route::Ocarina, Route::Zelda, Route::ZeldaTalk, Route::Kakariko, Route::Graveyard, Route::Meadow, Route::LostWoods, Route::Ranch, Route::Bombs, Route::Darunia, Route::Boulder, Route::BombBag, Route::Gravestone, Route::Pillar, Route::Skull, Route::KingDodongo, Route::Ruby, Route::FairyWall, Route::GreatFairy, Route::SummitOwl, Route::FallingStairs, Route::SilverRupees, Route::ShieldChest, Route::TimeBlocks, Route::Bottle, Route::ZorasRiver, Route::KingZora, Route::JabuFish, Route::JabuCow, Route::JabuElevator, Route::JabuBoomerang, Route::JabuDoor14, Route::JabuRuto, Route::JabuWeb, Route::JabuCrystal, Route::Barinade, Route::Sapphire, Route::Escape, Route::OcarinaOfTime, Route::JabuSwitch, Route::JabuOcto, Route::Frogs, Route::Bonooru, Route::MasterSwordPull, Route::MasterSwordBack, Route::DoorOfTime, Route::FirstPull, Route::Awakening, Route::TempleExit, Route::Ruins, Route::Prelude, Route::SwordBack, Route::SwordAgain, Route::PreludeWarp, Route::RideEpona, Route::FieldRide, Route::IngoRental, Route::IngoRace, Route::IngoLost, Route::IngoWon, Route::EponaWon, Route::MalonCourse, Route::MalonRecord, Route::MalonSong, Route::BigPoe, Route::Hookshot, Route::DampeRace, Route::LostWoodsAdult, Route::Minuet, Route::MinuetWarp, Route::ForestTemple, Route::ForestLift, Route::ForestBow, Route::ForestTwist, Route::ForestWell, Route::ForestBasement, Route::ForestBoss, Route::ForestMedallion, Route::Bolero, Route::BoleroWarp, Route::FireTemple, Route::FireDarunia, Route::FireHammer, Route::FireBoss, Route::FireMedallion, Route::Serenade, Route::SerenadeWarp, Route::WaterRuto, Route::WaterLevel, Route::WaterBoss, Route::WaterMedallion].into_iter().find(|r| r.script() == name)
+        [Route::DekuTree, Route::SwordChest, Route::MidoShop, Route::NewSaveDekuTree, Route::NewFileDekuTree, Route::DekuBaba, Route::Combat, Route::Scrub, Route::Shutter, Route::Stick, Route::Push, Route::Slingshot, Route::Pause, Route::DungeonMap, Route::GameOver, Route::Save, Route::Gohma, Route::BlueWarp, Route::BossRoom, Route::Emerald, Route::Creation, Route::Farewell, Route::Dusk, Route::Field, Route::FieldNight, Route::Market, Route::Castle, Route::CastleCaught, Route::Ocarina, Route::Zelda, Route::ZeldaTalk, Route::Kakariko, Route::Graveyard, Route::Meadow, Route::LostWoods, Route::Ranch, Route::Bombs, Route::Darunia, Route::Boulder, Route::BombBag, Route::Gravestone, Route::Pillar, Route::Skull, Route::KingDodongo, Route::Ruby, Route::FairyWall, Route::GreatFairy, Route::SummitOwl, Route::FallingStairs, Route::SilverRupees, Route::ShieldChest, Route::TimeBlocks, Route::Bottle, Route::ZorasRiver, Route::KingZora, Route::JabuFish, Route::JabuCow, Route::JabuElevator, Route::JabuBoomerang, Route::JabuDoor14, Route::JabuRuto, Route::JabuWeb, Route::JabuCrystal, Route::Barinade, Route::Sapphire, Route::Escape, Route::OcarinaOfTime, Route::JabuSwitch, Route::JabuOcto, Route::Frogs, Route::Bonooru, Route::MasterSwordPull, Route::MasterSwordBack, Route::DoorOfTime, Route::FirstPull, Route::Awakening, Route::TempleExit, Route::Ruins, Route::Prelude, Route::SwordBack, Route::SwordAgain, Route::PreludeWarp, Route::RideEpona, Route::FieldRide, Route::IngoRental, Route::IngoRace, Route::IngoLost, Route::IngoWon, Route::EponaWon, Route::MalonCourse, Route::MalonRecord, Route::MalonSong, Route::BigPoe, Route::Hookshot, Route::DampeRace, Route::LostWoodsAdult, Route::Minuet, Route::MinuetWarp, Route::ForestTemple, Route::ForestLift, Route::ForestBow, Route::ForestTwist, Route::ForestWell, Route::ForestBasement, Route::ForestBoss, Route::ForestMedallion, Route::Bolero, Route::BoleroWarp, Route::FireTemple, Route::FireDarunia, Route::FireHammer, Route::FireBoss, Route::FireMedallion, Route::Serenade, Route::SerenadeWarp, Route::WaterRuto, Route::WaterLevel, Route::WaterBoss, Route::WaterMedallion, Route::Nocturne, Route::NocturneWarp, Route::ShadowBoss, Route::ShadowMedallion].into_iter().find(|r| r.script() == name)
     }
 }
 
@@ -5330,6 +5383,55 @@ fn water_medallion_tasks() -> Vec<Task> {
     ]
 }
 
+/// `SCENE_KAKARIKO_VILLAGE`, `SCENE_GRAVEYARD` (`scene_table.h`).
+const SCENE_KAKARIKO_VILLAGE: u16 = 0x52;
+const SCENE_GRAVEYARD: u16 = 0x53;
+
+/// `Route::Nocturne`'s tasks: the cutscene's trigger is the entrance itself
+/// (`Cutscene_HandleEntranceTriggers`).
+fn nocturne_tasks() -> Vec<Task> {
+    vec![
+        Task::Texts(|w| w.scene_id == SCENE_KAKARIKO_VILLAGE && w.save.scene_layer == 4 && w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE, Step::VillageBurning),
+        Task::Playback(oot_game::audio::ocarina::OCARINA_SONG_NOCTURNE, false, Step::NocturnePlayed),
+        Task::Texts(|w| w.save.check_quest_item(oot_game::item::QUEST_SONG_MINUET + 4) && w.save.scene_layer < 4 && cs_over(w) && !w.player_in_cs_mode(), Step::NocturneLearned),
+        Task::Settle(None),
+    ]
+}
+
+/// `Route::NocturneWarp`'s tasks, as `serenade_warp_tasks`: to `ENTR_GRAVEYARD_7`.
+fn nocturne_warp_tasks() -> Vec<Task> {
+    const ENTR_GRAVEYARD_7: u16 = 0x568;
+    vec![
+        Task::Settle(None),
+        Task::OcarinaHeard(0, oot_game::audio::ocarina::OCARINA_SONG_NOCTURNE, Step::NocturneWarpPlayed),
+        Task::TalkThrough(vec![0], Step::NocturneWarpOut),
+        Task::Texts(
+            |w| w.scene_id == SCENE_GRAVEYARD && w.save.entrance_index == ENTR_GRAVEYARD_7 && cs_over(w) && w.transition.trigger == TRANS_TRIGGER_OFF && w.transition.mode == TRANS_MODE_OFF,
+            Step::NocturneWarped,
+        ),
+        Task::Settle(None),
+    ]
+}
+
+/// `Route::ShadowBoss`' debug start: under his room's hole, 1400 over the drum (`BossSst_HeadLurk`:
+/// Link under 1000). `Route::ShadowMedallion`'s: on the drum.
+const OVER_THE_DRUM: Vec3 = Vec3::new(-50.0, 1400.0, 0.0);
+const ON_THE_DRUM: Vec3 = Vec3::new(-50.0, 0.0, 100.0);
+
+/// `Route::ShadowMedallion`'s tasks: `forest_medallion_tasks`' with the graveyard after the
+/// Chamber's.
+fn shadow_medallion_tasks() -> Vec<Task> {
+    vec![
+        Task::Settle(None),
+        Task::TakeHeart(Step::HeartTaken),
+        Task::IntoWarp(Step::WarpEntered),
+        Task::WarpOut(Step::WarpedOut),
+        Task::Texts(|w| w.scene_id == SCENE_CHAMBER_OF_THE_SAGES && w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE, Step::Chamber),
+        Task::Texts(|w| w.scene_id == SCENE_GRAVEYARD && w.save.scene_layer < 4 && cs_over(w) && !w.player_in_cs_mode(), Step::AfterShadowTemple),
+        Task::Settle(None),
+    ]
+}
+
 /// `Route::ForestTemple`'s debug start: the meadow's top south of the cliff under the temple's
 /// ledge (its floor at 680 from about z -3025), facing north.
 const BELOW_THE_BRANCH: Vec3 = Vec3::new(-30.0, 480.0, -2850.0);
@@ -5932,6 +6034,13 @@ impl Playthrough {
                 Task::Texts(|w| w.active_cam_id == oot_game::camera::CAM_ID_MAIN && !w.player_in_cs_mode(), Step::MorphaFight),
             ],
             Route::WaterMedallion => water_medallion_tasks(),
+            Route::Nocturne => nocturne_tasks(),
+            Route::NocturneWarp => nocturne_warp_tasks(),
+            Route::ShadowBoss => vec![
+                Task::Texts(|w| w.active_cam_id != oot_game::camera::CAM_ID_MAIN, Step::BongoIntro),
+                Task::Texts(|w| w.active_cam_id == oot_game::camera::CAM_ID_MAIN && !w.player_in_cs_mode(), Step::BongoFight),
+            ],
+            Route::ShadowMedallion => shadow_medallion_tasks(),
             Route::Barinade => barinade_tasks(),
             Route::Sapphire => sapphire_tasks(),
             Route::Escape => escape_tasks(),

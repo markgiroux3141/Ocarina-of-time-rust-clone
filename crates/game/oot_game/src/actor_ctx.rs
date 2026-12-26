@@ -381,10 +381,10 @@ pub struct ActorContext {
     /// four frames, with a white flash (`Play_Update`).
     pub freeze_flash_timer: u8,
     /// `unk_02`: the hammer's shock wave (`func_80842A28`), counted down by `Actor_UpdateAll`; it
-    /// stuns enemies that check it. Nothing sets it here (the hammer isn't ported).
+    /// stuns enemies that check it.
     pub unk_02: u8,
-    /// `lensActive`: the Lens of Truth is on. Nothing turns it on yet (the lens isn't ported); the
-    /// magic meter turns it off (`crate::magic`).
+    /// `lensActive`: the Lens of Truth is on: Link's C button turns it on and off, the magic meter
+    /// off as it empties (`crate::magic`, `crate::lens`).
     pub lens_active: bool,
 }
 

@@ -37,8 +37,8 @@
 //! by `headRot`, the eyes' red pulsing (`gStalfosSkullDL`'s env colour, the same for every type).
 //! `draw_update` is `EnTest_PostLimbDraw`: the sword's quad and trail (`EFFECT_BLURE1`), the
 //! shield's cylinder, the feet, the limbs a body break takes, the frozen body parts and their ice.
-//! `func_8002EBCC`'s highlight (segment 7) is called by none of the object's lists. The Lens of
-//! Truth isn't ported (`lens_active` stays false), so type 0 is never seen.
+//! `func_8002EBCC`'s highlight (segment 7) is called by none of the object's lists. Type 0
+//! is seen only through the Lens of Truth (`oot_game::lens`).
 //!
 //! Placed by the original in the Forest Temple (`Bmori1`) room 6 (two, 0xFFFF, at (273, 467, -3378)
 //! and (-38, 467, -3382)), the Spirit Temple (`jyasinzou`) room 3 (0x0003), the Shadow Temple
@@ -161,9 +161,6 @@ const PLAYER_IA_NONE: i32 = 0;
 const FLOOR_PROPERTY_5: u32 = 5;
 const FLOOR_PROPERTY_12: u32 = 12;
 const FLOOR_TYPE_9: u32 = 9;
-
-/// `LENS_MODE_SHOW_ACTORS` (`room.h`: 0): lens actors only seen through the Lens.
-const LENS_MODE_SHOW_ACTORS: u8 = 0;
 
 /// `StalfosLimb` (`object_sk2.xml`, 1-based).
 pub const STALFOS_LIMB_CORE_UPPER_ROOT: usize = 4;
@@ -1898,14 +1895,10 @@ impl EnTest {
         self.ty() <= STALFOS_TYPE_CEILING || self.actor.child.is_none()
     }
 
-    /// Whether its lists are drawn: not hidden by `Actor_DrawAll` for want of the Lens of Truth
-    /// (`ACTOR_FLAG_REACT_TO_LENS` in a room whose lens actors show only through it, or out of its
-    /// room), nor NULLed by `EnTest_OverrideLimbDraw` (type 0 without the flag, which its update
-    /// takes off while the Lens is off).
-    fn lists_drawn(&self, play: &PlayState) -> bool {
-        let lens = self.actor.flags & ACTOR_FLAG_REACT_TO_LENS != 0;
-        let hidden = lens && !play.actors.lens_active && (play.room_ctx.cur.lens_mode == LENS_MODE_SHOW_ACTORS || self.actor.room != play.room_ctx.cur.num);
-        !hidden && (self.ty() != STALFOS_TYPE_INVISIBLE || lens)
+    /// Whether its lists are drawn: not NULLed by `EnTest_OverrideLimbDraw` (type 0 without
+    /// `ACTOR_FLAG_REACT_TO_LENS`, which its update takes off while the Lens is off).
+    fn lists_drawn(&self) -> bool {
+        self.ty() != STALFOS_TYPE_INVISIBLE || self.actor.flags & ACTOR_FLAG_REACT_TO_LENS != 0
     }
 
     /// `EnTest_PostLimbDraw`'s frozen body part of a limb (`bodyPartsPos`).
@@ -2064,7 +2057,7 @@ impl ActorImpl for EnTest {
                 },
                 |limb, m| posts.push((limb, m)),
             );
-            let drawn = self.lists_drawn(play);
+            let drawn = self.lists_drawn();
             for (limb, m) in posts {
                 self.post_limb_draw(play, limb, model * m, drawn);
             }
@@ -2092,7 +2085,7 @@ impl ActorImpl for EnTest {
     fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         let (Some(joints), Some(skeleton)) = (&rs.joints, &self.skeleton) else { return };
         let &[x, y, z] = rs.angles.as_slice() else { return };
-        if !self.whole() || !self.lists_drawn(play) {
+        if !self.whole() || !self.lists_drawn() {
             return;
         }
         let bones = skeleton.pose_override(&joints.rot, |limb, _, rot| {

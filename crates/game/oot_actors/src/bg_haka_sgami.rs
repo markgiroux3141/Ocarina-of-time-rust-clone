@@ -10,11 +10,10 @@
 //! - Its blades (two triangles each, `sTrisElementsInit`: the first pair the Shadow Temple's, the
 //!   second the Ice Cavern's) cut Link for 4; its post (`scytheCenterCollider`) only stops him.
 //! - Each blade leaves a trail (`EffectBlure1`), the invisible one's only with the Lens on
-//!   (`actorCtx.lensActive`, `ActorContext::lens_active`: nothing turns it on till the Lens itself is
-//!   ported, Phase 17).
+//!   (`actorCtx.lensActive`, `oot_game::lens`).
 //!
-//! The whole overlay is ported. The invisible one is hidden here as `Actor_DrawAll` hides an actor
-//! with `ACTOR_FLAG_REACT_TO_LENS`.
+//! The whole overlay is ported. The invisible one is drawn as `Actor_DrawAll` draws an actor with
+//! `ACTOR_FLAG_REACT_TO_LENS`: through the Lens only (`oot_game::lens`).
 //!
 //! **@bug (game)**: the C's names for the kinds (0 `SCYTHE_TRAP_SHADOW_TEMPLE`, 1
 //! `SCYTHE_TRAP_SHADOW_TEMPLE_INVISIBLE`, 2 `SCYTHE_TRAP_ICE_CAVERN`) aren't what the params mean:
@@ -82,8 +81,6 @@ pub const NA_SE_EV_ROLLCUTTER_MOTOR: u16 = 0x284C;
 pub const SCYTHE_SPIN_TIME: i16 = 32;
 /// `ATTENTION_RANGE_4` (`actor.h`).
 const ATTENTION_RANGE_4: u8 = 4;
-/// `LENS_MODE_SHOW_ACTORS` (`room.h`).
-const LENS_MODE_SHOW_ACTORS: u8 = 0;
 
 /// One of `sTrisElementsInit`'s: cutting Link for 4 (`DMG_UNBLOCKABLE`: his shield's no help).
 const fn blade(vtx: [Vec3; 3]) -> ColliderTrisElementInit {
@@ -281,11 +278,6 @@ impl BgHakaSgami {
         self.actor.play_sfx_flagged(NA_SE_EV_ROLLCUTTER_MOTOR - SFX_FLAG);
     }
 
-    /// `Actor_DrawAll`'s test for `ACTOR_FLAG_REACT_TO_LENS` with the Lens off.
-    // shared: Actor_DrawAll's lens check (z_actor.c), as `en_floormas.rs` has it.
-    pub fn lens_hidden(&self, play: &PlayState) -> bool {
-        self.actor.flags & ACTOR_FLAG_REACT_TO_LENS != 0 && !play.actors.lens_active && (play.room_ctx.cur.lens_mode == LENS_MODE_SHOW_ACTORS || self.actor.room != play.room_ctx.cur.num)
-    }
 }
 
 impl ActorImpl for BgHakaSgami {
@@ -323,8 +315,8 @@ impl ActorImpl for BgHakaSgami {
 
     /// `BgHakaSgami_Draw`: the Shadow Temple's (the invisible one in the translucent list:
     /// `Gfx_DrawDListXlu`) or the Ice Cavern's.
-    fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
-        if !self.drawn || self.lens_hidden(play) {
+    fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
+        if !self.drawn {
             return;
         }
         let cmd = |(file, symbol): (&str, &str)| DrawCmd::new(MeshKey::named(keys::mesh(file, symbol)), actor_draw_matrix(rs));
