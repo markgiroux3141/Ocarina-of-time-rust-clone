@@ -218,6 +218,9 @@ pub struct SaveContext {
     /// `minigameState`: 1 horseback archery running (its score on the HUD), 3 its end (the
     /// Gerudo's Fortress spawns the horse back: `oot_game::horse`). Not in the save.
     pub minigame_state: u8,
+    /// `minigameScore`: the points of the horseback archery (`En_Ge1` reads them after the ride and
+    /// keeps the best in `highScores[HS_HBA]`). Not in the save.
+    pub minigame_score: u16,
     /// `gameMode` (`GAMEMODE_NORMAL` 0), `fileNum` (0xFF for the map select's file).
     pub game_mode: u8,
     pub file_num: i32,
@@ -404,6 +407,7 @@ pub const ENTR_HYRULE_FIELD_0: u16 = 0x0CD;
 /// `SCENE_WATER_TEMPLE` (`scene_table.h`, 0x05): the scene whose switch 0x1E the new saves set
 /// (the water at its lowest).
 pub const SCENE_WATER_TEMPLE: usize = 0x05;
+pub const SCENE_SPIRIT_TEMPLE: usize = 0x06;
 pub const SCENE_SHADOW_TEMPLE: usize = 0x07;
 /// `FILENAME_SPACE` (`message.h`, `!OOT_NTSC`).
 pub const FILENAME_SPACE: u8 = 0x3E;
@@ -1181,6 +1185,49 @@ pub const SAVE_PRESETS: &[SavePreset] = &[
         },
     },
     SavePreset {
+        name: "gerudo-valley",
+        about: "shadow-medallion past the graveyard: Epona ready, the bow on C-Left, the Longshot on C-Down, the ocarina on C-Right: Gerudo Valley's debug start, ENTR_GERUDO_VALLEY_0 (the bridge out, the carpenters missing), and the fortress on foot, ENTR_GERUDOS_FORTRESS_0; GAME-18 milestone 1",
+        apply: gerudo_valley,
+    },
+    SavePreset {
+        name: "gerudo-card",
+        about: "gerudo-valley with the four carpenters freed (EVENTCHKINF_CARPENTER_0_RESCUED to _3) and the Gerudo Membership Card (Item_Give(ITEM_GERUDOS_CARD)): the guards let him by; the horseback archery, the Training Ground and the desert's gate, the Lens on C-Left",
+        apply: gerudo_card,
+    },
+    SavePreset {
+        name: "spirit-child",
+        about: "child-again at the Spirit Temple: the Requiem known (EVENTCHKINF_AC, Item_Give(ITEM_SONG_REQUIEM)), the slingshot on C-Left, the boomerang on C-Down, 20 bombchus on C-Right: the child's side's debug start, ENTR_SPIRIT_TEMPLE_0",
+        apply: spirit_child,
+    },
+    SavePreset {
+        name: "spirit-temple",
+        about: "gerudo-card with the Requiem known (EVENTCHKINF_AC, Item_Give(ITEM_SONG_REQUIEM)) and the Silver Gauntlets the child took (Item_Give(ITEM_STRENGTH_SILVER_GAUNTLETS)), the bow on C-Left, the Longshot on C-Down, the ocarina on C-Right: the adult's side's debug start, ENTR_SPIRIT_TEMPLE_0",
+        apply: spirit_temple,
+    },
+    SavePreset {
+        name: "spirit-mirror",
+        about: "spirit-temple with the Mirror Shield (the right hand's chest) held, the boss key, the map, the compass and five small keys (a debug start: the temple's doors and flags are as a new visit finds them)",
+        apply: spirit_mirror,
+    },
+    SavePreset {
+        name: "spirit-boss-beaten",
+        about: "spirit-mirror with Twinrova beaten: her room (SCENE_SPIRIT_TEMPLE_BOSS, room 3) cleared, so Boss_Tw's init leaves the adult's blue warp and the heart container; the Spirit Medallion not given yet, GAME-18's exit's debug start",
+        apply: |s| {
+            spirit_mirror(s);
+            s.scene_flags[0x17].clear |= 1 << 3;
+        },
+    },
+    SavePreset {
+        name: "spirit-medallion",
+        about: "spirit-boss-beaten with the blue warp taken (DoorWarp1_AdultWarpOut: the Spirit Medallion, chamberCutsceneNum CHAMBER_CS_SPIRIT): entered at ENTR_CHAMBER_OF_THE_SAGES_0, Nabooru's gSpiritMedallionCs and the desert after it; GAME-18's end",
+        apply: |s| {
+            let beaten = SAVE_PRESETS.iter().find(|p| p.name == "spirit-boss-beaten").expect("a preset above");
+            (beaten.apply)(s);
+            crate::item::item_give(s, None, crate::item::ITEM_MEDALLION_SPIRIT);
+            s.chamber_cutscene_num = CHAMBER_CS_SPIRIT;
+        },
+    },
+    SavePreset {
         name: "well",
         about: "child-again with the Song of Storms (Item_Give(ITEM_SONG_STORMS)) and Kakariko's well drained (EVENTCHKINF_DRAINED_WELL), the ocarina on C-Left, the slingshot on C-Down, the bombs on C-Right: the Bottom of the Well's start, ENTR_BOTTOM_OF_THE_WELL_0",
         apply: well,
@@ -1912,6 +1959,55 @@ fn nocturne(s: &mut SaveContext) {
 }
 
 /// `shadow-temple`'s save, a debug start: `nocturne` with the Nocturne and the Lens of Truth.
+/// `items` on C-Left, C-Down and C-Right.
+fn on_c_buttons(s: &mut SaveContext, items: [u8; 3]) {
+    for (i, item) in items.into_iter().enumerate() {
+        s.equips.button_items[i + 1] = item;
+        s.equips.c_button_slots[i] = crate::item::slot(item) as u8;
+    }
+}
+fn gerudo_valley(s: &mut SaveContext) {
+    use crate::item::{ITEM_BOW, ITEM_LONGSHOT, ITEM_OCARINA_OF_TIME};
+    let shadow = SAVE_PRESETS.iter().find(|p| p.name == "shadow-medallion").expect("a preset above");
+    (shadow.apply)(s);
+    s.chamber_cutscene_num = 0;
+    // Inventory_ChangeEquipment(EQUIP_TYPE_BOOTS, EQUIP_VALUE_BOOTS_KOKIRI).
+    s.equips.equipment = s.equips.equipment & !0xF000 | 1 << 12;
+    on_c_buttons(s, [ITEM_BOW, ITEM_LONGSHOT, ITEM_OCARINA_OF_TIME]);
+}
+fn gerudo_card(s: &mut SaveContext) {
+    use crate::item::{ITEM_BOW, ITEM_GERUDOS_CARD, ITEM_LENS_OF_TRUTH, ITEM_OCARINA_OF_TIME, item_give};
+    gerudo_valley(s);
+    for flag in 0x90..=0x93 {
+        s.set_event_chk_inf(flag);
+    }
+    item_give(s, None, ITEM_GERUDOS_CARD);
+    on_c_buttons(s, [ITEM_LENS_OF_TRUTH, ITEM_BOW, ITEM_OCARINA_OF_TIME]);
+}
+fn spirit_child(s: &mut SaveContext) {
+    use crate::item::{ITEM_BOMBCHU, ITEM_BOMBCHUS_20, ITEM_BOOMERANG, ITEM_SLINGSHOT, ITEM_SONG_REQUIEM, item_give};
+    child_again(s);
+    s.set_event_chk_inf(0xAC);
+    item_give(s, None, ITEM_SONG_REQUIEM);
+    item_give(s, None, ITEM_BOMBCHUS_20);
+    on_c_buttons(s, [ITEM_SLINGSHOT, ITEM_BOOMERANG, ITEM_BOMBCHU]);
+}
+fn spirit_temple(s: &mut SaveContext) {
+    use crate::item::{ITEM_BOW, ITEM_LONGSHOT, ITEM_OCARINA_OF_TIME, ITEM_SONG_REQUIEM, ITEM_STRENGTH_SILVER_GAUNTLETS, item_give};
+    gerudo_card(s);
+    s.set_event_chk_inf(0xAC);
+    item_give(s, None, ITEM_SONG_REQUIEM);
+    item_give(s, None, ITEM_STRENGTH_SILVER_GAUNTLETS);
+    on_c_buttons(s, [ITEM_BOW, ITEM_LONGSHOT, ITEM_OCARINA_OF_TIME]);
+}
+fn spirit_mirror(s: &mut SaveContext) {
+    spirit_temple(s);
+    crate::item::item_give(s, None, crate::item::ITEM_SHIELD_MIRROR);
+    // Inventory_ChangeEquipment(EQUIP_TYPE_SHIELD, EQUIP_VALUE_SHIELD_MIRROR).
+    s.equips.equipment = s.equips.equipment & !0x00F0 | 3 << 4;
+    s.inventory.dungeon_items[SCENE_SPIRIT_TEMPLE] |= 0b111;
+    s.inventory.dungeon_keys[SCENE_SPIRIT_TEMPLE] = 5;
+}
 fn shadow_temple(s: &mut SaveContext) {
     use crate::item::{ITEM_LENS_OF_TRUTH, ITEM_SONG_NOCTURNE, item_give, slot};
     nocturne(s);
@@ -2125,6 +2221,7 @@ impl SaveContext {
             cutscene_transition_control: 0,
             chamber_cutscene_num: CHAMBER_CS_FOREST,
             minigame_state: 0,
+            minigame_score: 0,
             r_exited_scene_riding_horse: false,
             game_mode: GAMEMODE_NORMAL,
             file_num: 0,

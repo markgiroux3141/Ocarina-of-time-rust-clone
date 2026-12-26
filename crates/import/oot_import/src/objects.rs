@@ -439,7 +439,7 @@ impl ObjectSegments {
                 let opts = BuildOptions { bindings, builtin_segments: builtin, limb_dlists, limb_segments, dynamic_segments: dynamic, prelude, ..Default::default() };
                 build_draw_list(&skel, &opts)
             }
-            BakeBody::Skin { file: sf, symbol } => {
+            BakeBody::Skin { file: sf, symbol, limbs } => {
                 let (skel_file, s) = symbol_in(p, sf, symbol)?;
                 let skel_data = files.get(&skel_file.name).with_context(|| format!("{sf} not in the ROM"))?;
                 let raw = crate::skin::parse(&skel_data, skel_file.segment.unwrap_or(6), s.offset as usize)?;
@@ -455,7 +455,13 @@ impl ObjectSegments {
                 for &dl in &prelude {
                     it.run(dl);
                 }
-                Ok(crate::skin::draw(it, &raw))
+                let mut lists = Vec::new();
+                for l in limbs {
+                    let (lf, ls) = symbol_in(p, &l.file, &l.symbol)?;
+                    let buf = files.get(&lf.name).with_context(|| format!("{} not in the ROM", l.file))?;
+                    lists.push((l.limb as usize, (6u32 << 24) | ls.offset, Segment::Data { buf, base: 0 }));
+                }
+                Ok(crate::skin::draw(it, &raw, &lists))
             }
         }
     }

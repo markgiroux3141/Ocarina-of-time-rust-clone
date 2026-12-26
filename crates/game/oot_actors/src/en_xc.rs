@@ -21,7 +21,9 @@
 //!   them; she's gone on cue 9).
 //!
 //! `EnXc_SetColossusAppearSFX` and `_SetColossusWindSFX` (in actions 0 to 2) act only in the
-//! Desert Colossus's layer 4 (the Requiem, Phase 18): there, logged.
+//! Desert Colossus's layer 4 (the Requiem), in place of her own: her landing on the temple's front
+//! (frame 119) and on the sand (164), and the wind between them as the camera flies.
+//! `D_80B42DB0`, the eye a frame before, is a static in the C and hers here.
 //!
 //! **Type 9, the Temple of Time** (room 0 of every layer 0 to 3; `EnXc_InitTempleOfTime`): gone for
 //! a child. An adult without `EVENTCHKINF_C5` sets it and starts `gTempleOfTimeFirstAdultCs` (the
@@ -151,7 +153,7 @@ use glam::{Mat4, Vec3};
 use oot_game::actor::{ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor, BGCHECKFLAG_GROUND, UPDBGCHECKINFO_FLAG_2};
 use oot_game::actor_ctx::{ACTORCAT_NPC, ActorHandle, ActorImpl, ActorProfile};
 use oot_game::actor_schema::{ActorSchema, Field, FlagUse, Kind, TextLine};
-use oot_game::audio::sfx::{NA_SE_EV_DIVE_INTO_WATER, NA_SE_PL_BOUND, NA_SE_PL_SKIP, NA_SE_PL_WALK_GROUND, SfxPos};
+use oot_game::audio::sfx::{NA_SE_EV_DIVE_INTO_WATER, NA_SE_EV_FLYING_AIR, NA_SE_PL_BOUND, NA_SE_PL_SKIP, NA_SE_PL_WALK_GROUND, SFX_FLAG, SfxPos};
 use oot_game::collision_check::*;
 use oot_game::cutscene::{CS_STATE_IDLE, CsCmdActorCue};
 use oot_game::event_chk_inf;
@@ -173,6 +175,10 @@ pub const NA_SE_VO_SK_CRY_1: u16 = 0x6871;
 pub const NA_SE_VO_SK_CRASH: u16 = 0x6872;
 /// `SURFACE_SFX_OFFSET_GRASS` (`bgcheck.h`).
 pub const SURFACE_SFX_OFFSET_GRASS: u16 = 8;
+/// `SURFACE_SFX_OFFSET_STONE`.
+const SURFACE_SFX_OFFSET_STONE: u16 = 2;
+/// `NA_SE_EV_JUMP_CONC` (`environmentbank_table.h`).
+const NA_SE_EV_JUMP_CONC: u16 = 0x28A1;
 /// `SEQ_CS_EFFECTS_BONGO_HURL_LINK` (`sequence.h`).
 const SEQ_CS_EFFECTS_BONGO_HURL_LINK: u8 = 7;
 /// `NA_SE_VO_SK_SHOUT` (`voicebank_table.h`: 0x6874).
@@ -427,7 +433,10 @@ pub struct EnXc {
     /// Root motion queued this frame (`AnimTaskQueue_AddActorMovement`).
     movement_queued: bool,
     logged: bool,
-    logged_colossus: bool,
+    /// `sSfxPos`: where the Requiem's landings are heard.
+    colossus_sfx_pos: Vec3,
+    /// `D_80B42DB0` once `D_80B41D90` is set: the eye the frame before, for the wind.
+    colossus_eye: Option<Vec3>,
     /// `flameActor`: the Bolero's.
     pub flame_actor: Option<ActorHandle>,
     /// `EnXc_SpawnFlame`'s `sFlameSpawned` and `EnXc_InitFlame`'s `D_80B41DA8` (the last cue on
@@ -549,7 +558,8 @@ impl EnXc {
             eyes,
             movement_queued: false,
             logged: false,
-            logged_colossus: false,
+            colossus_sfx_pos: Vec3::ZERO,
+            colossus_eye: None,
             flame_actor: None,
             flame_spawned: false,
             flame_cue: 1,
@@ -802,12 +812,29 @@ impl EnXc {
     }
 
     /// `EnXc_SetColossusAppearSFX` and `EnXc_SetColossusWindSFX`: the Desert Colossus's layer 4
-    /// only (the Requiem's script, Phase 18); nothing anywhere else.
-    fn colossus_sfx(&mut self, play: &PlayState) {
-        if play.save.scene_layer == 4 && play.scene_id == SCENE_DESERT_COLOSSUS && !self.logged_colossus {
-            // not ported: the Requiem's sounds (Phase 18).
-            log::warn!("En_Xc: the Desert Colossus's sounds aren't ported");
-            self.logged_colossus = true;
+    /// only (the Requiem's script); nothing anywhere else.
+    fn colossus_sfx(&mut self, play: &mut PlayState) {
+        if play.save.scene_layer != 4 || play.scene_id != SCENE_DESERT_COLOSSUS {
+            return;
+        }
+        let frame = play.cs_ctx.frames;
+        let landing = match frame {
+            119 => Some((Vec3::new(-611.0, 728.0, -2.0), NA_SE_EV_JUMP_CONC)),
+            164 => Some((Vec3::new(-1069.0, 38.0, 0.0), NA_SE_PL_WALK_GROUND + SURFACE_SFX_OFFSET_STONE)),
+            _ => None,
+        };
+        if let (Some((pos, sfx)), Some(h)) = (landing, play.cur_actor) {
+            self.colossus_sfx_pos = oot_game::target::project_pos(play.view_proj, pos).0;
+            play.audio.play_sfx_at_pos(SfxPos::ActorVec(h, 1), sfx);
+        }
+        if (120..164).contains(&frame) {
+            let eye = play.view.eye;
+            if let Some(last) = self.colossus_eye {
+                let speed = (last.distance(eye) / 7.058922).min(2.0);
+                // sPos, a zero vector: gSfxDefaultPos's.
+                play.audio.func_800f436c(SfxPos::Default, NA_SE_EV_FLYING_AIR - SFX_FLAG, 0.6 + 0.4 * speed);
+            }
+            self.colossus_eye = Some(eye);
         }
     }
 
@@ -2061,8 +2088,8 @@ impl ActorImpl for EnXc {
     }
 
     /// `EnXc_PlayDiveSFX`'s point.
-    fn sfx_pos(&self, _i: u8) -> Vec3 {
-        self.dive_sfx_pos
+    fn sfx_pos(&self, i: u8) -> Vec3 {
+        if i == 1 { self.colossus_sfx_pos } else { self.dive_sfx_pos }
     }
 
     /// `EnXc_Destroy`: `Collider_DestroyCylinder`.

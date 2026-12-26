@@ -379,13 +379,20 @@ fn import_file(f: &AssetFile, segs: &ObjectSegments, files: &Files, w: &PackWrit
         }
     }
 
+    // An overlay's collision (`ovl_En_Jsjutan`'s carpet) and animations (`ovl_En_Sth`'s dances) point at the
+    // overlay's link-time KSEG0 addresses: they're read from the overlay as RAM holds it there.
+    let overlay_image = if is_overlay { segs.overlay_vram.get(&f.name).map(|&vram| (objects::ram_image_at(&data, vram), vram)) } else { None };
     for s in f.of_kind("Collision") {
         use crate::z64::CollisionCodec;
-        if is_overlay {
-            t.skip("Collision", "in an overlay (relocated code pointers)");
-            continue;
-        }
-        match eng_collision::collision::CollisionHeader::parse(&data, seg, s.offset as usize) {
+        let (cdata, cseg, coff) = match (is_overlay, &overlay_image) {
+            (false, _) => (data.clone(), seg, s.offset as usize),
+            (true, Some((img, vram))) => (img.clone(), (vram >> 24) as u8, (vram & 0x00FF_FFFF) as usize + s.offset as usize),
+            (true, None) => {
+                t.skip("Collision", "in an overlay with no VRAM in segments.csv");
+                continue;
+            }
+        };
+        match eng_collision::collision::CollisionHeader::parse(&cdata, cseg, coff) {
             Ok(h) => {
                 w.put(&keys::collision(&f.name, &s.name), &h)?;
                 t.ok("Collision");
@@ -461,9 +468,6 @@ fn import_file(f: &AssetFile, segs: &ObjectSegments, files: &Files, w: &PackWrit
         }
     }
 
-    // An overlay's animations (`ovl_En_Sth`'s dances) point at the overlay's link-time KSEG0
-    // addresses: they're read from the overlay as RAM holds it at its link address.
-    let overlay_image = if is_overlay { segs.overlay_vram.get(&f.name).map(|&vram| (objects::ram_image_at(&data, vram), vram)) } else { None };
     for a in f.of_kind("Animation") {
         let (adata, aseg, aoff) = match (is_overlay, &overlay_image) {
             (false, _) => (data.clone(), seg, a.offset as usize),

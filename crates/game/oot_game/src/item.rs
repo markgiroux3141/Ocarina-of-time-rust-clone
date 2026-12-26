@@ -94,6 +94,7 @@ pub const ITEM_FISHING_POLE: u8 = 0x59;
 pub const ITEM_SONG_MINUET: u8 = 0x5A;
 pub const ITEM_SONG_BOLERO: u8 = 0x5B;
 pub const ITEM_SONG_SERENADE: u8 = 0x5C;
+pub const ITEM_SONG_REQUIEM: u8 = 0x5D;
 pub const ITEM_SONG_NOCTURNE: u8 = 0x5E;
 pub const ITEM_SONG_TIME: u8 = 0x64;
 pub const ITEM_SONG_STORMS: u8 = 0x65;
@@ -101,6 +102,7 @@ pub const ITEM_MEDALLION_FOREST: u8 = 0x66;
 pub const ITEM_MEDALLION_FIRE: u8 = 0x67;
 pub const ITEM_MEDALLION_WATER: u8 = 0x68;
 /// `ITEM_MEDALLION_SHADOW`.
+pub const ITEM_MEDALLION_SPIRIT: u8 = 0x69;
 pub const ITEM_MEDALLION_SHADOW: u8 = 0x6A;
 pub const ITEM_MEDALLION_LIGHT: u8 = 0x6B;
 pub const ITEM_KOKIRI_EMERALD: u8 = 0x6C;
@@ -509,7 +511,7 @@ pub fn item_give(save: &mut SaveContext, audio: Option<&mut GameAudio>, mut item
     if (ITEM_MEDALLION_FOREST..=ITEM_MEDALLION_LIGHT).contains(&item) {
         save.inventory.quest_items |= 1 << (item - ITEM_MEDALLION_FOREST) as u32 + QUEST_MEDALLION_FOREST;
         if item == ITEM_MEDALLION_WATER {
-            log::debug!("Item_Give: Horse_FixLakeHyliaPosition (the Water Temple's water) isn't ported");
+            crate::horse::horse_fix_lake_hylia_position(save);
         }
         return ITEM_NONE;
     } else if (ITEM_SONG_MINUET..=ITEM_SONG_STORMS).contains(&item) {

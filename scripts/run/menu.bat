@@ -221,6 +221,9 @@ echo   207  sandbox-water-temple The six runs' traces and screenshots, into out\
 echo   208  game-shadow          The Nocturne, the Well, the Shadow Temple (asks: or nocturne, lens, ..., ship, boss, well)
 echo   209  test-shadow          The Shadow Temple's runs, set pieces, Dead Hand, Bongo Bongo, the Lens (cargo test)
 echo   210  sandbox-shadow       The four runs' traces and screenshots, into out\run
+echo   211  game-spirit          The valley, the fortress, the desert, the Spirit Temple (asks: or cells, archery, ..., boss)
+echo   212  test-spirit          The desert's runs, set pieces, Gerudos, Iron Knuckle, Twinrova, archery (cargo test)
+echo   213  sandbox-spirit       The six runs' traces and screenshots, into out\run
 echo.
 echo     0  quit (or an empty line)
 echo.
@@ -441,6 +444,9 @@ if "%pick%"=="207" set "script=sandbox-water-temple"
 if "%pick%"=="208" goto shadow
 if "%pick%"=="209" set "script=test-shadow"
 if "%pick%"=="210" set "script=sandbox-shadow"
+if "%pick%"=="211" goto spirit
+if "%pick%"=="212" set "script=test-spirit"
+if "%pick%"=="213" set "script=sandbox-spirit"
 if not defined script goto menu
 echo.
 call "%~dp0%script%.bat"
@@ -539,6 +545,18 @@ echo lake, ruto, triforce, platforms, dragons, darklink, river, whirl, boulders,
 set /p "where=boss or beaten: "
 call "%~dp0game-water-temple.bat" %where%
 echo game-water-temple finished (exit code %errorlevel%).
+pause
+goto menu
+
+:spirit
+set "where="
+echo Where: empty (the valley), fortress, captured, cells, cell2, cell3, cell4, bridge, archery, gate, training,
+echo stalfos, boulders, wolfos, eye, torches, lizalfos, maze, pool, likelikes, wasteland, carpet, colossus,
+echo requiem; a child: child, armos, childanubis, sunblock, statue, beamos, knuckle1, nabooru; an adult:
+echo temple, rollers, cobra, anubis, beam, knuckle2, slidewall, topmirror, lift, bossdoor, naknuckle, boss
+set /p "where=or beaten: "
+call "%~dp0game-spirit.bat" %where%
+echo game-spirit finished (exit code %errorlevel%).
 pause
 goto menu
 

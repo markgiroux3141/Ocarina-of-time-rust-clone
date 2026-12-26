@@ -39,7 +39,7 @@ PHASES = {
     15: ("The Fire Temple (GAME-15)", "built, hand test owed"),
     16: ("The Ice Cavern and the Water Temple (GAME-16)", "built, hand test owed"),
     17: ("The Bottom of the Well and the Shadow Temple (GAME-17)", "built, hand test owed"),
-    18: ("The desert: Gerudo Valley, the fortress, the Spirit Temple", "planned"),
+    18: ("The desert: Gerudo Valley, the fortress, the Spirit Temple (GAME-18)", "built, hand test owed"),
     19: ("Ganon's Castle and the ending", "planned"),
     20: ("Breadth: shops, games, side quests, the pause menu in full", "planned"),
 }

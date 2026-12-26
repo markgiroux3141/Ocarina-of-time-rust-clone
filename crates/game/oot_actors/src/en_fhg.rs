@@ -905,7 +905,7 @@ const BAKE: &str = "En_fHG/horse";
 
 /// The skin's bake (`Gfx_SetupDL_25Opa`, the bake's start).
 pub fn bakes() -> Vec<MeshBake> {
-    vec![MeshBake { name: BAKE.into(), object: OBJECT.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: OBJECT.into(), symbol: SKEL.into() } }]
+    vec![MeshBake { name: BAKE.into(), object: OBJECT.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: OBJECT.into(), symbol: SKEL.into(), limbs: Vec::new() } }]
 }
 
 impl ActorImpl for EnfHG {

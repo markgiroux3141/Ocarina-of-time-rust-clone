@@ -979,6 +979,19 @@ Lens of Truth, the `Bg_Haka_*`, Dead Hand, Bongo Bongo, `En_Xc` type 5, Impa who
 put right; four runs from debug starts. The exit is met headless. The temple's own door waits for Din's
 Fire (the spells). **Phase 18 starts from the preset `shadow-medallion`.**
 
+## Phase 18: Gerudo Valley, the fortress, the desert and the Spirit Temple (GAME-18)
+
+**Goal:** from `shadow-medallion`, the valley and the Thieves' Hideout to the Membership Card, the
+horseback archery and the Training Ground, the wasteland and the colossus, Sheik's Requiem, and the
+Spirit Temple as a child and as an adult, to Twinrova. Exit: the Spirit Medallion. See
+[GAME-18](GAME-18-gerudo-valley-the-fortress-and-the-spirit-temple.md).
+
+**Built whole** (2026-12-26, ADR 0106; the hand test owed, [HAND-TESTS-OWED](HAND-TESTS-OWED.md)): the
+Gerudos, the carpenters, the Running Man, the archery, the sandstorm, the Leevers, the `Bg_Jya_*` and
+the mirrors' beams, Anubis, the Iron Knuckles, Nabooru, Twinrova; an adult's Lake Hylia drained, which
+Phase 16 had left full; six runs from debug starts. The exit is met headless. **Phase 19 starts from the
+preset `spirit-medallion`.**
+
 ## The title screen and the file select (GAME-14)
 
 Taken out of Phase 20 ahead of its turn (2026-12-25), see

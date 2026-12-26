@@ -546,7 +546,7 @@ pub fn bakes() -> Vec<MeshBake> {
         v.push(MeshBake {
             name: soul_bake(composer).into(),
             object: info.object.into(),
-            segments: vec![(SEG_SCROLL, BakeSegment::Dynamic(soul_scroll(0, info.unk_8))), (SEG_ENV, BakeSegment::DynamicColor { env: true, prim: true })],
+            segments: vec![(SEG_SCROLL, BakeSegment::Dynamic(soul_scroll(0, info.unk_8))), (SEG_ENV, BakeSegment::dynamic_color_lod(0x80, true))],
             prelude: vec![SEG_ENV],
             body: BakeBody::DLists(vec![(info.object.into(), info.soul_display_list.into())]),
         });

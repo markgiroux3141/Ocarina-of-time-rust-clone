@@ -16,8 +16,8 @@
 //! `Interface_Draw`'s function statics and `sEnvHazardActive` is the file's: they outlive the play
 //! state (`PlayState::reinit` carries them).
 //!
-//! `gSaveContext.minigameState` (horseback archery) and `play->shootingGalleryStatus` aren't
-//! ported: they read as 0, which lets the timers run.
+//! In horseback archery (`gSaveContext.minigameState` 1) they stand. `play->shootingGalleryStatus`
+//! isn't ported: it reads as 0, which lets the timers run.
 
 use crate::interface::{CLOCK_ICON, digit_sprite};
 use crate::play::PlayState;
@@ -45,7 +45,7 @@ const TIMER_DIGIT_LEFT_POS: [i16; 5] = [16, 25, 34, 42, 51];
 const DIGIT_WIDTHS: [i16; 5] = [9, 9, 8, 9, 9];
 /// `VREG(43) << 1` (`z_construct.c`: `VREG(43) = 440`): the digits' `dsdx` and `dtdy`, s5.10
 /// texels per pixel.
-const DIGIT_STEP: f32 = (440 << 1) as f32 / 1024.0;
+pub(crate) const DIGIT_STEP: f32 = (440 << 1) as f32 / 1024.0;
 
 /// `EVENTINF_MARATHON_ACTIVE` (`save.h`: 0x10); `MARATHON_TIME_LIMIT` (240: four minutes).
 const EVENTINF_MARATHON_ACTIVE: u16 = 0x10;
@@ -142,6 +142,7 @@ impl PlayState {
         let runs = !self.pause_ctx.is_paused()
             && self.game_over_ctx.state == crate::game_over::GAMEOVER_INACTIVE
             && self.msg_ctx.msg_mode == crate::message::MSGMODE_NONE
+            && self.save.minigame_state != 1
             && state2 & PLAYER_STATE2_24 == 0
             && self.transition.trigger == crate::transition::TRANS_TRIGGER_OFF
             && self.transition.mode == crate::transition::TRANS_MODE_OFF

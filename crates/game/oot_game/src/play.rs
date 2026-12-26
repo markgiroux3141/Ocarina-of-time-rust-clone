@@ -438,6 +438,8 @@ pub struct PlayState {
     pub lightning_flash: Option<[u8; 4]>,
     /// `Environment_DrawRain`'s drops and rings this frame (`crate::weather`).
     pub rain: crate::weather::RainDraw,
+    /// The sandstorm's draw this frame (`crate::sandstorm`).
+    pub sandstorm: Option<crate::sandstorm::SandstormDraw>,
     /// What `Play_Draw` draws of the environment this frame: the sun and the moon, the skybox
     /// filters, the lens flare (`crate::env_draw`).
     pub env_draw: crate::env_draw::EnvDraw,
@@ -600,6 +602,7 @@ impl PlayState {
             lightning_bolts: Vec::new(),
             lightning_flash: None,
             rain: Default::default(),
+            sandstorm: None,
             env_draw: Default::default(),
             lens_drawn: None,
             vis_mono_color: [0; 4],
@@ -1011,6 +1014,8 @@ impl PlayState {
             if self.assets.is_some() {
                 self.environment_draw_lens_flares_update();
             }
+            // After the screen's fills: Environment_DrawSandstorm.
+            self.sandstorm_update();
             let frames = self.gameplay_frames;
             let tree_dead = self.save.get_event_chk_inf(crate::save::EVENTCHKINF_07);
             // EVENTCHKINF_RESTORED_LAKE_HYLIA (save.h: 0x69).
@@ -1466,6 +1471,8 @@ impl PlayState {
             msg_none: self.msg_ctx.msg_mode == crate::message::MSGMODE_NONE,
             climbing: state1 & PLAYER_STATE1_21 != 0,
             state2_18: state2 & (1 << 18) != 0,
+            riding: state1 & (1 << 23) != 0,
+            in_transition_mode: self.transition.mode != TRANS_MODE_OFF,
             no_transition: self.transition.trigger == crate::transition::TRANS_TRIGGER_OFF && self.transition.mode == TRANS_MODE_OFF,
             // ROOM_TYPE_DUNGEON.
             dungeon_room: self.room_ctx.cur.behavior_type1 == 1,
@@ -1476,7 +1483,7 @@ impl PlayState {
             cs_idle: self.cs_ctx.state == crate::cutscene::CS_STATE_IDLE,
             player_in_cs_mode: self.player_in_cs_mode(),
             fill_sfx: self.save.game_mode == crate::save::GAMEMODE_NORMAL && !self.is_cutscene_layer(),
-            button_status: (!self.is_cutscene_layer() && self.save.cutscene_index < 0xFFF0)
+            button_status: ((self.save.minigame_state == 1 || !self.is_cutscene_layer()) && self.save.cutscene_index < 0xFFF0)
                 || (self.scene_id == crate::horse::SCENE_LON_LON_RANCH && self.save.scene_layer == 4 && self.save.cutscene_index <= 0xFFF0),
         };
         // Player_GetEnvironmentalHazard, which Interface_Update calls (func_80083108 first, under
@@ -1641,6 +1648,22 @@ impl PlayState {
         crate::camera::CamRoom { image: room.is_some_and(|r| r.shape == Some(crate::scene::ShapeKind::Image)), behavior_type1: self.room_ctx.cur.behavior_type1, env_type: self.room_ctx.cur.behavior_type2 }
     }
 
+    /// The transforms `DynaPoly_AddBgActorToLookup` reads from each bg actor's `DynaPolyActor`
+    /// (`world.pos`, `shape.rot`, `scale`, `shape.yOffset`).
+    fn sync_dyna_sources(&mut self) {
+        for h in self.actors.all() {
+            if let Some(a) = self.actors.get(h)
+                && let Some(bg) = a.dyna_bg_id()
+            {
+                let a = a.base();
+                self.col.dyna.set_source(
+                    bg,
+                    eng_collision::dyna::BgActorSource { pos: a.world_pos, shape_rot: [a.shape_rot.x, a.shape_rot.y, a.shape_rot.z], scale: a.scale, shape_y_offset: a.shape_y_offset },
+                );
+            }
+        }
+    }
+
     /// `Actor_UpdateAll`.
     fn update_all_actors(&mut self) {
         self.spawn_setup_actors();
@@ -1690,6 +1713,7 @@ impl PlayState {
                 }
             }
             if cat == ACTORCAT_BG {
+                self.sync_dyna_sources();
                 self.col.dyna.update_context();
             }
         }
@@ -1906,6 +1930,7 @@ impl PlayState {
         }
         let draw_scene = !self.pause_bg_ready();
         if draw_scene {
+            out.xlu.extend(self.draw_sandstorm());
             let mut title = Vec::new();
             self.title_ctx.draw(&mut title);
             out.overlay_2d.extend(title.iter().map(|s| s.draw_cmd()));

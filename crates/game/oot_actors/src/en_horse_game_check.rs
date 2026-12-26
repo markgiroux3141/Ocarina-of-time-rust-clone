@@ -21,7 +21,7 @@
 //!   off.
 //! - **2 the Gerudo's horseback archery** (`HORSEGAME_GERUDO_ARCHERY`, the Gerudo's Fortress's
 //!   layers 4 and 5): with Link on horseback, his horse's `hbaStarted` once `startTimer` is past 90
-//!   (the horse's archery itself is Phase 18's, logged by `En_Horse`).
+//!   (the ride itself is `En_Horse`'s).
 //! - **3** (`HORSEGAME_TYPE3`): nothing (none placed).
 //! - **4 Malon's obstacle course** (`HORSEGAME_MALON_RACE`): the same start as Ingo's race but for
 //!   Ingo (the timer past 50, Link's horse past 80, the shot past 81), and Link's start: on the

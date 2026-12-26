@@ -185,7 +185,7 @@ pub const BAKE: &str = "En_Horse_Link_Child/skin";
 
 /// The mesh `EnHorseLinkChild_Draw` draws.
 pub fn bakes() -> Vec<MeshBake> {
-    vec![MeshBake { name: BAKE.into(), object: OBJECT.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: OBJECT.into(), symbol: SKEL.into() } }]
+    vec![MeshBake { name: BAKE.into(), object: OBJECT.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: OBJECT.into(), symbol: SKEL.into(), limbs: Vec::new() } }]
 }
 
 // The render state's extras.

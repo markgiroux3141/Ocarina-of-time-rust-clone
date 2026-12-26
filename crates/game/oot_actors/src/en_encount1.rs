@@ -15,10 +15,9 @@
 //! - **Tektites** (`EnEncount1_SpawnTektites`): red ones within its range, every 10 frames, two
 //!   at once (only the test scene `sasatest`'s layer 3 places this kind).
 //!
-//! The whole overlay is ported. Its Leevers (`En_Reeba`) aren't: they spawn as placeholders (a
-//! Leever's `aimType` and the big one aren't kept); its Wolfos are `En_Wf` (GAME-08), its
-//! Tektites `En_Tite` (GAME-09), each counting itself off at its destroy. The debug display
-//! (`BREG(0)`) isn't drawn.
+//! The whole overlay is ported. Its Leevers are `En_Reeba` (GAME-18), its Wolfos `En_Wf`
+//! (GAME-08), its Tektites `En_Tite` (GAME-09), each counting itself off at its destroy. The debug
+//! display (`BREG(0)`) isn't drawn.
 //!
 //! Params: `spawnType` bits 11 to 15 (`EnEncount1type`: 0 Leevers, 1 Tektites, 2 Stalchildren, 3
 //! Wolfos); `maxCurSpawns` bits 6 to 10 (how many at once); `maxTotalSpawns` bits 0 to 5 (how
@@ -66,13 +65,13 @@ pub const SPAWNER_STALCHILDREN: i16 = 2;
 pub const SPAWNER_WOLFOS: i16 = 3;
 
 /// `ACTOR_EN_REEBA`, `ACTOR_EN_TITE`, `ACTOR_EN_WF`, `ACTOR_EN_SKB` (`actor_table.h`).
-const ACTOR_EN_REEBA: i16 = 0x001C;
+const ACTOR_EN_REEBA: i16 = crate::en_reeba::ACTOR_EN_REEBA;
 const ACTOR_EN_TITE: i16 = crate::en_tite::ACTOR_EN_TITE;
 const ACTOR_EN_WF: i16 = 0x01AF;
 const ACTOR_EN_SKB: i16 = crate::en_skb::ACTOR_EN_SKB;
 /// `LEEVER_TYPE_SMALL`, `LEEVER_TYPE_BIG` (`z_en_reeba.h`); `TEKTITE_RED` (`z_en_tite.h`).
-const LEEVER_TYPE_SMALL: i16 = 0;
-const LEEVER_TYPE_BIG: i16 = 2;
+const LEEVER_TYPE_SMALL: i16 = crate::en_reeba::LEEVER_TYPE_SMALL;
+const LEEVER_TYPE_BIG: i16 = crate::en_reeba::LEEVER_TYPE_BIG;
 const TEKTITE_RED: i16 = crate::en_tite::TEKTITE_RED;
 /// `SCENE_HYRULE_FIELD`, `SCENE_HAUNTED_WASTELAND` (`scene_table.h`).
 const SCENE_HYRULE_FIELD: u16 = 0x51;
@@ -204,7 +203,9 @@ impl EnEncount1 {
             match play.actor_spawn_as_child(&mut self.actor, ACTOR_EN_REEBA, pos, [0; 3], params) {
                 Ok(h) => {
                     self.cur_num_spawn += 1;
-                    // leever->aimType = leeverIndex: En_Reeba isn't ported.
+                    if let Some(leever) = play.actors.downcast_mut::<crate::en_reeba::EnReeba>(h) {
+                        leever.aim_type = self.leever_index;
+                    }
                     self.leever_index += 1;
                     if self.leever_index >= 5 {
                         self.leever_index = 0;

@@ -727,7 +727,7 @@ impl PlayState {
     }
 
     /// `CutsceneCmd_Misc`: command 3, the misc actions, on `envCtx` and the rest of play. Those that
-    /// need what isn't ported (the skybox's change, title cards, the sandstorm, the Sun's
+    /// need what isn't ported (the skybox's change, title cards, the Sun's
     /// Song) are logged on their first frame; their sounds play.
     fn cutscene_cmd_misc(&mut self, d: &[u8], o: usize) {
         let (base, start, end) = (be_u16(d, o), be_u16(d, o + 2), be_u16(d, o + 4));
@@ -918,9 +918,8 @@ impl PlayState {
             31 => self.flags_set_env(4),
             32 => {
                 if first {
-                    self.env_ctx.sandstorm_state = crate::env::SANDSTORM_FILL;
+                    self.env_ctx.sandstorm_state = crate::sandstorm::SANDSTORM_FILL;
                 }
-                not_ported("the sandstorm drawn");
                 self.audio.play_sfx_centered2(crate::audio::sfx::NA_SE_EV_SAND_STORM - crate::audio::sfx::SFX_FLAG);
             }
             // CS_MISC_SUNSSONG_START (crate::clock).

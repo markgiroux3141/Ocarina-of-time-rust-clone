@@ -74,6 +74,18 @@ fn child_link_climbs_the_ladder_to_his_house() {
 }
 
 #[test]
+fn child_link_grabs_the_ladder_in_the_air() {
+    let Some(mut w) = enter("ENTR_KOKIRI_FOREST_3") else { return };
+    // Falling against the ladder, 150 and more of it above him (Player_Action_8084411C: 150 or more, the stick
+    // ahead): func_8083EC18 puts him on it before he lands.
+    w.place_player(Vec3::new(-29.0, -50.5, 991.0), 0);
+    let run = hold(&mut w, 80, 30);
+    let first = run.iter().position(|(a, _)| matches!(a, Action::Climb | Action::ItemPutAway)).expect("Link grabs the ladder");
+    assert!(run[..first].iter().all(|(_, p)| p.y > -80.0), "he landed first: {:?}", &run[..=first]);
+    assert!(run[first..].iter().any(|(a, _)| *a == Action::Climb));
+}
+
+#[test]
 fn child_link_climbs_down_from_his_porch() {
     let Some(mut w) = enter("ENTR_KOKIRI_FOREST_3") else { return };
     // On the porch behind the ladder's top, facing the drop (-z). The porch's floor has bg

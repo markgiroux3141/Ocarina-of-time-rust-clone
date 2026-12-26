@@ -402,7 +402,7 @@ pub fn bakes() -> Vec<MeshBake> {
         }
     }
     for (object, skel) in [(HORSE_ZELDA.1, "gHorseZeldaSkel"), (HORSE_GANON.1, "gHorseGanonSkel")] {
-        v.push(MeshBake { name: horse_bake(skel), object: object.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: object.into(), symbol: skel.into() } });
+        v.push(MeshBake { name: horse_bake(skel), object: object.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: object.into(), symbol: skel.into(), limbs: Vec::new() } });
     }
     v
 }

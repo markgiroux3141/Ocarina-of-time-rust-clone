@@ -14,8 +14,8 @@
 //!   scene's place for Epona's Song to call her; on the ranch without her, Epona herself (she runs
 //!   from Link until the song); the stable by night without her, a horse standing in it.
 //!
-//! The Gerudo's Fortress's horseback archery (`minigameState` 3, its `CS_INDEX_0`) is Phase 18's:
-//! its branches are here, and the horse's `HORSE_PTYPE_HORSEBACK_ARCHERY` part is logged.
+//! The Gerudo's Fortress's horseback archery (`minigameState` 3, its `CS_INDEX_0`) spawns
+//! her as `HORSE_PTYPE_HORSEBACK_ARCHERY`, Link riding (GAME-18).
 
 use glam::Vec3;
 
@@ -126,10 +126,10 @@ pub fn horse_reset_horse_data(play: &mut PlayState) {
 }
 
 /// `Horse_FixLakeHyliaPosition`: Epona left in Lake Hylia moved to a dry place (after the Water
-/// Medallion the lake fills; called by `Door_Warp1`, Phase 16).
-pub fn horse_fix_lake_hylia_position(play: &mut PlayState) {
-    if play.save.horse_data.scene_id == SCENE_LAKE_HYLIA as i16 {
-        play.save.horse_data = crate::save::HorseData { scene_id: SCENE_LAKE_HYLIA as i16, pos: [-2065, -863, 1839], angle: 0 };
+/// Medallion the lake fills; called by `Item_Give`).
+pub fn horse_fix_lake_hylia_position(save: &mut crate::save::SaveContext) {
+    if save.horse_data.scene_id == SCENE_LAKE_HYLIA as i16 {
+        save.horse_data = crate::save::HorseData { scene_id: SCENE_LAKE_HYLIA as i16, pos: [-2065, -863, 1839], angle: 0 };
     }
 }
 
@@ -214,7 +214,7 @@ pub fn horse_setup_in_gameplay(play: &mut PlayState) {
             a.room = -1;
         }
     } else if scene == SCENE_GERUDOS_FORTRESS && play.save.minigame_state == 3 {
-        // Horseback archery over (Phase 18).
+        // Horseback archery over.
         play.save.minigame_state = 0;
         if let Some(h) = spawn_horse(play, Vec3::new(3586.0, 1413.0, -402.0), 0x4000, HORSE_PTYPE_1)
             && let Some(a) = play.actors.actor_mut(h)

@@ -264,7 +264,7 @@ pub const LIGHTNING_BOLT_START: u8 = 0;
 pub const LIGHTNING_BOLT_WAIT: u8 = 1;
 pub const LIGHTNING_BOLT_DRAW: u8 = 2;
 pub const LIGHTNING_BOLT_INACTIVE: u8 = 0xFF;
-/// `STORM_REQUEST_*`, `CHANGE_SKYBOX_*`, `STORM_STATE_*`, `SANDSTORM_FILL`.
+/// `STORM_REQUEST_*`, `CHANGE_SKYBOX_*`, `STORM_STATE_*`.
 pub const STORM_REQUEST_NONE: u8 = 0;
 pub const STORM_REQUEST_START: u8 = 1;
 pub const STORM_REQUEST_STOP: u8 = 2;
@@ -273,7 +273,6 @@ pub const CHANGE_SKYBOX_REQUESTED: u8 = 1;
 pub const CHANGE_SKYBOX_ACTIVE: u8 = 3;
 pub const STORM_STATE_OFF: u8 = 0;
 pub const STORM_STATE_ON: u8 = 1;
-pub const SANDSTORM_FILL: u8 = 1;
 /// `SKYBOX_DMA_*` (`environment.h`).
 pub const SKYBOX_DMA_INACTIVE: u8 = 0;
 pub const SKYBOX_DMA_TEXTURE1_START: u8 = 1;
@@ -346,6 +345,13 @@ pub struct EnvCtx {
     pub wind_speed: f32,
     pub lightning_state: u8,
     pub sandstorm_state: u8,
+    /// `sandstormPrimA`, `sandstormEnvA` (`crate::sandstorm`).
+    pub sandstorm_prim_a: u8,
+    pub sandstorm_env_a: u8,
+    /// `sSandstormColorIndex` and `sNextSandstormColorIndex`, `sSandstormLerpScale`: statics the
+    /// time's lights write each frame.
+    pub sandstorm_colors: (usize, usize),
+    pub sandstorm_lerp_scale: f32,
     /// `sceneTimeSpeed`: the room's time speed (`Scene_CommandTimeSettings`), `gTimeSpeed`'s
     /// unless the Sun's Song runs.
     pub scene_time_speed: u8,
@@ -417,6 +423,10 @@ impl EnvCtx {
             wind_speed: 0.0,
             lightning_state: LIGHTNING_OFF,
             sandstorm_state: 0,
+            sandstorm_prim_a: 0,
+            sandstorm_env_a: 0,
+            sandstorm_colors: (0, 0),
+            sandstorm_lerp_scale: 0.0,
             // Environment_Init: sceneTimeSpeed 0, the sun by the time, no glare or lens flare, no
             // custom filter. (The disables are the room's: zeroed with the play state.)
             scene_time_speed: 0,
@@ -619,6 +629,8 @@ impl EnvCtx {
                         continue;
                     }
                     let sp8c = lerp_weight(e.end, e.start, skybox_time);
+                    self.sandstorm_colors = (e.light_setting as usize & 3, e.next_light_setting as usize & 3);
+                    self.sandstorm_lerp_scale = sp8c;
                     let mut sp88 = 0.0;
                     if self.change_light_enabled {
                         sp88 = (self.change_duration as f32 - self.change_light_timer as f32) / self.change_duration as f32;
@@ -817,6 +829,8 @@ pub struct EnvStatics {
     /// `gLensFlareColorIntensity` and `gLensFlareGlareStrength`, as an actor sets them
     /// (`Environment_DrawCustomLensFlare`, crate::env_draw); `Environment_Init` turns it off.
     pub custom_lens_flare: Option<crate::scene_table::CustomLensFlare>,
+    /// `sSandstormScroll` (`crate::sandstorm`).
+    pub sandstorm_scroll: u16,
 }
 
 impl EnvStatics {

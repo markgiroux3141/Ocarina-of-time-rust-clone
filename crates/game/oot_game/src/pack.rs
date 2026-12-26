@@ -25,7 +25,7 @@ use crate::player_lib::{Age, LinkFaces, LinkVariant, PlayerRules};
 use crate::scene::{RoomData, SceneData, SceneTable};
 
 /// Bumped whenever a record type or the set of records changes.
-pub const FORMAT_VERSION: u32 = 43;
+pub const FORMAT_VERSION: u32 = 44;
 /// The importer that writes game packs, and the version of its output.
 pub const IMPORTER: &str = "oot_import";
 pub const IMPORTER_VERSION: u32 = 1;
@@ -205,7 +205,7 @@ pub enum BakeSegment {
     Texture { file: String, symbol: String },
     /// A colour the draw sets every frame (`gsDPSetEnvColor` and/or `gsDPSetPrimColor`), marked
     /// dynamic: the materials that take it read the draw's `SegmentValues` (`env[seg]`,
-    /// `prim[seg]`). The bake uses black, alpha 255.
+    /// `prim[seg]`). The bake uses black, alpha 255, the LOD fraction 0 (`dynamic_color_lod`).
     DynamicColor { env: bool, prim: bool },
     /// Fixed commands (`gsDPSetRenderMode`, ...).
     Commands(Vec<(u32, u32)>),
@@ -243,6 +243,20 @@ pub enum BakeSegment {
     SkeletonMatrices { file: String, symbol: String },
 }
 
+impl BakeSegment {
+    /// `DynamicColor` with the prim colour's LOD fraction (`gDPSetPrimColor(.., lod, ..)`), for a
+    /// list whose combiner blends its two textures by it (`PRIM_LOD_FRAC`), and the env colour if
+    /// asked.
+    pub fn dynamic_color_lod(lod: u8, env: bool) -> BakeSegment {
+        let mut cmds = vec![(0xFA00_0000 | lod as u32, 0x0000_00FF)];
+        if env {
+            cmds.push((0xFB00_0000, 0x0000_00FF));
+        }
+        cmds.push((0xDF00_0000, 0));
+        BakeSegment::Dynamic(cmds)
+    }
+}
+
 /// `BakeBody::DLists`' file for a call of a segment (its symbol the segment's number, hex).
 pub const SEGMENT_CALL: &str = "@segment";
 
@@ -258,8 +272,9 @@ pub enum BakeBody {
     /// (`OverrideLimbDraw` setting `*dList`).
     Skeleton { file: String, symbol: String, limbs: Vec<LimbOverride> },
     /// A skin skeleton's mesh as `Skin_DrawImpl` draws it: normal limb `i` under bone `i`, and
-    /// each animated limb's vertex groups under bones of their own (`crate::skin`).
-    Skin { file: String, symbol: String },
+    /// each animated limb's vertex groups under bones of their own (`crate::skin`). `limbs`: normal
+    /// limbs whose list the draw's override replaces (`Skin_DrawLimb` with a `dlistOverride`).
+    Skin { file: String, symbol: String, limbs: Vec<LimbOverride> },
 }
 
 /// A limb whose list is replaced by `file`'s `symbol`, drawn with `file` on segment 6; an empty

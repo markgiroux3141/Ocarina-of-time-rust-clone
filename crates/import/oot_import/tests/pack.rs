@@ -124,7 +124,7 @@ fn ported_draw_configs_match_the_c_interpreter() {
     let Some(c) = ctx() else { return };
     // One scene per ported draw config.
     // The guards' courtyard's config reads the scene: its day and night scenes both.
-    let scenes: [(&str, &str); 42] = [
+    let scenes: [(&str, &str); 48] = [
         ("SDC_KOKIRI_FOREST", "spot04_scene"),
         ("SDC_HYRULE_FIELD", "spot00_scene"),
         ("SDC_DEKU_TREE", "ydan_scene"),
@@ -169,6 +169,12 @@ fn ported_draw_configs_match_the_c_interpreter() {
         ("SDC_SHADOW_TEMPLE_AND_WELL", "HAKAdan_scene"),
         ("SDC_SHADOW_TEMPLE_AND_WELL", "HAKAdan_bs_scene"),
         ("SDC_SHADOW_TEMPLE_AND_WELL", "HAKAdanCH_scene"),
+        ("SDC_THIEVES_HIDEOUT", "gerudoway_scene"),
+        ("SDC_GERUDOS_FORTRESS", "spot12_scene"),
+        ("SDC_GERUDO_TRAINING_GROUND", "men_scene"),
+        ("SDC_HAUNTED_WASTELAND", "spot13_scene"),
+        ("SDC_DESERT_COLOSSUS", "spot11_scene"),
+        ("SDC_SPIRIT_TEMPLE", "jyasinzou_scene"),
     ];
     assert!(scene_table::ported().all(|sdc| scenes.iter().any(|(s, _)| *s == sdc)), "a ported draw config without a scene here");
     for (sdc, file) in scenes {

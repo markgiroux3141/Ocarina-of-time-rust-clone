@@ -121,7 +121,7 @@ fn characters_items() -> Vec<Item> {
                 Cast::Skel(file, symbol) => Source::Skeleton { file: file.into(), symbol: symbol.into() },
                 Cast::Link(age) => Source::Link { age, key: None, anims: true },
                 Cast::Skin(file, symbol) => {
-                    let bake = bakes.iter().find(|b| matches!(&b.body, BakeBody::Skin { file: f, symbol: s } if f == file && s == symbol));
+                    let bake = bakes.iter().find(|b| matches!(&b.body, BakeBody::Skin { file: f, symbol: s, .. } if f == file && s == symbol));
                     Source::Skin { file: file.into(), symbol: symbol.into(), bake: bake.map(|b| b.name.clone()) }
                 }
             };
@@ -195,7 +195,7 @@ impl<'a> Exporter<'a> {
         }
         for key in self.pack.assets.names("skin/") {
             if let Some((file, symbol)) = key.strip_prefix("skin/").and_then(|k| k.split_once('/')) {
-                let bake = bakes.iter().find(|b| matches!(&b.body, BakeBody::Skin { file: f, symbol: s } if f == file && s == symbol));
+                let bake = bakes.iter().find(|b| matches!(&b.body, BakeBody::Skin { file: f, symbol: s, .. } if f == file && s == symbol));
                 v.push(Item {
                     rel: format!("{file}/{symbol}"),
                     source: Source::Skin { file: file.into(), symbol: symbol.into(), bake: bake.map(|b| b.name.clone()) },
@@ -358,7 +358,7 @@ impl<'a> Exporter<'a> {
     /// A skin skeleton no actor bakes, baked as `ObjectSegments::bake_mesh` bakes one.
     fn bake_skin(&self, file: &str, symbol: &str) -> Result<DrawList> {
         let p = &self.names.as_ref().context("no actor bakes this skin skeleton, and baking it needs the decomp project")?.project;
-        let bake = MeshBake { name: String::new(), object: file.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: file.into(), symbol: symbol.into() } };
+        let bake = MeshBake { name: String::new(), object: file.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: file.into(), symbol: symbol.into(), limbs: Vec::new() } };
         oot_import::objects::ObjectSegments::load(p).bake_mesh(p, &oot_import::objects::Files::new(p), &bake)
     }
 

@@ -75,6 +75,7 @@ pub mod fire_tail;
 pub mod g_magma;
 pub mod g_magma2;
 pub mod g_ripple;
+pub mod ice_smoke;
 pub mod g_splash;
 pub mod g_spk;
 pub mod hahen;
@@ -114,6 +115,7 @@ pub const EFFECT_SS_LIGHTNING: u8 = 0x0D;
 pub const EFFECT_SS_DT_BUBBLE: u8 = 0x0E;
 pub const EFFECT_SS_G_MAGMA2: u8 = 0x13;
 pub const EFFECT_SS_HAHEN: u8 = 0x0F;
+pub const EFFECT_SS_ICE_SMOKE: u8 = 0x24;
 pub const EFFECT_SS_STICK: u8 = 0x10;
 pub const EFFECT_SS_SIBUKI: u8 = 0x11;
 pub const EFFECT_SS_STONE1: u8 = 0x14;
@@ -205,6 +207,8 @@ pub enum SsUpdate {
     DFire,
     /// `EffectSsGRipple_Update`.
     GRipple,
+    /// `EffectSsIceSmoke_Update`.
+    IceSmoke,
     /// `EffectSsGSplash_Update`.
     GSplash,
     /// `EffectSsBubble_Update`.
@@ -274,6 +278,8 @@ pub enum SsDraw {
     DFire,
     /// `EffectSsGRipple_Draw`.
     GRipple,
+    /// `EffectSsIceSmoke_Draw`.
+    IceSmoke,
     /// `EffectSsGSplash_Draw`.
     GSplash,
     /// `EffectSsBubble_Draw`.
@@ -395,6 +401,7 @@ pub enum SsInit {
     GMagma2(g_magma2::GMagma2Init),
     DFire(d_fire::DFireInit),
     GRipple(g_ripple::GRippleInit),
+    IceSmoke(ice_smoke::IceSmokeInit),
     GSplash(g_splash::GSplashInit),
     Bubble(bubble::BubbleInit),
     DtBubble(dt_bubble::DtBubbleInit),
@@ -513,6 +520,7 @@ impl SsSpawn<'_> {
             SsInit::GMagma2(p) => g_magma2::init(self, &mut e, &p),
             SsInit::DFire(p) => d_fire::init(self, &mut e, &p),
             SsInit::GRipple(p) => g_ripple::init(self, &mut e, &p),
+            SsInit::IceSmoke(p) => ice_smoke::init(self, &mut e, &p),
             SsInit::GSplash(p) => g_splash::init(&mut e, &p),
             SsInit::Bubble(p) => bubble::init(self, &mut e, &p),
             SsInit::DtBubble(p) => dt_bubble::init(self, &mut e, &p),
@@ -648,6 +656,11 @@ impl SsSpawn<'_> {
     pub fn bomb2_spawn_layered(&mut self, pos: Vec3, velocity: Vec3, accel: Vec3, scale: i16, scale_step: i16) {
         let p = bomb2::Bomb2Init { pos, velocity, accel, scale, scale_step, draw_mode: bomb2::BOMB2_DRAW_LAYERED };
         self.spawn(EFFECT_SS_BOMB2, 10, SsInit::Bomb2(p));
+    }
+
+    /// `EffectSsIceSmoke_Spawn` (priority 128).
+    pub fn ice_smoke_spawn(&mut self, pos: Vec3, velocity: Vec3, accel: Vec3, scale: i16) {
+        self.spawn(EFFECT_SS_ICE_SMOKE, 128, SsInit::IceSmoke(ice_smoke::IceSmokeInit { pos, velocity, accel, scale }));
     }
 
     /// `EffectSsStick_Spawn`: a broken stick's (or blade's) half flying off from `pos` along
@@ -1052,6 +1065,7 @@ pub fn bakes() -> Vec<MeshBake> {
     v.extend(blure::bakes());
     v.extend(d_fire::bakes());
     v.extend(g_ripple::bakes());
+    v.extend(ice_smoke::bakes());
     v.extend(g_splash::bakes());
     v.extend(bubble::bakes());
     v.extend(lightning::bakes());
@@ -1191,6 +1205,7 @@ impl PlayState {
             SsUpdate::GMagma2 => g_magma2::update(&mut e),
             SsUpdate::DFire => d_fire::update(&mut e),
             SsUpdate::GRipple => g_ripple::update(&mut e),
+            SsUpdate::IceSmoke => ice_smoke::update(&self.object_ctx, &mut e),
             SsUpdate::GSplash => g_splash::update(self, i, &mut e),
             SsUpdate::Bubble => bubble::update(self, i, &mut e),
             SsUpdate::DtBubble => dt_bubble::update(self, &mut e),
@@ -1276,6 +1291,7 @@ impl PlayState {
                 SsDraw::GMagma2 => g_magma2::draw(e, ctx.billboard, &mut out),
                 SsDraw::DFire => d_fire::draw(e, &ctx, &mut out),
                 SsDraw::GRipple => g_ripple::draw(e, &ctx, &mut out),
+                SsDraw::IceSmoke => ice_smoke::draw(e, &ctx, &mut out),
                 SsDraw::GSplash => g_splash::draw(e, ctx.billboard, &mut out),
                 SsDraw::Bubble => bubble::draw(e, ctx.billboard, &mut out),
                 SsDraw::DtBubble => dt_bubble::draw(e, ctx.billboard, &mut out),

@@ -94,7 +94,7 @@ fn source(a: &Actor) -> BgActorSource {
 }
 
 /// `GET_EVENTCHKINF_CARPENTERS_ALL_RESCUED()`.
-fn carpenters_all_rescued(play: &PlayState) -> bool {
+pub fn carpenters_all_rescued(play: &PlayState) -> bool {
     EVENTCHKINF_CARPENTERS_RESCUED.iter().all(|&f| play.save.get_event_chk_inf(f)) // schema: the four, by table
 }
 

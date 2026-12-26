@@ -139,9 +139,17 @@ pub fn limb_vertices(raw: &RawSkin, limb: usize) -> (Arc<[u8]>, Arc<[BoneId]>) {
 
 /// `Skin_DrawImpl`'s lists on an interpreter already set up (segments, `Gfx_SetupDL_25Opa`, the
 /// prelude): every limb in index order, a normal one under its bone, an animated one with its
-/// vertex buffer on segment 8.
-pub fn draw(mut it: Interpreter, raw: &RawSkin) -> DrawList {
+/// vertex buffer on segment 8. `overrides`: limbs drawn with another list, its file on segment 6
+/// (`Skin_DrawLimb`'s `dlistOverride` from an `OverrideLimbDraw`).
+pub fn draw(mut it: Interpreter, raw: &RawSkin, overrides: &[(usize, u32, Segment)]) -> DrawList {
     for (i, limb) in raw.skeleton.limbs.iter().enumerate() {
+        if let Some((_, addr, seg)) = overrides.iter().find(|o| o.0 == i) {
+            let kept = it.segments[6].replace(seg.clone());
+            it.set_bone(i as BoneId);
+            it.run(*addr);
+            it.segments[6] = kept;
+            continue;
+        }
         let dl = raw.dlists[i];
         if dl == 0 {
             continue;

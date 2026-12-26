@@ -10,7 +10,6 @@ use std::sync::Arc;
 use common::*;
 use eng_input::pad::{BTN_A, PadState};
 use glam::{IVec3, Vec3};
-use oot_actors::PlayExt;
 use oot_actors::demo_6k::ACTOR_DEMO_6K;
 use oot_actors::demo_effect::ACTOR_DEMO_EFFECT;
 use oot_actors::demo_im::*;

@@ -249,6 +249,11 @@ pub trait PlayerIface {
     fn current_shield(&self) -> u8 {
         0
     }
+    /// `Player_HasMirrorShieldSetToDraw`: `rightHandType` is `PLAYER_MODELTYPE_RH_SHIELD` and the
+    /// shield the mirror shield.
+    fn has_mirror_shield_set_to_draw(&self, _play: &PlayState) -> bool {
+        false
+    }
     /// `shieldMf`: the shield's matrix, in hand or on the back, from the last draw.
     fn shield_mf(&self) -> crate::sys_matrix::MtxF {
         crate::sys_matrix::MtxF::IDENTITY
@@ -347,8 +352,9 @@ pub trait ActorImpl: Any {
     fn collider_mut(&mut self, _id: u8) -> Option<crate::collision_check::ColliderMut<'_>> {
         None
     }
-    /// A DynaPoly actor's `dyna.bgId`, for `DynaPoly_UnsetAllInteractFlags` after its update.
-    /// `None` for an actor with no bg actor (or none that reads its interact flags).
+    /// A DynaPoly actor's `dyna.bgId`, for `DynaPoly_UnsetAllInteractFlags` after its update and
+    /// for the transform `DynaPoly_UpdateContext` reads from it each frame. `None` for an actor
+    /// with no bg actor; every actor that has one must give it.
     fn dyna_bg_id(&self) -> Option<u16> {
         None
     }

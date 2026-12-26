@@ -7,7 +7,7 @@ are [ROADMAP.md](ROADMAP.md)'s; each scene's layers are assigned in the script's
 first phase whose scenes place it. "Gaps noted": its module docs say something is left out
 (a placeholder spawned, a part not ported, a call logged); BACKLOG.md has the details.
 
-**Actor overlays:** 429 in the table, 325 ported (75%). Placed in the game's scenes: 348, 276 of them ported. Only spawned (by actors, items, songs, cutscenes): 81, 48 ported.
+**Actor overlays:** 429 in the table, 369 ported (86%). Placed in the game's scenes: 348, 314 of them ported. Only spawned (by actors, items, songs, cutscenes): 81, 54 ported.
 
 ## By phase
 
@@ -27,13 +27,13 @@ first phase whose scenes place it. "Gaps noted": its module docs say something i
 | 15: The Fire Temple (GAME-15) | built, hand test owed | 23 | 23 | - |
 | 16: The Ice Cavern and the Water Temple (GAME-16) | built, hand test owed | 23 | 23 | - |
 | 17: The Bottom of the Well and the Shadow Temple (GAME-17) | built, hand test owed | 16 | 16 | - |
-| 18: The desert: Gerudo Valley, the fortress, the Spirit Temple | planned | 38 | 1 | `Bg_Jya_1flift`, `Bg_Jya_Amishutter`, `Bg_Jya_Bigmirror`, `Bg_Jya_Block`, `Bg_Jya_Bombchuiwa`, `Bg_Jya_Bombiwa`, `Bg_Jya_Cobra`, `Bg_Jya_Goroiwa`, `Bg_Jya_Ironobj`, `Bg_Jya_Kanaami`, `Bg_Jya_Lift`, `Bg_Jya_Megami`, `Bg_Jya_Zurerukabe`, `Bg_Menkuri_Eye`, `Bg_Menkuri_Kaiten`, `Bg_Menkuri_Nisekabe`, `Bg_Spot11_Bakudankabe`, `Bg_Spot11_Oasis`, `Bg_Spot12_Gate`, `Bg_Spot12_Saku`, `Boss_Tw`, `Demo_Ext`, `Demo_Ik`, `Door_Gerudo`, `En_Anubice_Tag`, `En_Daiku`, `En_Ge1`, `En_Ge2`, `En_GeldB`, `En_Ik`, `En_Js`, `En_Nb`, `En_Po_Desert`, `En_Tr`, `En_Yabusame_Mark`, `Mir_Ray`, `Obj_Lightswitch` |
+| 18: The desert: Gerudo Valley, the fortress, the Spirit Temple (GAME-18) | built, hand test owed | 38 | 38 | - |
 | 19: Ganon's Castle and the ending | planned | 22 | 0 | `Bg_Ganon_Otyuka`, `Bg_Gjyo_Bridge`, `Bg_Gnd_Firemeiro`, `Bg_Gnd_Iceblock`, `Bg_Gnd_Nisekabe`, `Bg_Gnd_Soulmeiro`, `Bg_Heavy_Block`, `Bg_Zg`, `Boss_Ganon`, `Boss_Ganon2`, `Demo_Ec`, `Demo_Geff`, `Demo_Gj`, `Demo_Gt`, `Demo_Kekkai`, `En_Bom_Bowl_Man`, `En_Ds`, `En_Eg`, `En_Zl1`, `En_Zl2`, `En_Zl3`, `End_Title` |
-| 20: Breadth: shops, games, side quests, the pause menu in full | planned | 14 | 1 | `Bg_Bom_Guard`, `Bg_Bowl_Wall`, `En_Changer`, `En_Dnt_Demo`, `En_Gb`, `En_Guest`, `En_Hs`, `En_Mm`, `En_Mm2`, `En_Syateki_Itm`, `En_Takara_Man`, `En_Torch`, `Fishing` |
+| 20: Breadth: shops, games, side quests, the pause menu in full | planned | 14 | 2 | `Bg_Bom_Guard`, `Bg_Bowl_Wall`, `En_Changer`, `En_Dnt_Demo`, `En_Gb`, `En_Guest`, `En_Hs`, `En_Mm`, `En_Syateki_Itm`, `En_Takara_Man`, `En_Torch`, `Fishing` |
 
 ## Ported with gaps noted
 
-`Bg_Ddan_Kd`, `Bg_Dodoago`, `Bg_Gnd_Darkmeiro`, `Bg_Haka_Water`, `Bg_Ice_Shelter`, `Bg_Relay_Objects`, `Bg_Spot06_Objects`, `Bg_Spot16_Bombstone`, `Bg_Treemouth`, `Boss_Dodongo`, `Boss_Fd2`, `Boss_Ganondrof`, `Boss_Goma`, `Boss_Mo`, `Boss_Sst`, `Boss_Va`, `Demo_6K`, `Demo_Du`, `Demo_Kankyo`, `Demo_Sa`, `Door_Shutter`, `Eff_Dust`, `En_A_Obj`, `En_Ani`, `En_Arrow`, `En_Bom`, `En_Bombf`, `En_Box`, `En_Cs`, `En_Daiku_Kakariko`, `En_Dnt_Nomal`, `En_Dodojr`, `En_Dodongo`, `En_Door`, `En_Elf`, `En_Encount1`, `En_Ex_Item`, `En_Ex_Ruppy`, `En_Fhg_Fire`, `En_Fire_Rock`, `En_Fu`, `En_G_Switch`, `En_Ganon_Mant`, `En_GirlA`, `En_Go2`, `En_Hata`, `En_Heishi4`, `En_Horse`, `En_Horse_Game_Check`, `En_Hs2`, `En_Hy`, `En_Ishi`, `En_Item00`, `En_Kakasi2`, `En_Kanban`, `En_Ko`, `En_Light`, `En_M_Thunder`, `En_Ma1`, `En_Ma3`, `En_Mag`, `En_Mb`, `En_Md`, `En_Mk`, `En_Ms`, `En_Mu`, `En_Niw_Lady`, `En_Ossan`, `En_Part`, `En_Po_Field`, `En_Po_Relay`, `En_Poh`, `En_Rd`, `En_Rl`, `En_Rr`, `En_Si`, `En_Ssh`, `En_Sw`, `En_Tana`, `En_Test`, `En_Tg`, `En_Tite`, `En_Tk`, `En_Toryo`, `En_Viewer`, `En_Weather_Tag`, `En_Wf`, `En_Wonder_Item`, `En_Wonder_Talk`, `En_Xc`, `En_Zf`, `Item_B_Heart`, `Item_Etcetera`, `Obj_Bean`, `Obj_Bombiwa`, `Obj_Elevator`, `Obj_Hsblock`, `Obj_Ice_Poly`, `Obj_Kibako2`, `Obj_Switch`, `Obj_Syokudai`, `Object_Kankyo`, `Oceff_Spot`, `Oceff_Wipe`, `Player`
+`Bg_Ddan_Kd`, `Bg_Dodoago`, `Bg_Gnd_Darkmeiro`, `Bg_Haka_Water`, `Bg_Ice_Shelter`, `Bg_Relay_Objects`, `Bg_Spot16_Bombstone`, `Bg_Treemouth`, `Boss_Dodongo`, `Boss_Fd2`, `Boss_Ganondrof`, `Boss_Goma`, `Boss_Mo`, `Boss_Sst`, `Boss_Tw`, `Boss_Va`, `Demo_6K`, `Demo_Du`, `Demo_Kankyo`, `Demo_Sa`, `Door_Shutter`, `Eff_Dust`, `En_A_Obj`, `En_Ani`, `En_Arrow`, `En_Bom`, `En_Bombf`, `En_Box`, `En_Cs`, `En_Daiku`, `En_Daiku_Kakariko`, `En_Dnt_Nomal`, `En_Dodojr`, `En_Dodongo`, `En_Door`, `En_Elf`, `En_Encount1`, `En_Ex_Item`, `En_Ex_Ruppy`, `En_Fhg_Fire`, `En_Fire_Rock`, `En_Fu`, `En_G_Switch`, `En_Ganon_Mant`, `En_GirlA`, `En_Go2`, `En_Hata`, `En_Heishi4`, `En_Horse_Game_Check`, `En_Hs2`, `En_Hy`, `En_Ishi`, `En_Item00`, `En_Kakasi2`, `En_Kanban`, `En_Ko`, `En_Light`, `En_M_Thunder`, `En_Ma1`, `En_Ma3`, `En_Mag`, `En_Mb`, `En_Md`, `En_Mk`, `En_Ms`, `En_Mu`, `En_Niw_Lady`, `En_Ossan`, `En_Part`, `En_Po_Desert`, `En_Po_Field`, `En_Po_Relay`, `En_Poh`, `En_Rd`, `En_Rl`, `En_Rr`, `En_Si`, `En_Ssh`, `En_Sw`, `En_Tana`, `En_Test`, `En_Tg`, `En_Tite`, `En_Tk`, `En_Toryo`, `En_Viewer`, `En_Weather_Tag`, `En_Wf`, `En_Wonder_Item`, `En_Wonder_Talk`, `En_Xc`, `En_Zf`, `Item_B_Heart`, `Item_Etcetera`, `Obj_Bean`, `Obj_Bombiwa`, `Obj_Elevator`, `Obj_Hsblock`, `Obj_Ice_Poly`, `Obj_Kibako2`, `Obj_Switch`, `Obj_Syokudai`, `Object_Kankyo`, `Oceff_Spot`, `Oceff_Wipe`, `Player`
 
 ## Only spawned
 
@@ -46,7 +46,7 @@ each comes with its spawner.
 | `Arrow_Fire` | not yet |
 | `Arrow_Ice` | not yet |
 | `Arrow_Light` | not yet |
-| `Bg_Jya_Haheniron` | not yet |
+| `Bg_Jya_Haheniron` | ported |
 | `Bg_Mori_Hashigo` | ported |
 | `Bg_Pushbox` | not yet |
 | `Bg_Spot18_Futa` | ported |
@@ -56,8 +56,8 @@ each comes with its spawner.
 | `Demo_Tre_Lgt` | ported |
 | `Door_Toki` | ported |
 | `Eff_Dust` | ported, gaps noted |
-| `En_Anubice` | not yet |
-| `En_Anubice_Fire` | not yet |
+| `En_Anubice` | ported |
+| `En_Anubice_Fire` | ported |
 | `En_Arow_Trap` | not yet |
 | `En_Arrow` | ported, gaps noted |
 | `En_Attack_Niw` | ported |
@@ -80,13 +80,13 @@ each comes with its spawner.
 | `En_Fw` | ported |
 | `En_Ganon_Mant` | ported, gaps noted |
 | `En_Ganon_Organ` | not yet |
-| `En_Ge3` | not yet |
+| `En_Ge3` | ported |
 | `En_GirlA` | ported, gaps noted |
 | `En_Go` | not yet |
 | `En_Horse_Ganon` | not yet |
 | `En_Horse_Zelda` | not yet |
 | `En_Insect` | ported |
-| `En_Jsjutan` | not yet |
+| `En_Jsjutan` | ported |
 | `En_Lightbox` | not yet |
 | `En_M_Fire1` | ported |
 | `En_M_Thunder` | ported, gaps noted |
@@ -97,7 +97,7 @@ each comes with its spawner.
 | `En_Part` | ported, gaps noted |
 | `En_Po_Sisters` | ported |
 | `En_Pu_box` | not yet |
-| `En_Reeba` | not yet |
+| `En_Reeba` | ported |
 | `En_Scene_Change` | not yet |
 | `En_Sda` | not yet |
 | `En_Si` | ported, gaps noted |
@@ -139,9 +139,9 @@ each comes with its spawner.
 | `ydan_boss` (DEKU_TREE_BOSS) | 6 | `SDC_DEKU_TREE_BOSS` | 3 | 3 |
 | `hiral_demo` (CUTSCENE_MAP) | 7, 12 | `SDC_DEFAULT (ported)` | 3 | 3 |
 | `spot00` (HYRULE_FIELD) | 7, 8, 11, 13, 19, 20 | `SDC_HYRULE_FIELD (ported)` | 25 | 23 |
-| `spot09` (GERUDO_VALLEY) | 7, 18 | `SDC_GERUDO_VALLEY (ported)` | 28 | 26 |
-| `spot10` (LOST_WOODS) | 7, 9, 14 | `SDC_LOST_WOODS (ported)` | 25 | 23 |
-| `spot16` (DEATH_MOUNTAIN_TRAIL) | 7, 10, 15, 19 | `SDC_DEATH_MOUNTAIN_TRAIL (ported)` | 35 | 34 |
+| `spot09` (GERUDO_VALLEY) | 7, 18 | `SDC_GERUDO_VALLEY (ported)` | 28 | 28 |
+| `spot10` (LOST_WOODS) | 7, 9, 14 | `SDC_LOST_WOODS (ported)` | 25 | 24 |
+| `spot16` (DEATH_MOUNTAIN_TRAIL) | 7, 10, 15, 19 | `SDC_DEATH_MOUNTAIN_TRAIL (ported)` | 35 | 35 |
 | `entra` (MARKET_ENTRANCE_DAY) | 8 | `SDC_DEFAULT (ported)` | 3 | 3 |
 | `entra_n` (MARKET_ENTRANCE_NIGHT) | 8 | `SDC_DEFAULT (ported)` | 3 | 3 |
 | `market_alley` (BACK_ALLEY_DAY) | 8 | `SDC_DEFAULT (ported)` | 4 | 4 |
@@ -173,7 +173,7 @@ each comes with its spawner.
 | `malon_stable` (STABLE) | 9, 13 | `SDC_DEFAULT (ported)` | 6 | 6 |
 | `souko` (LON_LON_BUILDINGS) | 9, 13 | `SDC_LON_LON_BUILDINGS (ported)` | 8 | 8 |
 | `spot05` (SACRED_FOREST_MEADOW) | 9, 14 | `SDC_CALM_WATER (ported)` | 16 | 16 |
-| `spot20` (LON_LON_RANCH) | 9, 13, 19 | `SDC_LON_LON_RANCH (ported)` | 37 | 32 |
+| `spot20` (LON_LON_RANCH) | 9, 13, 19 | `SDC_LON_LON_RANCH (ported)` | 37 | 33 |
 | `ddan` (DODONGOS_CAVERN) | 10 | `SDC_DODONGOS_CAVERN (ported)` | 30 | 30 |
 | `ddan_boss` (DODONGOS_CAVERN_BOSS) | 10 | `SDC_DEFAULT (ported)` | 6 | 6 |
 | `daiyousei_izumi` (GREAT_FAIRYS_FOUNTAIN_MAGIC) | 10, 15, 19 | `SDC_GREAT_FAIRYS_FOUNTAIN (ported)` | 4 | 4 |
@@ -188,7 +188,7 @@ each comes with its spawner.
 | `enrui` (MARKET_ENTRANCE_RUINS) | 12 | `SDC_DEFAULT (ported)` | 2 | 2 |
 | `market_ruins` (MARKET_RUINS) | 12 | `SDC_DEFAULT (ported)` | 1 | 1 |
 | `shrine_r` (TEMPLE_OF_TIME_EXTERIOR_RUINS) | 12 | `SDC_DEFAULT (ported)` | 2 | 2 |
-| `kenjyanoma` (CHAMBER_OF_THE_SAGES) | 12, 14, 18, 19 | `SDC_CHAMBER_OF_THE_SAGES (ported)` | 10 | 9 |
+| `kenjyanoma` (CHAMBER_OF_THE_SAGES) | 12, 14, 18, 19 | `SDC_CHAMBER_OF_THE_SAGES (ported)` | 10 | 10 |
 | `Bmori1` (FOREST_TEMPLE) | 14 | `SDC_FOREST_TEMPLE (ported)` | 34 | 34 |
 | `moribossroom` (FOREST_TEMPLE_BOSS) | 14 | `SDC_DEFAULT (ported)` | 2 | 2 |
 | `HIDAN` (FIRE_TEMPLE) | 15 | `SDC_FIRE_TEMPLE (ported)` | 42 | 42 |
@@ -200,16 +200,16 @@ each comes with its spawner.
 | `HAKAdan` (SHADOW_TEMPLE) | 17 | `SDC_SHADOW_TEMPLE_AND_WELL (ported)` | 46 | 46 |
 | `HAKAdanCH` (BOTTOM_OF_THE_WELL) | 17 | `SDC_SHADOW_TEMPLE_AND_WELL (ported)` | 34 | 34 |
 | `HAKAdan_bs` (SHADOW_TEMPLE_BOSS) | 17 | `SDC_SHADOW_TEMPLE_AND_WELL (ported)` | 3 | 3 |
-| `jyasinzou` (SPIRIT_TEMPLE) | 18 | `SDC_SPIRIT_TEMPLE` | 57 | 39 |
-| `men` (GERUDO_TRAINING_GROUND) | 18 | `SDC_GERUDO_TRAINING_GROUND` | 37 | 34 |
-| `gerudoway` (THIEVES_HIDEOUT) | 18 | `SDC_THIEVES_HIDEOUT` | 11 | 7 |
-| `jyasinboss` (SPIRIT_TEMPLE_BOSS) | 18 | `SDC_DEFAULT (ported)` | 8 | 2 |
-| `tent` (CARPENTERS_TENT) | 18 | `SDC_DEFAULT (ported)` | 3 | 1 |
-| `spot11` (DESERT_COLOSSUS) | 18 | `SDC_DESERT_COLOSSUS` | 25 | 20 |
-| `spot12` (GERUDOS_FORTRESS) | 18 | `SDC_GERUDOS_FORTRESS` | 20 | 15 |
-| `spot13` (HAUNTED_WASTELAND) | 18 | `SDC_HAUNTED_WASTELAND` | 14 | 12 |
-| `ganon` (GANONS_TOWER) | 19 | `SDC_DEFAULT (ported)` | 12 | 11 |
-| `ganontika` (INSIDE_GANONS_CASTLE) | 19 | `SDC_INSIDE_GANONS_CASTLE` | 50 | 41 |
+| `jyasinzou` (SPIRIT_TEMPLE) | 18 | `SDC_SPIRIT_TEMPLE (ported)` | 57 | 57 |
+| `men` (GERUDO_TRAINING_GROUND) | 18 | `SDC_GERUDO_TRAINING_GROUND (ported)` | 37 | 37 |
+| `gerudoway` (THIEVES_HIDEOUT) | 18 | `SDC_THIEVES_HIDEOUT (ported)` | 11 | 11 |
+| `jyasinboss` (SPIRIT_TEMPLE_BOSS) | 18 | `SDC_DEFAULT (ported)` | 8 | 8 |
+| `tent` (CARPENTERS_TENT) | 18 | `SDC_DEFAULT (ported)` | 3 | 3 |
+| `spot11` (DESERT_COLOSSUS) | 18 | `SDC_DESERT_COLOSSUS (ported)` | 25 | 25 |
+| `spot12` (GERUDOS_FORTRESS) | 18 | `SDC_GERUDOS_FORTRESS (ported)` | 20 | 20 |
+| `spot13` (HAUNTED_WASTELAND) | 18 | `SDC_HAUNTED_WASTELAND (ported)` | 14 | 14 |
+| `ganon` (GANONS_TOWER) | 19 | `SDC_DEFAULT (ported)` | 12 | 12 |
+| `ganontika` (INSIDE_GANONS_CASTLE) | 19 | `SDC_INSIDE_GANONS_CASTLE` | 50 | 44 |
 | `ganon_sonogo` (GANONS_TOWER_COLLAPSE_INTERIOR) | 19 | `SDC_GANONS_TOWER_COLLAPSE_INTERIOR` | 9 | 6 |
 | `ganontikasonogo` (INSIDE_GANONS_CASTLE_COLLAPSE) | 19 | `SDC_INSIDE_GANONS_CASTLE_COLLAPSE` | 8 | 5 |
 | `ganon_boss` (GANONDORF_BOSS) | 19 | `SDC_DEFAULT (ported)` | 5 | 3 |

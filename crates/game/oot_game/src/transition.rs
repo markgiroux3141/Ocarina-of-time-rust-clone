@@ -5,7 +5,7 @@
 //! (`TransitionCircle`, `z_fbdemo_circle.c`: every `TRANS_TYPE_CIRCLE`), the white and brown fills
 //! and the instant cut. The wipe and triforce transitions (`z_fbdemo_wipe1.c`, `_triforce.c`) are
 //! drawn as a black fade of the same kind, and take the fade's time (`transFadeDuration`, 60)
-//! rather than their own; the sandstorm and the cutscene fills end at once.
+//! rather than their own. The sandstorm's two are `crate::sandstorm`'s.
 
 /// `TRANS_TRIGGER_*`.
 pub const TRANS_TRIGGER_OFF: i8 = 0;
@@ -26,7 +26,9 @@ pub const TRANS_MODE_FILL_BROWN_INIT: u8 = 7;
 pub const TRANS_MODE_INSTANT: u8 = 10;
 pub const TRANS_MODE_INSTANCE_WAIT: u8 = 11;
 pub const TRANS_MODE_SANDSTORM_INIT: u8 = 12;
+pub const TRANS_MODE_SANDSTORM: u8 = 13;
 pub const TRANS_MODE_SANDSTORM_END_INIT: u8 = 14;
+pub const TRANS_MODE_SANDSTORM_END: u8 = 15;
 pub const TRANS_MODE_CS_BLACK_FILL_INIT: u8 = 16;
 pub const TRANS_MODE_CS_BLACK_FILL: u8 = 17;
 

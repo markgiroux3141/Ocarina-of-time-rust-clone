@@ -10,7 +10,7 @@
 //!
 //! The lightning's flash (`Environment_DrawLightningFlash`: a fill under the rooms, so only the
 //! sky shows it; its ambient light is in `crate::env`) is drawn with the skybox filters
-//! (`crate::env_draw`). Not drawn: the snow, the sandstorm.
+//! (`crate::env_draw`). The sandstorm is `crate::sandstorm`. Not drawn: the snow.
 
 use eng_gfx::{DrawCmd, MeshKey};
 use eng_math::atan2_s;

@@ -35,7 +35,7 @@ use glam::{Mat4, Vec3, Vec4};
 
 use crate::audio::GameAudio;
 use crate::audio::sfx::{NA_SE_SY_HITPOINT_ALARM, NA_SE_SY_HP_RECOVER, NA_SE_SY_RUPY_COUNT, NA_SE_VO_NA_HELLO_2, NA_SE_VO_NAVY_CALL, SfxPos};
-use crate::gbi::{Dl, G_IM_FMT_I, G_IM_FMT_IA, G_IM_FMT_RGBA, G_IM_SIZ_4B, G_IM_SIZ_8B, G_IM_SIZ_32B, G_TX_MIRROR, G_TX_WRAP, ac, cc_ab, cc_c, cc_d, setup_dl};
+use crate::gbi::{Dl, G_IM_FMT_I, G_IM_FMT_IA, G_IM_FMT_RGBA, G_IM_SIZ_4B, G_IM_SIZ_8B, G_IM_SIZ_16B, G_IM_SIZ_32B, G_TX_MIRROR, G_TX_WRAP, ac, cc_ab, cc_c, cc_d, setup_dl};
 use crate::save::SaveContext;
 use crate::sprite::{Load, Quad, Sprite, SpriteBake, TexSrc};
 
@@ -191,9 +191,13 @@ pub struct InterfaceContext {
     pub magic: crate::magic::MagicStatics,
     /// `lensMagicConsumptionTimer`: frames to the Lens of Truth's next point of magic.
     pub lens_magic_consumption_timer: i16,
-    /// `unk_23C`: the score a mini-game's points last showed (`Effect_Ss_Extra`; the horseback
-    /// archery reads it).
+    /// `unk_23C`: the score a mini-game's points last showed (`Effect_Ss_Extra`), added to horseback
+    /// archery's.
     pub unk_23c: u16,
+    /// `hbaAmmo`: horseback archery's arrows left (20 at first).
+    pub hba_ammo: u16,
+    /// Player's `stateFlags1 & PLAYER_STATE1_23` this frame: B's ammo count is drawn.
+    pub riding: bool,
     /// `unk_244`: a black fill over the screen at this alpha (`Interface_Draw`'s last rectangle),
     /// which the game over menu raises to 255 before the respawn.
     pub unk_244: i16,
@@ -242,6 +246,8 @@ impl Default for InterfaceContext {
             c_up_invisible: 0,
             c_up_timer: 0,
             unk_23c: 0,
+            hba_ammo: 0,
+            riding: false,
             unk_244: 0,
         }
     }
@@ -310,6 +316,14 @@ pub fn change_alpha(save: &mut SaveContext, alpha_type: u16) {
     }
 }
 
+/// `Interface_InitHorsebackArchery`: the ride's score at 0, 20 arrows.
+pub fn interface_init_horseback_archery(play: &mut crate::play::PlayState) {
+    play.save.minigame_state = 1;
+    play.interface_ctx.unk_23c = 0;
+    play.save.minigame_score = 0;
+    play.interface_ctx.hba_ammo = 20;
+}
+
 /// What `Interface_Update` reads of the rest of play.
 pub struct IfaceFrame {
     /// `play->sceneId`.
@@ -319,8 +333,12 @@ pub struct IfaceFrame {
     /// Player's `stateFlags1 & PLAYER_STATE1_21` (climbing) and `stateFlags2 & PLAYER_STATE2_CRAWLING`.
     pub climbing: bool,
     pub state2_18: bool,
+    /// Player's `stateFlags1 & PLAYER_STATE1_23`.
+    pub riding: bool,
     /// `transitionTrigger == TRANS_TRIGGER_OFF && transitionMode == TRANS_MODE_OFF`.
     pub no_transition: bool,
+    /// `transitionMode != TRANS_MODE_OFF`.
+    pub in_transition_mode: bool,
     /// `roomCtx.curRoom.behaviorType1 == ROOM_TYPE_DUNGEON`.
     pub dungeon_room: bool,
     /// `Player_InCsMode(play) || Play_InCsMode(play)`.
@@ -337,8 +355,8 @@ pub struct IfaceFrame {
     /// `gSaveContext.gameMode == GAMEMODE_NORMAL && !IS_CUTSCENE_LAYER`: the magic's fill is heard.
     pub fill_sfx: bool,
     /// `Interface_Update`'s and `func_80083108`'s conditions on the scene's layer: no cutscene
-    /// layer and no `cutsceneIndex`, or Lon Lon Ranch's first cutscene (Epona's song, and the
-    /// race's end).
+    /// layer (or horseback archery, `minigameState` 1) and no `cutsceneIndex`, or Lon Lon Ranch's
+    /// first cutscene (Epona's song, and the race's end).
     pub button_status: bool,
 }
 
@@ -585,9 +603,44 @@ impl InterfaceContext {
     fn func_80083108(&mut self, save: &mut SaveContext, f: &IfaceFrame) {
         use crate::item::*;
         use crate::save::INFTABLE_INDEX_1DX;
-        // No riding, shooting gallery, fishing pond or Chamber of Sages.
+        // (No shooting gallery, bowling alley or fishing pond: Phase 20.)
         save.force_rising_button_alphas = 0;
         if !f.msg_none {
+            return;
+        }
+        // Riding: the bow on B (none without it), the sword kept in buttonStatus[0], the C buttons
+        // disabled; the A and B buttons and the minimap shown, or B alone in horseback archery.
+        if f.riding {
+            if save.equips.button_items[0] != ITEM_NONE {
+                save.force_rising_button_alphas = 1;
+                if save.button_status[0] == BTN_DISABLED {
+                    save.button_status[..4].fill(BTN_ENABLED);
+                }
+                let b = save.equips.button_items[0];
+                if b != ITEM_SLINGSHOT && b != ITEM_BOW && b != ITEM_BOMBCHU {
+                    save.button_status[0] = b;
+                    save.equips.button_items[0] = if save.inventory.items[SLOT_BOW] == ITEM_NONE { ITEM_NONE } else { ITEM_BOW };
+                    save.button_status[1..4].fill(BTN_DISABLED);
+                    // HUD_VISIBILITY_A_HEARTS_MAGIC_MINIMAP_FORCE.
+                    change_alpha(save, 6);
+                }
+                if f.in_transition_mode {
+                    // HUD_VISIBILITY_NOTHING.
+                    change_alpha(save, 1);
+                } else if save.minigame_state == 1 {
+                    // HUD_VISIBILITY_B.
+                    change_alpha(save, 8);
+                } else {
+                    // HUD_VISIBILITY_A_B_MINIMAP.
+                    change_alpha(save, 12);
+                }
+            } else {
+                change_alpha(save, 12);
+            }
+            return;
+        }
+        if f.scene_id == SCENE_CHAMBER_OF_THE_SAGES {
+            change_alpha(save, 1);
             return;
         }
         let mut sp28 = false;
@@ -762,6 +815,7 @@ impl InterfaceContext {
         if !self.initialised {
             return;
         }
+        self.riding = f.riding;
         // The buttons' status, unless paused, in a game over or in a cutscene layer (func_80083108
         // checks the message box itself).
         if !f.paused && f.game_over_inactive && f.button_status {
@@ -905,7 +959,13 @@ impl InterfaceContext {
                 save.timer_state = TIMER_STATE_OFF;
             }
         }
-        // (The minigame score: no horseback archery. The Sun's Song: PlayState's.)
+        // Horseback archery's score: the points shown since the last frame. (sHBAScoreTier, 1 from
+        // 1000 and 2 from 1500, is only written.)
+        if save.minigame_state == 1 {
+            save.minigame_score = save.minigame_score.wrapping_add(self.unk_23c);
+            self.unk_23c = 0;
+        }
+        // (The Sun's Song: PlayState's.)
     }
 
     /// `Interface_Draw` up to the Z-target reticle (`Attention_Draw` is drawn between the two
@@ -1043,6 +1103,9 @@ impl InterfaceContext {
         if !self.unk_1fa {
             if save.equips.button_items[0] != crate::save::ITEM_NONE {
                 item_icon(0, save.equips.button_items[0], self.b_alpha, out);
+                if self.riding {
+                    draw_ammo_count(save, self.hba_ammo, 0, self.b_alpha, out);
+                }
             }
         } else if let Some(action) = self.do_action_segment[1] {
             let env = if pause.start { [0, 0, 0, 0] } else { [0, 0, 0, 255] };
@@ -1053,7 +1116,7 @@ impl InterfaceContext {
             let item = save.equips.button_items[i];
             if item < 0xF0 {
                 item_icon(i, item, c_alphas[i - 1], out);
-                draw_ammo_count(save, i, c_alphas[i - 1], out);
+                draw_ammo_count(save, self.hba_ammo, i, c_alphas[i - 1], out);
             }
         }
         // The A button, and its label, in the A button's viewport (func_8008A8B8).
@@ -1095,6 +1158,20 @@ impl InterfaceContext {
         // The carrots while riding (the A button's "Faster"), not paused nor in horseback archery
         // (minigameState 1): six from ZREG(14) (110) at ZREG(15) (56), 16 apart, white while the
         // horse has them (numHorseBoosts), else blue, at the A button's alpha.
+        // In it, the score instead: the target icon (24 by 16) at WREG(32) (122) + 28 and the digits
+        // without leading zeros from WREG(32) + 54, 9 apart, at B's alpha; the digits as the timers'
+        // (`crate::timer`: 880/1024 texels a pixel).
+        if !pause.start && save.minigame_state == 1 {
+            let prim = Some([255, 255, 255, self.b_alpha as u8]);
+            let (x, y) = ((WREG_32 + 28) as f32, ZREG_15 as f32);
+            out.push(Sprite::rect(ARCHERY_SCORE_ICON, x, y, x + 24.0, y + 16.0, prim, None));
+            let (w, h) = (8.0 / crate::timer::DIGIT_STEP, 16.0 / crate::timer::DIGIT_STEP);
+            let (mut x, y) = ((WREG_32 + 54) as f32, (ZREG_15 - 2) as f32);
+            for d in format!("{}", save.minigame_score).bytes() {
+                out.push(Sprite::rect(digit_sprite((d - b'0') as usize), x, y, x + w, y + h, prim, None));
+                x += 9.0;
+            }
+        }
         if !pause.start && save.minigame_state != 1 && self.unk_1ee == DO_ACTION_FASTER {
             let a = self.a_alpha as u8;
             let mut x = ZREG_14;
@@ -1171,8 +1248,9 @@ fn item_icon(i: usize, item: u8, alpha: i16, out: &mut Vec<Sprite>) {
 
 /// `Interface_DrawAmmoCount`: the ammo of a C button's stick, nut, bomb, bow (or magic arrow),
 /// slingshot, bombchu or bean, in green when full and grey at 0 (white otherwise), the tens only
-/// when there are any. (B's minigame counts aren't ported.)
-fn draw_ammo_count(save: &SaveContext, button: usize, alpha: i16, out: &mut Vec<Sprite>) {
+/// when there are any. On B in horseback archery, `hbaAmmo` (never green; the shooting gallery's and
+/// the bowling alley's counts are Phase 20's).
+fn draw_ammo_count(save: &SaveContext, hba_ammo: u16, button: usize, alpha: i16, out: &mut Vec<Sprite>) {
     use crate::item::*;
     let mut i = save.equips.button_items[button];
     if !(i == ITEM_DEKU_STICK || i == ITEM_DEKU_NUT || i == ITEM_BOMB || i == ITEM_BOW || (ITEM_BOW_FIRE..=ITEM_BOW_LIGHT).contains(&i) || i == ITEM_SLINGSHOT || i == ITEM_BOMBCHU || i == ITEM_MAGIC_BEAN) {
@@ -1181,11 +1259,14 @@ fn draw_ammo_count(save: &SaveContext, button: usize, alpha: i16, out: &mut Vec<
     if (ITEM_BOW_FIRE..=ITEM_BOW_LIGHT).contains(&i) {
         i = ITEM_BOW;
     }
-    let mut ammo = save.ammo(i) as i16;
+    let hba = button == 0 && save.minigame_state == 1;
+    let mut ammo = if hba { hba_ammo as i16 } else { save.ammo(i) as i16 };
     let a = alpha as u8;
     let mut prim = [255, 255, 255, a];
     let full = |upg: usize| ammo == save.cur_capacity(upg) as i16;
-    if (i == ITEM_BOW && full(UPG_QUIVER))
+    if hba {
+        // (hbaAmmo: its first case has no green.)
+    } else if (i == ITEM_BOW && full(UPG_QUIVER))
         || (i == ITEM_BOMB && full(UPG_BOMB_BAG))
         || (i == ITEM_SLINGSHOT && full(UPG_BULLET_BAG))
         || (i == ITEM_DEKU_STICK && full(UPG_DEKU_STICKS))
@@ -1240,6 +1321,11 @@ const CARROT_ICON: &str = "hud/carrot_icon";
 /// `ZREG(14)`, `ZREG(15)` (`z_construct.c`): the carrots' left and top.
 const ZREG_14: i16 = 110;
 const ZREG_15: i16 = 56;
+/// `SCENE_CHAMBER_OF_THE_SAGES`: no HUD there.
+const SCENE_CHAMBER_OF_THE_SAGES: u16 = 0x44;
+/// Horseback archery's target (`gArcheryScoreIconTex`), and `WREG(32)`: its score's left, less 28.
+const ARCHERY_SCORE_ICON: &str = "hud/archery_score_icon";
+const WREG_32: i16 = 122;
 /// The timers' clock (`gClockIconTex`).
 pub(crate) const CLOCK_ICON: &str = "hud/clock_icon";
 /// The magic meter's ends (`gMagicMeterEndTex`, the right one mirrored).
@@ -1434,6 +1520,16 @@ pub fn bakes() -> Vec<SpriteBake> {
         env: false,
         quad: Quad::Rect { s: 16, t: 16 },
     });
+    // Horseback archery's target: gArcheryScoreIconTex, 24x16 RGBA16, the same way.
+    v.push(SpriteBake {
+        name: ARCHERY_SCORE_ICON.into(),
+        tex: param("gArcheryScoreIconTex"),
+        load: Load::new(G_IM_FMT_RGBA, G_IM_SIZ_16B, 24, 16, G_TX_WRAP),
+        setup: setup_dl::setup_dl_39(),
+        prim: true,
+        env: false,
+        quad: Quad::Rect { s: 24, t: 16 },
+    });
     // Interface_DrawItemButtons: G_CC_MODULATEIA_PRIM after Gfx_SetupDL_39Overlay.
     let button = |name: &str, symbol: &str| SpriteBake { name: name.into(), tex: param(symbol), load: ia8(32, 32), setup: setup_dl::setup_dl_39(), prim: true, env: false, quad: Quad::Rect { s: 32, t: 32 } };
     v.push(button(BUTTON, "gButtonBackgroundTex"));
@@ -1524,7 +1620,7 @@ mod tests {
 
     fn frame() -> IfaceFrame {
         // SCENE_KOKIRI_FOREST.
-        IfaceFrame { scene_id: 0x55, msg_none: true, climbing: false, state2_18: false, no_transition: true, dungeon_room: false, in_cs_mode: false, paused: false, game_over_inactive: true, env_hazard: 0, cs_idle: true, player_in_cs_mode: false, fill_sfx: true, button_status: true }
+        IfaceFrame { scene_id: 0x55, msg_none: true, climbing: false, state2_18: false, riding: false, no_transition: true, in_transition_mode: false, dungeon_room: false, in_cs_mode: false, paused: false, game_over_inactive: true, env_hazard: 0, cs_idle: true, player_in_cs_mode: false, fill_sfx: true, button_status: true }
     }
 
     #[test]

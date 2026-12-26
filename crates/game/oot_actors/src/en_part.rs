@@ -7,8 +7,8 @@
 //! 13 fall and stay (13 till its maker goes); a part spawned by `Actor_SpawnPartsOnDeath`-like
 //! callers with action 2 is a shock wave (`func_80ACE5C8`) or a Stalfos' head (`func_80ACE7E8`).
 //!
-//! The whole overlay is ported. The Iron Knuckle's segment colours (kinds 5 to 7 with
-//! `object_ik`'s lists) aren't set: its actor isn't ported. The Tektite's body (`object_tite_DL_002FF0`, the one list of
+//! The whole overlay is ported. The Iron Knuckle's armour (`object_ik`'s lists) has its colours on
+//! segments 8 to 10 by kind, 5 to 7 (a bake of each). The Tektite's body (`object_tite_DL_002FF0`, the one list of
 //! `object_tite` on segments 8 to 10) gets the blue's textures as kind 9 and the red's as kind 10
 //! (a bake of each); another kind leaves the segments as the last draw set them, which the bake
 //! can't keep: it draws the red's (logged). `func_8002EBCC` (the lists' shine) isn't, as for
@@ -75,7 +75,13 @@ const NA_SE_EN_STAL_DAMAGE: u16 = 0x383A;
 pub type DList = (&'static str, &'static str);
 
 /// `object_ik_DL_015380`: the Iron Knuckle's piece that slides the other way.
-const OBJECT_IK_DL_015380: DList = ("object_ik", "object_ik_DL_015380");
+const OBJECT_IK_DL_015380: DList = (crate::en_ik::OBJECT, crate::en_ik::CHEST_ARMOR_BACK_DL);
+
+/// The bake of a piece of the Iron Knuckle's armour as kind 5 (the silver one's), 6 (the black's) or 7
+/// (the white's).
+pub fn ik_armor_bake_name(symbol: &str, kind: i16) -> String {
+    format!("{}/{kind}", part_bake_name(crate::en_ik::OBJECT, symbol))
+}
 
 /// A part's bake: its list after `Gfx_SetupDL_25Opa`.
 pub fn part_bake_name(file: &str, symbol: &str) -> String {
@@ -91,7 +97,8 @@ pub fn tite_body_bake_name(blue: bool) -> String {
 }
 
 /// The parts the ported enemies break into: the Stalchild's limbs, the Bubble's, the Tektite's (its
-/// body twice, with the blue's and the red's textures), the Stalfos'.
+/// body twice, with the blue's and the red's textures), the Stalfos', the Iron Knuckle's chest armour
+/// in each type's colours.
 pub fn bakes() -> Vec<MeshBake> {
     let dl = |file: &str, sym: &str| MeshBake {
         name: part_bake_name(file, sym),
@@ -112,6 +119,11 @@ pub fn bakes() -> Vec<MeshBake> {
             prelude: Vec::new(),
             body: BakeBody::DLists(vec![(OBJECT_TITE_DL_002FF0.0.into(), OBJECT_TITE_DL_002FF0.1.into())]),
         });
+    }
+    for symbol in [crate::en_ik::CHEST_ARMOR_FRONT_DL, crate::en_ik::CHEST_ARMOR_BACK_DL] {
+        for kind in 5..=7 {
+            v.push(MeshBake { name: ik_armor_bake_name(symbol, kind), segments: crate::en_ik::color_segments(kind as usize - 4), ..dl(crate::en_ik::OBJECT, symbol) });
+        }
     }
     v
 }
@@ -386,7 +398,7 @@ impl ActorImpl for EnPart {
 
     /// `EnPart_Draw`: its list at its matrix, turned by `rotZ` (kinds above 0), after
     /// `Gfx_SetupDL_25Opa`; the Tektite's body with the blue's textures on segments 8 to 10 as
-    /// kind 9, the red's as kind 10.
+    /// kind 9, the red's as kind 10; the Iron Knuckle's armour in the colours of its kind.
     fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         let Some((file, symbol)) = self.display_list else { return };
         let mut m = actor_draw_matrix(rs);
@@ -399,6 +411,9 @@ impl ActorImpl for EnPart {
                 log::debug!("En_Part: kind {kind} draws object_tite_DL_002FF0 with whatever segments 8 to 10 hold (drawn red)");
             }
             tite_body_bake_name(kind == 9)
+        } else if file == crate::en_ik::OBJECT {
+            // (Only kinds 5 to 7 set them, the only ones thrown.)
+            ik_armor_bake_name(symbol, kind.clamp(5, 7))
         } else {
             part_bake_name(file, symbol)
         };

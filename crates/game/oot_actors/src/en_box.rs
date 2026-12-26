@@ -13,8 +13,9 @@
 //! Also ported: the chests that appear on a switch flag, on the room's clear flag, or fall on a
 //! switch flag, and those Zelda's Lullaby and the Sun's Song make appear (types 9 and 10:
 //! `EnBox_AppearOnCorrectSong`, the ocarina's free play near them), and the chests only the
-//! Lens of Truth shows till they're opened (types 4 and 6, `oot_game::lens`). Not ported: the effects (the
-//! falling chests' dust, the ice trap's smoke: their `Rand_ZeroOne` calls are made). The light
+//! Lens of Truth shows till they're opened (types 4 and 6, `oot_game::lens`). An ice trap (`GI_ICE_TRAP`)
+//! breathes its cold smoke as the lid opens, then freezes Link. Not ported: the falling chests'
+//! dust (its `Rand_ZeroOne` calls are made). The light
 //! (`Demo_Tre_Lgt`, `crate::demo_tre_lgt`) is ported but its draw; the sparkles (`Demo_Kankyo`)
 //! spawn as a placeholder.
 //!
@@ -37,6 +38,7 @@ use std::sync::Arc;
 use eng_anim::skeleton::Skeleton;
 use eng_collision::dyna::{BG_ACTOR_MAX, BgActorSource};
 use eng_gfx::{DrawCmd, DrawParams, MeshKey, SegmentValues};
+use eng_math::{cos_s, sin_s};
 use glam::Vec3;
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_CHEST, ActorImpl, ActorProfile, cur_sfx_pos};
@@ -637,13 +639,22 @@ impl EnBox {
         }
     }
 
-    /// `EnBox_SpawnIceSmoke`: an ice trap's smoke (not drawn: its random numbers are).
+    /// `EnBox_SpawnIceSmoke`: an ice trap's cold smoke, now and then across the
+    /// chest, blown out of it.
     fn spawn_ice_smoke(&mut self, play: &mut PlayState) {
         self.ice_smoke_timer += 1;
         self.actor.play_sfx_flagged(NA_SE_EN_MIMICK_BREATH - SFX_FLAG);
         if play.rand.zero_one() < 0.3 {
-            play.rand.zero_one();
-            play.rand.zero_one();
+            let (across, out) = if self.is_small() { (10.0, 0.8) } else { (20.0, 1.6) };
+            let yaw = self.actor.world_rot.y;
+            let side = yaw.wrapping_add(0x4000);
+            let mut pos = self.actor.world_pos;
+            let f0 = 2.0 * play.rand.zero_one() - 1.0;
+            pos.x += f0 * across * sin_s(side);
+            pos.z += f0 * across * cos_s(side);
+            let f0 = 2.0 * play.rand.zero_one() - 1.0;
+            let vel = Vec3::new(f0 * out * sin_s(yaw), 1.8, f0 * out * cos_s(yaw));
+            play.with_ss(|s| s.ice_smoke_spawn(pos, vel, Vec3::ZERO, 150));
         }
     }
 }

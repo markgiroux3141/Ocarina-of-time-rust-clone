@@ -1520,7 +1520,7 @@ impl DemoEffect {
 }
 
 /// `play->csCtx.actorCues[channel]` while a cutscene runs (`csCtx.state != CS_STATE_IDLE`).
-fn cue_on(play: &PlayState, channel: usize) -> Option<CsCmdActorCue> {
+pub(crate) fn cue_on(play: &PlayState, channel: usize) -> Option<CsCmdActorCue> {
     if play.cs_ctx.state != CS_STATE_IDLE { play.cs_ctx.npc_actions.get(channel).copied().flatten() } else { None }
 }
 
@@ -1581,6 +1581,8 @@ const BAKE_GOD_LGT_AURA: &str = "Demo_Effect/god_lgt_aura";
 const BAKE_GOD_LGT_BODY: &str = "Demo_Effect/god_lgt_body";
 const BAKE_LIGHT_RING: &str = "Demo_Effect/light_ring";
 pub const BAKE_FLASH: &str = "Demo_Effect/flash";
+/// `gEffFlash2DL` (`Demo_6K`'s sages' balls).
+pub const BAKE_FLASH_2: &str = "Demo_Effect/flash2";
 const BAKE_LGT_SHOWER: &str = "Demo_Effect/lgt_shower";
 pub const BAKE_TRIFORCE_COLUMN: &str = "Demo_Effect/triforce_column";
 const BAKE_TRIFORCE_XLU: &str = "Demo_Effect/triforce_xlu";
@@ -1716,6 +1718,7 @@ pub fn bakes() -> Vec<MeshBake> {
         ),
         // DemoEffect_DrawLightEffect (0, 128, ...) and _DrawBlueOrb (128, 128, ...): gEffFlash1DL.
         dl_bake(BAKE_FLASH, "gameplay_keep", "gEffFlash1DL", vec![dyn_color(vec![prim(128, 128, [255, 255, 255, 255]), env([255, 255, 255, 255]), END])], vec![SEG_COLOR]),
+        dl_bake(BAKE_FLASH_2, "gameplay_keep", "gEffFlash2DL", vec![dyn_color(vec![prim(128, 128, [255, 255, 255, 255]), env([255, 255, 255, 255]), END])], vec![SEG_COLOR]),
         // DemoEffect_DrawLgtShower: (64, 64, 255, 255, 160, alpha), env (50, 200, 0, 255).
         dl_bake(
             BAKE_LGT_SHOWER,

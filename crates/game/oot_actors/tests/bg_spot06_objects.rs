@@ -1,8 +1,8 @@
 //! GAME-10 milestone 3 against the C: Lake Hylia's objects (`z_bg_spot06_objects.c`). A child's
 //! lake: the water (`LHO_WATER_PLANE`, full, drawn), the Water Temple's gate waiting for its switch
 //! and rising when it's set, the lock waiting for the hookshot; the ice block killed for a child;
-//! an adult's lake: the ice block, the gate found open, and the drained lake's and the lock's
-//! placeholders chosen at init. Also `SDC_LAKE_HYLIA`'s env alpha by age.
+//! an adult's lake: the ice block, the water drained, the lock pulled out by the hookshot and floating
+//! up, the gate and the lock found so later. Also `SDC_LAKE_HYLIA`'s env alpha by age.
 //!
 //! Entered from `fairy-magic` with the lake's intro seen (`EVENTCHKINF_B1`). Expected values are
 //! worked out from the C in the comments.
@@ -137,31 +137,113 @@ fn the_ice_block_is_killed_for_a_child() {
     assert!(w.actors.actor(h).is_none_or(|x| x.killed));
 }
 
+/// The lake's flags in the save (`sceneFlags[SCENE_LAKE_HYLIA]`, `scene_table.h`: 0x57): the lock out.
+fn lock_out(s: &mut SaveContext) {
+    s.scene_flags[0x57].swch |= 1u32 << GATE_SWITCH;
+}
+
+fn at(w: &PlayState, ty: i16) -> ActorHandle {
+    objects(w).0.into_iter().find(|&h| w.actors.downcast::<BgSpot06Objects>(h).unwrap().ty == ty).unwrap()
+}
+
 #[test]
-fn an_adult_s_lake() {
+fn an_adult_s_lake_is_drained_until_the_water_temple() {
     let Some(a) = assets() else { return };
-    // Before the Water Temple: the drained lake and the lock are placeholders chosen at init; the
-    // gate waits; the ice block stands (layer 2's 0x03FF), its collision registered.
+    let child = lake(&a, false, |_| {});
     let w = lake(&a, true, |_| {});
     let (v, placeholders) = objects(&w);
-    assert_eq!((v.len(), placeholders), (2, 2));
+    assert_eq!((v.len(), placeholders), (4, 0));
+    // The plane: -681 (under -680: the low water drawn), where it's placed; the water boxes: the lake
+    // at -1313 - 680, the river's lower one at -1313 + 200 - 80.
+    let water = obj(&w, spot06::LHO_WATER_PLANE);
+    assert_eq!((water.action, water.lake_hylia_water_level, water.actor.world_pos.y), (Action::DoNothing, -681.0, water.actor.home_pos.y));
+    let levels = |w: &PlayState| [1, 2, 3].map(|i| w.col.water_box_surface(i).unwrap());
+    assert_eq!(levels(&w), [-1193, -1993, -1993]);
+    assert_eq!(levels(&child)[1..], [-1313, -1313]);
+    // The gate and the lock wait; the ice block stands (layer 2's 0x03FF), its collision registered.
     assert_eq!(obj(&w, spot06::LHO_WATER_TEMPLE_ENTRACE_GATE).action, Action::GateWaitForSwitch);
+    assert_eq!(obj(&w, spot06::LHO_WATER_TEMPLE_ENTRANCE_LOCK).action, Action::LockWait);
     let ice = obj(&w, spot06::LHO_ICE_BLOCK);
     assert_eq!((ice.action, ice.actor.scale), (Action::DoNothing, Vec3::splat(0.1)));
     assert!(ice.bg != eng_collision::dyna::BG_ACTOR_MAX);
     // SDC_LAKE_HYLIA for an adult before the temple: drawParams[0] 87, the alpha 255.
-    let draw = &w.scene.as_ref().unwrap().draw;
-    assert_eq!(draw.room_draw_params[0], 87);
-
-    // With the gate's switch set (the lock pulled), an adult finds the gate up.
-    // SCENE_LAKE_HYLIA (scene_table.h: 0x57).
-    let w = lake(&a, true, |s| s.scene_flags[0x57].swch |= 1u32 << GATE_SWITCH);
-    let g = obj(&w, spot06::LHO_WATER_TEMPLE_ENTRACE_GATE);
-    assert_eq!((g.action, g.actor.world_pos.y), (Action::DoNothing, g.actor.home_pos.y + 120.0));
+    assert_eq!(w.scene.as_ref().unwrap().draw.room_draw_params[0], 87);
 
     // The lake restored (EVENTCHKINF_RESTORED_LAKE_HYLIA): the water as a child's.
     let w = lake(&a, true, |s| s.set_event_chk_inf(spot06::EVENTCHKINF_RESTORED_LAKE_HYLIA));
     let water = obj(&w, spot06::LHO_WATER_PLANE);
     assert_eq!((water.action, water.lake_hylia_water_level), (Action::DoNothing, 0.0));
+    assert_eq!(levels(&w), levels(&child));
     assert_eq!(w.scene.as_ref().unwrap().draw.room_draw_params[0], 0);
+}
+
+#[test]
+fn an_adult_finds_the_lock_out() {
+    let Some(a) = assets() else { return };
+    for (restored, level) in [(false, -1993.0), (true, -1313.0)] {
+        let w = lake(&a, true, |s| {
+            lock_out(s);
+            if restored {
+                s.set_event_chk_inf(spot06::EVENTCHKINF_RESTORED_LAKE_HYLIA);
+            }
+        });
+        // The gate up; the lock afloat at the lake's level (within its 2), 100 nearer the shore, its
+        // home 16 ahead of it, its sphere doubled.
+        let g = obj(&w, spot06::LHO_WATER_TEMPLE_ENTRACE_GATE);
+        assert_eq!((g.action, g.actor.world_pos.y), (Action::DoNothing, g.actor.home_pos.y + 120.0));
+        let l = obj(&w, spot06::LHO_WATER_TEMPLE_ENTRANCE_LOCK);
+        assert_eq!((l.action, l.actor.home_pos.y), (Action::LockFloat, level));
+        assert!((l.actor.world_pos.y - level).abs() <= 2.0);
+        assert_eq!(l.actor.home_pos.z, l.actor.world_pos.z + 16.0);
+        let s = l.collider.elements[0].dim.world_sphere;
+        assert_eq!((s.radius, s.center[1]), (36, level as i16));
+    }
+}
+
+#[test]
+fn the_hookshot_pulls_the_lock_out_and_it_floats_up() {
+    let Some(a) = assets() else { return };
+    let mut w = lake(&a, true, |_| {});
+    let h = at(&w, spot06::LHO_WATER_TEMPLE_ENTRANCE_LOCK);
+    let gate = at(&w, spot06::LHO_WATER_TEMPLE_ENTRACE_GATE);
+    // (Its update runs only in view, as the hookshot's target is.)
+    for h in [h, gate] {
+        w.actors.actor_mut(h).unwrap().flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED;
+    }
+    let home = w.actors.actor(h).unwrap().world_pos;
+    let yaw = w.actors.actor(h).unwrap().world_rot.y;
+    w.actors.downcast_mut::<BgSpot06Objects>(h).unwrap().collider.base.ac_flags |= oot_game::collision_check::AC_HIT;
+    idle(&mut w, 1);
+    // LockWait's hit: out 3 along its facing, 130 frames, its switch, one-point 4120.
+    let l = w.actors.downcast::<BgSpot06Objects>(h).unwrap();
+    assert_eq!((l.action, l.timer), (Action::LockPullOutward, 130));
+    let out = |p: Vec3| (p.x - home.x) * eng_math::sin_s(yaw) + (p.z - home.z) * eng_math::cos_s(yaw);
+    assert!((out(l.actor.world_pos) - 3.0).abs() < 0.01);
+    assert!(w.flags.get_switch(GATE_SWITCH));
+    assert!(w.active_cam_id != oot_game::camera::CAM_ID_MAIN, "one-point 4120");
+    // LockPullOutward: 0.3 a frame for 130.
+    idle(&mut w, 130);
+    let l = w.actors.downcast::<BgSpot06Objects>(h).unwrap();
+    assert_eq!((l.action, l.actor.velocity.y), (Action::LockSwimToSurface, 0.5));
+    assert!((out(l.actor.world_pos) - 42.0).abs() < 0.1);
+    // LockSwimToSurface: its nose up by 0x30, 1.5 times a frame (R_UPDATE_RATE x 0.5), then up to -1973 and flat on the
+    // water at -1993, 32 frames to a bob.
+    let tilt = (l.actor.shape_rot.x as i32 + 0x4000) / 0x48;
+    let mut n = 0;
+    while w.actors.downcast::<BgSpot06Objects>(h).unwrap().action == Action::LockSwimToSurface {
+        idle(&mut w, 1);
+        n += 1;
+        assert!(n < 1000);
+    }
+    let l = w.actors.downcast::<BgSpot06Objects>(h).unwrap();
+    assert_eq!((l.action, l.timer, l.actor.world_pos.y, l.actor.shape_rot.x), (Action::LockFloat, 32, -1993.0, 0));
+    assert!(n > tilt, "{n} frames, {tilt} of them tilting");
+    // The gate's risen meanwhile, and the camera and Link are free.
+    assert_eq!(w.actors.downcast::<BgSpot06Objects>(gate).unwrap().action, Action::DoNothing);
+    assert_eq!(w.active_cam_id, oot_game::camera::CAM_ID_MAIN);
+    // LockFloat: 2 sin(timer pi / 16) over its home (culled like the rest now: put back in view).
+    w.actors.actor_mut(h).unwrap().flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED;
+    idle(&mut w, 8);
+    let l = w.actors.downcast::<BgSpot06Objects>(h).unwrap();
+    assert!((l.actor.world_pos.y - (l.actor.home_pos.y - 2.0)).abs() < 0.01, "{}", l.actor.world_pos.y);
 }

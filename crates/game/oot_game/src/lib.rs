@@ -56,6 +56,7 @@ pub mod play_scene;
 pub mod player_lib;
 pub mod quake;
 pub mod room;
+pub mod sandstorm;
 pub mod save;
 pub mod scene;
 pub mod scene_table;

@@ -1409,7 +1409,8 @@ impl MessageContext {
 
     /// The characters `Message_Decode` writes for a number: `MESSAGE_TIME` (the clock as
     /// "hh:mm"), `MESSAGE_TOKENS` (`gsTokens`), `MESSAGE_RACE_TIME` and `MESSAGE_MARATHON_TIME`
-    /// (`timerSeconds` and `subTimerSeconds` as mm"ss"); the points and the fish read as 0.
+    /// (`timerSeconds` and `subTimerSeconds` as mm"ss"), `MESSAGE_POINTS` and `MESSAGE_FISH_INFO`
+    /// (`minigameScore`).
     fn number_digits(&self, c: u8, save: &SaveContext) -> Vec<u8> {
         let d = |v: i16| b'0' + v as u8;
         match c {
@@ -1454,7 +1455,17 @@ impl MessageContext {
                 let seconds = if c == MESSAGE_RACE_TIME { save.timer_seconds } else { save.sub_timer_seconds };
                 time_digits(seconds as i32)
             }
-            _ => vec![b'0'],
+            // Without leading zeros; the fish's two digits: its tens past 9 would write a symbol.
+            MESSAGE_FISH_INFO => {
+                let (tens, ones) = (save.minigame_score / 10, save.minigame_score % 10);
+                if tens == 0 { vec![d(ones as i16)] } else { vec![d(tens as i16), d(ones as i16)] }
+            }
+            // MESSAGE_POINTS. `@bug (game)`: from 10000 on the thousands' digit is a symbol.
+            _ => {
+                let v = save.minigame_score as i32;
+                let digits = [v / 1000, v / 100 % 10, v / 10 % 10, v % 10];
+                digits.iter().skip_while(|&&n| n == 0).map(|&n| d(n as i16)).collect::<Vec<u8>>().into_iter().chain((v == 0).then_some(b'0')).collect()
+            }
         }
     }
 

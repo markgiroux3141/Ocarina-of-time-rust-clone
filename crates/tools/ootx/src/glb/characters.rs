@@ -60,6 +60,27 @@ const fn part(bake: &'static str, limb: u8, colors: &'static [(u8, Color, [u8; 4
     Part { bake, limb, colors }
 }
 
+/// The Iron Knuckle's translucent marks (`EnIk_PostLimbDrawEnemy`): his, without the chest's, and Nabooru's.
+const IK_MARKS: &[Part] = &[
+    part("En_Ik/marking/gIronKnuckleHelmetMarkingDL", 11, &[]),
+    part("En_Ik/marking/object_ik_DL_016F88", 21, &[]),
+    part("En_Ik/marking/object_ik_DL_016EE8", 23, &[]),
+    part("En_Ik/marking/gIronKnuckleArmorRivetAndSymbolDL", 25, &[]),
+    part("En_Ik/marking/object_ik_DL_016CD8", 26, &[]),
+];
+const IK_MARKS_BROKEN: &[Part] = &[
+    part("En_Ik/marking/gIronKnuckleHelmetMarkingDL", 11, &[]),
+    part("En_Ik/marking/object_ik_DL_016F88", 21, &[]),
+    part("En_Ik/marking/object_ik_DL_016EE8", 23, &[]),
+];
+const IK_MARKS_NABOORU: &[Part] = &[
+    part("En_Ik/marking/object_ik_DL_016D88", 11, &[]),
+    part("En_Ik/marking/object_ik_DL_016F88", 21, &[]),
+    part("En_Ik/marking/object_ik_DL_016EE8", 23, &[]),
+    part("En_Ik/marking/gIronKnuckleArmorRivetAndSymbolDL", 25, &[]),
+    part("En_Ik/marking/object_ik_DL_016CD8", 26, &[]),
+];
+
 const fn c(
     name: &'static str,
     bake: &'static str,
@@ -174,6 +195,7 @@ pub const CHARACTERS: &[Character] = &[
     c("Goron", "En_Go2/eye1_mouth0", Some(("object_oF1d_map", "gGoronAnim_0021D0")), &[], &[10, 11, 12], &[13, 14, 15]),
     c("Darunia", "En_Du/skel", Some(("object_du", "gDaruniaIdleAnim")), &[], &[9, 10, 11], &[12, 13, 14]),
     c("Medigoron", "En_Gm/eye0", Some(("object_gm", "object_gm_Anim_0002B8")), &[], &[10, 11, 12], &[13, 14, 15]),
+    c("Leever", "En_Reeba/skeleton", Some(("object_reeba", "object_reeba_Anim_0001E4")), &[(0x0B, Prim, [255, 255, 255, 255])], &[], &[]),
     c("Red Tektite", "En_Tite/red", Some(("object_tite", "object_tite_Anim_0012E4")), &[], &[], &[]),
     c("Blue Tektite", "En_Tite/blue", Some(("object_tite", "object_tite_Anim_0012E4")), &[], &[], &[]),
     // GAME-09 milestone 3: Dodongo's Cavern.
@@ -252,6 +274,10 @@ pub const CHARACTERS: &[Character] = &[
     c("Bongo Bongo", "Boss_Sst/head", Some(("object_sst", "gBongoHeadEyeOpenIdleAnim")), &[], &[], &[]),
     c("Bongo Bongo (Left Hand)", "Boss_Sst/left_hand", Some(("object_sst", "gBongoLeftHandIdleAnim")), &[], &[], &[]),
     c("Bongo Bongo (Right Hand)", "Boss_Sst/right_hand", Some(("object_sst", "gBongoRightHandIdleAnim")), &[], &[], &[]),
+    // GAME-18: Twinrova (Boss_Tw): the sisters as they fly, and the one they merge into.
+    c("Kotake", "Boss_Tw/kotake_flying_0", Some(("object_tw", "gTwinrovaKotakeKoumeFlyAnim")), &[], &[], &[]),
+    c("Koume", "Boss_Tw/koume_flying_0", Some(("object_tw", "gTwinrovaKotakeKoumeFlyAnim")), &[], &[], &[]),
+    c("Twinrova", "Boss_Tw/twinrova_00", Some(("object_tw", "gTwinrovaHoverAnim")), &[], &[], &[]),
     // GAME-10 milestone 8: the Bari (En_Vali), its skeleton whole (nucleus, core and hood limbs
     // included) idling.
     skel("Bari (Jellyfish)", "object_vali", "gBariSkel", Some(("object_vali", "gBariIdleAnim")), &[], &[]),
@@ -291,6 +317,7 @@ pub const CHARACTERS: &[Character] = &[
     c("Ganondorf (young)", "En_Viewer/ganondorf_0_closed", Some(("object_gndd", "gYoungGanondorfArmsCrossedAnim")), &[], &[2, 3, 4], &[5, 6, 7]),
 
     // Kakariko Village and the graveyard.
+    c("Running Man", "En_Mm2/mouth0", Some(("object_mm", "gRunningManSitWaitAnim")), &[], &[], &[]),
     c("Carpenter (Ichiro)", "En_Daiku_Kakariko/skel0", Some(("object_daiku", "object_daiku_Anim_001AB0")), &[], &[8, 9, 10], &[11, 12, 13])
         .with(&[part("En_Daiku_Kakariko/head0", 14, &[])]),
     c("Carpenter (Sabooro)", "En_Daiku_Kakariko/skel1", Some(("object_daiku", "object_daiku_Anim_001AB0")), &[], &[8, 9, 10], &[11, 12, 13])
@@ -301,6 +328,10 @@ pub const CHARACTERS: &[Character] = &[
         .with(&[part("En_Daiku_Kakariko/head3", 14, &[])]),
     c("Mutoh (head carpenter)", "En_Toryo/skel", Some(("object_toryo", "object_toryo_Anim_000E50")), &[], &[8, 9, 10], &[11, 12, 13]),
     c("Carpenter's Son", "En_Hs2/skel", Some(("object_hs", "gCarpenterSonSittingAnim")), &[], &[], &[]),
+    c("Nabooru", "En_Nb/opa_eye0", Some(("object_nb", "gNabooruStandingHandsOnHipsAnim")), &[OPAQUE_0E], &[9, 10, 11], &[12, 13, 14]),
+    c("Koume", "En_Tr/koume_eye0", Some(("object_tr", "gKotakeKoumeFlyAnim")), &[], &[9, 10, 11, 12, 13], &[15, 16, 17, 18, 19]),
+    c("Kotake", "En_Tr/kotake_eye0", Some(("object_tr", "gKotakeKoumeFlyAnim")), &[], &[9, 10, 11, 12, 13], &[15, 16, 17, 18, 19]),
+    c("Carpet Merchant", "En_Js/skel", Some(("object_js", "gCarpetMerchantIdleAnim")), &[], &[6, 7, 8], &[9, 10, 11]),
     c("Man on the Roof", "En_Ani/eye0", Some(("object_ani", "gRoofManIdleAnim")), &[], &[8, 9, 10], &[11, 12, 13]),
     c("Cucco Lady", "En_Niw_Lady/eye0", Some(("object_os_anime", "gObjOsAnim_07D0")), &[], &[8, 9, 10], &[11, 12, 13]),
     c("Cucco-Chasing Girl", "En_Niw_Girl/eye0", Some(("object_gr", "gNiwGirlJumpAnim")), &[], &[6, 7], &[8, 9]),
@@ -326,6 +357,24 @@ pub const CHARACTERS: &[Character] = &[
         .with(&[part("En_Sth/hair", 14, &[])]),
     c("Skulltula House Son (50 tokens)", "En_Sth/member5", Some(("ovl_En_Sth", "sChildDanceAnim")), &[], &[8, 9, 10], &[11, 12, 13])
         .with(&[part("En_Sth/hair", 14, &[])]),
+    // The Gerudos. (The thief's swords are one mesh over two limbs, so she's without them.)
+    c("Gerudo (white, bob)", "En_Ge1/eye0", Some(("object_ge1", "gGerudoWhiteIdleAnim")), &[], &[8, 9, 10], &[11, 12, 13])
+        .with(&[part("En_Ge1/hair0", 14, &[])]),
+    c("Gerudo (white, straight hair)", "En_Ge1/eye0", Some(("object_ge1", "gGerudoWhiteIdleAnim")), &[], &[8, 9, 10], &[11, 12, 13])
+        .with(&[part("En_Ge1/hair1", 14, &[])]),
+    c("Gerudo (white, spiky hair)", "En_Ge1/eye0", Some(("object_ge1", "gGerudoWhiteIdleAnim")), &[], &[8, 9, 10], &[11, 12, 13])
+        .with(&[part("En_Ge1/hair2", 14, &[])]),
+    c("Gerudo (purple guard)", "En_Ge2/eye0", Some(("object_gla", "gGerudoPurpleLookingAboutAnim")), &[], &[11, 12, 13], &[6, 7, 8, 9]),
+    c("Gerudo (membership card)", "En_Ge3/body", Some(("object_geldb", "gGerudoRedStandAnim")), &[], &[11, 12, 13, 14], &[6, 7, 8, 9])
+        .with(&[part("En_Ge3/head0", 5, &[])]),
+    c("Gerudo Thief", "En_GeldB/body", Some(("object_geldb", "gGerudoRedNeutralAnim")), &[], &[11, 12, 13, 14], &[6, 7, 8, 9])
+        .with(&[part("En_GeldB/head0", 5, &[])]),
+    // The Iron Knuckle, with his marks.
+    c("Iron Knuckle (silver)", "En_Ik/armor1", Some(("object_ik", "object_ik_Anim_00DD50")), &[], &[18, 19, 20], &[13, 14, 15]).with(IK_MARKS),
+    c("Iron Knuckle (black)", "En_Ik/armor2", Some(("object_ik", "object_ik_Anim_00DD50")), &[], &[18, 19, 20], &[13, 14, 15]).with(IK_MARKS),
+    c("Iron Knuckle (white)", "En_Ik/armor3", Some(("object_ik", "object_ik_Anim_00DD50")), &[], &[18, 19, 20], &[13, 14, 15]).with(IK_MARKS),
+    c("Iron Knuckle (silver, armour broken)", "En_Ik/broken1", Some(("object_ik", "object_ik_Anim_00DD50")), &[], &[18, 19, 20], &[13, 14, 15]).with(IK_MARKS_BROKEN),
+    c("Iron Knuckle (Nabooru)", "En_Ik/armor0", Some(("object_ik", "object_ik_Anim_00DD50")), &[], &[18, 19, 20], &[13, 14, 15]).with(IK_MARKS_NABOORU),
 
     // The horses (skin skeletons).
     horse("Epona", "object_horse", "gEponaSkel", "gEponaIdleAnim"),

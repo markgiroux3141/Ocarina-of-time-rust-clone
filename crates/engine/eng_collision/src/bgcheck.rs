@@ -1069,6 +1069,18 @@ impl CollisionContext {
         }
     }
 
+    /// `colCtx->colHeader->waterBoxes[index].zMin += by`, as [`Self::set_water_box_surface`]
+    /// (`Bg_Spot06_Objects`: Lake Hylia's river, drained). Returns whether that box exists.
+    pub fn move_water_box_z_min(&mut self, index: usize, by: i16) -> bool {
+        match self.header.water_boxes.get_mut(index) {
+            Some(w) => {
+                w.z_min = w.z_min.wrapping_add(by);
+                true
+            }
+            None => false,
+        }
+    }
+
     pub fn poly_normal(&self, id: PolyId) -> Vec3 {
         normal(self.poly(id))
     }

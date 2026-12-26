@@ -170,7 +170,7 @@ impl Texture {
 }
 
 /// The segment the draw's `gDPSetEnvColor` is baked on (a free one; the colour is dynamic).
-const SEG_ENV: u8 = 0x0B;
+pub const SEG_ENV: u8 = 0x0B;
 /// `gSPSegment(POLY_OPA_DISP++, 0x08, SEGMENTED_TO_VIRTUAL(this->texture))`.
 const SEG_TEX: u8 = 0x08;
 

@@ -45,6 +45,8 @@ use crate::save::{RESPAWN_MODE_DOWN, SaveContext, TRANS_NEXT_TYPE_DEFAULT};
 use crate::scene::{ActorEntry, LayerData, RoomData, SceneData, SceneTable, layer_for};
 use crate::scene_table::{self, DrawConfigState};
 use crate::spawn::Overlays;
+use crate::audio::sfx::{NA_SE_EV_SAND_STORM, SFX_FLAG};
+use crate::sandstorm::{SANDSTORM_DISSIPATE, SANDSTORM_FILL, SANDSTORM_UNFILL};
 use crate::transition::*;
 
 /// `SCENE_*` ids with special cases in `Play_Init` (`include/tables/scene_table.h`).
@@ -691,6 +693,10 @@ impl PlayState {
         let fallback = audio.clone();
         let side = self.audio_side.take();
         let mut save = self.save.clone();
+        // Play_Update: horseback archery's scene is left: it's over.
+        if state == NextGameState::Play && save.minigame_state == 1 {
+            save.minigame_state = 3;
+        }
         let state = if state == NextGameState::Play && save.entrance_index == crate::save::ENTR_LOAD_OPENING {
             save.entrance_index = 0;
             NextGameState::TitleSetup
@@ -1152,8 +1158,50 @@ impl PlayState {
                     }
                 }
             }
-            TRANS_MODE_INSTANT | TRANS_MODE_SANDSTORM_INIT | TRANS_MODE_SANDSTORM_END_INIT => {
-                // Instant; the sandstorm isn't ported and ends at once too.
+            // The desert's sand (crate::sandstorm): over the screen, then the scene ends; arriving, it
+            // thins to the wasteland's storm (the transition over once primA is under 110).
+            TRANS_MODE_SANDSTORM_INIT => {
+                if tr.trigger != TRANS_TRIGGER_END {
+                    self.env_ctx.sandstorm_state = SANDSTORM_FILL;
+                } else {
+                    self.env_ctx.sandstorm_state = SANDSTORM_UNFILL;
+                    self.env_ctx.sandstorm_prim_a = 255;
+                    self.env_ctx.sandstorm_env_a = 255;
+                }
+                tr.mode = TRANS_MODE_SANDSTORM;
+            }
+            TRANS_MODE_SANDSTORM => {
+                self.audio.play_sfx_centered(NA_SE_EV_SAND_STORM - SFX_FLAG);
+                if tr.trigger == TRANS_TRIGGER_END {
+                    if self.env_ctx.sandstorm_prim_a < 110 {
+                        tr.trigger = TRANS_TRIGGER_OFF;
+                        tr.mode = TRANS_MODE_OFF;
+                    }
+                } else if self.env_ctx.sandstorm_env_a == 255 {
+                    tr.trigger = TRANS_TRIGGER_OFF;
+                    tr.mode = TRANS_MODE_OFF;
+                    self.end_scene();
+                }
+            }
+            // The other: the same leaving; arriving, it clears.
+            TRANS_MODE_SANDSTORM_END_INIT => {
+                if tr.trigger == TRANS_TRIGGER_END {
+                    self.env_ctx.sandstorm_state = SANDSTORM_DISSIPATE;
+                    self.env_ctx.sandstorm_prim_a = 255;
+                    self.env_ctx.sandstorm_env_a = 255;
+                    tr.mode = TRANS_MODE_SANDSTORM_END;
+                } else {
+                    tr.mode = TRANS_MODE_SANDSTORM_INIT;
+                }
+            }
+            TRANS_MODE_SANDSTORM_END => {
+                self.audio.play_sfx_centered(NA_SE_EV_SAND_STORM - SFX_FLAG);
+                if tr.trigger == TRANS_TRIGGER_END && self.env_ctx.sandstorm_prim_a == 0 {
+                    tr.trigger = TRANS_TRIGGER_OFF;
+                    tr.mode = TRANS_MODE_OFF;
+                }
+            }
+            TRANS_MODE_INSTANT => {
                 let leaving = tr.trigger != TRANS_TRIGGER_END;
                 tr.trigger = TRANS_TRIGGER_OFF;
                 tr.mode = TRANS_MODE_OFF;

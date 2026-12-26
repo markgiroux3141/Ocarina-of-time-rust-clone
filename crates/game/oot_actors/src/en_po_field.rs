@@ -355,12 +355,12 @@ pub enum Draw {
 
 /// The body's segments: 8 `lightColor` (`Gfx_EnvColor`), 0xA the info's `envColor`, 0xC the
 /// setup (`ACTOR_SETUP_OPA_DL` or `gActorSetupXluDL`).
-const SEG_LIGHT: u8 = 0x08;
-const SEG_INFO_ENV: u8 = 0x0A;
-const SEG_SETUP: u8 = 0x0C;
+pub(crate) const SEG_LIGHT: u8 = 0x08;
+pub(crate) const SEG_INFO_ENV: u8 = 0x0A;
+pub(crate) const SEG_SETUP: u8 = 0x0C;
 /// The draw's own `gDPSetEnvColor` (and `gDPSetPrimColor`) before a list, as a dynamic colour run
 /// before the body.
-const SEG_ENV: u8 = 0x0E;
+pub(crate) const SEG_ENV: u8 = 0x0E;
 /// The soul's and the flame's `Gfx_TwoTexScroll`; the soul's texture.
 const SEG_SCROLL: u8 = 0x08;
 const SEG_SOUL_TEX: u8 = 0x09;
@@ -454,7 +454,7 @@ pub fn bakes() -> Vec<MeshBake> {
             segments: vec![
                 (SEG_SCROLL, BakeSegment::Dynamic(soul_scroll(0, info.unk_9))),
                 (SEG_SOUL_TEX, BakeSegment::Texture { file: PO_FIELD.into(), symbol: info.soul_texture.into() }),
-                (SEG_ENV, BakeSegment::DynamicColor { env: true, prim: true }),
+                (SEG_ENV, BakeSegment::dynamic_color_lod(0x80, true)),
             ],
             prelude: vec![SEG_ENV],
             body: BakeBody::DLists(vec![(PO_FIELD.into(), "gPoeFieldSoulDL".into())]),

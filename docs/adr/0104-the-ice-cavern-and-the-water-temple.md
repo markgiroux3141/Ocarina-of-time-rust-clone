@@ -35,7 +35,8 @@ built for one Link and still water.
 
 ## Consequences
 
-- Hyrule can be played from the frozen Domain to the full lake, with a start in each room.
+- Hyrule can be played from the frozen Domain to the full lake, with a start in each room. (The lake
+  before it, low and with its gate shut, came with [ADR 0106](0106-the-desert-and-the-spirit-temple.md).)
 - The Hover Boots work before their chest is there (Phase 17); the Shadow Temple's scythes are in.
 - `En_Ru2`'s Water Trial and credits, and `En_Torch2`'s use of Player, are ready for Phase 19.
 - `water-medallion` is Phase 17's start.

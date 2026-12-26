@@ -9,7 +9,7 @@ mod common;
 use std::sync::Arc;
 
 use common::*;
-use eng_input::pad::{BTN_CDOWN, BTN_Z, PadState};
+use eng_input::pad::{BTN_B, BTN_CDOWN, BTN_Z, PadState};
 use glam::Vec3;
 use oot_actors::PlayExt;
 use oot_actors::en_arrow::{ARROW_NORMAL, ARROW_NORMAL_HORSE, EnArrow};
@@ -106,11 +106,11 @@ fn with_z_held_the_bow_shoots_from_the_hip() {
 fn on_epona_the_arrow_is_the_horseback_kind() {
     let Some(a) = assets() else { return };
     let mut w = field(&a, true, 30);
-    hold(&mut w, BTN_CDOWN, false, 40);
-    // PLAYER_STATE1_23: ARROW_NORMAL_HORSE, whatever the arrow.
+    hold(&mut w, BTN_B, false, 40);
+    // func_80083108: the bow on B while riding, the C buttons disabled. PLAYER_STATE1_23: ARROW_NORMAL_HORSE, whatever the arrow.
     let (h, params) = arrow_in_hand(&w).expect("an arrow in hand");
     assert_eq!(params, ARROW_NORMAL_HORSE);
-    let_go(&mut w, h, BTN_CDOWN, 0);
+    let_go(&mut w, h, BTN_B, 0);
     assert_eq!((w.save.ammo(ITEM_BOW), w.player().held_actor), (29, None));
     assert!(w.player().state1 & PLAYER_STATE1_23 != 0, "still riding");
 }

@@ -730,6 +730,33 @@ fn textures_ice_doukutu(st: &DrawConfigState) -> Vec<SegmentTexture> {
     vec![SegmentTexture { segment: 0x08, xlu: true, file: "ice_doukutu_scene", symbol: ICE_CAVERN_ENTRANCE_TEXTURES[st.night as usize] }]
 }
 
+/// `sThievesHideoutEntranceTextures`, `sSpiritTempleEntranceTextures`,
+/// `sGerudoTrainingGroundEntranceTextures` (by `nightFlag`).
+const THIEVES_HIDEOUT_ENTRANCE_TEXTURES: [&str; 2] = ["gThievesHideoutDayEntranceTex", "gThievesHideoutNightEntranceTex"];
+const SPIRIT_TEMPLE_ENTRANCE_TEXTURES: [&str; 2] = ["gSpiritTempleDayEntranceTex", "gSpiritTempleNightEntranceTex"];
+const GTG_ENTRANCE_TEXTURES: [&str; 2] = ["gGTGDayEntranceTex", "gGTGNightEntranceTex"];
+/// `sGerudoFortressWallTextures` (by `nightFlag`: the assets' names are the wrong way round, the
+/// one called `Night` is the day's).
+const GERUDO_FORTRESS_WALL_TEXTURES: [&str; 2] = ["gGerudoFortressNightWallTex", "gGerudoFortressDayWallTex"];
+
+/// `Scene_DrawConfigThievesHideout`'s, `Scene_DrawConfigSpiritTemple`'s and
+/// `Scene_DrawConfigGerudoTrainingGround`'s segment 8 (XLU): the way in, the light through it by
+/// `nightFlag`.
+fn textures_gerudoway(st: &DrawConfigState) -> Vec<SegmentTexture> {
+    vec![SegmentTexture { segment: 0x08, xlu: true, file: "gerudoway_scene", symbol: THIEVES_HIDEOUT_ENTRANCE_TEXTURES[st.night as usize] }]
+}
+fn textures_jyasinzou(st: &DrawConfigState) -> Vec<SegmentTexture> {
+    vec![SegmentTexture { segment: 0x08, xlu: true, file: "jyasinzou_scene", symbol: SPIRIT_TEMPLE_ENTRANCE_TEXTURES[st.night as usize] }]
+}
+fn textures_men(st: &DrawConfigState) -> Vec<SegmentTexture> {
+    vec![SegmentTexture { segment: 0x08, xlu: true, file: "men_scene", symbol: GTG_ENTRANCE_TEXTURES[st.night as usize] }]
+}
+
+/// `Scene_DrawConfigGerudosFortress`' segment 8 (OPA): the walls' windows by `nightFlag`.
+fn textures_spot12(st: &DrawConfigState) -> Vec<SegmentTexture> {
+    vec![SegmentTexture { segment: 0x08, xlu: false, file: "spot12_scene", symbol: GERUDO_FORTRESS_WALL_TEXTURES[st.night as usize] }]
+}
+
 type TexturesFn = fn(&DrawConfigState) -> Vec<SegmentTexture>;
 
 /// The ported draw configs that point segments at textures by state.
@@ -744,6 +771,10 @@ const TEXTURES: &[(&str, TexturesFn)] = &[
     ("SDC_FOREST_TEMPLE", textures_bmori1),
     ("SDC_WATER_TEMPLE", textures_mizusin),
     ("SDC_ICE_CAVERN", textures_ice_doukutu),
+    ("SDC_THIEVES_HIDEOUT", textures_gerudoway),
+    ("SDC_SPIRIT_TEMPLE", textures_jyasinzou),
+    ("SDC_GERUDO_TRAINING_GROUND", textures_men),
+    ("SDC_GERUDOS_FORTRESS", textures_spot12),
 ];
 
 /// The textures the draw config `sdc` points segments at this frame (empty for the others).
@@ -852,11 +883,49 @@ fn draw_config_shadow_temple_and_well(st: &mut DrawConfigState, b: &mut Buffers)
     // buffers, so already in the meshes.
 }
 
+/// `Scene_DrawConfigThievesHideout`: a scroll on segment 9 (OPA).
+fn draw_config_gerudoway(st: &mut DrawConfigState, b: &mut Buffers) {
+    b.opa.insert(0x09, gfx_tex_scroll(0, st.gameplay_frames.wrapping_mul(3) % 128, 32, 32));
+}
+
+/// `Scene_DrawConfigSpiritTemple` and `Scene_DrawConfigGerudosFortress`: only the textures above.
+fn draw_config_textures_only(_st: &mut DrawConfigState, _b: &mut Buffers) {}
+
+/// `Scene_DrawConfigGerudoTrainingGround`: the lava's and water's scroll on segments 9 (OPA) and
+/// 0xA (XLU). (Here and in the two below, both buffers' env colour, 128 four times, is already in
+/// the meshes.)
+fn draw_config_men(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    let scroll = gfx_two_tex_scroll(G_TX_RENDERTILE, 127 - f % 128, f % 128, 32, 32, 1, f % 128, f % 128, 32, 32);
+    b.opa.insert(0x09, scroll.clone());
+    b.xlu.insert(0x0A, scroll);
+}
+
+/// `Scene_DrawConfigDesertColossus`: the oasis's stream on segment 8 (OPA).
+fn draw_config_spot11(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    b.opa.insert(0x08, gfx_two_tex_scroll(G_TX_RENDERTILE, 0, 0, 32, 32, 1, 0, 127 - f % 128, 32, 32));
+}
+
+/// `Scene_DrawConfigHauntedWasteland`: the river of sand's scroll on segments 8 (OPA) and 9 (XLU).
+fn draw_config_spot13(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    let scroll = gfx_two_tex_scroll(G_TX_RENDERTILE, 0, f % 128, 32, 32, 1, 0, f % 128, 32, 32);
+    b.opa.insert(0x08, scroll.clone());
+    b.xlu.insert(0x09, scroll);
+}
+
 type DrawConfigFn = fn(&mut DrawConfigState, &mut Buffers);
 
 /// The ported draw configs, by `SDC_*` name.
 const PORTED: &[(&str, DrawConfigFn)] = &[
     ("SDC_DEFAULT", draw_config_default),
+    ("SDC_THIEVES_HIDEOUT", draw_config_gerudoway),
+    ("SDC_SPIRIT_TEMPLE", draw_config_textures_only),
+    ("SDC_GERUDOS_FORTRESS", draw_config_textures_only),
+    ("SDC_GERUDO_TRAINING_GROUND", draw_config_men),
+    ("SDC_DESERT_COLOSSUS", draw_config_spot11),
+    ("SDC_HAUNTED_WASTELAND", draw_config_spot13),
     ("SDC_HYRULE_FIELD", draw_config_spot00),
     ("SDC_KOKIRI_FOREST", draw_config_spot04),
     ("SDC_DEKU_TREE", draw_config_ydan),

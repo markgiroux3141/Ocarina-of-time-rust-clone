@@ -203,8 +203,8 @@ fn types_14_to_19_take_their_channels_and_colours() {
 fn the_other_types_are_placeholders() {
     let Some(a) = assets() else { return };
     let mut w = temple(&a);
-    // Every type but 14 to 19 (5 is Rauru's light ball, 12 En_Viewer's).
-    for ty in (0..14).chain([20]) {
+    // Every type but 3 to 11 and 14 to 19 (12 is En_Viewer's).
+    for ty in (0..3).chain(12..14).chain([20]) {
         let h = w.actor_spawn(ACTOR_DEMO_6K, Vec3::ZERO, [0; 3], ty).expect("spawned");
         assert!(w.actors.downcast::<Demo6K>(h).is_none(), "type {ty} is a placeholder");
     }

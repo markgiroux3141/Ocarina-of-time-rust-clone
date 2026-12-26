@@ -243,7 +243,7 @@ pub fn bakes() -> Vec<MeshBake> {
     d.0.push((0xFA00_0000, 0x0000_00FF));
     d.end();
     vec![
-        MeshBake { name: BAKE.into(), object: OBJECT.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: OBJECT.into(), symbol: SKEL.into() } },
+        MeshBake { name: BAKE.into(), object: OBJECT.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: OBJECT.into(), symbol: SKEL.into(), limbs: Vec::new() } },
         MeshBake {
             name: BAKE_SHADOW.into(),
             object: "gameplay_keep".into(),

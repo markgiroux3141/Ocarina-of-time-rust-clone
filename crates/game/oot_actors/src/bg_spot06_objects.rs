@@ -3,7 +3,11 @@
 //! the switch flag).
 //!
 //! - **The lake's water** (`LHO_WATER_PLANE`, 0x02FF at (-1057, -1313, 5010)): scale 1, never
-//!   culled. A child's lake (and an adult's once the Water Temple is cleared,
+//!   culled. An adult's lake is drained until `EVENTCHKINF_RESTORED_LAKE_HYLIA`: the main water
+//!   boxes at `WATER_LEVEL_LOWERED` (-1993), the river's lower one 80 down and 50 longer. In the
+//!   script that restores it (`gLakeHyliaRestoredCs`, a cutscene layer) the plane waits at the
+//!   bottom for the flag (`BgSpot06Objects_WaterPlaneCutsceneWait`) and rises, its water boxes with
+//!   it (`BgSpot06Objects_WaterPlaneCutsceneRise`). A child's lake (and an adult's once the Water Temple is cleared,
 //!   `EVENTCHKINF_RESTORED_LAKE_HYLIA`) is full: `lakeHyliaWaterLevel` 0, nothing to do; the
 //!   scene's water boxes stay as the scene has them, the main ones at `WATER_LEVEL_RAISED` (-1313).
 //!   Drawn translucent (`BgSpot06Objects_DrawLakeHyliaWater`, `Gfx_SetupDL_25Xlu`): two scrolls by
@@ -20,44 +24,41 @@
 //!   shut (only the adult's hookshot pulls the lock that sets the flag), or rising on entry once an
 //!   adult has set it.
 //! - **The gate's lock** (`LHO_WATER_TEMPLE_ENTRANCE_LOCK`, 0x011F): a fish-shaped key with one
-//!   hookable sphere (18 at (0, 0, -160), only `DMG_HOOKSHOT`), immovable, pushing everything; a
-//!   child's waits for the hookshot (`BgSpot06Objects_LockWait`).
+//!   hookable sphere (18 at (0, 0, -160), only `DMG_HOOKSHOT`), immovable, pushing everything. It
+//!   waits for the hookshot (`BgSpot06Objects_LockWait`); hit, it sets its switch with one-point
+//!   4120, comes out for 130 frames (`BgSpot06Objects_LockPullOutward`), turns its nose up and
+//!   swims to the drained lake's surface (`BgSpot06Objects_LockSwimToSurface`), and floats there
+//!   (`BgSpot06Objects_LockFloat`: 2 up and down over 32 frames, a ring every 7). An adult with the
+//!   flag set finds it afloat, on the drained or the full lake.
 //! - **The ice block** (`LHO_ICE_BLOCK`, 0x03FF on the adult's layers, over the tunnel to Zora's
 //!   Domain): a DynaPoly actor (`gLakeHyliaZoraShortcutIceblockCol`) that does nothing, drawn
 //!   `gLakeHyliaZoraShortcutIceblockDL`; killed for a child.
-//!
-//! Ported: the water whole for a child and for an adult's restored lake, the gate whole, the
-//! lock's wait, the ice block whole (it does nothing but stand). **Placeholders chosen in the
-//! init** (Phase 16, the adult's): the drained lake (an adult before
-//! `EVENTCHKINF_RESTORED_LAKE_HYLIA`: the water boxes lowered, `WATER_LEVEL_LOWERED`, and the
-//! level rising in `gLakeHyliaRestoredCs`: `BgSpot06Objects_WaterPlaneCutsceneWait`,
-//! `_WaterPlaneCutsceneRise`) and the adult's lock (`BgSpot06Objects_LockFloat` with the flag set;
-//! the hookshot's pull from `LockWait` without it). The child's lock is never hit (the hookshot is
-//! an adult's and isn't ported): the hit's branch (`LockPullOutward`, `LockSwimToSurface`,
-//! `LockFloat`, one-point 4120) is the adult's and logs.
 //!
 //! Params: `switchFlag` bits 0 to 7 (types 0 and 1: the gate's switch, set by the lock's pull;
 //! 0x1F in the game's layers, 0xFF in the cutscene layers' copies); `type` bits 8 to 15
 //! (`LakeHyliaObjectsType`: 0 the gate, 1 the lock, 2 the water, 3 the ice block); the water and the
 //! ice block have 0xFF in the low byte, unread.
-//! Flags: reads switch `switchFlag` (types 0 and 1: the gate open); reads
-//! EVENTCHKINF_RESTORED_LAKE_HYLIA (type 2: an adult's lake full; type 1, an adult's lock: not
-//! ported).
+//! Flags: reads switch `switchFlag` (types 0 and 1: the gate open, the lock out), and type 1 sets it;
+//! reads EVENTCHKINF_RESTORED_LAKE_HYLIA (type 2: an adult's lake full; type 1: where an adult's
+//! lock floats).
 
 use eng_collision::dyna::{BG_ACTOR_MAX, BgActorSource};
 use eng_collision::math3d::Sphere16;
 use eng_gfx::{DrawCmd, DrawParams, MeshKey, SegmentValues};
-use eng_math::{cos_s, sin_s, step_to_f};
+use eng_math::{cos_s, scaled_step_to_s, sin_s, smooth_step_to_f, step_to_f};
 use glam::Vec3;
 use oot_game::actor::{ACTOR_FLAG_DRAW_CULLING_DISABLED, ACTOR_FLAG_HOOKSHOT_PULLS_ACTOR, ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor};
+use oot_game::camera::CAM_ID_MAIN;
 use oot_game::actor_ctx::{ACTORCAT_PROP, ActorImpl, ActorProfile};
 use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
-use oot_game::audio::sfx::SFX_FLAG;
+use oot_game::audio::sfx::{NA_SE_SY_CORRECT_CHIME, SFX_FLAG};
 use oot_game::collision_check::*;
 use oot_game::event_chk_inf;
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
 use oot_game::scene_table::gfx_two_tex_scroll;
+
+use crate::arms_hook::ACTOR_FLAG_HOOKSHOT_ATTACHED;
 
 /// `ACTOR_BG_SPOT06_OBJECTS` (`actor_table.h`: 0x00D5).
 pub const ACTOR_BG_SPOT06_OBJECTS: i16 = 0x00D5;
@@ -94,8 +95,8 @@ pub const EVENTCHKINF_RESTORED_LAKE_HYLIA: u16 = 0x69;
 pub const SCHEMA: ActorSchema = ActorSchema {
     fields: &[SWITCH_FLAG, UNUSED_LOW, TYPE],
     flags: &[
-        FlagUse::new(Flag::Switch("switchFlag")).reads().note("the gate opens; an adult finds it open (types 0 and 1)"),
-        FlagUse::new(event_chk_inf!(EVENTCHKINF_RESTORED_LAKE_HYLIA)).reads().note("an adult's lake full (type 2); the adult's lock's height (type 1, not ported)"),
+        FlagUse::new(Flag::Switch("switchFlag")).reads().sets().note("the gate opens; an adult finds it open, the lock out (types 0 and 1); set by the lock's pull (type 1)"),
+        FlagUse::new(event_chk_inf!(EVENTCHKINF_RESTORED_LAKE_HYLIA)).reads().note("an adult's lake full (type 2); where the adult's lock floats (type 1)"),
     ],
     todo: false,
     objects: &[],
@@ -107,6 +108,15 @@ pub const WATER_LEVEL_RAISED: i16 = -1313;
 /// `WATER_LEVEL_LOWERED` (`WATER_LEVEL_RAISED - 680`): the drained lake's (the adult's).
 pub const WATER_LEVEL_LOWERED: i16 = WATER_LEVEL_RAISED - 680;
 
+/// `WATER_LEVEL_RIVER_LOWERED` (`WATER_LEVEL_RIVER_RAISED`, 200 over the lake's, `- 80`).
+pub const WATER_LEVEL_RIVER_LOWERED: i16 = WATER_LEVEL_RAISED + 200 - 80;
+// `LakeHyliaWaterBoxIndices`.
+pub const LHWB_GERUDO_VALLEY_RIVER_LOWER: usize = 1;
+pub const LHWB_MAIN_1: usize = 2;
+pub const LHWB_MAIN_2: usize = 3;
+
+/// `NA_SE_EV_WATER_LEVEL_DOWN` (`environmentbank_table.h`).
+const NA_SE_EV_WATER_LEVEL_DOWN: u16 = 0x285E;
 /// `NA_SE_EV_METALDOOR_SLIDE` (`environmentbank_table.h`: 0x2836).
 pub const NA_SE_EV_METALDOOR_SLIDE: u16 = 0x2836;
 /// `NA_SE_EV_METALDOOR_STOP` (`environmentbank_table.h`: 0x2837).
@@ -188,6 +198,16 @@ pub enum Action {
     GateOpen,
     /// `BgSpot06Objects_LockWait`.
     LockWait,
+    /// `BgSpot06Objects_LockPullOutward`.
+    LockPullOutward,
+    /// `BgSpot06Objects_LockSwimToSurface`.
+    LockSwimToSurface,
+    /// `BgSpot06Objects_LockFloat`.
+    LockFloat,
+    /// `BgSpot06Objects_WaterPlaneCutsceneWait`.
+    WaterPlaneCutsceneWait,
+    /// `BgSpot06Objects_WaterPlaneCutsceneRise`.
+    WaterPlaneCutsceneRise,
 }
 
 pub struct BgSpot06Objects {
@@ -233,18 +253,24 @@ impl BgSpot06Objects {
                 play.col.dyna.set_source(this.bg, source(&this.actor));
             }
             LHO_WATER_TEMPLE_ENTRANCE_LOCK => {
-                if adult {
-                    // LINK_IS_ADULT && Flags_GetSwitch: the lock floating at the drained or the full
-                    // lake's surface (BgSpot06Objects_LockFloat); else waiting for the hookshot.
-                    log::info!("Bg_Spot06_Objects: the Water Temple's lock for an adult (the hookshot's pull, the lock floating, one-point 4120, Phase 16) isn't ported: a placeholder");
-                    return oot_game::spawn::Placeholder::init(this.actor, play);
-                }
                 this.actor.scale = Vec3::splat(0.1);
                 this.collider = ColliderJntSph::new(&JNT_SPH_INIT, &JNT_SPH_ELEMENTS);
-                this.action = Action::LockWait;
+                let a = &mut this.actor;
                 let e = &mut this.collider.elements[0].dim;
-                e.world_sphere.radius = e.model_sphere.radius;
-                e.world_sphere.center[2] = this.actor.world_pos.z as i16;
+                if adult && play.flags.get_switch(this.switch_flag as i32) {
+                    let level = if play.save.get_event_chk_inf(EVENTCHKINF_RESTORED_LAKE_HYLIA) { WATER_LEVEL_RAISED } else { WATER_LEVEL_LOWERED };
+                    a.world_pos.y = level as f32;
+                    a.home_pos.y = a.world_pos.y;
+                    this.action = Action::LockFloat;
+                    a.world_pos.z -= 100.0;
+                    a.home_pos.z = a.world_pos.z + 16.0;
+                    e.world_sphere.radius = e.model_sphere.radius * 2;
+                    e.world_sphere.center[2] = (a.world_pos.z + 16.0) as i16;
+                } else {
+                    this.action = Action::LockWait;
+                    e.world_sphere.radius = e.model_sphere.radius;
+                    e.world_sphere.center[2] = a.world_pos.z as i16;
+                }
                 e.world_sphere.center[0] = this.actor.world_pos.x as i16;
                 e.world_sphere.center[1] = this.actor.world_pos.y as i16;
                 this.actor.col_chk_info.mass = MASS_IMMOVABLE;
@@ -254,11 +280,21 @@ impl BgSpot06Objects {
                 this.actor.scale = Vec3::splat(1.0);
                 this.actor.flags = ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_DRAW_CULLING_DISABLED;
                 if adult && !play.save.get_event_chk_inf(EVENTCHKINF_RESTORED_LAKE_HYLIA) {
-                    log::info!("Bg_Spot06_Objects: the drained lake (an adult's before the Water Temple: the water boxes at WATER_LEVEL_LOWERED, the rise in gLakeHyliaRestoredCs, Phase 16) isn't ported: a placeholder");
-                    return oot_game::spawn::Placeholder::init(this.actor, play);
+                    this.lake_hylia_water_level = -681.0;
+                    if !play.is_cutscene_layer() {
+                        play.col.set_water_box_surface(LHWB_GERUDO_VALLEY_RIVER_LOWER, WATER_LEVEL_RIVER_LOWERED);
+                        play.col.move_water_box_z_min(LHWB_GERUDO_VALLEY_RIVER_LOWER, -50);
+                        play.col.set_water_box_surface(LHWB_MAIN_1, WATER_LEVEL_LOWERED);
+                        play.col.set_water_box_surface(LHWB_MAIN_2, WATER_LEVEL_LOWERED);
+                        this.action = Action::DoNothing;
+                    } else {
+                        this.actor.world_pos.y = this.lake_hylia_water_level + WATER_LEVEL_RAISED as f32;
+                        this.action = Action::WaterPlaneCutsceneWait;
+                    }
+                } else {
+                    this.lake_hylia_water_level = 0.0;
+                    this.action = Action::DoNothing;
                 }
-                this.lake_hylia_water_level = 0.0;
-                this.action = Action::DoNothing;
             }
             LHO_ICE_BLOCK => {
                 this.actor.scale = Vec3::splat(0.1);
@@ -328,15 +364,134 @@ impl BgSpot06Objects {
         }
     }
 
-    /// `BgSpot06Objects_LockWait`: waiting for the hookshot (`CollisionCheck_SetAC`). Its hit's
-    /// branch (pulled out, rising, floating: the adult's) isn't ported.
-    fn lock_wait(&mut self, play: &mut PlayState) {
-        if self.collider.base.ac_flags & AC_HIT != 0 {
-            self.collider.base.ac_flags &= !AC_HIT;
-            log::warn!("Bg_Spot06_Objects: the lock hit (the hookshot's pull, an adult's: LockPullOutward, LockSwimToSurface, LockFloat, one-point 4120) isn't ported");
-        } else {
-            play.collision_check_set_ac(&self.actor, 0, &mut self.collider);
+    /// `BgSpot06Objects_LockSpawnWaterRipples`: a ring round its home, every 7th frame or `now`.
+    fn lock_spawn_water_ripples(&self, play: &mut PlayState, now: bool) {
+        if now || play.gameplay_frames % 7 == 0 {
+            let at = self.actor.home_pos;
+            play.with_ss(|s| s.g_ripple_spawn(at, 300, 700, 0));
         }
+    }
+
+    /// `BgSpot06Objects_LockSpawnBubbles`: a bubble, every 7th frame or `now`.
+    fn lock_spawn_bubbles(&self, play: &mut PlayState, now: bool) {
+        if play.gameplay_frames % 7 == 0 || now {
+            let at = self.actor.world_pos;
+            let scale = play.rand.zero_one() * 0.05 + 0.175;
+            play.with_ss(|s| s.bubble_spawn(at, 0.0, 40.0, 30.0, scale));
+        }
+    }
+
+    /// `BgSpot06Objects_LockWait`: waiting for the hookshot; hit, out by 3 in a burst of bubbles,
+    /// its switch set and one-point 4120 on it.
+    fn lock_wait(&mut self, play: &mut PlayState) {
+        // (AC_HIT stays set, as the C leaves it: nothing reads it again.)
+        if self.collider.base.ac_flags & AC_HIT == 0 {
+            play.collision_check_set_ac(&self.actor, 0, &mut self.collider);
+            return;
+        }
+        self.timer = 130;
+        self.actor.flags |= ACTOR_FLAG_UPDATE_CULLING_DISABLED;
+        let (sin, cos) = (sin_s(self.actor.world_rot.y), cos_s(self.actor.world_rot.y));
+        self.actor.world_pos.x += 3.0 * sin;
+        self.actor.world_pos.z += 3.0 * cos;
+        for _ in 0..20 {
+            self.lock_spawn_bubbles(play, true);
+        }
+        let at = self.actor.world_pos;
+        let effect_pos = Vec3::new(at.x + 5.0 * sin, at.y, at.z + 5.0 * cos);
+        for _ in 0..3 {
+            let scale = play.rand.zero_one() * 0.1 + 0.7;
+            play.with_ss(|s| s.bubble_spawn(effect_pos, 0.0, 20.0, 20.0, scale));
+        }
+        play.with_ss(|s| s.g_splash_spawn(at, None, None, 1, 700));
+        self.collider.elements[0].dim.world_sphere.radius = 45;
+        self.action = Action::LockPullOutward;
+        play.audio.play_sfx_centered(NA_SE_SY_CORRECT_CHIME);
+        play.flags.set_switch(self.switch_flag as i32);
+        let me = crate::jya_objects::me(play, &self.actor);
+        play.onepoint_cutscene_init(4120, 170, me, CAM_ID_MAIN);
+    }
+
+    /// `BgSpot06Objects_LockPullOutward`: 0.3 a frame out of its hole, then let go by the hookshot.
+    fn lock_pull_outward(&mut self, play: &mut PlayState) {
+        if self.timer != 0 {
+            self.timer -= 1;
+        }
+        self.actor.world_pos.x += 0.3 * sin_s(self.actor.world_rot.y);
+        self.actor.world_pos.z += 0.3 * cos_s(self.actor.world_rot.y);
+        self.lock_spawn_bubbles(play, false);
+        if self.timer == 0 {
+            self.actor.velocity.y = 0.5;
+            self.actor.flags &= !ACTOR_FLAG_HOOKSHOT_ATTACHED;
+            self.action = Action::LockSwimToSurface;
+        }
+    }
+
+    /// `BgSpot06Objects_LockSwimToSurface`: its nose turned up, then up faster and faster, shaking;
+    /// out of the water it lies down flat and floats.
+    fn lock_swim_to_surface(&mut self, play: &mut PlayState) {
+        self.actor.world_pos.y += self.actor.velocity.y;
+        if self.actor.velocity.y <= 0.0 {
+            let cos = cos_s(self.actor.shape_rot.x) * 4.3;
+            let yaw = self.actor.shape_rot.y;
+            self.actor.world_pos.x += cos * sin_s(yaw);
+            self.actor.world_pos.z += cos * cos_s(yaw);
+            self.actor.world_pos.y -= 1.3;
+            self.lock_spawn_water_ripples(play, false);
+            if scaled_step_to_s(&mut self.actor.shape_rot.x, 0, 0x260) {
+                self.actor.home_pos.x = self.actor.world_pos.x - sin_s(yaw) * 16.0;
+                self.actor.home_pos.z = self.actor.world_pos.z - cos_s(yaw) * 16.0;
+                self.actor.world_pos.y = WATER_LEVEL_LOWERED as f32;
+                self.timer = 32;
+                self.actor.flags &= !ACTOR_FLAG_UPDATE_CULLING_DISABLED;
+                let d = &mut self.collider.elements[0].dim;
+                d.world_sphere.radius = d.model_sphere.radius * 2;
+                self.action = Action::LockFloat;
+            }
+        } else if self.actor.world_pos.y >= WATER_LEVEL_LOWERED as f32 + 20.0 {
+            self.actor.velocity.y = 0.0;
+            self.lock_spawn_water_ripples(play, true);
+            let at = self.actor.home_pos;
+            play.with_ss(|s| s.g_splash_spawn(at, None, None, 1, 700));
+        } else if self.actor.shape_rot.x == -0x4000 {
+            self.actor.velocity.y += 0.02;
+            self.actor.world_pos.x = play.rand.centered_float(1.0) + self.actor.home_pos.x;
+            self.actor.world_pos.z = play.rand.centered_float(1.0) + self.actor.home_pos.z;
+            self.actor.velocity.y = self.actor.velocity.y.min(10.0);
+            self.lock_spawn_bubbles(play, false);
+        } else {
+            self.lock_spawn_bubbles(play, false);
+            if scaled_step_to_s(&mut self.actor.shape_rot.x, -0x4000, 0x30) {
+                self.actor.home_pos = Vec3::new(self.actor.world_pos.x, WATER_LEVEL_LOWERED as f32, self.actor.world_pos.z);
+            }
+        }
+    }
+
+    /// `BgSpot06Objects_LockFloat`: 2 up and down over 32 frames.
+    fn lock_float(&mut self, play: &mut PlayState) {
+        self.lock_spawn_water_ripples(play, false);
+        if self.timer != 0 {
+            self.timer -= 1;
+        }
+        self.actor.world_pos.y = 2.0 * (self.timer as f32 * (std::f32::consts::PI / 16.0)).sin() + self.actor.home_pos.y;
+        if self.timer == 0 {
+            self.timer = 32;
+        }
+    }
+
+    /// `BgSpot06Objects_WaterPlaneCutsceneRise`: up to the full lake, the water boxes with it.
+    fn water_plane_cutscene_rise(&mut self, play: &mut PlayState) {
+        self.actor.world_pos.y = self.lake_hylia_water_level + WATER_LEVEL_RAISED as f32;
+        if self.lake_hylia_water_level >= 0.0001 {
+            self.actor.world_pos.y = WATER_LEVEL_RAISED as f32;
+            self.action = Action::DoNothing;
+        } else {
+            smooth_step_to_f(&mut self.lake_hylia_water_level, 1.0, 0.1, 1.0, 0.001);
+            play.col.set_water_box_surface(LHWB_GERUDO_VALLEY_RIVER_LOWER, WATER_LEVEL_RIVER_LOWERED);
+            play.col.set_water_box_surface(LHWB_MAIN_1, self.actor.world_pos.y as i16);
+            play.col.set_water_box_surface(LHWB_MAIN_2, self.actor.world_pos.y as i16);
+        }
+        self.actor.play_sfx_flagged_centered2(NA_SE_EV_WATER_LEVEL_DOWN - SFX_FLAG);
     }
 }
 
@@ -359,12 +514,31 @@ impl ActorImpl for BgSpot06Objects {
             Action::GateWaitToOpen => self.gate_wait_to_open(),
             Action::GateOpen => self.gate_open(play),
             Action::LockWait => self.lock_wait(play),
+            Action::LockPullOutward => self.lock_pull_outward(play),
+            Action::LockSwimToSurface => self.lock_swim_to_surface(play),
+            Action::LockFloat => self.lock_float(play),
+            // Waiting for the script to set the flag.
+            Action::WaterPlaneCutsceneWait => {
+                if play.save.get_event_chk_inf(EVENTCHKINF_RESTORED_LAKE_HYLIA) {
+                    self.action = Action::WaterPlaneCutsceneRise;
+                }
+            }
+            Action::WaterPlaneCutsceneRise => self.water_plane_cutscene_rise(play),
         }
         if self.ty == LHO_WATER_TEMPLE_ENTRANCE_LOCK {
             play.collision_check_set_oc(&self.actor, 0, &mut self.collider);
         }
         if self.bg != BG_ACTOR_MAX {
             play.col.dyna.set_source(self.bg, source(&self.actor));
+        }
+    }
+
+    /// `BgSpot06Objects_Draw`'s write: the lock's sphere follows it as it swims up
+    /// (`Collider_UpdateSpheres(1, ..)`).
+    fn draw_update(&mut self, _play: &mut PlayState) {
+        if self.ty == LHO_WATER_TEMPLE_ENTRANCE_LOCK && self.action == Action::LockSwimToSurface {
+            let m = actor_draw_matrix(&RenderState::of(&self.actor));
+            self.collider.update_spheres(1, &m);
         }
     }
 
@@ -381,8 +555,7 @@ impl ActorImpl for BgSpot06Objects {
         (self.bg != BG_ACTOR_MAX).then_some(self.bg)
     }
 
-    /// `BgSpot06Objects_Draw`: the gate, the lock (`Collider_UpdateSpheres` only while it swims
-    /// up: the adult's), the water (`BgSpot06Objects_DrawLakeHyliaWater`) or the ice block.
+    /// `BgSpot06Objects_Draw`: the gate, the lock, the water (`BgSpot06Objects_DrawLakeHyliaWater`) or the ice block.
     fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         match self.ty {
             LHO_WATER_TEMPLE_ENTRACE_GATE => crate::gfx_draw_dlist_opa(out, OBJECT, GATE_DL, rs),

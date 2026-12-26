@@ -99,7 +99,7 @@ pub fn bakes() -> Vec<MeshBake> {
         object: "gameplay_keep".into(),
         segments: vec![
             (SEG_SETUP, BakeSegment::Commands(setup.0)),
-            (SEG_COLOR, BakeSegment::DynamicColor { env: false, prim: true }),
+            (SEG_COLOR, BakeSegment::dynamic_color_lod(0x80, false)),
             (SEG_SCROLL, BakeSegment::Dynamic(screen_scroll(0))),
             (SEG_VTX, BakeSegment::Bytes(vtx)),
             (SEG_QUAD, BakeSegment::Commands(quad.0)),

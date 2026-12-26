@@ -54,6 +54,7 @@ pub const NA_BGM_OPEN_TRE_BOX: u16 = 0x2B;
 pub const NA_BGM_SMALL_ITEM_GET: u16 = 0x39;
 pub const NA_BGM_GANON_TOWER: u16 = 0x2E;
 pub const NA_BGM_LONLON: u16 = 0x2F;
+pub const NA_BGM_KOTAKE_KOUME: u16 = 0x61;
 pub const NA_BGM_KOKIRI: u16 = 0x3C;
 pub const NA_BGM_GREAT_FAIRY: u16 = 0x28;
 pub const NA_BGM_SARIA_THEME: u16 = 0x3E;

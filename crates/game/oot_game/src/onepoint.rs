@@ -559,7 +559,7 @@ impl PlayState {
     /// 3020, 3040, 3140, 4500, 4510, 5000, 5010, 5110, 5120, 9500, 9601, 9602, 9703, 9704, 9705, 9806, 9908;
     /// Phase 10's 3050, 3060, 3065, 3380, 4180, 4210, 4220, 4221, 8603, 8604; Phase 11's 4100, 4110, 3100, 2260, 2270 and 2280; the Forest Temple's 3150 to 3240, 3260,
     /// 3261 and 6010; the Fire Temple's 3290 and 3310 to 3360, Death Mountain's 4190 and 4200; the Water Temple's 3120 and 3130;
-    /// the Shadow Temple's 3390 and 3400, the Well's 6001). The
+    /// the Shadow Temple's 3390 and 3400, the Well's 6001; the Spirit Temple's 3410 and 3430 to 3450, the desert's 4150 to 4170). The
     /// others are logged as the C logs an unknown number (the camera keeps `Camera_Init`'s
     /// `CAM_SET_FREE0`).
     pub fn onepoint_cutscene_set_info(&mut self, sub: i16, cs_id: i16, actor: Option<CamActor>, timer: i16) -> i32 {
@@ -1017,6 +1017,78 @@ impl PlayState {
                 self.quake_set_perturbations(i, 2, 0, 0, 0);
                 self.quake_set_duration(i, 160);
             }
+            3410 => {
+                // The Spirit Temple's rock a bombchu breaks (Bg_Jya_Bombchuiwa).
+                set_cs_info(self, "D_801222B4", 5);
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+                let i = self.quake_request(sub, crate::quake::QUAKE_TYPE_1);
+                self.quake_set_speed(i, 32000);
+                self.quake_set_perturbations(i, 4, 0, 0, 0);
+                self.quake_set_duration(i, 20);
+            }
+            3430 => {
+                // Its great lift coming down (Bg_Jya_Lift).
+                set_cs_info(self, "D_801224BC", 7);
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+                let i = self.quake_request(sub, crate::quake::QUAKE_TYPE_1);
+                self.quake_set_speed(i, 32000);
+                self.quake_set_perturbations(i, 1, 0, 10, 0);
+                self.quake_set_duration(i, 20);
+            }
+            3440 => {
+                // The goddess's face falling (Bg_Jya_Megami): Player held and frozen 90 frames.
+                set_cs_info(self, "D_801223CC", 6);
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                if let Some(ph) = self.player {
+                    if let Some(p) = self.actors.get_mut(ph).and_then(|p| p.as_player_mut()) {
+                        p.change_state_flags1(PLAYER_STATE1_29, 0);
+                    }
+                    if let Some(a) = self.actors.actor_mut(ph) {
+                        a.freeze_timer = 90;
+                    }
+                }
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+                let i = self.quake_request(sub, crate::quake::QUAKE_TYPE_1);
+                self.quake_set_speed(i, 32000);
+                self.quake_set_perturbations(i, 2, 0, 0, 0);
+                self.quake_set_duration(i, 10);
+            }
+            3450 => {
+                // The wire mesh falling into a bridge (Bg_Jya_Kanaami): Player held, not the actors.
+                set_cs_info(self, "D_8012237C", 2);
+                self.player_set_cs_action(player, 8);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+                let i = self.quake_request(sub, crate::quake::QUAKE_TYPE_1);
+                self.quake_set_speed(i, 32000);
+                self.quake_set_perturbations(i, 2, 0, 0, 0);
+                self.quake_set_duration(i, 10);
+            }
+            4150 => {
+                // The Desert Colossus's oasis filling (Bg_Spot11_Oasis): Player held (PLAYER_CSACTION_8) with the actors.
+                set_cs_info(self, "D_801228A4", 5);
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                let d = self.data.clone();
+                self.game_camera.change_mode(&d.camera, CAM_MODE_NORMAL);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            4160 => {
+                // The fortress's gate going up (Bg_Spot12_Gate): Player held (PLAYER_CSACTION_8) with the actors.
+                set_cs_info(self, "D_8012296C", 4);
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                let d = self.data.clone();
+                self.game_camera.change_mode(&d.camera, CAM_MODE_NORMAL);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            4170 => {
+                // The Gerudo Training Ground's grating going up (Bg_Spot12_Saku): Player held (PLAYER_CSACTION_8) with the actors.
+                set_cs_info(self, "D_80122A0C", 2);
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                let d = self.data.clone();
+                self.game_camera.change_mode(&d.camera, CAM_MODE_NORMAL);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
             3390 => {
                 // The Shadow Temple's ship leaving (Bg_Haka_Ship): Link turned to its bow, nine
                 // keyframes (D_80121DB4: the ship from its stern, its deck, then with Link,
@@ -1133,6 +1205,16 @@ impl PlayState {
                 self.player_face(player, 0x3FFC);
                 self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
                 self.player_set_cs_action_with_halted_actors(None, 8);
+            }
+            4120 => {
+                // The Water Temple's lock pulled out of Lake Hylia's bed (Bg_Spot06_Objects): Player
+                // held (PLAYER_CSACTION_8) with the actors, then four keyframes (D_80122714: the
+                // lock, then the gate rising for 80 frames, and back).
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                let t = self.onepoint.table("D_80122714");
+                self.onepoint.kf(t, 1).timer_init = 80;
+                set_cs_info(self, "D_80122714", 4);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
             }
             2260 => {
                 // A scarecrow's song asked for (En_Kakasi, En_Kakasi3): five keyframes

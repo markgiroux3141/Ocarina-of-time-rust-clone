@@ -42,7 +42,7 @@ const SCENE_LAKE_HYLIA: u16 = 0x57;
 const SCENE_CHAMBER_OF_THE_SAGES: u16 = 0x44;
 use oot_game::save::{RESPAWN_MODE_DOWN, RESPAWN_MODE_RETURN};
 use oot_game::scene::EntranceInfo;
-use oot_game::transition::{TRANS_TRIGGER_OFF, TRANS_TRIGGER_START, TRANS_TYPE_FADE_BLACK, TRANS_TYPE_FADE_BLACK_FAST, TRANS_TYPE_FADE_WHITE};
+use oot_game::transition::{TRANS_TRIGGER_OFF, TRANS_TRIGGER_START, TRANS_TYPE_FADE_BLACK, TRANS_TYPE_FADE_BLACK_FAST, TRANS_TYPE_FADE_WHITE, TRANS_TYPE_SANDSTORM_END};
 use std::cell::RefCell;
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo};
 use oot_game::data::{AgeProperties, AnimId, GameData, Regs};
@@ -110,6 +110,7 @@ pub const STATE2_8: u32 = 1 << 8;
 pub const STATE2_9: u32 = 1 << 9;
 pub const STATE2_12: u32 = 1 << 12;
 pub const STATE2_14: u32 = 1 << 14;
+pub const STATE2_15: u32 = 1 << 15; // held still (Boss_Tw's ice)
 pub const STATE2_16: u32 = 1 << 16;
 pub const STATE2_18: u32 = 1 << 18;
 pub const STATE2_19: u32 = 1 << 19; // side hop / backflip
@@ -160,6 +161,8 @@ pub enum PlayRequest {
     DoorCam { door: ActorHandle, bg_cam_index: i16, timers: [i16; 3] },
     /// `Camera_SetFinishedFlag(mainCam)`.
     CamDone,
+    /// `interfaceCtx.hbaAmmo--` (`func_808350A4`): what's left.
+    HbaAmmo(u16),
     /// `Room_RequestNewRoom`: load a room.
     RoomLoad(i8),
     /// `Room_FinishRoomChange`: the previous room goes.
@@ -485,6 +488,9 @@ fn hover_scroll(gameplay_frames: u32) -> Vec<(u32, u32)> {
 /// The child's Goron's Bracelet (`Player_DrawImpl`: `gLinkChildGoronBraceletDL` after the
 /// skeleton, its `gSPMatrix` of segment 0x0D's limb matrices putting it on the left forearm).
 const BRACELET_BAKE: &str = "Player/bracelet";
+
+/// `entrance_table.h`: the desert's side of the colossus, its cutscenes' entrance.
+const ENTR_DESERT_COLOSSUS_0: u16 = 0x123;
 
 /// The adult's gauntlet plates (`Player_DrawImpl`, strength 2 and up): both forearms' first
 /// plates, then each hand's second (open hand) or third, on the limbs' matrices (segment 0x0D),
@@ -1241,6 +1247,8 @@ pub struct Env<'a> {
     pub cs_link_action: Option<CsCmdActorCue>,
     /// `gSaveContext.zTargetSetting` (the file select's options): not 0, "Hold".
     pub hold_targeting: bool,
+    /// `gSaveContext.minigameState` 1: `interfaceCtx.hbaAmmo`.
+    pub hba_ammo: Option<u16>,
     pub scene_id: u16,
     /// `play->spawn`: the spawn the scene was entered at (the return entrances).
     pub cur_spawn: usize,
@@ -1291,6 +1299,7 @@ impl<'a> Env<'a> {
             cs_link_action: play.cs_ctx.link_action,
             // (The save is in `io` while Player updates.)
             hold_targeting: io.borrow().save.z_target_setting != 0,
+            hba_ammo: (io.borrow().save.minigame_state == 1).then_some(play.interface_ctx.hba_ammo),
             scene_id: play.scene_id,
             cur_spawn: play.cur_spawn,
             game_over_state: play.game_over_ctx.state,
@@ -1473,6 +1482,8 @@ pub struct Player {
     /// The save's `AMMO()` and the explosives out (`actorLists[ACTORCAT_EXPLOSIVE].length`) as
     /// `Player_UseItem` reads them, refreshed at the start of Player's update (see `ammo`).
     pub ammo_view: [i8; 16],
+    /// `interfaceCtx.hbaAmmo` in horseback archery (`minigameState` 1), as of this frame's start.
+    pub hba_ammo_view: Option<u16>,
     pub explosive_count: usize,
     /// `leftHandPos`: the left hand limb's origin in the last draw.
     pub left_hand_pos: Vec3,
@@ -1774,6 +1785,7 @@ impl Player {
             unk_858: 0.0,
             unk_834: 0,
             ammo_view: [0; 16],
+            hba_ammo_view: None,
             explosive_count: 0,
             left_hand_pos: pos,
             gameplay_frames: 0,
@@ -2125,6 +2137,7 @@ impl Player {
         self.gameplay_frames = env.gameplay_frames;
         self.input = input;
         self.ammo_view = env.io.borrow().save.inventory.ammo;
+        self.hba_ammo_view = env.hba_ammo;
         self.explosive_count = env.actors.category(oot_game::actor_ctx::ACTORCAT_EXPLOSIVE).len();
         // The handle an explosive spawned in hand this update gets (Player_InitExplosiveIA).
         self.next_spawn_handle = Some(env.actors.next_handle());
@@ -2172,6 +2185,20 @@ impl Player {
             self.update_body_burn(env);
         }
 
+        // Held still (Boss_Tw's ice): none of the rest of the update but the collision.
+        if self.state2 & STATE2_15 != 0 {
+            if !self.grounded() {
+                self.zero_speed_xz();
+                // Actor_MoveXZGravity.
+                self.actor.update_velocity();
+                self.actor.update_pos();
+            }
+            self.process_scene_collision(env);
+            self.actor.home_pos = self.actor.world_pos;
+            self.unk_a88 = self.body_parts_pos[PLAYER_BODYPART_WAIST];
+            return;
+        }
+
         // Other boots than last frame's: the iron boots put on in water sink him, taken off he
         // swims again.
         if self.current_boots != self.prev_boots {
@@ -2202,10 +2229,9 @@ impl Player {
             self.action_var2 = 99;
         }
 
-        // The spin attack's countdown (in the C's !PLAYER_STATE2_15 branch; nothing in the port
-        // sets PLAYER_STATE2_15): a slash's unk_844 (8) to 0, through 1 while B is held (the
-        // charge's moment, Player_ActionHandler_8), from -8 up once B is let go
-        // (func_8083C50C); at 0 the combo count (unk_845) is reset.
+        // The spin attack's countdown (in the C's !PLAYER_STATE2_15 branch): a slash's unk_844 (8)
+        // to 0, through 1 while B is held (the charge's moment, Player_ActionHandler_8), from -8 up
+        // once B is let go (func_8083C50C); at 0 the combo count (unk_845) is reset.
         if self.unk_844 == 0 {
             self.unk_845 = 0;
         } else if self.unk_844 < 0 {
@@ -6866,8 +6892,8 @@ impl Player {
                         && self.linear_velocity > 0.0
                     {
                         if self.wall_height >= 150.0 && self.stick_dir() == 0 {
-                            // func_8083EC18: grab a climbable wall from the air — not ported.
-                            self.note("mid-air wall climb (func_8083EC18) not ported");
+                            // Onto a climbable wall from the air.
+                            self.func_8083EC18(env, self.s.wall_flags);
                         } else if self.ledge_climb_type >= 2
                             && self.wall_height < 150.0
                             && ((self.actor.world_pos.y - self.actor.floor_height) + self.wall_height) > 70.0 * self.age.translation_scale
@@ -8366,8 +8392,7 @@ impl Player {
 
     /// `func_80834380`: the ammo's item and the arrow type for what's in hand (the adult's bow, by
     /// its arrows' kind, a plain arrow on a horse; the child's slingshot, a seed), and the ammo
-    /// left (`minigameState` and `shootingGalleryStatus` are 0: no horseback archery or
-    /// gallery is ported).
+    /// left (`hbaAmmo` in horseback archery; `shootingGalleryStatus` is 0: no gallery is ported).
     fn func_80834380(&self, data: &GameData) -> (i32, u8, i16) {
         use oot_game::item::{ITEM_BOW, ITEM_SLINGSHOT};
         let (item, ty) = if self.adult {
@@ -8375,7 +8400,7 @@ impl Player {
         } else {
             (ITEM_SLINGSHOT, ARROW_SEED)
         };
-        (self.ammo(item) as i32, item, ty)
+        (self.hba_ammo_view.map_or(self.ammo(item) as i32, |n| n as i32), item, ty)
     }
 
     /// `func_8083442C`: draw the string (`func_808351D4`, `PLAYER_STATE1_9`, `unk_834` 14) with its
@@ -8414,9 +8439,13 @@ impl Player {
         let Some(h) = self.held_actor else { return false };
         if !self.holds_hookshot(env.data) {
             let (_, item, _) = self.func_80834380(env.data);
-            // (minigameState 1: hbaAmmo; shootingGalleryStatus: the gallery's count. Neither is
-            // ported.)
-            self.change_ammo(env, item, -1);
+            // (shootingGalleryStatus: the gallery's count isn't ported.)
+            if let Some(n) = &mut self.hba_ammo_view {
+                *n = n.wrapping_sub(1);
+                self.play_requests.push(PlayRequest::HbaAmmo(*n));
+            } else {
+                self.change_ammo(env, item, -1);
+            }
             // (Player_RequestRumble(this, 150, 10, 150, 0).)
         }
         // (The hookshot's Player_RequestRumble(this, 255, 20, 150, 0).)
@@ -12646,9 +12675,16 @@ impl Player {
             self.play_requests.push(PlayRequest::GetItemFanfare(self.get_item_id));
         } else if env.msg_state == oot_game::message::TEXT_STATE_CLOSING {
             if self.get_item_id == GI_SILVER_GAUNTLETS {
-                // The Silver Gauntlets' exit to the Desert Colossus (ENTR_DESERT_COLOSSUS_0 with the
-                // sandstorm and cutscene 0xFFF1): not ported.
-                self.note("the Silver Gauntlets' exit to the Desert Colossus isn't ported");
+                // The Silver Gauntlets: Nabooru's capture (gDesertColossusNabooruCapturedCs).
+                {
+                    let mut io = env.io.borrow_mut();
+                    io.transition.next_entrance_index = ENTR_DESERT_COLOSSUS_0;
+                    io.transition.trigger = TRANS_TRIGGER_START;
+                    io.save.next_cutscene_index = 0xFFF1;
+                    io.transition.ty = TRANS_TYPE_SANDSTORM_END;
+                }
+                self.state1 &= !STATE1_29;
+                self.try_cs_action(env, None, 8);
             }
             self.get_item_id = GI_NONE;
         }
@@ -12664,7 +12700,9 @@ impl Player {
     ///   it's closed and the hearts have counted in, Link stands (`func_8084DFAC`), or talks to
     ///   whoever gave the item.
     ///
-    /// An ice trap (`GI_ICE_TRAP`: `En_Clear_Tag`, the freeze damage) isn't ported.
+    /// An ice trap (`GI_ICE_TRAP`) freezes Link as the opening ends, without hurting him. (The C
+    /// checks twice, and the second check's other side, an Arwing `En_Clear_Tag` over his head, is
+    /// never reached.)
     fn action_8084e6d4(&mut self, env: &Env) {
         let data = env.data;
         if self.skel.update(data) {
@@ -12693,7 +12731,10 @@ impl Player {
             } else {
                 self.finish_anim_movement();
                 if self.get_item_id == oot_game::item::GI_ICE_TRAP {
-                    self.note("an ice trap (GI_ICE_TRAP) isn't ported");
+                    self.state1 &= !(STATE1_10 | STATE1_11);
+                    self.actor.col_chk_info.damage = 0;
+                    self.func_80837C0C(env, PLAYER_HIT_RESPONSE_FROZEN, 0.0, 0.0, 0, 20);
+                    return;
                 }
                 let a = if self.skel.animation == data.anim("link_normal_box_kick") { "link_demo_get_itemB" } else { "link_demo_get_itemA" };
                 self.skel.play_once_set_speed(data, data.anim(a), 2.0 / 3.0);
@@ -12822,10 +12863,8 @@ impl Player {
     // Colliders (the end of Player_UpdateCommon, and Player_PostLimbDrawGameplay)
 
     /// The end of `Player_UpdateCommon`: the body cylinder from the last draw's body parts,
-    /// registered for OC and AC; the mass; then the per-frame resets of the AC and the sword's
-    /// AT.
+    /// registered for OC and AC.
     fn update_colliders(&mut self, play: &mut PlayState) {
-        use cc::ColliderShape;
         self.door_type = PLAYER_DOORTYPE_NONE;
         self.knockback_type = 0;
         self.auto_lock_on_actor = None;
@@ -12880,6 +12919,12 @@ impl Player {
                 }
             }
         }
+    }
+
+    /// `Player_UpdateCommon`'s last lines: the mass; then the per-frame resets of the AC and the
+    /// sword's AT.
+    fn reset_colliders(&mut self) {
+        use cc::ColliderShape;
         self.actor.col_chk_info.mass = if self.state1 & (STATE1_7 | STATE1_28 | STATE1_29) != 0 { cc::MASS_IMMOVABLE } else { 50 };
         self.state3 &= !(1 << 2);
         self.cylinder.reset_ac();
@@ -13751,6 +13796,11 @@ impl Player {
             play.game_camera.change_mode(&play.data.camera, mode);
             play.camera_sfx();
         }
+        // Held still, neither the sequence mode nor the body cylinder is set.
+        if self.state2 & STATE2_15 != 0 {
+            self.reset_colliders();
+            return;
+        }
         // Then its sequence mode: the enemy music with a hostile enemy near (attention.bgmEnemy,
         // Audio_SetBgmEnemyVolume by its distance), outside the fishing pond.
         if self.actor.category == ACTORCAT_PLAYER {
@@ -13765,6 +13815,7 @@ impl Player {
             }
         }
         self.update_colliders(play);
+        self.reset_colliders();
     }
 }
 
@@ -14222,6 +14273,10 @@ impl PlayerIface for Player {
     fn current_shield(&self) -> u8 {
         self.current_shield
     }
+    fn has_mirror_shield_set_to_draw(&self, play: &PlayState) -> bool {
+        // PLAYER_SHIELD_MIRROR.
+        self.right_hand_is_shield(play) && self.current_shield == 3
+    }
     fn melee_weapon_state(&self) -> i8 {
         self.melee_weapon_state as i8
     }
@@ -14465,6 +14520,8 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
         PlayRequest::SlidingDoorActive(door) => {
             if let Some(dr) = play.actors.downcast_mut::<crate::door_shutter::DoorShutter>(door) {
                 dr.is_active = 1;
+            } else if let Some(dr) = play.actors.downcast_mut::<crate::door_gerudo::DoorGerudo>(door) {
+                dr.is_active = 1;
             }
         }
         PlayRequest::DoorRoom { door } => {
@@ -14613,6 +14670,7 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
                 a.kill();
             }
         }
+        PlayRequest::HbaAmmo(n) => play.interface_ctx.hba_ammo = n,
         PlayRequest::ReleaseHeld(h) => {
             if let Some(a) = play.actors.actor_mut(h) {
                 a.parent = None;

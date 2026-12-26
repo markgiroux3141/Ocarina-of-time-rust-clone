@@ -445,6 +445,10 @@ impl ActorImpl for BgDodoago {
         play.col.dyna.set_source(self.bg, source(&self.actor));
     }
 
+    fn dyna_bg_id(&self) -> Option<u16> {
+        (self.bg != eng_collision::dyna::BG_ACTOR_MAX).then_some(self.bg)
+    }
+
     /// `BgDodoago_Destroy`: the jaw's collision (the cylinders: nothing to free); the overlay's
     /// statics go with the last skull.
     fn destroy(&mut self, play: &mut PlayState) {

@@ -32,7 +32,7 @@ Checked against the decomp and the original's pack: `ootx scene-info` on `ice_do
 | `ice_doukutu` (the Ice Cavern) | `Bg_Ice_Shelter`, `_Objects`, `_Shutter`, `_Turara`, `En_Ice_Hono`, `Bg_Haka_Sgami`, `En_Fz`, `En_Tubo_Trap`, `En_Xc` type 8 | the block room (5), the scythe's silver rupees (3), blue fire (5, 9, 11), the White Wolfos, the Iron Boots (7) |
 | `MIZUsin` (the Water Temple) | `Bg_Mizu_Movebg`, `_Water`, `_Shutter`, `_Bwall`, `_Uzu`, `En_Stream`, `En_Sb`, `En_Ny`, `En_Ru2`, `En_Blkobj`, `En_Torch2` | the triforces are `En_Okarina_Tag` in rooms 0, 1 and 17 |
 | `MIZUsin_bs` (Morpha's room) | `Boss_Mo` | one overlay, 3,900 lines with its collision tables |
-| `spot06` (Lake Hylia) | `En_Xc` type 3 | Sheik at the lake as it fills |
+| `spot06` (Lake Hylia) | `En_Xc` type 3; `Bg_Spot06_Objects`' adult half (missed here, built in GAME-18) | Sheik at the lake as it fills |
 | `kenjyanoma` (the Chamber) | `En_Ru2` 0 (BACKLOG #110) | `CHAMBER_CS_WATER` |
 | Link | the Iron and Hover Boots, `FLOOR_TYPE_5` ice | |
 
@@ -107,6 +107,10 @@ texture scale of a shiny surface; a scene's draw parameters (`roomCtx.drawParams
   touching Link; a burning Shell Blade's flames never show; Morpha's first ring has a list that is
   never drawn.
 
+- **Corrected by [GAME-18](GAME-18-gerudo-valley-the-fortress-and-the-spirit-temple.md):** in this phase the adult's lake was never low, and the temple's gate
+  couldn't be opened from outside: `Bg_Spot06_Objects`' adult half (the water, the gate's lock, the ice
+  block) was a placeholder this survey didn't see. Built on 2026-12-26.
+
 ## Known gaps
 
 - **No rumble** (BACKLOG #115): Dark Link, the gates, the water, Morpha.
@@ -143,7 +147,8 @@ ocarina; **the longshot** from `river` on), I C-Up, Enter Start (the boots are o
    silver rupees from its top.
 7. **`boots`**: the White Wolfos, the Iron Boots, Sheik, the Serenade. Then the Serenade anywhere:
    the warp to the lake.
-8. **`lake`**: dry; into the temple by the Iron Boots. **Empty**: the temple's door and its first
+8. **`lake`**: nearly dry; into what's left in the Iron Boots, the hookshot at the lock over the gate:
+   it rises (since GAME-18). **Empty**: the temple's door and its first
    room: boots on, down; walk, strike and use the hookshot on the bottom; boots off, up; the Zora
    Tunic off: the timer.
 9. **`ruto`**: her words, and up she goes.

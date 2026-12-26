@@ -13,7 +13,7 @@
 //!   (`En_In` 1); it runs the race's eight waypoints (`EnHorse_UpdateIngoRace`).
 //! - 7: a cutscene's (`z_horse.c`'s jumps over the ranch's fences, the credits): it follows the
 //!   script's player cues 36 to 38, 64 and 65 (move, jump, rear, warp-move, warp-rear).
-//! - 8 `HORSEBACK_ARCHERY` (the Gerudo's Fortress, Phase 18): logged; it stands.
+//! - 8 `HORSEBACK_ARCHERY` (the Gerudo's Fortress): the ride past the targets (GAME-18).
 //! - On the ranch without Epona (`EVENTCHKINF_EPONA_OBTAINED`): she runs from Link
 //!   (`EnHorse_FleePlayer`) and goes home, unrideable, until Epona's Song; the rental horse is
 //!   rideable at once.
@@ -56,13 +56,19 @@
 //! conveyors (riding through an exit); the floors; the focus 70 up; the blink (a 1 in 40 chance);
 //! immovable standing; the hooves' dust (`func_800287AC`, not on the ranch's credits layer 9).
 //!
-//! Ported whole but: horseback archery (`EnHorse_InitHorsebackArchery`,
-//! `EnHorse_UpdateHorsebackArchery`, `EnHorse_UpdateHbaRaceInfo`, `EnHorse_UpdateHbaAnim`: the
-//! Gerudo's Fortress, Phase 18: logged), the Gerudo Valley bridge jump's start
-//! (`EnHorse_StartBridgeJump`'s scripts, Phase 18: logged; the jump's actions and checks are
-//! ported), the Gerudo saddle (`gHorseIngoGerudoSaddleDL` on the Fortress's rental horse,
-//! `ENHORSE_FLAG_18`: Phase 18) and the rumble (`Rumble_Request`: no rumble here). The sounds the C
-//! plays at the head (`unk_21C`) play at the horse (BACKLOG #68).
+//! Horseback archery (`HORSE_PTYPE_HORSEBACK_ARCHERY`, the Gerudo's Fortress's layer 4): she stands
+//! until `En_Horse_Game_Check` starts her (`hbaStarted`, 90 frames in), then runs by herself round
+//! `sHbaWaypoints` (at 11, 5 in the turn) while Link shoots his 20 arrows (`hbaAmmo`); past the last
+//! waypoint, or 46 frames after the last arrow, the ride ends (`ENTR_GERUDOS_FORTRESS_16`), after the
+//! goal's music if the score was reached (1000; 1500 once `INFTABLE_190`, the piece of heart, is had).
+//! `@bug (game)`: past the last waypoint the C goes on reading the table past its end (`waypoints[5]`),
+//! which only moves an index nothing reads any more: here it's left where it is.
+//!
+//! Gerudo Valley's broken bridge: at 12.8 and up, towards it within 0x7D0, before the four carpenters
+//! are free, the valley's script starts and she jumps across in 30 frames.
+//!
+//! Ported whole but the rumble (`Rumble_Request`: no rumble here). The sounds the C plays at the head
+//! (`unk_21C`) play at the horse (BACKLOG #68).
 //!
 //! Params: `params` bit 15 the type (0 Epona, 1 the rental horse, `HORSE_HNI`), bits 0 to 14 the
 //! `HorseParamType` (0x7FFF placed: `HORSE_PTYPE_1`; 2 inactive, 3 Ingo's, 5 trapped, 6 the race,
@@ -90,7 +96,7 @@ use oot_game::collision_check::*;
 use oot_game::cutscene::{CS_STATE_IDLE, CsCmdActorCue};
 use oot_game::event_chk_inf;
 use oot_game::horse::*;
-use oot_game::pack::{BakeBody, MeshBake, keys};
+use oot_game::pack::{BakeBody, LimbOverride, MeshBake, keys};
 use oot_game::path::rad_to_binang_trunc;
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo};
 use oot_game::skelanime_std::{ANIMMODE_LOOP, ANIMMODE_ONCE, Anim, SkelAnimeStd};
@@ -131,7 +137,7 @@ pub const PTYPE: Field = Field::params(
         (5, "Link on it, shut in the ranch with Epona won"),
         (6, "Link on it at the race's start"),
         (7, "a cutscene's (the ranch fence jumps, the credits)"),
-        (8, "horseback archery (Phase 18)"),
+        (8, "horseback archery"),
         (9, "Link riding it into the scene"),
         (0x7FFF, "placed -1: as 1"),
     ]),
@@ -152,7 +158,8 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         FlagUse::new(Flag::Other("R_EPONAS_SONG_PLAYED")).reads().clears().note("Epona's Song: she comes, and stops fleeing"),
         FlagUse::new(Flag::Other("R_EXITED_SCENE_RIDING_HORSE")).clears().note("its init"),
         FlagUse::new(Flag::Other("R_DEBUG_FORCE_EPONA_OBTAINED")).reads().note("the debug register DREG(1): Epona's as obtained (0)"),
-        FlagUse::new(Flag::Other("EVENTCHKINF_CARPENTERS_ALL_RESCUED")).reads().note("Gerudo Valley's bridge jump (Phase 18)"),
+        FlagUse::new(Flag::InfTable("INFTABLE_190", INFTABLE_190)).reads().note("horseback archery: the piece of heart had: the goal's music from 1500 points, not 1000"),
+        FlagUse::new(Flag::Other("EVENTCHKINF_CARPENTERS_ALL_RESCUED")).reads().note("Gerudo Valley's bridge jump: only before the four carpenters are free"),
     ],
     todo: false,
     objects: &[ObjectNeed::new(OBJECT_HNI).when("type", &[1]).note("the rental horse's skeleton and animations: without it, it goes at init")],
@@ -272,12 +279,17 @@ const SEG_EYES: u32 = 0x0800_0000;
 /// draw).
 pub const BAKE_EPONA: &str = "En_Horse/epona";
 pub const BAKE_HNI: &str = "En_Horse/hni";
+/// The rental horse at the Gerudo's Fortress (`ENHORSE_FLAG_18`): `gHorseIngoGerudoSaddleDL` for its
+/// saddle, limb 30.
+pub const BAKE_HNI_GERUDO: &str = "En_Horse/hni_gerudo";
+const HNI_LIMB_SADDLE: u8 = 30;
 
 /// The meshes `EnHorse_Draw` draws.
 pub fn bakes() -> Vec<MeshBake> {
-    [(BAKE_EPONA, SKELETONS[0]), (BAKE_HNI, SKELETONS[1])]
+    let saddle = LimbOverride { limb: HNI_LIMB_SADDLE, file: OBJECT_HNI.into(), symbol: "gHorseIngoGerudoSaddleDL".into() };
+    [(BAKE_EPONA, SKELETONS[0], Vec::new()), (BAKE_HNI, SKELETONS[1], Vec::new()), (BAKE_HNI_GERUDO, SKELETONS[1], vec![saddle])]
         .into_iter()
-        .map(|(name, (file, symbol))| MeshBake { name: name.into(), object: file.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: file.into(), symbol: symbol.into() } })
+        .map(|(name, (file, symbol), limbs)| MeshBake { name: name.into(), object: file.into(), segments: Vec::new(), prelude: Vec::new(), body: BakeBody::Skin { file: file.into(), symbol: symbol.into(), limbs } })
         .collect()
 }
 
@@ -437,6 +449,19 @@ const INGO_RACE_WAYPOINTS: [RaceWaypoint; 8] = [
     RaceWaypoint { x: -947, y: -1, z: -1604, speed_xz: 10, angle: 0x4002 },
 ];
 
+/// `sHbaWaypoints` (`sHbaInfo`): horseback archery's.
+const HBA_WAYPOINTS: [RaceWaypoint; 5] = [
+    RaceWaypoint { x: 3600, y: 1413, z: -5055, speed_xz: 11, angle: 0x8001u16 as i16 },
+    RaceWaypoint { x: 3360, y: 1413, z: -5220, speed_xz: 5, angle: 0xC000u16 as i16 },
+    RaceWaypoint { x: 3100, y: 1413, z: -4900, speed_xz: 5, angle: 0x0000 },
+    RaceWaypoint { x: 3600, y: 1413, z: -4100, speed_xz: 11, angle: 0x0000 },
+    RaceWaypoint { x: 3600, y: 1413, z: 360, speed_xz: 11, angle: 0x0000 },
+];
+/// `DREG(8)`: how near the last waypoint sets `hbaFlags` 2 (nothing writes it: 0, never).
+const DREG_8: f32 = 0.0;
+/// `INFTABLE_190`: the archery's piece of heart had.
+const INFTABLE_190: u16 = 0x190;
+
 /// `sAnimSoundFrames`: the walk's hooves.
 const ANIM_SOUND_FRAMES: [i32; 2] = [0, 16];
 /// `sResetNoInput`, by `params`.
@@ -536,7 +561,8 @@ pub struct EnHorse {
     pub rider: Option<ActorHandle>,
     pub ingo_race_flags: u16,
     pub ingo_horse_max_speed: f32,
-    /// `unk_39C`, `hbaStarted`, `hbaFlags`, `hbaTimer`: horseback archery's (Phase 18).
+    /// `unk_39C`, `hbaStarted`, `hbaFlags` (1 past the last waypoint, 2 near it, 4 the score reached),
+    /// `hbaTimer` (frames since the last arrow): horseback archery's.
     pub unk_39c: i32,
     pub hba_started: i32,
     pub hba_flags: i32,
@@ -553,7 +579,6 @@ pub struct EnHorse {
     pub back_left_hoof: Vec3,
     anims: Vec<Anim>,
     eyes: Vec<DrawImage>,
-    logged_hba: bool,
 }
 
 /// `EnHorse_Vec3fOffset`.
@@ -754,7 +779,6 @@ impl EnHorse {
             back_left_hoof: Vec3::ZERO,
             anims,
             eyes,
-            logged_hba: false,
         };
         this.actor.col_chk_info.set_info(None, &COL_CHK_INFO_INIT);
 
@@ -806,14 +830,14 @@ impl EnHorse {
         } else if PTYPE.get(this.actor.params) == HORSE_PTYPE_7 {
             this.init_cutscene();
         } else if PTYPE.get(this.actor.params) == HORSE_PTYPE_HORSEBACK_ARCHERY {
-            // EnHorse_InitHorsebackArchery, Interface_InitHorsebackArchery: Phase 18.
-            log::info!("En_Horse: horseback archery (HORSE_PTYPE_HORSEBACK_ARCHERY) isn't ported (Phase 18): it stands");
+            // EnHorse_InitHorsebackArchery.
             this.hba_started = 0;
             this.sound_timer = 0;
             this.cur_race_waypoint = 0;
             this.hba_timer = 0;
             this.actor.speed_xz = 0.0;
-            this.action = ENHORSE_ACT_HBA;
+            this.update_hba_anim(play);
+            oot_game::interface::interface_init_horseback_archery(play);
         } else if play.scene_id == SCENE_LON_LON_RANCH && !play.save.get_event_chk_inf(EVENTCHKINF_EPONA_OBTAINED) && R_DEBUG_FORCE_EPONA_OBTAINED == 0 {
             this.init_flee_player();
         } else if play.scene_id == SCENE_LON_LON_BUILDINGS || (play.scene_id == SCENE_GERUDOS_FORTRESS && this.ty == HORSE_HNI) {
@@ -910,9 +934,8 @@ impl EnHorse {
         false
     }
 
-    /// `EnHorse_CheckBridgeJumps`: where the jump would start, `EnHorse_StartBridgeJump`'s script
-    /// (Phase 18) is logged instead.
-    fn check_bridge_jumps(&mut self, play: &PlayState) -> bool {
+    /// `EnHorse_CheckBridgeJumps`, with `EnHorse_StartBridgeJump`.
+    fn check_bridge_jumps(&mut self, play: &mut PlayState) -> bool {
         if self.actor.speed_xz < 12.8 {
             return false;
         }
@@ -927,10 +950,10 @@ impl EnHorse {
                 let r = self.actor.world_rot.y as i32;
                 if (b.angle as i32 - b.angle_range as i32) < r && r < (b.angle as i32 + b.angle_range as i32) {
                     self.bridge_jump_idx = i as u8;
-                    // EnHorse_StartBridgeJump: postDrawFunc = EnHorse_BridgeJumpInit and the
-                    // valley's script (gGerudoValleyBridgeJump*Cs) started: Phase 18.
-                    log::info!("En_Horse: Gerudo Valley's bridge jump {i} isn't started (its script is Phase 18's)");
-                    let _ = play;
+                    // EnHorse_StartBridgeJump.
+                    self.post_draw_func = Some(PostDraw::BridgeJumpInit);
+                    play.cs_ctx.segment = play.cutscene_script(if i == 0 { "gGerudoValleyBridgeJumpFieldFortressCs" } else { "gGerudoValleyBridgeJumpFortressToFieldCs" });
+                    play.save.cutscene_trigger = 1;
                     return true;
                 }
             }
@@ -2248,14 +2271,117 @@ impl EnHorse {
         }
     }
 
-    /// `EnHorse_UpdateHorsebackArchery` (Phase 18): logged once; the horse stands.
-    fn update_horseback_archery(&mut self) {
-        if !self.logged_hba {
-            self.logged_hba = true;
-            log::info!("En_Horse: EnHorse_UpdateHorsebackArchery isn't ported (Phase 18)");
+    /// `EnHorse_UpdateHbaRaceInfo`: turned towards the waypoint by 800 a frame, the next one once past
+    /// its line, faster or slower by 0.4 up to its speed.
+    fn update_hba_race_info(&mut self) {
+        // (Past the last one the C reads past the table's end: `@bug (game)`, see the top.)
+        let i = (self.cur_race_waypoint as usize).min(HBA_WAYPOINTS.len() - 1);
+        let w = &HBA_WAYPOINTS[i];
+        let pos = Vec3::new(w.x as f32, w.y as f32, w.z as f32);
+        let (px, pz, d) = rotate_xz_plane(pos, w.angle);
+        if self.cur_race_waypoint >= HBA_WAYPOINTS.len() as i32 - 1 && pos.distance(self.actor.world_pos) < DREG_8 {
+            self.hba_flags |= 2;
         }
-        self.actor.speed_xz = 0.0;
-        self.skel.update();
+        if self.hba_flags & 1 == 0 && ((self.actor.world_pos.x * px) + (pz * self.actor.world_pos.z) + d) > 0.0 {
+            self.cur_race_waypoint += 1;
+            if self.cur_race_waypoint >= HBA_WAYPOINTS.len() as i32 {
+                self.hba_flags |= 1;
+                return;
+            }
+        }
+        // The turn is to the waypoint just passed (`pos`), the speed the next one's.
+        if self.hba_flags & 1 == 0 {
+            self.rotate_to_point(pos, 800);
+        }
+        self.actor.shape_rot.y = self.actor.world_rot.y;
+        if self.hba_flags & 1 == 0 && self.actor.speed_xz < HBA_WAYPOINTS[self.cur_race_waypoint as usize].speed_xz as f32 {
+            self.actor.speed_xz += 0.4;
+        } else {
+            self.actor.speed_xz -= 0.4;
+            if self.actor.speed_xz < 0.0 {
+                self.actor.speed_xz = 0.0;
+            }
+        }
+    }
+
+    /// `EnHorse_UpdateHbaAnim`: idle, walk (to 3), trot (to 6) or gallop by her speed, started over.
+    fn update_hba_anim(&mut self, play: &mut PlayState) {
+        self.action = ENHORSE_ACT_HBA;
+        let speed = self.actor.speed_xz;
+        let anim = if speed == 0.0 {
+            ENHORSE_ANIM_IDLE
+        } else if speed <= 3.0 {
+            ENHORSE_ANIM_WALK
+        } else if speed <= 6.0 {
+            ENHORSE_ANIM_TROT
+        } else {
+            ENHORSE_ANIM_GALLOP
+        };
+        let changed = self.animation_idx != anim;
+        self.animation_idx = anim;
+        let anim_speed = if anim == ENHORSE_ANIM_WALK {
+            speed * 0.5
+        } else if anim == ENHORSE_ANIM_TROT {
+            // (Rumble_Request(0.0f, 60, 8, 255); galloping 120.)
+            Self::play_run_sfx(play);
+            speed * 0.25
+        } else if anim == ENHORSE_ANIM_GALLOP {
+            Self::play_run_sfx(play);
+            speed * 0.2
+        } else {
+            1.0
+        };
+        self.change(PLAYBACK_SPEEDS[anim as usize] * anim_speed * 1.5, 0.0, ANIMMODE_ONCE, if changed { -3.0 } else { 0.0 });
+    }
+
+    /// `EnHorse_UpdateHorsebackArchery`.
+    fn update_horseback_archery(&mut self, play: &mut PlayState) {
+        use oot_game::audio::bgm::start_seq;
+        use oot_game::audio::{NA_BGM_HORSE_GOAL, SEQ_PLAYER_BGM_MAIN};
+        use oot_game::transition::{TCA_NORMAL, TCC_BLACK, TCS_FAST, TRANS_TRIGGER_START, trans_type_circle};
+        if self.animation_idx == ENHORSE_ANIM_WALK {
+            self.play_walking_sfx(play);
+        }
+        let no_ammo = play.interface_ctx.hba_ammo == 0;
+        if no_ammo {
+            self.hba_timer += 1;
+        }
+        let is_fanfare_playing = play.audio.audio_is_sequence_playing(NA_BGM_HORSE_GOAL as u8);
+        self.update_hba_race_info();
+        if (self.hba_flags & 1 != 0 || self.hba_timer >= 46) && !is_fanfare_playing && play.save.minigame_state != 3 {
+            play.save.cutscene_index = 0;
+            match play.entrance_by_name("ENTR_GERUDOS_FORTRESS_16") {
+                Some(e) => play.transition.next_entrance_index = e,
+                None => log::error!("no entrance ENTR_GERUDOS_FORTRESS_16"),
+            }
+            play.transition.trigger = TRANS_TRIGGER_START;
+            play.transition.ty = trans_type_circle(TCA_NORMAL, TCC_BLACK, TCS_FAST);
+        }
+        if !no_ammo && self.hba_flags & 2 == 0 {
+            let goal = if play.save.get_inf_table(INFTABLE_190) { 1500 } else { 1000 };
+            if play.save.minigame_score as i32 >= goal {
+                self.hba_flags |= 4;
+            }
+        }
+        if (no_ammo || self.hba_flags & 2 != 0) && self.hba_flags & 4 != 0 {
+            self.hba_flags &= !4;
+            play.audio.queue_seq_cmd(start_seq(SEQ_PLAYER_BGM_MAIN, 0, NA_BGM_HORSE_GOAL));
+        }
+        if self.hba_started == 0 {
+            self.actor.speed_xz = 0.0;
+            if self.animation_idx != ENHORSE_ANIM_IDLE {
+                self.update_hba_anim(play);
+            }
+        }
+        self.skel.play_speed = match self.animation_idx {
+            ENHORSE_ANIM_WALK => self.actor.speed_xz * 0.5,
+            ENHORSE_ANIM_TROT => self.actor.speed_xz * 0.25,
+            ENHORSE_ANIM_GALLOP => self.actor.speed_xz * 0.2,
+            _ => 1.0,
+        };
+        if self.skel.update() || (self.animation_idx == ENHORSE_ANIM_IDLE && self.actor.speed_xz != 0.0) {
+            self.update_hba_anim(play);
+        }
     }
 
     /// `EnHorse_InitFleePlayer`.
@@ -2383,7 +2509,7 @@ impl EnHorse {
         }
     }
 
-    /// `EnHorse_BridgeJumpInit` (Phase 18's jump; reached only from its script's start).
+    /// `EnHorse_BridgeJumpInit`.
     fn bridge_jump_init(&mut self, play: &mut PlayState) {
         let p = self.actor.world_pos;
         play.with_ss(|ss| ss.func_80028a54(25.0, p));
@@ -3118,7 +3244,7 @@ impl ActorImpl for EnHorse {
             ENHORSE_ACT_HIGH_JUMP => self.jump(play, 13.0, 23.0, -10.5),
             ENHORSE_ACT_BRIDGE_JUMP => self.bridge_jump(play),
             ENHORSE_ACT_CS_UPDATE => self.cutscene_update(play),
-            ENHORSE_ACT_HBA => self.update_horseback_archery(),
+            ENHORSE_ACT_HBA => self.update_horseback_archery(play),
             _ => self.flee_player(play),
         }
         self.state_flags &= !ENHORSE_OBSTACLE;
@@ -3231,10 +3357,6 @@ impl ActorImpl for EnHorse {
             return;
         }
         self.state_flags |= ENHORSE_DRAW;
-        if self.ty == HORSE_HNI && self.state_flags & ENHORSE_FLAG_18 != 0 {
-            // EnHorse_OverrideLimbDraw's gHorseIngoGerudoSaddleDL on limb 30: Phase 18.
-            log::trace!("En_Horse: the Gerudo saddle isn't drawn (Phase 18)");
-        }
         self.post_draw(play);
         match self.post_draw_func {
             Some(PostDraw::LowJumpInit) => self.low_jump_init(play),
@@ -3274,6 +3396,8 @@ impl ActorImpl for EnHorse {
                 params.texture_images = vec![SourceImage { source: SEG_EYES, image: img.clone() }];
             }
             BAKE_EPONA
+        } else if self.state_flags & ENHORSE_FLAG_18 != 0 {
+            BAKE_HNI_GERUDO
         } else {
             BAKE_HNI
         };

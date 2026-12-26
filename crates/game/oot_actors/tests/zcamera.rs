@@ -222,8 +222,8 @@ fn placeholders_are_never_targets() {
     for _ in 0..4 {
         frame(&mut w, &mut prev, stick(0, 0));
     }
-    // Saria (En_Sa) was room 0's last unported placement: spawn placeholders of three unported
-    // actors whose profile says targetable and whose object is loaded, in front of Link.
+    // Saria (En_Sa) was room 0's last unported placement: spawn placeholders of up to three
+    // unported actors whose profile says targetable and whose object is loaded, in front of Link.
     let a = w.assets.clone().unwrap();
     let ov = oot_actors::overlays();
     let ids: Vec<i16> = (0..a.actors.actors.len() as i16)
@@ -235,7 +235,8 @@ fn placeholders_are_never_targets() {
         })
         .take(3)
         .collect();
-    assert_eq!(ids.len(), 3, "unported targetable actors with a loaded object");
+    // (Two are left since Phase 18; none will be once every actor is ported.)
+    assert!(!ids.is_empty(), "unported targetable actors with a loaded object");
     let at = w.player().actor.world_pos;
     for (i, &id) in ids.iter().enumerate() {
         let h = w.actor_spawn(id, at + Vec3::new(-60.0 + 60.0 * i as f32, 0.0, -100.0), [0; 3], 0).expect("Actor_Spawn");
@@ -244,7 +245,7 @@ fn placeholders_are_never_targets() {
     }
     frame(&mut w, &mut prev, stick(0, 0));
     let placeholders: Vec<_> = w.actors.all().into_iter().filter(|&h| w.actors.get(h).is_some_and(|a| a.name() == "Placeholder")).collect();
-    assert!(placeholders.len() >= 3);
+    assert!(!placeholders.is_empty());
     // Actor_Spawn gives a placeholder its profile's flags without ACTOR_FLAG_ATTENTION_ENABLED.
     for &h in &placeholders {
         assert_eq!(w.actors.actor(h).unwrap().flags & ACTOR_FLAG_ATTENTION_ENABLED, 0);
