@@ -139,7 +139,7 @@ fn in_trail_area(p: Vec3, z_min: f32) -> bool {
 }
 
 /// The collapse's scenes.
-fn is_collapse_scene(scene_id: u16) -> bool {
+pub(crate) fn is_collapse_scene(scene_id: u16) -> bool {
     matches!(scene_id, SCENE_GANON_BOSS | SCENE_GANONS_TOWER_COLLAPSE_EXTERIOR | SCENE_GANONS_TOWER_COLLAPSE_INTERIOR | SCENE_INSIDE_GANONS_CASTLE_COLLAPSE)
 }
 

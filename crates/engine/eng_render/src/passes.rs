@@ -58,6 +58,8 @@ pub struct Screen<'a> {
     pub opa_fill: Option<[u8; 4]>,
     pub xlu_fill: Option<[u8; 4]>,
     pub overlay_fill: Option<[u8; 4]>,
+    /// `eng_gfx::DrawLists::vis_mono` (crate::vis_mono), after the overlay's fill.
+    pub vis_mono: Option<[u8; 4]>,
     /// `eng_gfx::DrawLists::depth_probe`: the screen pixel whose depth is read back once the
     /// frame is drawn (crate::probe).
     pub depth_probe: Option<[i32; 2]>,
@@ -238,6 +240,8 @@ impl Renderer {
             }
         }
 
+        // The tint ends the pass and goes on in another: what it drew is kept for that.
+        let vis_mono = screen.vis_mono.filter(|c| c[3] > 0);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("scene"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -246,7 +250,7 @@ impl Renderer {
                 resolve_target: Some(&target.resolve_view),
                 ops: wgpu::Operations {
                     load: wgpu::LoadOp::Clear(wgpu::Color { r: clear[0], g: clear[1], b: clear[2], a: clear[3] }),
-                    store: wgpu::StoreOp::Discard,
+                    store: if vis_mono.is_some() { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
                 },
             })],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
@@ -254,7 +258,7 @@ impl Renderer {
                 // Kept for the depth probe.
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(1.0),
-                    store: if screen.depth_probe.is_some() { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
+                    store: if screen.depth_probe.is_some() || vis_mono.is_some() { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
                 }),
                 stencil_ops: None,
             }),
@@ -333,6 +337,28 @@ impl Renderer {
             pass.draw(0..pillars.len() as u32, 0..1);
         }
         draw_fill(&mut pass, 2);
+        if let Some(color) = vis_mono {
+            drop(pass);
+            let bg = self.vis_mono.prepare(device, queue, encoder, target, color);
+            pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("scene after the tint"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &target.msaa,
+                    depth_slice: None,
+                    resolve_target: Some(&target.resolve_view),
+                    ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Discard },
+                })],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &target.depth,
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: if screen.depth_probe.is_some() { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard } }),
+                    stencil_ops: None,
+                }),
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            self.vis_mono.draw(&mut pass, &bg);
+        }
         if !screen.overlay_models.is_empty() {
             pass.set_bind_group(0, &self.overlay_globals_bg, &[]);
             for m in screen.overlay_models {

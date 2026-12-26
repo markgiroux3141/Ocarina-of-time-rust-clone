@@ -70,6 +70,10 @@ pub const NA_BGM_FILE_SELECT: u16 = 0x57;
 /// `NA_BGM_OPENING_GANON` (`Sequence_35`): Ganondorf's theme, Phantom Ganon's intro too.
 pub const NA_BGM_OPENING_GANON: u16 = 0x23;
 pub const NA_BGM_ESCAPE: u16 = 0x62;
+/// `NA_BGM_GANONDORF_BOSS` (`Sequence_100`): the fight at the top of the tower.
+pub const NA_BGM_GANONDORF_BOSS: u16 = 0x64;
+/// `NA_BGM_GANON_BOSS` (`Sequence_101`): the last fight.
+pub const NA_BGM_GANON_BOSS: u16 = 0x65;
 pub const NA_BGM_TIMED_MINI_GAME: u16 = 0x6C;
 pub const NA_BGM_CUTSCENE_EFFECTS: u16 = 0x6D;
 /// `NA_BGM_NO_MUSIC`, `NA_BGM_NATURE_SFX_RAIN`, `NA_BGM_DISABLED` (`sequence.h`).

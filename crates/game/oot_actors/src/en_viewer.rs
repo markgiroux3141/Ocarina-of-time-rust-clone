@@ -25,8 +25,10 @@
 //! nightmare, Zelda's escape) is never written and stays a cape of no width at the world's origin
 //! (see `en_ganon_mant`'s docs); 7's, 8's and 9's likewise.
 //!
-//! Not ported: the adult Ganondorf's draw (type 9:
-//! the crazed eyes on XLU and the jewel's `gGanondorfEyesDL`), and the fire of type 5
+//! The adult Ganondorf (type 9) is `Boss_Ganon`'s body, with `gGanondorfEyesDL` at his jewel (limb
+//! `GANONDORF_LIMB_JEWEL`) on XLU in the crazed eyes' texture. No scene places him.
+//!
+//! Not ported: the fire of type 5
 //! (`EnViewer_DrawFireEffects`, run from its update: its state and its `Rand_ZeroOne` calls are,
 //! its flames aren't drawn).
 //!
@@ -352,6 +354,13 @@ fn tex(file: &str, symbol: &str) -> BakeSegment {
 /// 0x0C's empty list), young Ganondorf's eyes with his hand closed or open, and the horses.
 pub fn bakes() -> Vec<MeshBake> {
     let mut v = Vec::new();
+    v.push(MeshBake {
+        name: GANONDORF_9_EYES_BAKE.into(),
+        object: "object_ganon".into(),
+        segments: vec![(8, tex("object_ganon", "gGanondorfCrazedEyeTex"))],
+        prelude: Vec::new(),
+        body: BakeBody::DLists(vec![("object_ganon".into(), "gGanondorfEyesDL".into())]),
+    });
     // Zelda's limbs 2 (the cutscene dress), 3, 5, 7, 8, 9 (none) in Hyrule Field (0-based here).
     let zelda_field_limbs = || {
         let none = |l: u8| LimbOverride { limb: l - 1, file: ZL4.1.into(), symbol: String::new() };
@@ -473,6 +482,10 @@ fn anim(play: &PlayState, file: &str, symbol: &str) -> Option<Anim> {
         }
     }
 }
+
+/// `GANONDORF_LIMB_JEWEL` (`z_boss_ganon.h`), and type 9's `gGanondorfEyesDL` there.
+const GANONDORF_LIMB_JEWEL: usize = 11;
+const GANONDORF_9_EYES_BAKE: &str = "En_Viewer/ganondorf_9_eyes";
 
 impl EnViewer {
     /// `EnViewer_Init`.
@@ -1102,7 +1115,12 @@ impl ActorImpl for EnViewer {
                     }
                     ENVIEWER_DRAW_IMPA => IMPA_BAKE.to_string(),
                     _ if self.ty == ENVIEWER_TYPE_9_GANONDORF => {
-                        log::trace!("En_Viewer: the adult Ganondorf's draw isn't ported");
+                        // EnViewer_Ganondorf9PostLimbDraw.
+                        let bones = s.pose(joints);
+                        if let Some(jewel) = bones.get(GANONDORF_LIMB_JEWEL - 1) {
+                            out.xlu.push(DrawCmd::new(MeshKey::named(keys::bake(GANONDORF_9_EYES_BAKE)), actor_draw_matrix(rs) * *jewel));
+                        }
+                        out.opa.push(DrawCmd { mesh: MeshKey::named(keys::bake(crate::boss_ganon_draw::BAKE_GANONDORF)), transform: actor_draw_matrix(rs), bones, params: DrawParams::default() });
                         return;
                     }
                     _ => {

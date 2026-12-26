@@ -89,7 +89,7 @@ pub struct SavedSceneFlags {
 /// `sceneFlags`' size.
 pub const SCENE_FLAGS_COUNT: usize = 124;
 
-/// `FaroresWindData`: Farore's Wind's warp point (not ported: kept as the save holds it).
+/// `FaroresWindData`: Farore's Wind's warp point (`crate::farores_wind`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct FaroresWindData {
     pub pos: [i32; 3],
@@ -303,6 +303,9 @@ pub struct SaveContext {
     pub magic_capacity: i16,
     pub magic_fill_target: i16,
     pub magic_target: i16,
+    /// `nayrusLoveTimer`: how long Nayru's Love has shielded Link (0 not, over at 1200), outside
+    /// the save.
+    pub nayrus_love_timer: i16,
     /// `language`: English.
     pub language: u8,
     /// `soundSetting`, `zTargetSetting`: the SRAM header's (`Sram_InitSram`); stereo and
@@ -362,6 +365,8 @@ pub const GAMEMODE_NORMAL: u8 = 0;
 /// end goes to the file select.
 pub const GAMEMODE_TITLE_SCREEN: u8 = 1;
 pub const GAMEMODE_FILE_SELECT: u8 = 2;
+/// `GAMEMODE_END_CREDITS`: from the ending on.
+pub const GAMEMODE_END_CREDITS: u8 = 3;
 
 /// `LANGUAGE_ENG`.
 pub const LANGUAGE_ENG: u8 = 0;
@@ -389,6 +394,8 @@ pub const EVENTCHKINF_OBTAINED_ZELDAS_LETTER: u16 = 0x40;
 /// `EVENTCHKINF_ZELDA_FLED_CASTLE`, `EVENTCHKINF_C4` (`save.h`), set by `Sram_InitDebugSave`.
 pub const EVENTCHKINF_ZELDA_FLED_CASTLE: u16 = 0x80;
 pub const EVENTCHKINF_C4: u16 = 0xC4;
+/// `EVENTCHKINF_CREATED_RAINBOW_BRIDGE` (`save.h`): the sages have made the bridge to Ganon's Castle.
+pub const EVENTCHKINF_CREATED_RAINBOW_BRIDGE: u16 = 0x4D;
 /// `INFTABLE_INDEX_1DX` (29): `infTable[29]` is 1 while the B button has had no sword since
 /// the file began or lost it (`Sram_InitNewSave`, `Inventory_DeleteEquipment`); the pause
 /// menu's equipment screen clears it when it equips a sword. `func_80083108` only gives B
@@ -1228,6 +1235,61 @@ pub const SAVE_PRESETS: &[SavePreset] = &[
         },
     },
     SavePreset {
+        name: "castle-escape",
+        about: "spirit-mirror with the six medallions and the Light Arrows, Ganondorf just beaten: switches 0x36 and 0x37 on (the tower falling, as Boss_Ganon and En_Zl3 leave them, carried over in respawn[RESPAWN_MODE_DOWN].tempSwchFlags with respawnFlag -2) and the 180 seconds running: ENTR_GANONS_TOWER_COLLAPSE_EXTERIOR_0 on, or any later ENTR_GANONS_TOWER_COLLAPSE_* or ENTR_INSIDE_GANONS_CASTLE_COLLAPSE_* with an even spawn (Zelda's there by the entrance)",
+        apply: castle_escape,
+    },
+    SavePreset {
+        name: "spells",
+        about: "spirit-medallion, that cutscene over, with the three Great Fairies' spells (Din's Fire, Farore's Wind, Nayru's Love: Item_Give) and the double magic meter (isDoubleMagicAcquired): Farore's Wind on C-Left, Nayru's Love on C-Down, Din's Fire on C-Right; a debug start",
+        apply: |s| {
+            use crate::item::{ITEM_DINS_FIRE, ITEM_FARORES_WIND, ITEM_NAYRUS_LOVE};
+            castle_ready(s);
+            on_c_buttons(s, [ITEM_FARORES_WIND, ITEM_NAYRUS_LOVE, ITEM_DINS_FIRE]);
+        },
+    },
+    SavePreset {
+        name: "magic-arrows",
+        about: "spells with the bow and the Fire, Ice and Light Arrows on C-Left, C-Down and C-Right (as the pause menu equips them: ITEM_BOW_FIRE, _ICE, _LIGHT in the bow's slot); a debug start",
+        apply: |s| {
+            castle_ready(s);
+            on_c_buttons(s, [crate::item::ITEM_BOW; 3]);
+            for i in 0..3 {
+                s.equips.button_items[i + 1] = crate::item::ITEM_BOW_FIRE + i as u8;
+            }
+        },
+    },
+    SavePreset {
+        name: "castle",
+        about: "magic-arrows in Ganon's Castle: the rainbow bridge there (EVENTCHKINF_CREATED_RAINBOW_BRIDGE), the Golden Gauntlets, the Mirror Shield, the Hover Boots and the Lens of Truth (Item_Give), the Mirror Shield on, the Light Arrows on C-Right, the longshot on C-Down, the Lens on C-Left: ENTR_INSIDE_GANONS_CASTLE_0; a debug start",
+        apply: castle,
+    },
+    SavePreset {
+        name: "castle-tower",
+        about: "castle with the six trials done and the tower's barrier gone (EVENTCHKINF_BB to _BF, _AD, _C3), the way up open; a debug start",
+        apply: |s| {
+            castle(s);
+            for flag in [0xBB, 0xBC, 0xBD, 0xBE, 0xBF, 0xAD, 0xC3] {
+                s.set_event_chk_inf(flag);
+            }
+        },
+    },
+    SavePreset {
+        name: "ganon",
+        about: "castle-tower with the Megaton Hammer on C-Down and the bow with the Light Arrows on C-Right, Biggoron's Sword owned (Item_Give; bgsFlag) for the pause menu, and the tower's fall seen (EVENTCHKINF_C7): the last fight, ENTR_GANON_BOSS_0; a debug start",
+        apply: |s| {
+            use crate::item::{ITEM_BOW, ITEM_BOW_LIGHT, ITEM_HAMMER, ITEM_LENS_OF_TRUTH, ITEM_SWORD_BIGGORON, item_give};
+            let tower = SAVE_PRESETS.iter().find(|p| p.name == "castle-tower").expect("a preset above");
+            (tower.apply)(s);
+            item_give(s, None, ITEM_SWORD_BIGGORON);
+            s.bgs_flag = true;
+            // EVENTCHKINF_GERUDO_CAUGHT_TOWER_FALL: else the tower's fall comes first (Cutscene_HandleConditionalTriggers).
+            s.set_event_chk_inf(0xC7);
+            on_c_buttons(s, [ITEM_LENS_OF_TRUTH, ITEM_HAMMER, ITEM_BOW]);
+            s.equips.button_items[3] = ITEM_BOW_LIGHT;
+        },
+    },
+    SavePreset {
         name: "well",
         about: "child-again with the Song of Storms (Item_Give(ITEM_SONG_STORMS)) and Kakariko's well drained (EVENTCHKINF_DRAINED_WELL), the ocarina on C-Left, the slingshot on C-Down, the bombs on C-Right: the Bottom of the Well's start, ENTR_BOTTOM_OF_THE_WELL_0",
         apply: well,
@@ -1959,6 +2021,36 @@ fn nocturne(s: &mut SaveContext) {
 }
 
 /// `shadow-temple`'s save, a debug start: `nocturne` with the Nocturne and the Lens of Truth.
+/// `spells`' and `magic-arrows`' save: all six medallions, the three spells, the three magic arrows and
+/// the double magic meter.
+fn castle_ready(s: &mut SaveContext) {
+    use crate::item::*;
+    let spirit = SAVE_PRESETS.iter().find(|p| p.name == "spirit-medallion").expect("a preset above");
+    (spirit.apply)(s);
+    s.chamber_cutscene_num = 0;
+    for i in [ITEM_DINS_FIRE, ITEM_FARORES_WIND, ITEM_NAYRUS_LOVE, ITEM_ARROW_FIRE, ITEM_ARROW_ICE, ITEM_ARROW_LIGHT] {
+        item_give(s, None, i);
+    }
+    // Bg_Dy_Yoseizo's upgrade.
+    s.is_double_magic_acquired = true;
+    s.magic_level = 2;
+    s.magic = crate::magic::MAGIC_DOUBLE_METER;
+    s.magic_capacity = crate::magic::MAGIC_DOUBLE_METER as i16;
+    s.magic_fill_target = crate::magic::MAGIC_DOUBLE_METER as i16;
+}
+/// `castle`'s save, a debug start.
+fn castle(s: &mut SaveContext) {
+    use crate::item::*;
+    castle_ready(s);
+    for i in [ITEM_STRENGTH_GOLD_GAUNTLETS, ITEM_SHIELD_MIRROR, ITEM_BOOTS_HOVER, ITEM_LENS_OF_TRUTH, ITEM_LONGSHOT] {
+        item_give(s, None, i);
+    }
+    // Inventory_ChangeEquipment(EQUIP_TYPE_SHIELD, EQUIP_VALUE_SHIELD_MIRROR).
+    s.equips.equipment = s.equips.equipment & !0x00F0 | 3 << 4;
+    on_c_buttons(s, [ITEM_LENS_OF_TRUTH, ITEM_LONGSHOT, ITEM_BOW]);
+    s.equips.button_items[3] = ITEM_BOW_LIGHT;
+    s.set_event_chk_inf(EVENTCHKINF_CREATED_RAINBOW_BRIDGE);
+}
 /// `items` on C-Left, C-Down and C-Right.
 fn on_c_buttons(s: &mut SaveContext, items: [u8; 3]) {
     for (i, item) in items.into_iter().enumerate() {
@@ -2007,6 +2099,19 @@ fn spirit_mirror(s: &mut SaveContext) {
     s.equips.equipment = s.equips.equipment & !0x00F0 | 3 << 4;
     s.inventory.dungeon_items[SCENE_SPIRIT_TEMPLE] |= 0b111;
     s.inventory.dungeon_keys[SCENE_SPIRIT_TEMPLE] = 5;
+}
+/// `castle-escape`'s save, a debug start.
+fn castle_escape(s: &mut SaveContext) {
+    use crate::item::{ITEM_ARROW_LIGHT, ITEM_MEDALLION_FOREST, ITEM_MEDALLION_LIGHT, item_give};
+    spirit_mirror(s);
+    for item in ITEM_MEDALLION_FOREST..=ITEM_MEDALLION_LIGHT {
+        item_give(s, None, item);
+    }
+    item_give(s, None, ITEM_ARROW_LIGHT);
+    s.respawn[RESPAWN_MODE_DOWN].temp_swch_flags = 1 << (0x36 - 0x20) | 1 << (0x37 - 0x20);
+    s.respawn_flag = -2;
+    s.sub_timer_state = SUBTIMER_STATE_DOWN_INIT;
+    s.sub_timer_seconds = 180;
 }
 fn shadow_temple(s: &mut SaveContext) {
     use crate::item::{ITEM_LENS_OF_TRUTH, ITEM_SONG_NOCTURNE, item_give, slot};
@@ -2280,6 +2385,7 @@ impl SaveContext {
             magic_capacity: 0,
             magic_fill_target: 0,
             magic_target: 0,
+            nayrus_love_timer: 0,
             language: LANGUAGE_ENG,
             sound_setting: 0,
             z_target_setting: 0,

@@ -515,6 +515,8 @@ pub struct PlayState {
     /// This game frame's effect draws (`Effect_DrawAll`, `EffectSs_DrawAll`), appended after the
     /// actors' by `draw`.
     pub effect_draws: crate::effect::EffectDraws,
+    /// Farore's Wind's warp point's light and draws (`crate::farores_wind`).
+    pub farores_wind: crate::farores_wind::FaroresWindPointer,
     /// `play->state.frames`: the game state's frames run (`GameState_Update` counts them after
     /// each one).
     pub state_frames: u32,
@@ -636,6 +638,7 @@ impl PlayState {
             effect_ss_stops: Vec::new(),
             effect_ctx: Default::default(),
             effect_draws: Default::default(),
+            farores_wind: Default::default(),
             state_frames: 0,
             damage_player: None,
         }
@@ -985,6 +988,8 @@ impl PlayState {
         let vp = self.camera_view_proj();
         self.view_proj = vp;
         if draw_scene {
+            // Scene_Draw comes before Actor_DrawAll: the collapse's configs shake the camera.
+            self.scene_shake_collapse();
             for h in self.actors.all() {
                 if let Some(mut a) = self.actors.take(h) {
                     // (The culling test first, then `actor->draw != NULL`, as the C.)
@@ -1010,6 +1015,7 @@ impl PlayState {
             if self.lens_drawn.is_some() && self.play_in_cs_mode() {
                 self.actor_disable_lens();
             }
+            self.actor_draw_farores_wind_pointer();
             // After Actor_DrawAll: the sun's lens flare (crate::env_draw).
             if self.assets.is_some() {
                 self.environment_draw_lens_flares_update();
@@ -1127,6 +1133,7 @@ impl PlayState {
         // AudioOcarina_ReadControllerInput's PadMgr_RequestPadData: the pad as it is now.
         self.audio.ocarina.pad = crate::audio::ocarina::OcarinaPad::of(&self.input);
         let (actors, sources, effects) = (&self.actors, &self.sfx_sources, &self.effect_ss);
+        let farores_wind = self.save.respawn[crate::save::RESPAWN_MODE_TOP].pos;
         self.audio.audio_update_with(&|p| match p {
             SfxPos::Default => Some(Vec3::ZERO),
             SfxPos::Actor(h) => actors.actor(h).map(|a| a.projected_pos),
@@ -1134,6 +1141,7 @@ impl PlayState {
             SfxPos::EffectSsPos(i) => effects.table.get(i as usize).map(|e| e.pos),
             SfxPos::EffectSsVec(i) => effects.table.get(i as usize).map(|e| e.vec),
             SfxPos::ActorVec(h, i) => actors.get(h).map(|a| a.sfx_pos(i)),
+            SfxPos::FaroresWind => Some(farores_wind),
         });
     }
 
@@ -1582,8 +1590,14 @@ impl PlayState {
 
     /// `Player_InCsMode`.
     pub fn player_in_cs_mode(&self) -> bool {
+        self.player_in_blocking_cs_mode() || self.player.and_then(|h| self.actors.get(h)).and_then(|p| p.as_player()).is_some_and(|p| p.in_cs_mode())
+    }
+
+    /// `Player_InBlockingCsMode`.
+    pub fn player_in_blocking_cs_mode(&self) -> bool {
         let p = self.player.and_then(|h| self.actors.get(h)).and_then(|p| p.as_player());
-        self.transition.trigger == crate::transition::TRANS_TRIGGER_START || p.is_some_and(|p| p.in_cs_mode())
+        self.transition.trigger == crate::transition::TRANS_TRIGGER_START
+            || p.is_some_and(|p| p.in_blocking_cs_mode() || (self.save.magic_state != crate::magic::MAGIC_STATE_IDLE && p.spell_in_use()))
     }
 
     /// `Play_RequestViewpointBgCam`: the viewpoint's bg camera for the active camera.
@@ -1921,6 +1935,8 @@ impl PlayState {
             self.draw_actors(&frame.lens_actors, view, out);
             out.xlu.extend(crate::lens::after_actors(mode));
         }
+        // Actor_DrawFaroresWindPointer (run in the game frame).
+        out.xlu.extend(self.farores_wind.draws.iter().cloned());
         // After Actor_DrawAll: the lens flare (crate::env_draw); and the pixel under the sun
         // whose depth Environment_GraphCallback reads once the frame is drawn.
         if self.assets.is_some() && !self.pause_bg_ready() {
@@ -1983,6 +1999,8 @@ impl PlayState {
         };
         out.opa_fill = env;
         out.xlu_fill = env;
+        // VisMono_Draw, after the transition's flash and under the HUD and the message box.
+        out.vis_mono = Some(self.vis_mono_color).filter(|c| c[3] > 0);
         // Interface_Draw's black (unk_244, the game over's fade) over the transition's fade.
         // (The C draws it after the HUD, which the game over has hidden by then.)
         let unk_244 = self.interface_ctx.unk_244;

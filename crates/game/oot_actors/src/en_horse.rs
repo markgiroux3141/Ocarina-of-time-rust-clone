@@ -610,7 +610,7 @@ fn point_dist_sq_to_line_2d(x0: f32, y0: f32, x1: f32, y1: f32, x2: f32, y2: f32
 }
 
 /// `RAD_TO_BINANG(Math_FAtan2F(y, x))`.
-fn atan2_binang(y: f32, x: f32) -> i16 {
+pub(crate) fn atan2_binang(y: f32, x: f32) -> i16 {
     rad_to_binang_trunc(f_atan2f(y, x))
 }
 

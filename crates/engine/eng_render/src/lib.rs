@@ -22,6 +22,7 @@ mod model;
 mod passes;
 mod pipelines;
 mod probe;
+mod vis_mono;
 mod view;
 
 pub use device::{COLOR_FORMAT, NON_FEATURES, SAMPLES, Target, headless_device};
@@ -54,6 +55,7 @@ pub struct Renderer {
     pub(crate) samplers: HashMap<(WrapMode, WrapMode, bool), wgpu::Sampler>,
     pub(crate) white: wgpu::TextureView,
     pub(crate) probe: probe::DepthProbe,
+    pub(crate) vis_mono: vis_mono::VisMono,
     /// `set_clip`'s plane.
     pub(crate) clip: [f32; 4],
 }

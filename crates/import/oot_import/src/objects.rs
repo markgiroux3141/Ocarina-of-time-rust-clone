@@ -286,6 +286,15 @@ impl ObjectSegments {
                 BakeSegment::BonedVertices { file: f, symbol, bones } => {
                     anyhow::ensure!(matches!(bake.body, BakeBody::DLists(_)), "bake {}: boned vertices outside display lists", bake.name);
                     let (sym_file, sym) = symbol_in(p, f, symbol)?;
+                    if *seg == 0 {
+                        // The overlay's own array, which its list has at its link address
+                        // (`gGanonSwordTrailVtx`): on segment 0 with the list (`overlay_ram_image`).
+                        let (_, vram) = overlay_ram_image(p, files, &sym_file.name)?;
+                        let first = (vram + sym.offset) as usize & 0x00FF_FFFF;
+                        let own = std::iter::repeat_n(eng_gfx::NO_BONE, first / 16).chain(bones.iter().copied());
+                        vertex_bones.push((0, own.collect()));
+                        continue;
+                    }
                     let buf = files.get(&sym_file.name).with_context(|| format!("{f} not in the ROM"))?;
                     // Data, not the builtin (segment 0x0C's culling list).
                     builtin.retain(|b| b.0 != *seg);
@@ -344,7 +353,7 @@ impl ObjectSegments {
                     matrices.push((*seg, vec![*bone]));
                 }
                 BakeSegment::Matrices(bones) => {
-                    anyhow::ensure!(matches!(bake.body, BakeBody::DLists(_)), "bake {}: a matrix segment outside display lists", bake.name);
+                    anyhow::ensure!(matches!(bake.body, BakeBody::DLists(_) | BakeBody::Skeleton { .. }), "bake {}: a matrix segment outside display lists or a skeleton", bake.name);
                     matrices.push((*seg, bones.clone()));
                 }
                 BakeSegment::SkeletonMatrices { file: sf, symbol } => {
@@ -435,6 +444,12 @@ impl ObjectSegments {
                     let buf = files.get(&lf.name).with_context(|| format!("{} not in the ROM", l.file))?;
                     limb_dlists.push((l.limb, (6u32 << 24) | ls.offset));
                     limb_segments.push((l.limb, 6, Segment::Data { buf, base: 0 }));
+                }
+                // Matrices the override draws a limb's list with (`En_Zl3`'s hair, on 0xC in place of
+                // the culling list).
+                for (seg, bones) in matrices {
+                    builtin.retain(|b| b.0 != seg);
+                    builtin.push((seg, Segment::Matrices(bones)));
                 }
                 let opts = BuildOptions { bindings, builtin_segments: builtin, limb_dlists, limb_segments, dynamic_segments: dynamic, prelude, ..Default::default() };
                 build_draw_list(&skel, &opts)

@@ -35,8 +35,7 @@ pub const SUNSSONG_START: i16 = 1;
 pub const SUNSSONG_SPEED_TIME: i16 = 2;
 pub const SUNSSONG_SPECIAL: i16 = 3;
 
-/// `GAMEMODE_END_CREDITS` (`save.h`: 3).
-const GAMEMODE_END_CREDITS: u8 = 3;
+use crate::save::GAMEMODE_END_CREDITS;
 /// `SCENE_HAUNTED_WASTELAND` (`scene_table.h`: 0x5E).
 const SCENE_HAUNTED_WASTELAND: u16 = 0x5E;
 /// `ROOM_TYPE_DUNGEON` (`room.h`: 1).

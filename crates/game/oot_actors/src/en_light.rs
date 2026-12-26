@@ -65,8 +65,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     texts: &[],
 };
 
-/// `GAMEMODE_END_CREDITS` (`save.h`: 3).
-const GAMEMODE_END_CREDITS: u8 = 3;
+use oot_game::save::GAMEMODE_END_CREDITS;
 
 /// `FlameParams`: `primColor`, `envColor`, `scale`.
 #[derive(Debug, Clone, Copy)]

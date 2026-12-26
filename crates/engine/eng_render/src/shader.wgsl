@@ -28,7 +28,8 @@ struct Material {
     flags: vec4<u32>,
     // Dynamic-segment texture scroll: slot 0 in xy, slot 1 in zw.
     uv_off: vec4<f32>,
-    // params.z point lights bound for the draw: a direction, then a colour, each.
+    // params.z point lights bound for the draw: a direction, then a colour, each. The first's w:
+    // how much shorter than a full one the draw's normals are (DrawParams::normal_length), 0 to 1.
     lights: array<vec4<f32>, 6>,
     // The draw's own fog colour (gDPSetFogColor before it), w 1 when it has one.
     fog_color: vec4<f32>,
@@ -71,7 +72,7 @@ fn vs_main(v: VIn) -> VOut {
     if ((flags & 1u) != 0u) {
         // With G_LIGHTING the vertex colour bytes hold the normal; only alpha is a colour.
         // F3DEX2: ambient + sum over directional lights of colour * max(0, n . l).
-        let n = normalize(v.normal);
+        let n = normalize(v.normal) * (1.0 - m.lights[0].w);
         let d1 = max(dot(n, g.light_dir.xyz), 0.0);
         let d2 = max(dot(n, g.light2_dir.xyz), 0.0);
         var lit = g.ambient.rgb + g.light_color.rgb * d1 + g.light2_color.rgb * d2;

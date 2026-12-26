@@ -901,6 +901,32 @@ fn draw_config_men(st: &mut DrawConfigState, b: &mut Buffers) {
     b.xlu.insert(0x0A, scroll);
 }
 
+/// `Scene_DrawConfigInsideGanonsCastle`: the scrolls on segments 8, 9 (XLU) and 0xA (OPA). (Both
+/// buffers' env colour, 128 four times, is already in the meshes.)
+fn draw_config_ganontika(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    b.xlu.insert(0x08, gfx_two_tex_scroll(G_TX_RENDERTILE, 127 - f % 128, f % 512, 32, 128, 1, f % 128, f % 512, 32, 128));
+    let scroll = gfx_two_tex_scroll(G_TX_RENDERTILE, 127 - f % 128, f % 128, 32, 32, 1, f % 128, f % 128, 32, 32);
+    b.xlu.insert(0x09, scroll.clone());
+    b.opa.insert(0x0A, scroll);
+}
+
+/// `Scene_DrawConfigOutsideGanonsCastle` (the castle's grounds, and the last fight's): the lava's
+/// scroll on segment 0xB (OPA), in the grounds alone the scrolls on 8 and 9 (XLU), and the OPA
+/// buffer's own env colour swaying (`coss(gameplayFrames * 1500)`).
+fn draw_config_ganon_tou(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    if st.scene_id == SCENE_OUTSIDE_GANONS_CASTLE {
+        b.xlu.insert(0x09, gfx_tex_scroll(0, f % 256, 64, 64));
+        b.xlu.insert(0x08, gfx_two_tex_scroll(G_TX_RENDERTILE, 0, 255 - f % 256, 64, 64, 1, 0, f % 256, 64, 64));
+    }
+    b.opa.insert(0x0B, gfx_two_tex_scroll(G_TX_RENDERTILE, 255 - f % 128, f % 128, 32, 32, 1, f % 128, f % 128, 32, 32));
+    let sway = (eng_math::coss(f.wrapping_mul(1500) as u16) >> 8) as i8;
+    let sway = ((sway >> 1) as i32 + 192) as u32 & 0xFF;
+    b.opa.insert(PRE_SEGMENT, vec![g_dp_pipe_sync(), g_dp_set_env_color(sway, sway, sway, 128)]);
+    // gDPSetEnvColor(POLY_XLU_DISP, 128, 128, 128, 128): already in the meshes.
+}
+
 /// `Scene_DrawConfigDesertColossus`: the oasis's stream on segment 8 (OPA).
 fn draw_config_spot11(st: &mut DrawConfigState, b: &mut Buffers) {
     let f = st.gameplay_frames;
@@ -915,6 +941,70 @@ fn draw_config_spot13(st: &mut DrawConfigState, b: &mut Buffers) {
     b.xlu.insert(0x09, scroll);
 }
 
+/// `Scene_DrawConfigGanonsTowerCollapseExterior`: the scrolls on segments 8 and 9 (OPA) and 0xA
+/// (XLU), and the OPA buffer's own env colour swaying as the crater's, all three channels. Its
+/// shaking (`func_8009BEEC`) is `PlayState::scene_shake_collapse`'s.
+fn draw_config_ganon_final(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    b.opa.insert(0x08, gfx_two_tex_scroll(G_TX_RENDERTILE, 0, f % 512, 64, 128, 1, 0, 511 - f % 512, 64, 128));
+    b.opa.insert(0x09, gfx_two_tex_scroll(G_TX_RENDERTILE, 0, f % 256, 32, 64, 1, 0, 255 - f % 256, 32, 64));
+    b.xlu.insert(0x0A, gfx_two_tex_scroll(G_TX_RENDERTILE, 0, f.wrapping_mul(20) % 2048, 16, 512, 1, 0, f.wrapping_mul(30) % 2048, 16, 512));
+    let sway = (eng_math::coss(f.wrapping_mul(1500) as u16) >> 8) as i8;
+    let sway = ((sway >> 1) as i32 + 192) as u32 & 0xFF;
+    b.opa.insert(PRE_SEGMENT, vec![g_dp_pipe_sync(), g_dp_set_env_color(sway, sway, sway, 128)]);
+    // gDPSetEnvColor(POLY_XLU_DISP, 128, 128, 128, 128): already in the meshes.
+}
+
+/// `Scene_DrawConfigGanonsTowerCollapseInterior`, `Scene_DrawConfigInsideGanonsCastleCollapse`:
+/// nothing but the shaking (`PlayState::scene_shake_collapse`).
+fn draw_config_shake_only(_st: &mut DrawConfigState, _b: &mut Buffers) {}
+
+/// The collapse's scenes (`scene_table.h`): `SCENE_GANONS_TOWER_COLLAPSE_INTERIOR`,
+/// `SCENE_INSIDE_GANONS_CASTLE_COLLAPSE`, `SCENE_GANONS_TOWER_COLLAPSE_EXTERIOR`,
+/// `SCENE_GANON_BOSS`.
+pub const SCENE_GANONS_TOWER_COLLAPSE_INTERIOR: u16 = 0x0E;
+pub const SCENE_INSIDE_GANONS_CASTLE_COLLAPSE: u16 = 0x0F;
+pub const SCENE_GANONS_TOWER_COLLAPSE_EXTERIOR: u16 = 0x1A;
+/// `SCENE_OUTSIDE_GANONS_CASTLE`.
+pub const SCENE_OUTSIDE_GANONS_CASTLE: u16 = 0x64;
+pub const SCENE_GANON_BOSS: u16 = 0x4F;
+
+/// Whether `scene` is one the tower's collapse goes through, or the last fight's (the C's four-way
+/// test beside `Flags_GetSwitch(play, 0x37)`).
+pub fn is_collapse_scene(scene: u16) -> bool {
+    matches!(scene, SCENE_GANON_BOSS | SCENE_GANONS_TOWER_COLLAPSE_EXTERIOR | SCENE_GANONS_TOWER_COLLAPSE_INTERIOR | SCENE_INSIDE_GANONS_CASTLE_COLLAPSE)
+}
+
+impl crate::play::PlayState {
+    /// `func_8009BEEC`, which the collapse's draw configs call (the exterior's only once the
+    /// collapse has begun, switch 0x37): a low rumbling of the camera every 128 frames, and a jolt
+    /// now and then.
+    pub(crate) fn scene_shake_collapse(&mut self) {
+        match self.scene.as_ref().map(|s| s.data.draw_config.as_str()) {
+            Some("SDC_GANONS_TOWER_COLLAPSE_INTERIOR" | "SDC_INSIDE_GANONS_CASTLE_COLLAPSE") => {}
+            Some("SDC_GANONS_TOWER_COLLAPSE_EXTERIOR") if self.flags.get_switch(0x37) && is_collapse_scene(self.scene_id) => {}
+            _ => return,
+        }
+        let cam = self.active_cam_id;
+        if self.gameplay_frames % 128 == 13 {
+            let i = self.quake_request(cam, crate::quake::QUAKE_TYPE_2);
+            self.quake_set_speed(i, 10000);
+            self.quake_set_perturbations(i, 4, 0, 0, 0);
+            self.quake_set_duration(i, 127);
+        }
+        if self.gameplay_frames % 64 == 0 && self.rand.zero_one() > 0.6 {
+            let i = self.quake_request(cam, crate::quake::QUAKE_TYPE_3);
+            // An s16: past 32767 it wraps to a negative speed, as the C's.
+            let speed = (32000.0 + self.rand.zero_one() * 3000.0) as i32 as i16;
+            self.quake_set_speed(i, speed);
+            let y = (10.0 - self.rand.zero_one() * 9.0) as i32 as i16;
+            self.quake_set_perturbations(i, y, 0, 0, 0);
+            let duration = (48.0 - self.rand.zero_one() * 15.0) as i32 as i16;
+            self.quake_set_duration(i, duration);
+        }
+    }
+}
+
 type DrawConfigFn = fn(&mut DrawConfigState, &mut Buffers);
 
 /// The ported draw configs, by `SDC_*` name.
@@ -924,6 +1014,8 @@ const PORTED: &[(&str, DrawConfigFn)] = &[
     ("SDC_SPIRIT_TEMPLE", draw_config_textures_only),
     ("SDC_GERUDOS_FORTRESS", draw_config_textures_only),
     ("SDC_GERUDO_TRAINING_GROUND", draw_config_men),
+    ("SDC_INSIDE_GANONS_CASTLE", draw_config_ganontika),
+    ("SDC_OUTSIDE_GANONS_CASTLE", draw_config_ganon_tou),
     ("SDC_DESERT_COLOSSUS", draw_config_spot11),
     ("SDC_HAUNTED_WASTELAND", draw_config_spot13),
     ("SDC_HYRULE_FIELD", draw_config_spot00),
@@ -961,6 +1053,9 @@ const PORTED: &[(&str, DrawConfigFn)] = &[
     ("SDC_DEATH_MOUNTAIN_CRATER", draw_config_spot17),
     ("SDC_WATER_TEMPLE_BOSS", draw_config_water_temple_boss),
     ("SDC_SHADOW_TEMPLE_AND_WELL", draw_config_shadow_temple_and_well),
+    ("SDC_GANONS_TOWER_COLLAPSE_INTERIOR", draw_config_shake_only),
+    ("SDC_INSIDE_GANONS_CASTLE_COLLAPSE", draw_config_shake_only),
+    ("SDC_GANONS_TOWER_COLLAPSE_EXTERIOR", draw_config_ganon_final),
 ];
 
 /// Whether the draw config `sdc` (an `SDC_*` name) is ported.

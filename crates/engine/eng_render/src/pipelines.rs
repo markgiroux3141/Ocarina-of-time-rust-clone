@@ -195,6 +195,7 @@ impl Renderer {
 
         Renderer {
             probe: crate::probe::DepthProbe::new(device),
+            vis_mono: crate::vis_mono::VisMono::new(device),
             clip: [0.0; 4],
             white: white_tex.create_view(&Default::default()),
             shader,

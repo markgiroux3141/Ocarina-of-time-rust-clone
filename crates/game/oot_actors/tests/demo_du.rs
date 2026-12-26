@@ -172,15 +172,14 @@ fn the_rubys_darunia_starts_hidden_without_an_animation() {
 }
 
 #[test]
-fn the_other_cutscenes_are_placeholders_chosen_at_init() {
+fn the_other_cutscenes_are_chosen_at_init() {
     let Some(a) = assets() else { return };
     let mut w = trail(&a);
-    // DemoDu_Init's switch: 2 the Chamber after Ganon, 3 the credits: not ported, placeholders;
+    // DemoDu_Init's switch: 2 the Chamber after Ganon, 3 the credits (tests/ganons_castle.rs);
     // 0 and any other the Fire Medallion.
-    for params in [DEMO_DU_CS_CHAMBER_AFTER_GANON, DEMO_DU_CS_CREDITS] {
+    for (params, index) in [(DEMO_DU_CS_CHAMBER_AFTER_GANON, CS_CHAMBERAFTERGANON_SUBSCENE_0), (DEMO_DU_CS_CREDITS, CS_CREDITS_SUBSCENE_0)] {
         let h = spawn(&mut w, params);
-        assert_eq!(w.actors.get(h).unwrap().name(), "Placeholder", "params {params}");
-        assert!(w.actors.downcast::<DemoDu>(h).is_none());
+        assert_eq!((du(&w, h).update_index, du(&w, h).draw_index), (index, 0), "params {params}");
     }
     for params in [DEMO_DU_CS_FIREMEDALLION, 4, -1] {
         let h = spawn(&mut w, params);

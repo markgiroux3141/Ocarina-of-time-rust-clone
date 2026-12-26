@@ -113,8 +113,7 @@ pub const NA_SE_EV_GRAVE_EXPLOSION: u16 = 0x28C2;
 pub const NA_SE_EV_LIGHTNING: u16 = 0x282E;
 /// `NA_SE_EV_WALL_MOVE_SP` (`playerbank_table.h`: 0x08CB).
 pub const NA_SE_EV_WALL_MOVE_SP: u16 = 0x08CB;
-/// `NA_SE_IT_EXPLOSION_ICE` (`itembank_table.h`: 0x183B).
-pub const NA_SE_IT_EXPLOSION_ICE: u16 = 0x183B;
+pub use oot_game::audio::sfx::NA_SE_IT_EXPLOSION_ICE;
 /// `NA_SE_VO_LI_DEMO_DAMAGE`, `NA_SE_VO_LI_DEMO_DAMAGE_KID` (`voicebank_table.h`: 0x681E,
 /// 0x683E).
 pub const NA_SE_VO_LI_DEMO_DAMAGE: u16 = 0x681E;

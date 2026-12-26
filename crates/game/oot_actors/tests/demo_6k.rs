@@ -2,7 +2,7 @@
 //! 19. The Temple of Time's room 0 places type 0x10 (cue channel 2, yellow-green): its init (scale
 //! 0.2, hidden, the point light), `Demo6K_WaitForObject`, `func_80967410` following its cue
 //! (`func_809691BC`), shown with a sparkle (`func_80967244`) while the cue is id 3, the draw
-//! (`func_8096865C`), the destroy; the other types as placeholders chosen at init.
+//! (`func_8096865C`), the destroy. Types 0 to 2 and 13: `ganons_castle.rs`.
 //!
 //! A child enters the Temple at `ENTR_TEMPLE_OF_TIME_4` (room 0; Sheik is gone for a child, no
 //! script runs). The light's update runs alone (`Actor_UpdateAll`'s call), its cue put on the
@@ -200,11 +200,11 @@ fn types_14_to_19_take_their_channels_and_colours() {
 }
 
 #[test]
-fn the_other_types_are_placeholders() {
+fn a_type_without_its_object_or_out_of_range_is_a_placeholder() {
     let Some(a) = assets() else { return };
     let mut w = temple(&a);
-    // Every type but 3 to 11 and 14 to 19 (12 is En_Viewer's).
-    for ty in (0..3).chain(12..14).chain([20]) {
+    // Demo6K_Init's ASSERTs: 12's object_gnd_magic isn't the Temple's, and there's no type 20.
+    for ty in [12, 20] {
         let h = w.actor_spawn(ACTOR_DEMO_6K, Vec3::ZERO, [0; 3], ty).expect("spawned");
         assert!(w.actors.downcast::<Demo6K>(h).is_none(), "type {ty} is a placeholder");
     }

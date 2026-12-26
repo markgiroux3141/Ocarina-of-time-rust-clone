@@ -14,7 +14,7 @@
 //! Params: none (its own memory: whether Link is held).
 //! Flags: none.
 
-use eng_math::{cos_s, sin_s, step_to_f};
+use eng_math::step_to_f;
 use glam::Vec3;
 use oot_game::actor::{ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor};
 use oot_game::actor_ctx::{ACTORCAT_PROP, ActorImpl, ActorProfile, audio_play_actor_sfx2};
@@ -23,7 +23,7 @@ use oot_game::audio::sfx::SFX_FLAG;
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo};
 
 use crate::bg_hidan::{dyna_base, release_player};
-use crate::bg_ice::{self, GRAY, NA_SE_EV_BLOCK_BOUND, NA_SE_PL_SLIP_ICE_LEVEL, OBJECT, WHITE};
+use crate::bg_ice::{self, NA_SE_EV_BLOCK_BOUND, NA_SE_PL_SLIP_ICE_LEVEL, OBJECT};
 use crate::bg_mori::{actor_base, set_bg_actor, source};
 
 /// `ACTOR_BG_ICE_OBJECTS` (`actor_table.h`: 0x00D6).
@@ -154,21 +154,7 @@ impl BgIceObjects {
             audio_play_actor_sfx2(play, NA_SE_EV_BLOCK_BOUND);
             self.action = if (p.x + 1387.0).abs() < 1.0 && (p.z + 260.0).abs() < 1.0 { Action::Stuck } else { Action::Idle };
         } else if speed > 6.0 && self.actor.world_pos.y >= 0.0 {
-            let yaw = play.col.dyna.unk_158(self.bg);
-            let (sin, cos) = (sin_s(yaw), cos_s(yaw));
-            let p = self.actor.world_pos;
-            let spread = play.rand.centered_float(120.0);
-            let vx = -(1.5 + play.rand.zero_one()) * sin;
-            let vy = play.rand.zero_one() + 1.0;
-            let vz = -(1.5 + play.rand.zero_one()) * cos;
-            let velocity = Vec3::new(vx, vy, vz);
-            let life = play.rand.s16_offset(40, 15);
-            let pos = Vec3::new(p.x - (60.0 * sin) - (cos * spread), p.y, p.z - (60.0 * cos) + (sin * spread));
-            play.with_ss(|ss| ss.func_8002829c(pos, velocity, Vec3::ZERO, WHITE, GRAY, 250, life));
-            let spread = play.rand.centered_float(120.0);
-            let life = play.rand.s16_offset(40, 15);
-            let pos = Vec3::new(p.x - (60.0 * sin) + (cos * spread), p.y, p.z - (60.0 * cos) - (sin * spread));
-            play.with_ss(|ss| ss.func_8002829c(pos, velocity, Vec3::ZERO, WHITE, GRAY, 250, life));
+            bg_ice::slide_snow(play, self.actor.world_pos, self.bg);
             self.actor.play_sfx_flagged(NA_SE_PL_SLIP_ICE_LEVEL - SFX_FLAG);
         }
         self.check_pits(play);

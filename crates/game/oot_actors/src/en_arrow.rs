@@ -24,8 +24,8 @@
 //!   flying seed or nut as a spinning sparkle (`gEffSparklesDL`, its alpha pulsing with the timer).
 //!
 //! The whole overlay is ported (the trails are `oot_game::effect::blure`'s, GAME-09 milestone
-//! 3), but: the magic arrows' children (`Arrow_Fire`, `Arrow_Ice`, `Arrow_Light`) are logged, not
-//! spawned; `Player_InBlockingCsMode`'s spell part isn't (no spells, BACKLOG #85).
+//! 3). A magic arrow has its element as its child (`Arrow_Fire`, `Arrow_Ice`, `Arrow_Light`:
+//! `crate::arrow_elements`), which it spawns again whenever it has none.
 //!
 //! Params (none placed: Player shoots it or throws a nut, `En_Arow_Trap` shoots silent arrows,
 //! the cutscenes' Impa (`Demo_Im`) and Sheik (`En_Xc`) throw nuts): `params` the whole (`ArrowType`: -10 `ARROW_CS_NUT`, -1 `ARROW_NORMAL_SILENT`, 0
@@ -50,12 +50,11 @@ use oot_game::pack::{BakeBody, BakeSegment, LimbOverride, MeshBake, keys};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
 use oot_game::skelanime_std::{ANIMMODE_ONCE, Anim, SkelAnimeStd};
 use oot_game::sys_matrix::{MtxF, binang_to_rad};
-use oot_game::transition::TRANS_TRIGGER_START;
 
 /// `ACTOR_EN_ARROW` (`actor_table.h`).
 pub const ACTOR_EN_ARROW: i16 = 0x0016;
 /// `ACTOR_ARROW_FIRE`, `ACTOR_ARROW_ICE`, `ACTOR_ARROW_LIGHT` (`actor_table.h`): the magic
-/// arrows' children (not ported: logged).
+/// arrows' children (`crate::arrow_elements`).
 pub const ACTOR_ARROW_FIRE: i16 = 0x010A;
 pub const ACTOR_ARROW_ICE: i16 = 0x010B;
 pub const ACTOR_ARROW_LIGHT: i16 = 0x010C;
@@ -218,14 +217,12 @@ fn decr(t: &mut u8) -> u8 {
     *t
 }
 
-/// What `En_Arrow` reads of Player: his handle, `unk_A73` and `Player_InBlockingCsMode` (the
-/// transition's part with Player's; no spells, BACKLOG #85).
+/// What `En_Arrow` reads of Player: his handle, `unk_A73` and `Player_InBlockingCsMode`.
 fn player_state(play: &PlayState) -> (Option<ActorHandle>, u8, bool) {
     let h = play.player;
     let p = h.and_then(|h| play.actors.get(h)).and_then(|p| p.as_player());
     let a73 = p.map(|p| p.unk_a73()).unwrap_or(0);
-    let blocking = p.is_some_and(|p| p.in_blocking_cs_mode()) || play.transition.trigger == TRANS_TRIGGER_START;
-    (h, a73, blocking)
+    (h, a73, play.player_in_blocking_cs_mode())
 }
 
 /// The element `r` points at, as it is now (`atHitElem`, read through its pointer).
@@ -642,7 +639,7 @@ impl ActorImpl for EnArrow {
 
     /// `EnArrow_Update`: the action, unless Player is in a cutscene mode
     /// (`Player_InBlockingCsMode`) and it's neither a cutscene's nut nor a seed or arrow just
-    /// shot; then a magic arrow's child (logged) or a lit arrow's flame.
+    /// shot; then a magic arrow's child or a lit arrow's flame.
     fn update(&mut self, play: &mut PlayState) {
         let (_, a73, blocking) = player_state(play);
         if self.is_cs_nut || (self.params() >= ARROW_NORMAL_LIT && a73 != 0) || !blocking {
@@ -658,7 +655,8 @@ impl ActorImpl for EnArrow {
             // elementalActorIds.
             const ELEMENTAL_ACTOR_IDS: [i16; 6] = [ACTOR_ARROW_FIRE, ACTOR_ARROW_ICE, ACTOR_ARROW_LIGHT, ACTOR_ARROW_FIRE, ACTOR_ARROW_FIRE, ACTOR_ARROW_FIRE];
             if self.actor.child.is_none() {
-                log::debug!("En_Arrow: Actor_SpawnAsChild({:#06x}) at {} (not ported)", ELEMENTAL_ACTOR_IDS[(params - 3) as usize], self.actor.world_pos);
+                let pos = self.actor.world_pos;
+                let _ = play.actor_spawn_as_child(&mut self.actor, ELEMENTAL_ACTOR_IDS[(params - 3) as usize], pos, [0; 3], 0);
             }
         } else if params == ARROW_NORMAL_LIT {
             // The flame's dust (func_8002836C at unk_21C).

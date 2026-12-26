@@ -469,8 +469,8 @@ const EVENTCHKINF_C8: u16 = 0xC8;
 const ITEM_SONG_REQUIEM: u8 = 0x5D;
 const ITEM_SONG_NOCTURNE: u8 = 0x5E;
 const ITEM_MEDALLION_FIRE: u8 = 0x67;
-const QUEST_MEDALLION_SPIRIT: u32 = 0x03;
-const QUEST_MEDALLION_SHADOW: u32 = 0x04;
+pub const QUEST_MEDALLION_SPIRIT: u32 = 0x03;
+pub const QUEST_MEDALLION_SHADOW: u32 = 0x04;
 const QUEST_GORON_RUBY: u32 = 0x13;
 const QUEST_ZORA_SAPPHIRE: u32 = 0x14;
 
@@ -726,9 +726,7 @@ impl PlayState {
         }
     }
 
-    /// `CutsceneCmd_Misc`: command 3, the misc actions, on `envCtx` and the rest of play. Those that
-    /// need what isn't ported (the skybox's change, title cards, the Sun's
-    /// Song) are logged on their first frame; their sounds play.
+    /// `CutsceneCmd_Misc`: command 3, the misc actions, on `envCtx` and the rest of play.
     fn cutscene_cmd_misc(&mut self, d: &[u8], o: usize) {
         let (base, start, end) = (be_u16(d, o), be_u16(d, o + 2), be_u16(d, o + 4));
         let frames = self.cs_ctx.frames;
@@ -737,11 +735,6 @@ impl PlayState {
         }
         let temp = crate::env::lerp_weight(end.wrapping_sub(1), start, frames);
         let first = frames == start;
-        let not_ported = |what: &str| {
-            if first {
-                log::warn!("cutscene misc {base} ({what}) at frame {frames}: not ported");
-            }
-        };
         use crate::audio::{NATURE_CHANNEL_LIGHTNING, NATURE_CHANNEL_RAIN};
         match base {
             1 => {
@@ -866,14 +859,8 @@ impl PlayState {
             19 => self.save.set_event_chk_inf(EVENTCHKINF_65),
             20 => self.save.set_event_chk_inf(EVENTCHKINF_DRAINED_WELL),
             21 => self.save.set_event_chk_inf(EVENTCHKINF_RESTORED_LAKE_HYLIA),
-            22 => {
-                self.vis_mono_color = [255, 255, 255, 255];
-                not_ported("the screen's monochrome tint (VisMono) drawn");
-            }
-            23 => {
-                self.vis_mono_color = [255, 180, 100, (255.0 * temp) as u8];
-                not_ported("the screen's monochrome tint (VisMono) drawn");
-            }
+            22 => self.vis_mono_color = [255, 255, 255, 255],
+            23 => self.vis_mono_color = [255, 180, 100, (255.0 * temp) as u8],
             // CS_MISC_HIDE_ROOM: roomCtx.curRoom.segment = NULL (the room isn't drawn).
             24 => self.room_ctx.cur.loaded = false,
             25 => {
@@ -1051,7 +1038,7 @@ impl PlayState {
         use crate::save::{LINK_AGE_ADULT, LINK_AGE_CHILD};
         match base {
             8 => {
-                // gSaveContext.fw.set = 0 (Farore's Wind isn't ported).
+                self.save.fw.set = 0;
                 self.save.respawn[crate::save::RESPAWN_MODE_TOP].data = 0;
                 if !self.save.get_event_chk_inf(EVENTCHKINF_OBTAINED_MASTER_SWORD) {
                     self.save.set_event_chk_inf(EVENTCHKINF_OBTAINED_MASTER_SWORD);
@@ -1103,8 +1090,8 @@ impl PlayState {
                 go(self, "ENTR_KAKARIKO_VILLAGE_0", Some(0xFFF1), TRANS_TYPE_FADE_BLACK_FAST, None);
             }
             54 | 117 => {
-                // GAMEMODE_END_CREDITS, Audio_SetSfxBanksMute(0x6F).
-                self.save.game_mode = 3;
+                self.save.game_mode = crate::save::GAMEMODE_END_CREDITS;
+                self.audio.set_sfx_banks_mute(0x6F);
                 if base == 54 {
                     self.link_age_on_load = LINK_AGE_CHILD;
                     go(self, "ENTR_GERUDO_VALLEY_0", Some(0xFFF2), TRANS_TYPE_FADE_BLACK, None);

@@ -514,7 +514,7 @@ pub fn file_select_load_game(save: &mut SaveContext, sram_ctx: &SramContext, but
     save.sub_timer_state = crate::save::SUBTIMER_STATE_OFF;
     save.event_inf = [0; 4];
     save.prev_hud_visibility_mode = HUD_VISIBILITY_ALL;
-    // (nayrusLoveTimer: not ported.)
+    save.nayrus_love_timer = 0;
     save.health_accumulator = 0;
     save.magic_state = crate::magic::MAGIC_STATE_IDLE;
     save.prev_magic_state = crate::magic::MAGIC_STATE_IDLE;

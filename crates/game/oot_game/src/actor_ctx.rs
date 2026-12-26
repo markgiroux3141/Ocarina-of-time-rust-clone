@@ -128,13 +128,16 @@ pub trait PlayerIface {
     fn update_bottle_held(&mut self, _item: u8, _item_action: i32) -> i8 {
         0
     }
-    /// Player's part of `Player_InCsMode` (`Player_InBlockingCsMode` without the transition
-    /// trigger, or `unk_6AD == 4`).
+    /// Player's part of `Player_InCsMode` (`in_blocking_cs_mode`, or `unk_6AD == 4`).
     fn in_cs_mode(&self) -> bool;
     /// Player's part of `Player_InBlockingCsMode` (`z_player_lib.c`): everything but
-    /// `play->transitionTrigger == TRANS_TRIGGER_START` and a spell cast with the meter busy (the
-    /// spells aren't ported, BACKLOG #85).
+    /// `play->transitionTrigger == TRANS_TRIGGER_START` and a spell cast with the meter busy
+    /// (`spell_in_use`): `PlayState::player_in_blocking_cs_mode` has them all.
     fn in_blocking_cs_mode(&self) -> bool {
+        false
+    }
+    /// `Player_ActionToMagicSpell(this, this->itemAction) >= 0`: a spell is the item in use.
+    fn spell_in_use(&self) -> bool {
         false
     }
     /// `unk_A73`: 4 when a seed or an arrow is let go, counted down each update.
@@ -158,6 +161,8 @@ pub trait PlayerIface {
     /// `player->interactRangeActor = &this->actor` (`Bg_Toki_Swd` waiting to be taken from or
     /// put back in its pedestal, `func_808BB0AC`).
     fn set_interact_range_actor(&mut self, _actor: ActorHandle) {}
+    /// `player->stateFlags3 |= PLAYER_STATE3_RESTORE_NAYRUS_LOVE` (the song effects' destroys).
+    fn restore_nayrus_love(&mut self) {}
     /// `player->actor.draw = NULL` (`on` false: `Demo_Kankyo`'s warp-out at its white-out) or
     /// `Player_Draw`.
     fn set_draw(&mut self, _on: bool) {}

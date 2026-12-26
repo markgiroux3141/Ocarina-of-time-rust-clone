@@ -98,6 +98,25 @@ pub struct RoomRegion {
     pub texture: (u32, u32),
 }
 
+/// The scene segment: where a room's lists load the scene's textures from.
+pub const SEGMENT_SCENE: u32 = 0x0200_0000;
+
+/// A CI8 texture of the scene's file the game has written (the windows of Ganondorf's tower's top,
+/// `ganon_boss_sceneTex_006C18`): its indices as they are now, and its palette (RGBA16).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SceneRegion {
+    pub indices: Vec<u8>,
+    pub tlut: Vec<u8>,
+    pub texture: (u32, u32),
+}
+
+impl SceneRegion {
+    fn image(&self) -> eng_gfx::DrawImage {
+        let texels: Vec<u8> = self.indices.iter().flat_map(|&i| self.tlut.get(i as usize * 2..i as usize * 2 + 2).map_or([0; 2], |c| [c[0], c[1]])).collect();
+        crate::object_ctx::rgba16_image(&texels, self.texture.0, self.texture.1)
+    }
+}
+
 /// What the game has written into the loaded rooms' RAM (King Dodongo's lava floor,
 /// `gDodongosCavernBossLavaFloorTex`, through segment 3: the current room's buffer), by room and
 /// the region's offset in the room's file. The region's bytes are copied from the pack where the
@@ -107,6 +126,8 @@ pub struct RoomRegion {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RoomRam {
     pub regions: std::collections::BTreeMap<(i8, u32), RoomRegion>,
+    /// The scene's file's own (segment 2), by offset: there as long as the scene is.
+    pub scene: std::collections::BTreeMap<u32, SceneRegion>,
 }
 
 impl RoomRam {
@@ -126,12 +147,13 @@ impl RoomRam {
         self.regions.retain(|&(r, _), _| keep.contains(&r));
     }
 
-    /// The images in place of `room`'s textures its RAM has written: `DrawParams::texture_images`
-    /// for its draws (empty while the room is as its file has it).
+    /// The images in place of `room`'s textures its RAM or the scene's has written:
+    /// `DrawParams::texture_images` for its draws (empty while both are as their files have them).
     pub fn images(&self, room: i8) -> Vec<eng_gfx::SourceImage> {
         self.regions
             .range((room, 0)..=(room, u32::MAX))
             .map(|(&(_, offset), r)| eng_gfx::SourceImage { source: SEGMENT_ROOM | offset, image: crate::object_ctx::rgba16_image(&r.bytes, r.texture.0, r.texture.1) })
+            .chain(self.scene.iter().map(|(&offset, r)| eng_gfx::SourceImage { source: SEGMENT_SCENE | offset, image: r.image() }))
             .collect()
     }
 }

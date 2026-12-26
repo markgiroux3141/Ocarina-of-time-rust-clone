@@ -43,7 +43,7 @@ pub fn parse_entries(bytes: &[u8]) -> Vec<MessageTableEntry> {
     out
 }
 
-/// The English table and `nes_message_data_static`.
+/// The English table and `nes_message_data_static`, with the credits' (`staff`).
 pub fn load_messages(p: &Project) -> Result<MessageTable> {
     let a = table_addrs(&VersionConfig::load(&p.config.decomp, p.version)?)?;
     let code = p.rom.file_by_name("code")?;
@@ -51,5 +51,10 @@ pub fn load_messages(p: &Project) -> Result<MessageTable> {
     let entries = parse_entries(bytes);
     anyhow::ensure!(entries.last().is_some_and(|e| e.text_id == 0xFFFF), "the nes message table has no 0xFFFF end");
     let data = p.rom.file_by_name("nes_message_data_static").context("nes_message_data_static")?;
-    Ok(MessageTable { entries, data: data.to_vec() })
+    let bytes = code.get(a.staff..).context("the staff message table is past code's end")?;
+    let staff = parse_entries(bytes);
+    anyhow::ensure!(staff.last().is_some_and(|e| e.text_id == 0xFFFF), "the staff message table has no 0xFFFF end");
+    let staff_data = p.rom.file_by_name("staff_message_data_static").context("staff_message_data_static")?;
+    let staff = MessageTable { entries: staff, data: staff_data.to_vec(), staff: None };
+    Ok(MessageTable { entries, data: data.to_vec(), staff: Some(Box::new(staff)) })
 }

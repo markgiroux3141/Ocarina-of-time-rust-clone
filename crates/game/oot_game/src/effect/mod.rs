@@ -555,6 +555,12 @@ impl SsSpawn<'_> {
         self.dust_spawn(0, pos, velocity, accel, prim, env, scale, scale_step, life, 0);
     }
 
+    /// `func_800283D4`: dust, draw flags 1.
+    #[allow(clippy::too_many_arguments)]
+    pub fn func_800283d4(&mut self, pos: Vec3, velocity: Vec3, accel: Vec3, prim: [u8; 4], env: [u8; 4], scale: i16, scale_step: i16, life: i16) {
+        self.dust_spawn(1, pos, velocity, accel, prim, env, scale, scale_step, life, 0);
+    }
+
     /// `func_8002843C`: dust, draw flags 2.
     #[allow(clippy::too_many_arguments)]
     pub fn func_8002843c(&mut self, pos: Vec3, velocity: Vec3, accel: Vec3, prim: [u8; 4], env: [u8; 4], scale: i16, scale_step: i16, life: i16) {

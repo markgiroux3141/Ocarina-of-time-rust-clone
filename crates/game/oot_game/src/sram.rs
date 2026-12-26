@@ -435,8 +435,9 @@ impl SaveContext {
         io.pad(2);
         io.u8(&mut self.env_hazard_text_trigger_flags);
         io.bool8(&mut self.show_title_card);
-        // nayrusLoveTimer, unk_13CA.
-        io.pad(4);
+        io.i16(&mut self.nayrus_love_timer);
+        // unk_13CA.
+        io.pad(2);
         io.i16(&mut self.rupee_accumulator);
         io.i16(&mut self.timer_state);
         io.i16(&mut self.timer_seconds);

@@ -28,6 +28,8 @@ pub(crate) enum InitLink {
     Parent,
     /// The other's `child`.
     Child,
+    /// Right ahead of the other in their list.
+    Ahead,
 }
 
 /// The ported actors' constructors, by `ACTOR_*` id (`gActorOverlayTable`'s code).
@@ -207,6 +209,10 @@ impl PlayState {
                 match link {
                     InitLink::Parent => a.parent = Some(parent),
                     InitLink::Child => a.child = Some(parent),
+                    InitLink::Ahead => {
+                        let category = a.category;
+                        self.actors.move_before(parent, category, Some(c));
+                    }
                 }
             }
         }
@@ -235,6 +241,15 @@ impl PlayState {
             }
         }
         Ok(h)
+    }
+
+    /// `Actor_ChangeCategory` in an init to the category it has (`Boss_Ganon`'s, after it spawned
+    /// its cape): the initing actor goes to the head of its list, ahead of `h`, the newest there, once
+    /// it has a handle. Outside an init, nothing.
+    pub fn go_ahead_from_init(&mut self, h: ActorHandle) {
+        if let Some(v) = self.init_children.last_mut() {
+            v.push((h, InitLink::Ahead));
+        }
     }
 
     /// `actor->parent = this` from `this`'s init for an actor it didn't spawn itself (`En_Eiyer`'s

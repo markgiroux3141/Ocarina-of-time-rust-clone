@@ -484,7 +484,7 @@ impl MessageTable {
         let tail = entries.split_off(special);
         entries.extend(new.iter().map(|t| (t.text_id, t.type_pos, t.bytes.clone())));
         entries.extend(tail);
-        let mut out = MessageTable { entries: vec![], data: vec![] };
+        let mut out = MessageTable { staff: self.staff.clone(), ..Default::default() };
         for (id, tp, bytes) in entries {
             out.entries.push(MessageTableEntry { text_id: id, type_pos: tp, segment: seg + out.data.len() as u32 });
             out.data.extend(bytes);

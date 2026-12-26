@@ -958,6 +958,22 @@ pub enum Step {
     SixMedallions,
     /// Free at the colossus after the Spirit Medallion.
     AfterSpiritTemple,
+    /// The Temple of Time's layer 12 (`EVENTCHKINF_C4`): Sheik speaks.
+    SheikUnveiled,
+    /// The Light Arrows in the inventory.
+    LightArrowsGiven,
+    /// Zelda taken in the crystal, Link free in the temple.
+    AfterLightArrows,
+    /// The Chamber of the Sages' script after Ganon.
+    GanonSealed,
+    /// Hyrule Field's layer 11: Zelda and the ocarina.
+    OcarinaReturned,
+    /// The Gerudo Valley's layer 6: the staff roll's first stop.
+    CreditsRoll,
+    /// Lon Lon Ranch's layer 6: the dance.
+    RanchDance,
+    /// The courtyard's script in its last held frames.
+    TheEnd,
 }
 
 impl Step {
@@ -1339,6 +1355,14 @@ impl Step {
             Step::TwinrovaFight => "twinrova_fight",
             Step::SixMedallions => "six_medallions",
             Step::AfterSpiritTemple => "after_spirit_temple",
+            Step::SheikUnveiled => "sheik_unveiled",
+            Step::LightArrowsGiven => "light_arrows_given",
+            Step::AfterLightArrows => "after_light_arrows",
+            Step::GanonSealed => "ganon_sealed",
+            Step::OcarinaReturned => "ocarina_returned",
+            Step::CreditsRoll => "credits_roll",
+            Step::RanchDance => "ranch_dance",
+            Step::TheEnd => "the_end",
             Step::BoleroPlayed => "bolero_played",
             Step::BoleroLearned => "bolero_learned",
             Step::BoleroWarpPlayed => "bolero_warp_played",
@@ -1894,6 +1918,12 @@ pub enum Route {
     /// Chamber of the Sages and Nabooru's Spirit Medallion, the six together, free again at the
     /// colossus.
     SpiritMedallion,
+    /// The Temple of Time with the Shadow and Spirit Medallions (`spirit-medallion`): Sheik is
+    /// Zelda, the Light Arrows, the crystal; ends with Link free in the temple.
+    LightArrows,
+    /// After Ganon (`ganon`, the Chamber of the Sages on cutscene 0xFFF2, `Boss_Ganon2`'s way
+    /// out): the sages, Hyrule Field, the credits, the courtyard, "The End".
+    Ending,
 }
 
 /// `Route::Meadow`'s tasks. The Lost Woods' rooms are clearings about 400 across on a grid of
@@ -4087,6 +4117,8 @@ impl Route {
             Route::RequiemWarp => "ENTR_HYRULE_FIELD_7",
             Route::NabooruCaptured => "ENTR_DESERT_COLOSSUS_2",
             Route::SpiritBoss | Route::SpiritMedallion => "ENTR_SPIRIT_TEMPLE_BOSS_2",
+            Route::LightArrows => "ENTR_TEMPLE_OF_TIME_0",
+            Route::Ending => "ENTR_CHAMBER_OF_THE_SAGES_0",
             // Spawn 0, room 1: Link falls in from room 15.
             Route::Barinade | Route::Sapphire => "ENTR_JABU_JABU_BOSS_0",
             // Spawn 0, by the drawbridge (the market's way out); the debug starts move Link.
@@ -4192,6 +4224,8 @@ impl Route {
             Route::NabooruCaptured => Some("spirit-child"),
             Route::SpiritBoss => Some("spirit-mirror"),
             Route::SpiritMedallion => Some("spirit-boss-beaten"),
+            Route::LightArrows => Some("spirit-medallion"),
+            Route::Ending => Some("ganon"),
             Route::SwordAgain => Some("child-again"),
             Route::Barinade => Some("jabu-barinade"),
             Route::Sapphire => Some("barinade-beaten"),
@@ -4437,6 +4471,8 @@ impl Route {
             Route::Emerald => Some(0xFFF2),
             // CS_INDEX_1: the cutscene map's layer 5 (CS_DEST_CUTSCENE_MAP_GANON_HORSE's).
             Route::Creation => Some(0xFFF1),
+            // CS_INDEX_2: the Chamber's layer 6.
+            Route::Ending => Some(0xFFF2),
             _ => None,
         }
     }
@@ -4620,6 +4656,8 @@ impl Route {
             Route::NabooruCaptured => "nabooru-captured",
             Route::SpiritBoss => "spirit-boss",
             Route::SpiritMedallion => "spirit-medallion",
+            Route::LightArrows => "light-arrows",
+            Route::Ending => "ending",
         }
     }
 
@@ -4709,6 +4747,8 @@ impl Route {
             Route::FireBoss | Route::WaterBoss | Route::WaterRuto => 3000,
             Route::WaterLevel => 2000,
             Route::ForestMedallion | Route::FireMedallion | Route::WaterMedallion | Route::Nocturne | Route::ShadowMedallion | Route::Requiem | Route::NabooruCaptured | Route::SpiritBoss | Route::SpiritMedallion => 8000,
+            Route::LightArrows => 12_000,
+            Route::Ending => 14_000,
             Route::IngoRace => 8000,
             _ => Playthrough::MAX_FRAMES,
         }
@@ -4722,7 +4762,7 @@ impl Route {
 
     /// The route a sandbox script names.
     pub fn from_script(name: &str) -> Option<Route> {
-        [Route::DekuTree, Route::SwordChest, Route::MidoShop, Route::NewSaveDekuTree, Route::NewFileDekuTree, Route::DekuBaba, Route::Combat, Route::Scrub, Route::Shutter, Route::Stick, Route::Push, Route::Slingshot, Route::Pause, Route::DungeonMap, Route::GameOver, Route::Save, Route::Gohma, Route::BlueWarp, Route::BossRoom, Route::Emerald, Route::Creation, Route::Farewell, Route::Dusk, Route::Field, Route::FieldNight, Route::Market, Route::Castle, Route::CastleCaught, Route::Ocarina, Route::Zelda, Route::ZeldaTalk, Route::Kakariko, Route::Graveyard, Route::Meadow, Route::LostWoods, Route::Ranch, Route::Bombs, Route::Darunia, Route::Boulder, Route::BombBag, Route::Gravestone, Route::Pillar, Route::Skull, Route::KingDodongo, Route::Ruby, Route::FairyWall, Route::GreatFairy, Route::SummitOwl, Route::FallingStairs, Route::SilverRupees, Route::ShieldChest, Route::TimeBlocks, Route::Bottle, Route::ZorasRiver, Route::KingZora, Route::JabuFish, Route::JabuCow, Route::JabuElevator, Route::JabuBoomerang, Route::JabuDoor14, Route::JabuRuto, Route::JabuWeb, Route::JabuCrystal, Route::Barinade, Route::Sapphire, Route::Escape, Route::OcarinaOfTime, Route::JabuSwitch, Route::JabuOcto, Route::Frogs, Route::Bonooru, Route::MasterSwordPull, Route::MasterSwordBack, Route::DoorOfTime, Route::FirstPull, Route::Awakening, Route::TempleExit, Route::Ruins, Route::Prelude, Route::SwordBack, Route::SwordAgain, Route::PreludeWarp, Route::RideEpona, Route::FieldRide, Route::IngoRental, Route::IngoRace, Route::IngoLost, Route::IngoWon, Route::EponaWon, Route::MalonCourse, Route::MalonRecord, Route::MalonSong, Route::BigPoe, Route::Hookshot, Route::DampeRace, Route::LostWoodsAdult, Route::Minuet, Route::MinuetWarp, Route::ForestTemple, Route::ForestLift, Route::ForestBow, Route::ForestTwist, Route::ForestWell, Route::ForestBasement, Route::ForestBoss, Route::ForestMedallion, Route::Bolero, Route::BoleroWarp, Route::FireTemple, Route::FireDarunia, Route::FireHammer, Route::FireBoss, Route::FireMedallion, Route::Serenade, Route::SerenadeWarp, Route::WaterRuto, Route::WaterLevel, Route::WaterBoss, Route::WaterMedallion, Route::Nocturne, Route::NocturneWarp, Route::ShadowBoss, Route::ShadowMedallion, Route::GerudoCapture, Route::Requiem, Route::RequiemWarp, Route::NabooruCaptured, Route::SpiritBoss, Route::SpiritMedallion].into_iter().find(|r| r.script() == name)
+        [Route::DekuTree, Route::SwordChest, Route::MidoShop, Route::NewSaveDekuTree, Route::NewFileDekuTree, Route::DekuBaba, Route::Combat, Route::Scrub, Route::Shutter, Route::Stick, Route::Push, Route::Slingshot, Route::Pause, Route::DungeonMap, Route::GameOver, Route::Save, Route::Gohma, Route::BlueWarp, Route::BossRoom, Route::Emerald, Route::Creation, Route::Farewell, Route::Dusk, Route::Field, Route::FieldNight, Route::Market, Route::Castle, Route::CastleCaught, Route::Ocarina, Route::Zelda, Route::ZeldaTalk, Route::Kakariko, Route::Graveyard, Route::Meadow, Route::LostWoods, Route::Ranch, Route::Bombs, Route::Darunia, Route::Boulder, Route::BombBag, Route::Gravestone, Route::Pillar, Route::Skull, Route::KingDodongo, Route::Ruby, Route::FairyWall, Route::GreatFairy, Route::SummitOwl, Route::FallingStairs, Route::SilverRupees, Route::ShieldChest, Route::TimeBlocks, Route::Bottle, Route::ZorasRiver, Route::KingZora, Route::JabuFish, Route::JabuCow, Route::JabuElevator, Route::JabuBoomerang, Route::JabuDoor14, Route::JabuRuto, Route::JabuWeb, Route::JabuCrystal, Route::Barinade, Route::Sapphire, Route::Escape, Route::OcarinaOfTime, Route::JabuSwitch, Route::JabuOcto, Route::Frogs, Route::Bonooru, Route::MasterSwordPull, Route::MasterSwordBack, Route::DoorOfTime, Route::FirstPull, Route::Awakening, Route::TempleExit, Route::Ruins, Route::Prelude, Route::SwordBack, Route::SwordAgain, Route::PreludeWarp, Route::RideEpona, Route::FieldRide, Route::IngoRental, Route::IngoRace, Route::IngoLost, Route::IngoWon, Route::EponaWon, Route::MalonCourse, Route::MalonRecord, Route::MalonSong, Route::BigPoe, Route::Hookshot, Route::DampeRace, Route::LostWoodsAdult, Route::Minuet, Route::MinuetWarp, Route::ForestTemple, Route::ForestLift, Route::ForestBow, Route::ForestTwist, Route::ForestWell, Route::ForestBasement, Route::ForestBoss, Route::ForestMedallion, Route::Bolero, Route::BoleroWarp, Route::FireTemple, Route::FireDarunia, Route::FireHammer, Route::FireBoss, Route::FireMedallion, Route::Serenade, Route::SerenadeWarp, Route::WaterRuto, Route::WaterLevel, Route::WaterBoss, Route::WaterMedallion, Route::Nocturne, Route::NocturneWarp, Route::ShadowBoss, Route::ShadowMedallion, Route::GerudoCapture, Route::Requiem, Route::RequiemWarp, Route::NabooruCaptured, Route::SpiritBoss, Route::SpiritMedallion, Route::LightArrows, Route::Ending].into_iter().find(|r| r.script() == name)
     }
 }
 
@@ -5520,6 +5560,8 @@ fn shadow_medallion_tasks() -> Vec<Task> {
 
 /// `SCENE_DESERT_COLOSSUS` (`scene_table.h`).
 const SCENE_DESERT_COLOSSUS: u16 = 0x5C;
+const SCENE_GERUDO_VALLEY: u16 = 0x5A;
+const SCENE_CASTLE_COURTYARD_ZELDA: u16 = 0x4A;
 
 /// `Route::Requiem`'s tasks: the script is `Cutscene_HandleConditionalTriggers`' (the temple's door
 /// out, `EVENTCHKINF_AC` not set: `ENTR_DESERT_COLOSSUS_0`, layer 4).
@@ -5582,6 +5624,29 @@ fn spirit_medallion_tasks() -> Vec<Task> {
         Task::Texts(|w| w.scene_id == SCENE_CHAMBER_OF_THE_SAGES && w.save.scene_layer == 5 && w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE, Step::SixMedallions),
         Task::Texts(|w| w.scene_id == SCENE_DESERT_COLOSSUS && w.save.scene_layer < 4 && cs_over(w) && !w.player_in_cs_mode(), Step::AfterSpiritTemple),
         Task::Settle(None),
+    ]
+}
+
+/// `Route::LightArrows`' tasks: the scripts are `Cutscene_HandleConditionalTriggers`' (layer 12) and
+/// the Temple of Time's own destinations after it.
+fn light_arrows_tasks() -> Vec<Task> {
+    vec![
+        Task::Texts(|w| w.save.scene_layer == 12 && w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE, Step::SheikUnveiled),
+        Task::Texts(|w| w.save.inv_content(oot_game::item::ITEM_ARROW_LIGHT) == oot_game::item::ITEM_ARROW_LIGHT, Step::LightArrowsGiven),
+        Task::Texts(|w| w.scene_id == SCENE_TEMPLE_OF_TIME && w.save.scene_layer < 4 && cs_over(w) && !w.player_in_cs_mode(), Step::AfterLightArrows),
+        Task::Settle(None),
+    ]
+}
+
+/// `Route::Ending`'s tasks: from each script's `CS_DEST_*` to the next. The last one never ends
+/// (990 frames in, "The End" is up).
+fn ending_tasks() -> Vec<Task> {
+    vec![
+        Task::Texts(|w| w.scene_id == SCENE_CHAMBER_OF_THE_SAGES && w.save.scene_layer == 6 && w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE, Step::GanonSealed),
+        Task::Texts(|w| w.scene_id == SCENE_FIELD && w.save.scene_layer == 11, Step::OcarinaReturned),
+        Task::Texts(|w| w.scene_id == SCENE_GERUDO_VALLEY && w.save.scene_layer == 6, Step::CreditsRoll),
+        Task::Texts(|w| w.scene_id == SCENE_LON_LON_RANCH && w.save.scene_layer == 6, Step::RanchDance),
+        Task::Texts(|w| w.scene_id == SCENE_CASTLE_COURTYARD_ZELDA && w.save.scene_layer == 4 && w.cs_ctx.frames >= 990, Step::TheEnd),
     ]
 }
 
@@ -6207,6 +6272,8 @@ impl Playthrough {
                 Task::Texts(|w| w.active_cam_id == oot_game::camera::CAM_ID_MAIN && !w.player_in_cs_mode(), Step::TwinrovaFight),
             ],
             Route::SpiritMedallion => spirit_medallion_tasks(),
+            Route::LightArrows => light_arrows_tasks(),
+            Route::Ending => ending_tasks(),
             Route::Barinade => barinade_tasks(),
             Route::Sapphire => sapphire_tasks(),
             Route::Escape => escape_tasks(),

@@ -4,7 +4,8 @@
 //! started), and after (the pedestal block); type 1's actions on their cues; the pedestal block's
 //! text by the hookshot and its talk; type 2's (the Prelude's) actions 29 to 44 on their cues,
 //! with the harp's draws; type 6's (the Minuet's) trigger, fall and walk (GAME-13 milestone 2); type
-//! 5's (the Nocturne's) actions 57 to 65 on their cues (GAME-17); the other types as placeholders after their checks.
+//! 5's (the Nocturne's) actions 57 to 65 on their cues (GAME-17); type 4's
+//! (the light arrows') 53 to 56, and type 0, which waits (GAME-19); the songs' types after their checks.
 //!
 //! The Temple of Time is entered at `ENTR_TEMPLE_OF_TIME_4` (room 0, the pedestal's step), where
 //! room 0 places `En_Xc` 9. Sheik's update runs alone (`Actor_UpdateAll`'s call), her cues put on
@@ -291,7 +292,7 @@ fn type_1_follows_its_cues_to_the_pedestal() {
 }
 
 #[test]
-fn the_other_types_are_placeholders_after_their_checks() {
+fn the_songs_types_after_their_checks() {
     let Some(a) = assets() else { return };
     let mut w = temple(&a, true, |s| {
         s.set_event_chk_inf(EVENTCHKINF_C5);
@@ -299,11 +300,6 @@ fn the_other_types_are_placeholders_after_their_checks() {
     });
     let at = Vec3::new(0.0, 71.0, 60.0);
     let live = |w: &PlayState, h: ActorHandle| !w.actors.actor(h).unwrap().killed;
-    for ty in [0, 4] {
-        let h = w.actor_spawn(ACTOR_EN_XC, at, [0; 3], ty).expect("spawned");
-        assert!(w.actors.downcast::<EnXc>(h).is_none(), "type {ty} is a placeholder");
-        assert!(live(&w, h));
-    }
     // func_80B3CA38 (the Minuet, ported): an adult without EVENTCHKINF_50 stays, hidden; with
     // it, gone.
     let h = w.actor_spawn(ACTOR_EN_XC, at, [0; 3], SHEIK_TYPE_MINUET).unwrap();
@@ -328,6 +324,59 @@ fn the_other_types_are_placeholders_after_their_checks() {
     w.save.adult = false;
     let h = w.actor_spawn(ACTOR_EN_XC, at, [0; 3], SHEIK_TYPE_SERENADE).unwrap();
     assert!(!live(&w, h));
+}
+
+#[test]
+fn type_4_shows_the_triforce() {
+    let Some(a) = assets() else { return };
+    let mut w = temple(&a, true, |s| {
+        s.set_event_chk_inf(EVENTCHKINF_C5);
+        s.set_event_chk_inf(EVENTCHKINF_55);
+    });
+    w.audio.log = Some(oot_game::audio::AudioLog::default());
+    let h = w.actor_spawn(ACTOR_EN_XC, Vec3::new(0.0, 71.0, 60.0), [0; 3], 4).expect("En_Xc 4");
+    assert_eq!(xc(&w, h).action, SHEIK_ACTION_53);
+    // func_80B3FF0C: no channel 4 cue, or cue 1: she waits.
+    let at = IVec3::new(-10, 71, 30);
+    cue(&mut w, 1, at, 0x1000);
+    update(&mut w, h);
+    assert_eq!(xc(&w, h).action, SHEIK_ACTION_53);
+    // Another: at its start, seen.
+    cue(&mut w, 2, at, 0x1000);
+    update(&mut w, h);
+    assert_eq!((xc(&w, h).action, xc(&w, h).draw_mode), (SHEIK_ACTION_54, SHEIK_DRAW_DEFAULT));
+    assert_eq!((xc(&w, h).actor.world_pos, xc(&w, h).actor.shape_rot.y), (at.as_vec3(), 0x1000));
+    // Cue 10 (EnXc_SetupShowTriforceAction): her hand up, once, with the Triforce.
+    cue(&mut w, 10, at, 0x1000);
+    update(&mut w, h);
+    assert_eq!((xc(&w, h).action, xc(&w, h).draw_mode), (SHEIK_ACTION_SHOW_TRIFORCE, SHEIK_DRAW_TRIFORCE));
+    assert!(xc(&w, h).skel.is("gSheikShowingTriforceOnHandAnim"));
+    // Her shout at frame 38, then the idle animation.
+    run_while(&mut w, h, SHEIK_ACTION_SHOW_TRIFORCE);
+    assert_eq!(sfx(&w, NA_SE_VO_SK_SHOUT), 1);
+    assert_eq!(xc(&w, h).action, SHEIK_ACTION_SHOW_TRIFORCE_IDLE);
+    update(&mut w, h);
+    assert!(!w.actors.actor(h).unwrap().killed);
+    // Cue 9 (func_80B400AC): gone, Zelda in her place.
+    cue(&mut w, 9, at, 0x1000);
+    update(&mut w, h);
+    assert!(w.actors.actor(h).unwrap().killed);
+}
+
+#[test]
+fn type_0_waits_for_the_songs_script() {
+    let Some(a) = assets() else { return };
+    let mut w = temple(&a, true, |s| {
+        s.set_event_chk_inf(EVENTCHKINF_C5);
+        s.set_event_chk_inf(EVENTCHKINF_55);
+    });
+    // EnXc_DoNothing: the zeros: sActionFuncs[0], the Minuet's, sDrawFuncs[0].
+    let h = w.actor_spawn(ACTOR_EN_XC, Vec3::new(0.0, 71.0, 60.0), [0; 3], 0).expect("En_Xc 0");
+    assert_eq!((xc(&w, h).action, xc(&w, h).draw_mode), (SHEIK_ACTION_INIT, SHEIK_DRAW_NOTHING));
+    // func_80B3D750: on to the wait for her cue, still unseen.
+    w.cs_ctx.state = CS_STATE_IDLE;
+    update(&mut w, h);
+    assert_eq!((xc(&w, h).action, xc(&w, h).draw_mode), (SHEIK_ACTION_WAIT, SHEIK_DRAW_NOTHING));
 }
 
 #[test]

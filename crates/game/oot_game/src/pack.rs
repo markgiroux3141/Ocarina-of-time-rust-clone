@@ -25,7 +25,7 @@ use crate::player_lib::{Age, LinkFaces, LinkVariant, PlayerRules};
 use crate::scene::{RoomData, SceneData, SceneTable};
 
 /// Bumped whenever a record type or the set of records changes.
-pub const FORMAT_VERSION: u32 = 44;
+pub const FORMAT_VERSION: u32 = 45;
 /// The importer that writes game packs, and the version of its output.
 pub const IMPORTER: &str = "oot_import";
 pub const IMPORTER_VERSION: u32 = 1;
@@ -228,13 +228,15 @@ pub enum BakeSegment {
     Matrix(eng_gfx::BoneId),
     /// Matrices the draw computes every frame, one after another on the segment (0x40 bytes
     /// each): a `gSPMatrix` of the segment at `k * 0x40` puts the vertices loaded under it on
-    /// bone `bones[k]` (`EffectBlure`'s vertices, each at the origin under its own). Only for
-    /// display lists.
+    /// bone `bones[k]` (`EffectBlure`'s vertices, each at the origin under its own). For display
+    /// lists, and for a skeleton whose override sets them before a limb's list (`En_Zl3`'s hair:
+    /// bones numbered after the skeleton's own).
     Matrices(Vec<eng_gfx::BoneId>),
     /// A vertex array from the XMLs (`gSPSegment(seg, array)`) whose vertices the draw code
     /// rewrites every frame (`En_Ganon_Mant`'s cape, `gMant1Vtx`): vertex `k` (at `k * 16` in the
     /// segment) follows bone `bones[k]` (`DrawCmd::bones`), from its place in the file. Only for
-    /// display lists.
+    /// display lists. Segment 0: an array the list has at its overlay's own address
+    /// (`Boss_Ganon2`'s sword trail, `gGanonSwordTrailVtx`).
     BonedVertices { file: String, symbol: String, bones: Vec<eng_gfx::BoneId> },
     /// The matrices `SkelAnime_DrawFlex*` of skeleton `symbol` (in `file`) leaves on the segment,
     /// one per limb with a list in draw order: a list drawn after the skeleton that loads one of

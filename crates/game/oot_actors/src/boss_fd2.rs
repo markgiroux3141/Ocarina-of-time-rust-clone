@@ -194,7 +194,7 @@ impl BossFd2Mane {
 }
 
 /// `Math_Atan2F` (`z_lib.c`): `Math_Atan2S`'s angle in radians.
-fn atan2_f(x: f32, y: f32) -> f32 {
+pub(crate) fn atan2_f(x: f32, y: f32) -> f32 {
     atan2_s(x, y) as f32 * (std::f32::consts::PI / 0x8000 as f32)
 }
 

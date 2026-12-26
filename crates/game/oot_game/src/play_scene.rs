@@ -54,6 +54,8 @@ pub const SCENE_HYRULE_FIELD: u16 = 0x51;
 pub const SCENE_KOKIRI_FOREST: u16 = 0x55;
 /// `SCENE_FAIRYS_FOUNTAIN`, `SCENE_GROTTOS`: `Play_SetupRespawnPoint` does nothing there.
 pub const SCENE_FAIRYS_FOUNTAIN: u16 = 0x3C;
+/// `ENTR_GANONS_TOWER_COLLAPSE_EXTERIOR_0` (`entrance_table.h`: 0x43F).
+pub const ENTR_GANONS_TOWER_COLLAPSE_EXTERIOR_0: u16 = 0x43F;
 pub const SCENE_GROTTOS: u16 = 0x3E;
 /// `SCENE_SHADOW_TEMPLE`, `SCENE_GANONS_TOWER_COLLAPSE_EXTERIOR`: special cases of Player's void check.
 pub const SCENE_SHADOW_TEMPLE: u16 = 0x07;
@@ -358,14 +360,21 @@ impl PlayIo {
         self.transition.ty = TRANS_TYPE_FADE_BLACK;
     }
 
-    /// `Play_LoadToLastEntrance` (without the Ganon's Castle and Hyrule Field special cases).
+    /// `Play_LoadToLastEntrance`.
     pub fn load_to_last_entrance(&mut self) {
         self.save.respawn_flag = -1;
         self.transition.trigger = TRANS_TRIGGER_START;
-        // (Ganon's collapsing tower's case, back to its exterior with the Master Sword given: Phase
-        // 19.) OOT_VERSION >= PAL_1_1: a fall after the jump over the ranch's fence goes back to
-        // the field's spawn 6, not into the jump's entrance again (and its cutscene).
-        self.transition.next_entrance_index = if crate::horse::is_fence_jump_entrance(self.save.entrance_index) { crate::horse::ENTR_HYRULE_FIELD_6 } else { self.save.entrance_index };
+        self.transition.next_entrance_index = if crate::scene_table::is_collapse_scene(self.scene_id) {
+            // Ganon's collapsing tower: from its top again, the Master Sword given back.
+            crate::item::item_give(&mut self.save, None, crate::item::ITEM_SWORD_MASTER);
+            ENTR_GANONS_TOWER_COLLAPSE_EXTERIOR_0
+        } else if crate::horse::is_fence_jump_entrance(self.save.entrance_index) {
+            // OOT_VERSION >= PAL_1_1: a fall after the jump over the ranch's fence goes back to the
+            // field's spawn 6, not into the jump's entrance again (and its cutscene).
+            crate::horse::ENTR_HYRULE_FIELD_6
+        } else {
+            self.save.entrance_index
+        };
         self.transition.ty = TRANS_TYPE_FADE_BLACK;
     }
 
@@ -457,7 +466,7 @@ impl PlayState {
         save.night_flag = save.day_time > env::clock_time(18, 0) as u16 || save.day_time < env::clock_time(6, 30) as u16;
         crate::cutscene::handle_conditional_triggers(&assets, &mut save);
         if save.game_mode != crate::save::GAMEMODE_NORMAL || save.cutscene_index >= 0xFFF0 {
-            // (nayrusLoveTimer = 0: the spells aren't ported.) Magic_Reset.
+            save.nayrus_love_timer = 0;
             crate::magic::magic_reset(&mut save);
             save.scene_layer = crate::scene::SCENE_LAYER_CUTSCENE_FIRST + (save.cutscene_index as usize & 0xF);
         } else {
@@ -601,6 +610,8 @@ impl PlayState {
         // Actor_InitContext: the scene's saved flags, then Player.
         let saved = play.save.scene_flags(scene_id);
         play.flags = crate::spawn::SceneFlags { chest: saved.chest, swch: saved.swch, clear: saved.clear, collect: saved.collect, ..Default::default() };
+        // func_8002FA60: Farore's Wind's point.
+        play.farores_wind_init();
         let p = play.actor_spawn_entry(&link_entry).map_err(|e| anyhow::anyhow!("spawning Player: {e:?}"))?;
         play.player = Some(p);
         // Player_Init's title card: on a fresh entry (no respawn), the scene's place name if it
@@ -782,6 +793,8 @@ impl PlayState {
                 self.delete_actor(h);
             }
         }
+        // Actor_CleanupContext's func_80030488.
+        self.farores_wind_destroy();
         self.save_scene_flags();
         // Interface_Destroy: Map_Destroy.
         self.map_destroy();

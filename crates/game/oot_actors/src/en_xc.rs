@@ -1,6 +1,4 @@
-//! `En_Xc` (`ovl_En_Xc/z_en_xc.c`): Sheik. Her params pick one of ten uses; ported: the Temple of
-//! Time's (types 9, 1 and 2), the pedestal block they lead to, the Minuet's (type 6) and the
-//! Bolero's (type 7).
+//! `En_Xc` (`ovl_En_Xc/z_en_xc.c`): Sheik. Her params pick one of ten uses, below.
 //!
 //! **Type 6, the Minuet** (Sacred Forest Meadow's top, layers 2 and 3; `func_80B3CA38`): gone for a
 //! child or once `EVENTCHKINF_50` is set. Hidden (`SHEIK_ACTION_INIT`, `EnXc_ActionFunc0`) until
@@ -122,6 +120,20 @@
 //! shared 6 to 18 again as 65 to 77, gone at cue 9. The graveyard's half of the script gives the song
 //! (`oot_game::cutscene`'s `CS_DEST_NOCTURNE_PART_2`).
 //!
+//! **Type 4, the reveal** (`gTempleOfTimeSheikRevealStartCs` and `gTempleOfTimeSheikRevealCs`, the
+//! Temple of Time's layers 12 and 13; `func_80B3FA08`), on channel 4's cues: hidden till one but 1
+//! (53, `func_80B3FF0C`), idling (54), the Triforce on her hand's back at cue 10 (55:
+//! `gSheikShowingTriforceOnHandAnim`, her shout and the change's sounds on its frame 38; then 56, held),
+//! gone at cue 9. `EnXc_CalcTriforce`: at cue 21 it fades in over 40 frames (`NA_SE_EV_TRIFORCE_MARK`),
+//! from cue 19 it turns and grows, by 50 times over 90. `EnXc_DrawTriforce`: limb 15's list
+//! `gSheikDL_011620` (the marked hand), the Triforce over it (`gSheikDL_012970`, translucent) from the
+//! second frame drawn. With no cutscene running she's hidden's action again (`func_80B3C888`, the debug
+//! build's).
+//!
+//! **Type 0, the songs' scripts on their cutscene layers, and any other** (`EnXc_DoNothing`): action 0
+//! as it is, whose waits (`EnXc_MinuetCS`, `_BoleroCS`) let any type but their own through: she drops
+//! at cue 2 and goes on as the Minuet's.
+//!
 //! Ported, besides the above: the shared code they use (`EnXc_InitCollider`, `_UpdateCollider`,
 //! `_Destroy`, `_CalculateHeadTurn`, `_SetEyePattern`, `_BgCheck`, `_UpdateSkelAnime`,
 //! `_GetCue`, `_CheckForCue`, `_CheckForNoCue`, `func_80B3C588`, `_ChangeAnimation`,
@@ -131,10 +143,7 @@
 //! `_CalcXZAccel`, `func_80B3D644`, `_CalcXZSpeed`, `func_80B3D6F0`, `func_80B3D710`,
 //! `func_80B3D730`, actions 0 to 18 and their setups, `EnXc_SetupDialogueAction`,
 //! `func_80B41798`, `_Update`, `_Init`, `_OverrideLimbDraw`, `_PostLimbDraw`, `_DrawNothing`,
-//! `_DrawDefault`, `_Draw`). **Not ported (the user's call):** the other types, placeholders
-//! chosen at init (`EnXc_Init`'s switch: their checks, then a `log::info!`): 4 (the reveal, the Temple of
-//! Time's layers 12 and 13: Phase 19), 0 (the songs' scripts on their cutscene layers: Phases 14
-//! to 16) and any other. The Triforce's draw is theirs.
+//! `_DrawDefault`, `_Draw`). The whole overlay is ported but its prints.
 //!
 //! Params: `params` whole, the type (`EnXcType`: 0 the songs' scripts, 1 the awakening, 2 the
 //! Prelude, 3 Lake Hylia, 4 the reveal, 5 the Nocturne, 6 the Minuet, 7 the Bolero, 8 the
@@ -148,12 +157,12 @@ use std::sync::Arc;
 
 use eng_anim::skeleton::Skeleton;
 use eng_collision::math3d::Cylinder16;
-use eng_gfx::{DrawCmd, DrawImage, DrawParams, MeshKey, SourceImage};
+use eng_gfx::{DrawCmd, DrawImage, DrawParams, MeshKey, SegmentValues, SourceImage};
 use glam::{Mat4, Vec3};
 use oot_game::actor::{ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor, BGCHECKFLAG_GROUND, UPDBGCHECKINFO_FLAG_2};
 use oot_game::actor_ctx::{ACTORCAT_NPC, ActorHandle, ActorImpl, ActorProfile};
 use oot_game::actor_schema::{ActorSchema, Field, FlagUse, Kind, TextLine};
-use oot_game::audio::sfx::{NA_SE_EV_DIVE_INTO_WATER, NA_SE_EV_FLYING_AIR, NA_SE_PL_BOUND, NA_SE_PL_SKIP, NA_SE_PL_WALK_GROUND, SFX_FLAG, SfxPos};
+use oot_game::audio::sfx::{NA_SE_EV_DIVE_INTO_WATER, NA_SE_EV_FLYING_AIR, NA_SE_EV_TRIFORCE_MARK, NA_SE_PL_BOUND, NA_SE_PL_SKIP, NA_SE_PL_WALK_GROUND, SFX_FLAG, SfxPos};
 use oot_game::collision_check::*;
 use oot_game::cutscene::{CS_STATE_IDLE, CsCmdActorCue};
 use oot_game::event_chk_inf;
@@ -179,6 +188,8 @@ pub const SURFACE_SFX_OFFSET_GRASS: u16 = 8;
 const SURFACE_SFX_OFFSET_STONE: u16 = 2;
 /// `NA_SE_EV_JUMP_CONC` (`environmentbank_table.h`).
 const NA_SE_EV_JUMP_CONC: u16 = 0x28A1;
+/// `SEQ_CS_EFFECTS_SHEIK_TRANSFORM` (`sequence.h`).
+const SEQ_CS_EFFECTS_SHEIK_TRANSFORM: u8 = 1;
 /// `SEQ_CS_EFFECTS_BONGO_HURL_LINK` (`sequence.h`).
 const SEQ_CS_EFFECTS_BONGO_HURL_LINK: u8 = 7;
 /// `NA_SE_VO_SK_SHOUT` (`voicebank_table.h`: 0x6874).
@@ -238,7 +249,7 @@ pub const TYPE: Field = Field::whole(
         (8, "the Ice Cavern: the Serenade"),
         (9, "the Temple of Time: the awakening, the Prelude, the pedestal"),
     ]),
-    "which of Sheik's scenes (0 and 4 placeholders)",
+    "which of Sheik's scenes; any other is as 0",
 );
 
 /// En_Xc's configuration (docs/adr/0066-the-actor-schema.md).
@@ -261,7 +272,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
 };
 
-/// `EnXcAction` (the ported ones).
+/// `EnXcAction`.
 pub const SHEIK_ACTION_INIT: i32 = 0;
 pub const SHEIK_ACTION_WAIT: i32 = 1;
 pub const SHEIK_ACTION_GRACEFUL_FALL: i32 = 2;
@@ -312,6 +323,10 @@ pub const SHEIK_ACTION_49: i32 = 49;
 pub const SHEIK_ACTION_KNEEL: i32 = 50;
 pub const SHEIK_ACTION_51: i32 = 51;
 pub const SHEIK_ACTION_52: i32 = 52;
+pub const SHEIK_ACTION_53: i32 = 53;
+pub const SHEIK_ACTION_54: i32 = 54;
+pub const SHEIK_ACTION_SHOW_TRIFORCE: i32 = 55;
+pub const SHEIK_ACTION_SHOW_TRIFORCE_IDLE: i32 = 56;
 pub const SHEIK_ACTION_NOCTURNE_INIT: i32 = 57;
 pub const SHEIK_ACTION_NOCTURNE_IDLE: i32 = 58;
 pub const SHEIK_ACTION_DEFENSE_STANCE: i32 = 59;
@@ -344,6 +359,7 @@ pub const SHEIK_DRAW_NOTHING: i32 = 0;
 pub const SHEIK_DRAW_DEFAULT: i32 = 1;
 pub const SHEIK_DRAW_PULLING_OUT_HARP: i32 = 2;
 pub const SHEIK_DRAW_HARP: i32 = 3;
+pub const SHEIK_DRAW_TRIFORCE: i32 = 4;
 pub const SHEIK_DRAW_SQUINT: i32 = 5;
 
 /// `sEyeTextures`.
@@ -358,12 +374,19 @@ pub const BAKE: &str = "En_Xc/skel";
 /// `EnXc_DrawHarp`'s mesh (and `EnXc_DrawPullingOutHarp`'s from frame 34): limb 12's list
 /// `gSheikHarpDL`.
 pub const HARP_BAKE: &str = "En_Xc/harp";
+/// `EnXc_DrawTriforce`'s mesh: limb 15's list `gSheikDL_011620`; and the Triforce over it.
+pub const TRIFORCE_HAND_BAKE: &str = "En_Xc/triforce_hand";
+pub const TRIFORCE_BAKE: &str = "En_Xc/triforce";
+/// The Triforce's colours' segment.
+const SEG_COLOR: u8 = 0x0A;
 
 /// The limbs `EnXc_OverrideLimbDraw` and `_PostLimbDraw` name (1-based): the torso, the head;
 /// the harp's draws' limb 12 (her hand, the harp in it).
 const SHEIK_LIMB_TORSO: usize = 9;
 const SHEIK_LIMB_HEAD: usize = 16;
 const SHEIK_LIMB_HARP: usize = 12;
+/// `EnXc_TriforceOverrideLimbDraw`'s and `_PostLimbDraw`'s: her marked hand.
+const SHEIK_LIMB_MARKED_HAND: usize = 15;
 /// `func_80B3E87C`: the harp in her hand from this frame of `gSheikPullingOutHarpAnim`.
 const HARP_OUT_FRAME: f32 = 34.0;
 /// `EnXc_PostLimbDraw`'s `src`: the focus's offset from her head.
@@ -381,7 +404,8 @@ const KREG_3: f32 = 0.0;
 const KREG_5: f32 = 0.0;
 
 /// Her mesh (`Gfx_SetupDL_25Opa`; the eye on segments 8 and 9, the draw swapping its texture),
-/// and the same with limb 12's list the harp (`EnXc_HarpOverrideLimbDraw`).
+/// the same with limb 12's list the harp (`EnXc_HarpOverrideLimbDraw`), the same with limb 15's the
+/// marked hand, and the Triforce (`Gfx_SetupDL_25Xlu`).
 pub fn bakes() -> Vec<MeshBake> {
     let tex = |s: &str| BakeSegment::Texture { file: OBJECT.into(), symbol: s.into() };
     let skel = |name: &str, limbs: Vec<LimbOverride>| MeshBake {
@@ -394,6 +418,14 @@ pub fn bakes() -> Vec<MeshBake> {
     vec![
         skel(BAKE, Vec::new()),
         skel(HARP_BAKE, vec![LimbOverride { limb: (SHEIK_LIMB_HARP - 1) as u8, file: OBJECT.into(), symbol: "gSheikHarpDL".into() }]),
+        skel(TRIFORCE_HAND_BAKE, vec![LimbOverride { limb: (SHEIK_LIMB_MARKED_HAND - 1) as u8, file: OBJECT.into(), symbol: "gSheikDL_011620".into() }]),
+        MeshBake {
+            name: TRIFORCE_BAKE.into(),
+            object: OBJECT.into(),
+            segments: vec![(SEG_COLOR, BakeSegment::DynamicColor { env: true, prim: true })],
+            prelude: vec![SEG_COLOR],
+            body: BakeBody::DLists(vec![(OBJECT.into(), "gSheikDL_012970".into())]),
+        },
     ]
 }
 
@@ -447,6 +479,18 @@ pub struct EnXc {
     dive_cue: u16,
     /// `EnXc_PlayDiveSFX`'s `D_80B42DA0`: the dive through the view, where its splash sounds.
     dive_sfx_pos: Vec3,
+    pub triforce_angle: i16,
+    /// `triforcePrimColor`'s blue and alpha, `triforceEnvColor`'s green (the rest are the draw's).
+    pub triforce_prim: [i32; 2],
+    pub triforce_env_g: i32,
+    pub triforce_scale: Vec3,
+    /// `unk_274`: the Triforce's 1 fading in, 2 growing.
+    pub unk_274: i32,
+    /// `unk_2A8`: its sound is to play; `unk_2AC`: it's been asked for.
+    unk_2a8: bool,
+    unk_2ac: bool,
+    /// `unk_2BC`: her marked hand has been drawn (as the draw begins, and after it).
+    unk_2bc: [bool; 2],
 }
 
 /// The animations the ported actions play (`object_xc`).
@@ -467,6 +511,8 @@ struct Anims {
     contortions: Anim,
     falling_from_contortions: Anim,
     hitting_ground: Anim,
+    showing_triforce: Anim,
+    showing_triforce_idle: Anim,
 }
 
 impl Anims {
@@ -487,6 +533,8 @@ impl Anims {
             contortions: a("gSheikContortionsAnim")?,
             falling_from_contortions: a("gSheikFallingFromContortionsAnim")?,
             hitting_ground: a("gSheikHittingGroundAnim")?,
+            showing_triforce: a("gSheikShowingTriforceOnHandAnim")?,
+            showing_triforce_idle: a("gSheikShowingTriforceOnHandIdleAnim")?,
         })
     }
 }
@@ -503,20 +551,10 @@ fn decr(x: &mut i16) -> i16 {
 
 impl EnXc {
     /// `EnXc_Init`: the circle shadow (30), `gSheikSkel` idling, the collider, then the type's
-    /// init; the types not ported are placeholders after their checks.
+    /// init.
     pub fn init(actor: Actor, play: &mut PlayState) -> Box<dyn ActorImpl> {
         let mut actor = actor;
         let ty = TYPE.get(actor.params);
-        let what = match ty {
-            SHEIK_TYPE_1 | SHEIK_TYPE_2 | SHEIK_TYPE_3 | SHEIK_TYPE_5 | SHEIK_TYPE_MINUET | SHEIK_TYPE_BOLERO | SHEIK_TYPE_SERENADE | SHEIK_TYPE_9 => None,
-            SHEIK_TYPE_4 => Some("func_80B3FA08: the reveal, the Temple of Time (Phase 19)"),
-            SHEIK_TYPE_0 => Some("EnXc_DoNothing: the songs' scripts on their cutscene layers (Phases 14 to 16)"),
-            _ => Some("En_Oa2 arg_data is wrong (EnXc_DoNothing)"),
-        };
-        if let Some(what) = what {
-            log::info!("En_Xc: type {ty}, {what}, isn't ported: a placeholder");
-            return oot_game::spawn::Placeholder::init(actor, play);
-        }
         let Some(assets) = play.assets.clone() else {
             actor.kill();
             return oot_game::spawn::Placeholder::init(actor, play);
@@ -565,6 +603,14 @@ impl EnXc {
             flame_cue: 1,
             dive_cue: 1,
             dive_sfx_pos: Vec3::ZERO,
+            triforce_angle: 0,
+            triforce_prim: [0; 2],
+            triforce_env_g: 0,
+            triforce_scale: Vec3::ZERO,
+            unk_274: 0,
+            unk_2a8: false,
+            unk_2ac: false,
+            unk_2bc: [false; 2],
         };
         this.actor.shape_init(0.0, oot_game::shadow::ShadowDraw::Circle, 30.0);
         this.collider.update(&this.actor);
@@ -574,12 +620,16 @@ impl EnXc {
             SHEIK_TYPE_2 => this.func_80b3ee64(),
             // func_80B3F3C8.
             SHEIK_TYPE_3 => this.action = SHEIK_ACTION_45,
+            // func_80B3FA08.
+            SHEIK_TYPE_4 => (this.action, this.triforce_angle) = (SHEIK_ACTION_53, 0x53FC),
             // func_80B40590.
             SHEIK_TYPE_5 => (this.action, this.draw_mode) = (SHEIK_ACTION_NOCTURNE_INIT, SHEIK_DRAW_SQUINT),
             SHEIK_TYPE_SERENADE => this.setup_serenade_action(play),
             SHEIK_TYPE_MINUET => this.func_80b3ca38(play),
             SHEIK_TYPE_BOLERO => this.func_80b3cb58(play),
-            _ => this.init_temple_of_time(play),
+            SHEIK_TYPE_9 => this.init_temple_of_time(play),
+            // EnXc_DoNothing.
+            _ => {}
         }
         Box::new(this)
     }
@@ -1358,6 +1408,120 @@ impl EnXc {
         self.setup_disappear(play);
     }
 
+    // Type 4, the reveal.
+
+    /// `EnXc_PlayTriforceSFX`, from `EnXc_TriforcePostLimbDraw`: `NA_SE_EV_TRIFORCE_MARK` for 80 frames.
+    /// @bug (game): the hand is projected through the view and then handed on as a world position, which
+    /// `SfxSource_PlaySfxAtFixedWorldPos` projects again.
+    fn play_triforce_sfx(&mut self, play: &mut PlayState, hand: Vec3) {
+        if std::mem::take(&mut self.unk_2a8) {
+            let pos = (play.view_proj * hand.extend(1.0)).truncate();
+            play.sfx_source_play_sfx_at_fixed_world_pos(pos, 80, NA_SE_EV_TRIFORCE_MARK);
+        }
+    }
+
+    /// `EnXc_CalcTriforce` (its `kREG`s 0): the Triforce faded in over 40 frames, then growing by 50
+    /// times over 90 and turning.
+    fn calc_triforce(&mut self, play: &PlayState) {
+        const FADE: f32 = 40.0;
+        const GROW: f32 = 90.0;
+        const SCALE: f32 = 40.0;
+        if Self::check_for_cue(play, 21, 4) {
+            self.unk_274 = 1;
+            if !self.unk_2ac {
+                self.unk_2ac = true;
+                self.unk_2a8 = true;
+            }
+        } else if Self::check_for_cue(play, 19, 4) {
+            self.unk_274 = 2;
+        }
+        match self.unk_274 {
+            1 => {
+                if self.timer < FADE {
+                    let div = self.timer / FADE;
+                    self.triforce_prim = [(-85.0 * div + 255.0) as i32, (255.0 * div) as i32];
+                    self.triforce_env_g = (100.0 * div + 100.0) as i32;
+                    self.timer += 1.0;
+                } else {
+                    self.triforce_prim = [170, 255];
+                    self.triforce_env_g = 200;
+                }
+                self.triforce_scale = Vec3::splat(SCALE);
+            }
+            2 => {
+                if self.timer < FADE + GROW {
+                    let div = (self.timer - FADE) / GROW;
+                    self.triforce_scale = Vec3::splat(SCALE + div * (50.0 * SCALE));
+                    self.timer += 1.0;
+                } else {
+                    self.triforce_scale = Vec3::splat(SCALE * 50.0);
+                }
+                self.triforce_angle = self.triforce_angle.wrapping_add(0x2EE0);
+            }
+            _ => {}
+        }
+    }
+
+    /// `func_80B3C888` (`DEBUG_FEATURES`; `func_80B3C820`): no cutscene, type 4 idling in action 53.
+    fn func_80b3c888(&mut self, play: &PlayState) {
+        if play.cs_ctx.state == CS_STATE_IDLE && TYPE.get(self.actor.params) == SHEIK_TYPE_4 {
+            self.change_forward(self.anims.idle.clone(), ANIMMODE_LOOP, 0.0);
+            self.action = SHEIK_ACTION_53;
+        }
+    }
+
+    /// Actions 53 to 56 (`EnXc_ActionFunc53`, `_ActionFunc54`, `EnXc_ShowTriforce`, `_ShowTriforceIdle`).
+    fn reveal_update(&mut self, play: &mut PlayState) {
+        if self.action == SHEIK_ACTION_53 {
+            // func_80B3FF0C.
+            if Self::check_for_no_cue(play, 1, 4) {
+                if let Some(cue) = Self::get_cue(play, 4) {
+                    self.actor.world_pos = cue.start_pos.as_vec3();
+                    self.actor.world_rot.y = cue.rot[1];
+                    self.actor.shape_rot.y = cue.rot[1];
+                }
+                self.action = SHEIK_ACTION_54;
+                self.draw_mode = SHEIK_DRAW_DEFAULT;
+            }
+            return;
+        }
+        let anim_finished = self.update_skel_anime();
+        self.bg_check(play);
+        self.set_eye_pattern(play);
+        match self.action {
+            SHEIK_ACTION_54 => {
+                // EnXc_SetupShowTriforceAction.
+                if Self::check_for_cue(play, 10, 4) {
+                    self.change_forward(self.anims.showing_triforce.clone(), ANIMMODE_ONCE, -8.0);
+                    self.action = SHEIK_ACTION_SHOW_TRIFORCE;
+                    self.draw_mode = SHEIK_DRAW_TRIFORCE;
+                }
+                self.func_80b3c888(play);
+            }
+            SHEIK_ACTION_SHOW_TRIFORCE => {
+                self.calc_triforce(play);
+                // func_80B3FAE0, func_80B3FA2C.
+                if self.skel.on_frame(38.0) {
+                    Self::play_sfx(play, NA_SE_VO_SK_SHOUT);
+                    play.audio.play_cutscene_effects_sequence(SEQ_CS_EFFECTS_SHEIK_TRANSFORM);
+                }
+                // EnXc_SetupShowTriforceIdleAction.
+                if anim_finished {
+                    self.change_forward(self.anims.showing_triforce_idle.clone(), ANIMMODE_LOOP, 0.0);
+                    self.action = SHEIK_ACTION_SHOW_TRIFORCE_IDLE;
+                }
+                self.func_80b3c888(play);
+            }
+            _ => {
+                self.calc_triforce(play);
+                // func_80B400AC.
+                if Self::check_for_cue(play, 9, 4) {
+                    self.actor.kill();
+                }
+            }
+        }
+    }
+
     // Type 5, the Nocturne (channel 4's cues; `EnXc_SetupNocturneState`).
 
     /// `EnXc_SetThrownAroundSFX`: her two bounces, a cry and two steps, all on grass.
@@ -1797,8 +1961,7 @@ impl ActorImpl for EnXc {
             return;
         }
         match self.action {
-            // The songs' shared actions (the Minuet's; the Bolero's, a placeholder; type 2's 31
-            // to 43 run 6 to 18).
+            // The songs' shared actions (type 2's 31 to 43 run 6 to 18).
             SHEIK_ACTION_INIT => self.action_func0(play),
             SHEIK_ACTION_WAIT => self.action_func1(play),
             SHEIK_ACTION_GRACEFUL_FALL => self.graceful_fall(play),
@@ -1990,6 +2153,7 @@ impl ActorImpl for EnXc {
                 }
             }
             SHEIK_ACTION_52 => self.func_80b3f59c(play),
+            SHEIK_ACTION_53..=SHEIK_ACTION_SHOW_TRIFORCE_IDLE => self.reveal_update(play),
             SHEIK_ACTION_NOCTURNE_INIT..=SHEIK_ACTION_78 => self.nocturne_update(play),
             // EnXc_BlockingPedestalAction.
             SHEIK_ACTION_BLOCK_PEDESTAL => {
@@ -2009,13 +2173,7 @@ impl ActorImpl for EnXc {
                 self.set_eye_pattern(play);
                 self.func_80b41798(play);
             }
-            a => {
-                // The other types' actions: their types are placeholders, never here.
-                if !self.logged {
-                    log::warn!("En_Xc: action {a} isn't ported");
-                    self.logged = true;
-                }
-            }
+            _ => {}
         }
     }
 
@@ -2031,8 +2189,18 @@ impl ActorImpl for EnXc {
         self.actor.world_pos.z += diff.z * self.actor.scale.z;
     }
 
-    /// `EnXc_PostLimbDraw`: the focus 10 above her head (`EnXc_DrawDefault`'s).
-    fn draw_update(&mut self, _play: &mut PlayState) {
+    /// `EnXc_PostLimbDraw`: the focus 10 above her head (`EnXc_DrawDefault`'s);
+    /// `EnXc_TriforcePostLimbDraw`: the Triforce's sound from her hand (`handPos`, which nothing reads,
+    /// left out), and that it's been drawn.
+    fn draw_update(&mut self, play: &mut PlayState) {
+        if self.draw_mode == SHEIK_DRAW_TRIFORCE {
+            let bones = Self::pose(&self.skeleton, &self.skel.joint_table, None);
+            if let Some(hand) = bones.get(SHEIK_LIMB_MARKED_HAND - 1) {
+                let hand = (actor_draw_matrix(&RenderState::of(&self.actor)) * *hand).transform_point3(Vec3::ZERO);
+                self.play_triforce_sfx(play, hand);
+            }
+            self.unk_2bc = [self.unk_2bc[1], true];
+        }
         if self.draw_mode != SHEIK_DRAW_DEFAULT {
             return;
         }
@@ -2051,11 +2219,17 @@ impl ActorImpl for EnXc {
         let (h, t) = (self.interact_info.head, self.interact_info.torso);
         rs.angles = vec![h[0], h[1], h[2], t[0], t[1], t[2]];
         rs.switches = vec![self.draw_mode.max(0) as u32, self.eye_idx.clamp(0, 2) as u32, self.unk_30c as u32, self.harp_drawn() as u32];
+        if self.draw_mode == SHEIK_DRAW_TRIFORCE && self.unk_2bc[0] {
+            rs.angles.push(self.triforce_angle);
+            let s = self.triforce_scale;
+            rs.values = vec![s.x, s.y, s.z];
+            rs.switches.extend([self.triforce_prim[0] as u32, self.triforce_prim[1] as u32, self.triforce_env_g as u32]);
+        }
         rs
     }
 
     /// `EnXc_Draw`: by `drawMode`, nothing, `EnXc_DrawDefault`, `EnXc_DrawPullingOutHarp`,
-    /// `EnXc_DrawHarp` or `EnXc_DrawSquintingEyes` (the Triforce's is type 4's).
+    /// `EnXc_DrawHarp`, `EnXc_DrawTriforce` or `EnXc_DrawSquintingEyes`.
     fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         if rs.switches.len() < 4 || rs.angles.len() < 6 {
             return;
@@ -2066,11 +2240,7 @@ impl ActorImpl for EnXc {
         let default = match rs.switches[0] as i32 {
             SHEIK_DRAW_NOTHING => return,
             SHEIK_DRAW_DEFAULT => true,
-            SHEIK_DRAW_PULLING_OUT_HARP | SHEIK_DRAW_HARP | SHEIK_DRAW_SQUINT => false,
-            m => {
-                log::debug!("En_Xc: draw mode {m} (the other types') isn't ported");
-                return;
-            }
+            _ => false,
         };
         let a = &rs.angles;
         let turns = (default && rs.switches[2] != 0).then_some(([a[0], a[1], a[2]], [a[3], a[4], a[5]]));
@@ -2078,7 +2248,27 @@ impl ActorImpl for EnXc {
         // EnXc_DrawSquintingEyes: the one eye.
         let eye = if rs.switches[0] as i32 == SHEIK_DRAW_SQUINT { EYE_TEXTURES.len() } else { (rs.switches[1] as usize).min(EYE_TEXTURES.len() - 1) };
         let eye = self.eyes[eye].clone();
-        let mesh = if rs.switches[3] != 0 { HARP_BAKE } else { BAKE };
+        let mesh = match rs.switches[0] as i32 {
+            _ if rs.switches[3] != 0 => HARP_BAKE,
+            SHEIK_DRAW_TRIFORCE => TRIFORCE_HAND_BAKE,
+            _ => BAKE,
+        };
+        // EnXc_DrawTriforce's Triforce (unseen, at no size, till its first cue).
+        if let (Some(&angle), &[x, y, z], Some(&[blue, alpha, green])) = (rs.angles.get(6), &rs.values[..], rs.switches.get(4..7))
+            && x != 0.0
+        {
+            let at = Mat4::from_translation(Vec3::new(100.0, 4460.0, 1190.0));
+            let turn = Mat4::from_rotation_z(angle as f32 * (std::f32::consts::PI / 0x8000 as f32));
+            let mut sv = SegmentValues::default();
+            sv.prim[SEG_COLOR as usize] = Some([255, 255, blue as u8, alpha as u8]);
+            sv.env[SEG_COLOR as usize] = Some([255, green as u8, 0, 128]);
+            out.xlu.push(DrawCmd {
+                mesh: MeshKey::named(keys::bake(TRIFORCE_BAKE)),
+                transform: actor_draw_matrix(rs) * at * turn * Mat4::from_scale(Vec3::new(x, y, z)),
+                bones: Vec::new(),
+                params: DrawParams { segments: Some(sv), ..Default::default() },
+            });
+        }
         out.opa.push(DrawCmd {
             mesh: MeshKey::named(keys::bake(mesh)),
             transform: actor_draw_matrix(rs),

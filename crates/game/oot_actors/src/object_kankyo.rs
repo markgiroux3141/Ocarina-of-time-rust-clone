@@ -22,18 +22,21 @@
 //! across the cue's frames, its colours from the brightness. It moves to the ITEMACTION category
 //! (already its profile's).
 //!
+//! Params 5 is the six beams from Ganon's Castle's trials to its tower (`ObjectKankyo_InitBeams`,
+//! `_WaitForBeamObject`, `_Beams`, `_DrawBeams`), each there until its trial's event flag is set, and
+//! once more for the cutscene that sets it (the entrance back from the trial): there a cue of id 2 on
+//! its channel (1 to 6: forest, water, shadow, fire, light, spirit) thins it away
+//! (`SEQ_CS_EFFECTS_TRIAL_DESTROY` as it starts).
+//!
 //! Not ported here: 3 (the snow: `ObjectKankyo_Snow` does nothing, and `ObjectKankyo_DrawSnow`
-//! isn't drawn; it takes the one place params 0 takes too), 5 (Ganon's castle's beams:
-//! `ObjectKankyo_InitBeams`, `_WaitForBeamObject`, `_Beams`, `_DrawBeams`; logged at init, it
-//! does nothing).
+//! isn't drawn; it takes the one place params 0 takes too).
 //!
 //! Params: `params` the whole params (0 the fairy dust, 2 the lightning, 3 the snow, 4 the Sun's
-//! Song grave's spark, 5 Ganon's castle's beams: not ported; any other does nothing).
-//! Flags: params 5 (not ported) reads EVENTCHKINF_BB to EVENTCHKINF_BF and EVENTCHKINF_AD, the
-//! trials' beams (in the schema, marked indirect while it isn't ported).
+//! Song grave's spark, 5 Ganon's castle's beams; any other does nothing).
+//! Flags: params 5 reads EVENTCHKINF_BB to EVENTCHKINF_BF and EVENTCHKINF_AD, the trials' beams.
 
 use eng_gfx::{DrawCmd, DrawParams, MeshKey, SegmentValues};
-use eng_math::{cos_s, sin_s, smooth_step_to_f};
+use eng_math::{approach_zero_f, cos_s, sin_s, smooth_step_to_f};
 use glam::{Mat4, Vec3};
 use oot_game::actor::{ACTOR_FLAG_UPDATE_CULLING_DISABLED, ACTOR_FLAG_DRAW_CULLING_DISABLED, ACTOR_FLAG_UPDATE_DURING_OCARINA, Actor};
 use oot_game::actor_ctx::{ACTORCAT_ITEMACTION, ActorImpl, ActorProfile};
@@ -43,6 +46,7 @@ use oot_game::env::PRECIP_SNOW_MAX;
 use oot_game::gbi::setup_dl;
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo};
+use oot_game::scene_table::gfx_two_tex_scroll;
 
 /// `ACTOR_OBJECT_KANKYO` (`actor_table.h`: 0x0097).
 pub const ACTOR_OBJECT_KANKYO: i16 = 0x0097;
@@ -62,19 +66,19 @@ pub const PARAMS: Field = Field::whole(
 pub const SCHEMA: ActorSchema = ActorSchema {
     fields: &[PARAMS],
     flags: &[
-        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_BB", 0xBB)).reads().note("params 5: the forest trial's beam gone").indirect("params 5 isn't ported"),
-        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_BC", 0xBC)).reads().note("params 5: the water trial's beam gone").indirect("params 5 isn't ported"),
-        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_BD", 0xBD)).reads().note("params 5: the shadow trial's beam gone").indirect("params 5 isn't ported"),
-        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_BE", 0xBE)).reads().note("params 5: the fire trial's beam gone").indirect("params 5 isn't ported"),
-        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_BF", 0xBF)).reads().note("params 5: the light trial's beam gone").indirect("params 5 isn't ported"),
-        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_AD", 0xAD)).reads().note("params 5: the spirit trial's beam gone").indirect("params 5 isn't ported"),
+        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_BB", 0xBB)).reads().indirect("BEAM_FLAGS[i]").note("params 5: the forest trial's beam gone"),
+        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_BC", 0xBC)).reads().indirect("BEAM_FLAGS[i]").note("params 5: the water trial's beam gone"),
+        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_BD", 0xBD)).reads().indirect("BEAM_FLAGS[i]").note("params 5: the shadow trial's beam gone"),
+        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_BE", 0xBE)).reads().indirect("BEAM_FLAGS[i]").note("params 5: the fire trial's beam gone"),
+        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_BF", 0xBF)).reads().indirect("BEAM_FLAGS[i]").note("params 5: the light trial's beam gone"),
+        FlagUse::new(Flag::EventChkInf("EVENTCHKINF_AD", 0xAD)).reads().indirect("BEAM_FLAGS[i]").note("params 5: the spirit trial's beam gone"),
     ],
     todo: false,
     // `ObjectKankyo_SunGraveSparkInit`'s `OBJECT_SPOT02_OBJECTS` and `ObjectKankyo_InitBeams`'
     // `OBJECT_DEMO_KEKKAI`: the C asserts each is there, and nothing is drawn until it's loaded
     objects: &[
         ObjectNeed::new("object_spot02_objects").when("params", &[4]).note("the Sun's Song grave's spark"),
-        ObjectNeed::new("object_demo_kekkai").when("params", &[5]).note("Ganon's castle's beams (not ported)"),
+        ObjectNeed::new("object_demo_kekkai").when("params", &[5]).note("Ganon's castle's beams"),
     ],
     texts: &[],
 };
@@ -136,6 +140,14 @@ pub fn bakes() -> Vec<MeshBake> {
             body: BakeBody::DLists(vec![(SPOT02_OBJECTS.into(), "object_spot02_objects_DL_009620".into())]),
         });
     }
+    // ObjectKankyo_DrawBeams: Gfx_SetupDL_25Xlu, the colours (LOD fraction 128), the scroll.
+    v.push(MeshBake {
+        name: BAKE_BEAM.into(),
+        object: "object_demo_kekkai".into(),
+        segments: vec![(SEG_COLOR, BakeSegment::dynamic_color_lod(128, true)), (0x08, BakeSegment::Dynamic(beam_scroll(0)))],
+        prelude: vec![SEG_COLOR],
+        body: BakeBody::DLists(vec![("object_demo_kekkai".into(), "gDemoKekkaiDL_005FF0".into())]),
+    });
     v
 }
 
@@ -150,6 +162,41 @@ pub const OBJECT_SPOT02_OBJECTS: i16 = 0x00A1;
 const SPOT02_OBJECTS: &str = "object_spot02_objects";
 /// `NA_SE_EN_BIRI_SPARK` (`enemybank_table.h`: 0x389A).
 pub const NA_SE_EN_BIRI_SPARK: u16 = 0x389A;
+
+/// `OBJECT_DEMO_KEKKAI` (`object_table.h`: 0x0179).
+const OBJECT_DEMO_KEKKAI: i16 = 0x0179;
+/// `ENTR_INSIDE_GANONS_CASTLE_2` (`entrance_table.h`: 0x538), the forest trial's way back; the
+/// others' follow, 4 apart (their layers).
+const ENTR_INSIDE_GANONS_CASTLE_2: u16 = 0x0538;
+/// `SEQ_CS_EFFECTS_TRIAL_DESTROY` (`sequence.h`).
+const SEQ_CS_EFFECTS_TRIAL_DESTROY: u8 = 0xB;
+const BEAM_SIZE: f32 = 0.1;
+/// `EVENTCHKINF_BB` to `_BF`, `_AD`: the forest, water, shadow, fire, light and spirit trials'.
+const BEAM_FLAGS: [u16; 6] = [0xBB, 0xBC, 0xBD, 0xBE, 0xBF, 0xAD];
+const BAKE_BEAM: &str = "Object_Kankyo/beam";
+
+/// A beam (`beamX`.. `beamPitch`, `sBeamPrimColors`, `sBeamEnvColors`).
+struct Beam {
+    pos: [f32; 3],
+    yaw: f32,
+    pitch: f32,
+    prim: [u8; 3],
+    env: [u8; 3],
+}
+const BEAMS: [Beam; 6] = [
+    Beam { pos: [430.0, 551.0, -96.0], yaw: 29.9, pitch: 103.4, prim: [255, 255, 170], env: [0, 200, 0] },
+    Beam { pos: [860.0, 551.0, -840.0], yaw: 90.0, pitch: 103.8, prim: [170, 255, 255], env: [0, 50, 255] },
+    Beam { pos: [430.0, 551.0, -1585.0], yaw: 150.0, pitch: 103.6, prim: [255, 170, 255], env: [100, 0, 200] },
+    Beam { pos: [-426.0, 554.0, -1578.0], yaw: 30.0, pitch: -103.4, prim: [255, 255, 170], env: [200, 0, 0] },
+    Beam { pos: [-862.0, 551.0, -840.0], yaw: 90.0, pitch: -103.5, prim: [255, 255, 170], env: [200, 255, 0] },
+    Beam { pos: [-440.0, 547.0, -78.0], yaw: -30.1, pitch: 103.5, prim: [255, 255, 170], env: [255, 120, 0] },
+];
+
+/// `Gfx_TwoTexScroll(.., frames * 5, frames * 10, 32, 64, 1, frames * 5, frames * 10, 32, 64)`.
+fn beam_scroll(f: u32) -> Vec<(u32, u32)> {
+    let (x, y) = (f.wrapping_mul(5), f.wrapping_mul(10));
+    gfx_two_tex_scroll(0, x, y, 32, 64, 1, x, y, 32, 64)
+}
 
 /// The cue channels: the lightning's, the spark's.
 pub const CUE_LIGHTNING: usize = 0;
@@ -218,7 +265,13 @@ pub enum Action {
     WaitForSunGraveSparkObject,
     /// `ObjectKankyo_SunGraveSpark`.
     SunGraveSpark,
-    /// `ObjectKankyo_Snow` (nothing), and the kinds not ported.
+    /// `ObjectKankyo_InitBeams`.
+    InitBeams,
+    /// `ObjectKankyo_WaitForBeamObject`.
+    WaitForBeamObject,
+    /// `ObjectKankyo_Beams`.
+    Beams,
+    /// `ObjectKankyo_Snow` (nothing), and the params the C has nothing for.
     None,
 }
 
@@ -242,6 +295,7 @@ impl ObjectKankyo {
     pub fn init(mut actor: Actor, play: &mut PlayState) -> Box<dyn ActorImpl> {
         actor.room = -1;
         let mut action = Action::None;
+        let mut effects = [Effect::default(); 64];
         match PARAMS.get(actor.params) {
             0 => {
                 let st = play.overlay_static::<Statics>(ACTOR_OBJECT_KANKYO);
@@ -268,10 +322,17 @@ impl ObjectKankyo {
                 actor.category = ACTORCAT_ITEMACTION;
                 action = Action::SunGraveSparkInit;
             }
-            5 => log::warn!("Object_Kankyo params 5 (Ganon's castle's beams): not ported"),
+            5 => {
+                for (i, e) in effects.iter_mut().enumerate().take(6) {
+                    // Gone, but for the cutscene that takes it away.
+                    let its_cutscene = play.save.cutscene_trigger != 0 && play.save.entrance_index == ENTR_INSIDE_GANONS_CASTLE_2 + 4 * i as u16;
+                    e.size = if !play.save.get_event_chk_inf(BEAM_FLAGS[i]) || its_cutscene { BEAM_SIZE } else { 0.0 }; // schema: BEAM_FLAGS[i]
+                }
+                action = Action::InitBeams;
+            }
             p => log::debug!("Object_Kankyo params {p}: nothing (the C's default)"),
         }
-        Box::new(ObjectKankyo { actor, action, effects: [Effect::default(); 64], prev_eye_pos: Vec3::ZERO, required_object_slot: None, required_object_loaded: false, drawn: Vec::new(), cue_draw: None })
+        Box::new(ObjectKankyo { actor, action, effects, prev_eye_pos: Vec3::ZERO, required_object_slot: None, required_object_loaded: false, drawn: Vec::new(), cue_draw: None })
     }
 
     /// `ObjectKankyo_Lightning`: with channel 0's cue, state 0 waits for its id 2 (the timer at
@@ -334,6 +395,53 @@ impl ObjectKankyo {
                 e.alpha += 20;
             }
             smooth_step_to_f(&mut e.size, 1.8, 0.5, 0.28, 0.01);
+        }
+    }
+
+    /// `ObjectKankyo_InitBeams`: `object_demo_kekkai`'s slot (the C asserts it's there).
+    fn init_beams(&mut self, play: &PlayState) {
+        match play.object_ctx.get_index(OBJECT_DEMO_KEKKAI) {
+            Some(slot) => self.required_object_slot = Some(slot),
+            None => log::error!("Object_Kankyo: object_demo_kekkai isn't loaded (the C's ASSERT)"),
+        }
+        self.action = Action::WaitForBeamObject;
+    }
+
+    /// `ObjectKankyo_WaitForBeamObject`.
+    fn wait_for_beam_object(&mut self, play: &PlayState) {
+        if self.required_object_slot.is_some_and(|s| play.object_ctx.is_loaded(s)) {
+            self.required_object_loaded = true;
+            self.action = Action::Beams;
+        }
+    }
+
+    /// `ObjectKankyo_Beams`.
+    fn beams(&mut self, play: &mut PlayState) {
+        for i in 0..6 {
+            if cue(play, i + 1).is_some_and(|c| c.action == 2) {
+                if self.effects[i].size == BEAM_SIZE {
+                    play.audio.play_cutscene_effects_sequence(SEQ_CS_EFFECTS_TRIAL_DESTROY);
+                }
+                approach_zero_f(&mut self.effects[i].size, 0.1, 0.1);
+            }
+        }
+    }
+
+    /// `ObjectKankyo_DrawBeams`.
+    fn draw_beams(&self, play: &PlayState, out: &mut DrawOut) {
+        if !self.required_object_loaded {
+            return;
+        }
+        let scroll = beam_scroll(play.state_frames);
+        for (b, e) in BEAMS.iter().zip(&self.effects) {
+            if e.size > 0.001 {
+                let m = Mat4::from_translation(Vec3::from(b.pos)) * Mat4::from_rotation_y(b.yaw.to_radians()) * Mat4::from_rotation_x(b.pitch.to_radians()) * Mat4::from_scale(Vec3::new(e.size, 0.1, e.size));
+                let mut sv = SegmentValues::default();
+                sv.read(0x08, &scroll);
+                sv.prim[SEG_COLOR as usize] = Some([b.prim[0], b.prim[1], b.prim[2], 128]);
+                sv.env[SEG_COLOR as usize] = Some([b.env[0], b.env[1], b.env[2], 128]);
+                out.xlu.push(DrawCmd { mesh: MeshKey::named(keys::bake(BAKE_BEAM)), transform: m, bones: Vec::new(), params: DrawParams { segments: Some(sv), ..Default::default() } });
+            }
         }
     }
 
@@ -603,6 +711,9 @@ impl ActorImpl for ObjectKankyo {
             Action::SunGraveSparkInit => self.sun_grave_spark_init(play),
             Action::WaitForSunGraveSparkObject => self.wait_for_sun_grave_spark_object(play),
             Action::SunGraveSpark => self.sun_grave_spark(play),
+            Action::InitBeams => self.init_beams(play),
+            Action::WaitForBeamObject => self.wait_for_beam_object(play),
+            Action::Beams => self.beams(play),
             Action::None => {}
         }
     }
@@ -656,6 +767,9 @@ impl ActorImpl for ObjectKankyo {
     /// `ObjectKankyo_DrawFairies`: each mote on the billboard, turning 20 degrees a frame, gold
     /// (even) or blue (odd).
     fn draw(&self, _rs: &RenderState, play: &PlayState, view: &ViewInfo, out: &mut DrawOut) {
+        if PARAMS.get(self.actor.params) == 5 {
+            return self.draw_beams(play, out);
+        }
         let spin = (play.gameplay_frames as f32 * 20.0).to_radians();
         for (i, &(p, s, alpha)) in self.drawn.iter().enumerate() {
             let m = Mat4::from_translation(p) * Mat4::from_scale(Vec3::splat(s)) * view.billboard * Mat4::from_rotation_z(spin);

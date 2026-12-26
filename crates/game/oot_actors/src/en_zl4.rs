@@ -123,13 +123,13 @@ const CS_INDEX_7: u16 = 0xFFF7;
 /// `GI_ZELDAS_LETTER` (`item.h`: 0x0B).
 pub const GI_ZELDAS_LETTER: i16 = 0x0B;
 /// `NA_BGM_APPEAR` (`sequence_table.h`: the 81st).
-const NA_BGM_APPEAR: u16 = 0x51;
+pub(crate) const NA_BGM_APPEAR: u16 = 0x51;
 /// `HUD_VISIBILITY_NOTHING_ALT`, `HUD_VISIBILITY_ALL` (`save.h`).
-const HUD_VISIBILITY_NOTHING_ALT: u16 = 2;
-const HUD_VISIBILITY_ALL: u16 = 50;
+pub(crate) const HUD_VISIBILITY_NOTHING_ALT: u16 = 2;
+pub(crate) const HUD_VISIBILITY_ALL: u16 = 50;
 /// `PLAYER_CSACTION_1` (stand still), `_7`, `_8` (`player.h`).
-const PLAYER_CSACTION_1: u8 = 1;
-const PLAYER_CSACTION_7: u8 = 7;
+pub(crate) const PLAYER_CSACTION_1: u8 = 1;
+pub(crate) const PLAYER_CSACTION_7: u8 = 7;
 const PLAYER_CSACTION_8: u8 = 8;
 /// `NPC_TRACKING_NONE`, `NPC_TRACKING_HEAD_AND_TORSO` (`actor.h`).
 const NPC_TRACKING_NONE: i16 = 1;
@@ -377,6 +377,27 @@ fn decr(x: &mut i16) -> i16 {
 /// `BINANG_TO_RAD_ALT`.
 fn binang_to_rad_alt(b: i16) -> f32 {
     ((b as f32 / 32768.0) as f64 * std::f64::consts::PI) as f32
+}
+
+/// `play->talkWithPlayer(play, &this->actor)` (`Player_StartTalking`) with her text -1: Link stands and
+/// looks at her (`PLAYER_CSACTION_1`) with no text, his item put away. (`En_Zl1`'s too.)
+pub(crate) fn start_talking_without_text(actor: &mut Actor, play: &mut PlayState) {
+    let me = play.cur_actor;
+    let Some(ph) = play.player else { return };
+    let data = play.data.clone();
+    let Some(p) = play.actors.downcast_mut::<Player>(ph) else { return };
+    let both = ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_TALK_WITH_C_UP;
+    if p.target_actor.is_some() || (me.is_some() && p.navi_actor == me) || actor.flags & both == both {
+        actor.flags |= ACTOR_FLAG_TALK;
+    }
+    p.target_actor = me;
+    p.exchange_item_id = 0;
+    // actor->textId == 0xFFFF.
+    play.player_set_cs_action_with_halted_actors(me, PLAYER_CSACTION_1);
+    actor.flags |= ACTOR_FLAG_TALK;
+    if let Some(p) = play.actors.downcast_mut::<Player>(ph) {
+        p.put_away_held_item(&data);
+    }
 }
 
 impl EnZl4 {
@@ -1323,27 +1344,6 @@ impl EnZl4 {
         self.talk_state == 13
     }
 
-    /// `play->talkWithPlayer(play, &this->actor)` (`Player_StartTalking`) with her text -1: Link
-    /// stands and looks at her (`PLAYER_CSACTION_1`) with no text, his item put away.
-    fn talk_with_player(&mut self, play: &mut PlayState) {
-        let me = play.cur_actor;
-        let Some(ph) = play.player else { return };
-        let data = play.data.clone();
-        let Some(p) = play.actors.downcast_mut::<Player>(ph) else { return };
-        let both = ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_TALK_WITH_C_UP;
-        if p.target_actor.is_some() || (me.is_some() && p.navi_actor == me) || self.actor.flags & both == both {
-            self.actor.flags |= ACTOR_FLAG_TALK;
-        }
-        p.target_actor = me;
-        p.exchange_item_id = 0;
-        // actor->textId == 0xFFFF.
-        play.player_set_cs_action_with_halted_actors(me, PLAYER_CSACTION_1);
-        self.actor.flags |= ACTOR_FLAG_TALK;
-        if let Some(p) = play.actors.downcast_mut::<Player>(ph) {
-            p.put_away_held_item(&data);
-        }
-    }
-
     /// `EnZl4_CsMakePlan`: her plan, and Zelda's Letter.
     fn cs_make_plan(&mut self, play: &mut PlayState) -> bool {
         let mut state = self.talk_state;
@@ -1409,7 +1409,7 @@ impl EnZl4 {
                         let id = play.active_cam_id;
                         play.camera_change_setting(id, CAM_SET_NORMAL0);
                         self.talk_state = 7;
-                        self.talk_with_player(play);
+                        start_talking_without_text(&mut self.actor, play);
                         let a = self.actor.clone();
                         offer_get_item_range(play, &a, GI_ZELDAS_LETTER, self.actor.xz_dist_to_player.abs() + 1.0, self.actor.y_dist_to_player.abs() + 1.0);
                         play.msg_ctx.state_timer = 4;

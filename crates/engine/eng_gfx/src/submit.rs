@@ -60,6 +60,10 @@ pub struct DrawParams {
     /// The materials that cull back faces cull front faces instead: a draw mirrored by its
     /// transform, whose list culls the other side for it (Link's reflection, `gCullFrontDList`).
     pub cull_front: bool,
+    /// The length of the lit vertices' normals, of a full one's 127, where the game writes short
+    /// ones: the RSP doesn't normalise them, so the lights give that much less (Ganondorf's cape,
+    /// 30). `None` for full ones, as the baked meshes' are taken.
+    pub normal_length: Option<f32>,
 }
 
 /// One texture of a mesh replaced for a draw (`DrawParams::texture_images`): the address it was
@@ -163,6 +167,9 @@ pub struct DrawLists {
     pub opa_fill: Option<[u8; 4]>,
     pub xlu_fill: Option<[u8; 4]>,
     pub overlay_fill: Option<[u8; 4]>,
+    /// The frame so far in shades of this colour, blended over it by its alpha: after `overlay_fill`,
+    /// under `overlay_2d` (`VisMono_Draw`).
+    pub vis_mono: Option<[u8; 4]>,
     /// A pixel of the 320x240 screen (x right, y down; a wider target widens about its
     /// centre) whose depth the renderer reads back once the frame is drawn
     /// (`Renderer::read_depth_probe`): the game's `Environment_GraphCallback`.

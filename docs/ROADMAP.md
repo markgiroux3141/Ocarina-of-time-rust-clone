@@ -992,6 +992,18 @@ the mirrors' beams, Anubis, the Iron Knuckles, Nabooru, Twinrova; an adult's Lak
 Phase 16 had left full; six runs from debug starts. The exit is met headless. **Phase 19 starts from the
 preset `spirit-medallion`.**
 
+## Phase 19: Ganon's Castle and the ending (GAME-19)
+
+**Goal:** from `spirit-medallion`, Zelda unveiled and the Light Arrows, the spells and the magic arrows,
+the castle's six trials and the tower, Ganondorf, the escape, Ganon, and the ending. Exit: the credits.
+See [GAME-19](GAME-19-ganons-castle-and-the-ending.md).
+
+**Built whole** (2026-12-26, ADR 0107; the hand test owed, [HAND-TESTS-OWED](HAND-TESTS-OWED.md)): the
+three spells, the three arrows, the bridge, the trials and barriers, the black pillars, Ganondorf, the
+180 seconds with Zelda, Ganon, the ocarina given back, the staff roll over twelve places, the dance at the
+ranch, "The End"; Granny's shop. The exit is met headless: one run plays the ending through. **The story
+goes from its first scene to its last; Phase 20 is breadth.**
+
 ## The title screen and the file select (GAME-14)
 
 Taken out of Phase 20 ahead of its turn (2026-12-25), see

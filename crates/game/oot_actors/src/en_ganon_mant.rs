@@ -1,6 +1,6 @@
 //! `En_Ganon_Mant` (`ovl_En_Ganon_Mant/z_en_ganon_mant.c`): Ganondorf's cape, a cloth of twelve
 //! strands of twelve joints hanging from a collar between two points its parent writes every
-//! frame. `Boss_Ganon` (params 1, not ported) and `En_Viewer`'s Ganondorfs (types 3, 5, 7, 8 and
+//! frame. `Boss_Ganon` (params 1) and `En_Viewer`'s Ganondorfs (types 3, 5, 7, 8 and
 //! 9, params 35) spawn it as their child; the parent writes its public fields (the forearms'
 //! and shoulders' positions, `backPush`, the sway magnitudes, `minY`, `minDist`, `gravity`, the
 //! attach timers, `tearTimer`) and the cape does the rest.
@@ -10,7 +10,8 @@
 //!   parent to `BossGanon` but reads only `actor.shape.rot.y`, the same for `En_Viewer`), and
 //!   while `tearTimer` runs tears the cloth once a frame (`EnGanonMant_Tear`): a random line
 //!   through the texture (`sTearShapes`: 10, 10, 15 or 7 steps of 1 texel, squares of 1 to 3
-//!   texels) has its texels zeroed, and four random joints are marked `torn` (read by nothing).
+//!   texels) has its texels zeroed, and four random joints are marked `torn` (`Boss_Ganon`'s
+//!   shadow draws them smaller).
 //! - **Draw** (`EnGanonMant_Draw`), only when update has run since the last draw: the collar's
 //!   endpoints by the timers (the right forearm and left shoulder while `attachRightArmTimer`
 //!   runs, the right shoulder and left forearm while `attachLeftArmTimer` does, gravity -13;
@@ -96,6 +97,8 @@ pub const NUM_JOINTS: usize = 12;
 pub const NUM_STRANDS: usize = 12;
 /// The vertices of each copy (`gMant1Vtx`, `gMant2Vtx`: 144).
 pub const NUM_VERTICES: usize = NUM_STRANDS * NUM_JOINTS;
+/// `EnGanonMant_UpdateVertices`'s `up.y`: how long the normals it writes are, of 127.
+const NORMAL_LENGTH: f32 = 30.0;
 
 /// `gMantTex_WIDTH`, `gMantTex_HEIGHT` (RGBA16).
 pub const TEX_WIDTH: usize = 32;
@@ -168,7 +171,7 @@ pub struct MantStrand {
     /// `rotations`: x (pitch) and y (yaw) in radians, the normals' turn.
     pub rotations: [Vec3; NUM_JOINTS],
     pub velocities: [Vec3; NUM_JOINTS],
-    /// `torn`: set by the tears, read by nothing.
+    /// `torn`: set by the tears; `Boss_Ganon`'s shadow draws these joints smaller.
     pub torn: [bool; NUM_JOINTS],
 }
 
@@ -237,9 +240,9 @@ fn rot_yx(y: f32, x: Option<f32>) -> MtxF {
 }
 
 /// The places of a bake's vertices in the file, by bone (the bake's own `pos`: no matrix).
-fn file_vertices(play: &PlayState, bake: &str) -> Option<Arc<[Vec3]>> {
-    let d = play.assets.as_ref()?.pack.bake(bake).map_err(|e| log::error!("En_Ganon_Mant: bake {bake}: {e:#}")).ok()?;
-    let mut v = vec![Vec3::ZERO; NUM_VERTICES];
+pub(crate) fn file_vertices(play: &PlayState, bake: &str, count: usize) -> Option<Arc<[Vec3]>> {
+    let d = play.assets.as_ref()?.pack.bake(bake).map_err(|e| log::error!("bake {bake}: {e:#}")).ok()?;
+    let mut v = vec![Vec3::ZERO; count];
     for x in d.batches.iter().flat_map(|b| &b.vertices) {
         if let Some(p) = v.get_mut(x.bone as usize) {
             *p = x.pos;
@@ -254,7 +257,7 @@ impl EnGanonMant {
     pub fn init(mut actor: Actor, play: &mut PlayState) -> Box<dyn ActorImpl> {
         actor.flags &= !ACTOR_FLAG_ATTENTION_ENABLED;
         let texture = play.assets.as_ref().and_then(|a| a.pack.texture(OVERLAY, "gMantTex").map_err(|e| log::error!("En_Ganon_Mant: gMantTex: {e:#}")).ok()).map(|t| t.texels);
-        let file_vertices = BAKES.map(|b| file_vertices(play, b));
+        let file_vertices = BAKES.map(|b| file_vertices(play, b, NUM_VERTICES));
         Box::new(EnGanonMant::new(actor, texture, file_vertices))
     }
 
@@ -430,7 +433,7 @@ impl EnGanonMant {
     pub fn update_vertices(&mut self) {
         let b = self.buffer();
         let vertices = self.vertices[b].get_or_insert([MantVtx::default(); NUM_VERTICES]);
-        let up = Vec3::new(0.0, 30.0, 0.0);
+        let up = Vec3::new(0.0, NORMAL_LENGTH, 0.0);
         for (i, strand) in self.strands.iter().enumerate() {
             for j in 0..NUM_JOINTS {
                 let vtx = &mut vertices[VERTICES_MAP[i + j * NUM_JOINTS] as usize];
@@ -563,7 +566,9 @@ impl ActorImpl for EnGanonMant {
             _ => vec![Mat4::IDENTITY; NUM_VERTICES],
         };
         let texture_images = self.torn_image.iter().map(|image| SourceImage { source: MANT_TEX_ADDR, image: image.clone() }).collect();
-        out.opa.push(DrawCmd { mesh: MeshKey::named(keys::bake(BAKES[b])), transform: Mat4::IDENTITY, bones, params: DrawParams { texture_images, ..Default::default() } });
+        // The written normals are short, so the lights show on it a quarter as much.
+        let normal_length = (*written != 0).then_some(NORMAL_LENGTH / 127.0);
+        out.opa.push(DrawCmd { mesh: MeshKey::named(keys::bake(BAKES[b])), transform: Mat4::IDENTITY, bones, params: DrawParams { texture_images, normal_length, ..Default::default() } });
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

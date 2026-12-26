@@ -124,7 +124,7 @@ fn ported_draw_configs_match_the_c_interpreter() {
     let Some(c) = ctx() else { return };
     // One scene per ported draw config.
     // The guards' courtyard's config reads the scene: its day and night scenes both.
-    let scenes: [(&str, &str); 48] = [
+    let scenes: [(&str, &str); 54] = [
         ("SDC_KOKIRI_FOREST", "spot04_scene"),
         ("SDC_HYRULE_FIELD", "spot00_scene"),
         ("SDC_DEKU_TREE", "ydan_scene"),
@@ -173,6 +173,12 @@ fn ported_draw_configs_match_the_c_interpreter() {
         ("SDC_GERUDOS_FORTRESS", "spot12_scene"),
         ("SDC_GERUDO_TRAINING_GROUND", "men_scene"),
         ("SDC_HAUNTED_WASTELAND", "spot13_scene"),
+        ("SDC_GANONS_TOWER_COLLAPSE_INTERIOR", "ganon_sonogo_scene"),
+        ("SDC_INSIDE_GANONS_CASTLE_COLLAPSE", "ganontikasonogo_scene"),
+        ("SDC_GANONS_TOWER_COLLAPSE_EXTERIOR", "ganon_final_scene"),
+        ("SDC_INSIDE_GANONS_CASTLE", "ganontika_scene"),
+        ("SDC_OUTSIDE_GANONS_CASTLE", "ganon_tou_scene"),
+        ("SDC_OUTSIDE_GANONS_CASTLE", "ganon_demo_scene"),
         ("SDC_DESERT_COLOSSUS", "spot11_scene"),
         ("SDC_SPIRIT_TEMPLE", "jyasinzou_scene"),
     ];
@@ -382,10 +388,10 @@ fn the_import_covers_the_xmls_and_the_scans() {
     assert_eq!(m.counts["Scene"], (121, 110));
     assert_eq!(m.skipped["Scene"]["a header no layer uses"], 11);
     // The skin skeletons (the horses', GAME-04b milestone 6) and the curve skeletons (the time
-    // warp's and the chest light's, GAME-06 milestone 1a) are read too; the one left out is an
-    // overlay's. The curve animations: the 4 listed but an overlay's.
-    assert_eq!(m.counts["Skeleton"], (194, 193));
-    assert_eq!(m.counts["CurveAnimation"], (4, 3));
+    // warp's and the chest light's, GAME-06 milestone 1a) are read too, and an overlay's
+    // (GAME-19). The curve animations: the 4 listed, an overlay's with them.
+    assert_eq!(m.counts["Skeleton"], (194, 194));
+    assert_eq!(m.counts["CurveAnimation"], (4, 4));
     // `ootx scan-scenes --all-layers`: 141 distinct headers, 456 rooms, 2438 entries in the game
     // layers; the 106 cutscene layers of 30 scenes add 106 headers, 199 rooms and 1489 entries
     // (docs/adr/0023); 168,566 triangles in the main headers, 0 unknown opcodes, the 3 unresolved

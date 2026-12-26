@@ -411,6 +411,23 @@ fn import_file(f: &AssetFile, segs: &ObjectSegments, files: &Files, w: &PackWrit
     // The skin skeletons' limb counts, for their animations' joint counts.
     let mut skin_limbs: Vec<usize> = Vec::new();
     for s in &skeletons {
+        if s.attr("LimbType") == Some("Curve")
+            && let Some((img, vram)) = &overlay_image
+        {
+            // An overlay's curve skeleton (`ovl_Magic_Wind`'s cylinders), its limbs' lists at their
+            // link-time addresses.
+            match crate::curve::parse_skeleton(img, (vram >> 24) as u8, (vram & 0x00FF_FFFF) as usize + s.offset as usize) {
+                Ok(sk) => {
+                    w.put(&keys::curve_skeleton(&f.name, &s.name), &sk)?;
+                    t.ok("Skeleton");
+                }
+                Err(e) => {
+                    t.skip("Skeleton", "decode error");
+                    t.notes.push(format!("{} / {}: {e:#}", f.name, s.name));
+                }
+            }
+            continue;
+        }
         if is_overlay {
             t.skip("Skeleton", "in an overlay (relocated code pointers)");
             continue;
@@ -514,16 +531,24 @@ fn import_file(f: &AssetFile, segs: &ObjectSegments, files: &Files, w: &PackWrit
 
     // Curve animations, for the curve skeleton at their `SkelOffset` (its limb count).
     for a in f.of_kind("CurveAnimation") {
-        if is_overlay {
-            t.skip("CurveAnimation", "in an overlay (relocated code pointers)");
-            continue;
-        }
-        let parsed = a
-            .attr("SkelOffset")
-            .and_then(|o| u32::from_str_radix(o.trim_start_matches("0x"), 16).ok())
+        // An overlay's (`ovl_Magic_Wind`'s) are read from its RAM image, as its collision; the XML's
+        // offsets are into its data, `a.offset` into its file.
+        let (adata, aseg, base) = match (is_overlay, &overlay_image) {
+            (false, _) => (data.clone(), seg, 0),
+            (true, Some((img, vram))) => (img.clone(), (vram >> 24) as u8, (vram & 0x00FF_FFFF) as usize),
+            (true, None) => {
+                t.skip("CurveAnimation", "in an overlay with no VRAM in segments.csv");
+                continue;
+            }
+        };
+        let hex = |n: &str| a.attr(n).and_then(|o| u32::from_str_radix(o.trim_start_matches("0x"), 16).ok());
+        let parsed = hex("SkelOffset")
             .context("no SkelOffset")
-            .and_then(|o| crate::curve::parse_skeleton(&data, seg, o as usize))
-            .and_then(|sk| crate::curve::parse_animation(&data, seg, a.offset as usize, sk.limbs.len()));
+            .and_then(|o| {
+                let data_start = if is_overlay { (a.offset as usize).saturating_sub(hex("Offset").unwrap_or(0) as usize) } else { 0 };
+                crate::curve::parse_skeleton(&adata, aseg, base + data_start + o as usize)
+            })
+            .and_then(|sk| crate::curve::parse_animation(&adata, aseg, base + a.offset as usize, sk.limbs.len()));
         match parsed {
             Ok(anim) => {
                 w.put(&keys::curve_anim(&f.name, &a.name), &anim)?;

@@ -45,14 +45,17 @@
 //! module's bake). His circle shadow (30) is the shape's (`ActorShape_Init`'s, drawn by
 //! `Actor_Draw` once he has a floor).
 //!
-//! Ported: the Fire Medallion whole (`DemoDu_InitCs_FireMedallion` .. `DemoDu_UpdateCs_FM_06`), the
-//! Goron's Ruby whole (`DemoDu_InitCs_GoronsRuby` .. `DemoDu_UpdateCs_GR_13`) and the shared functions (`DemoDu_UpdateEyes`, `_SetEyeTexIndex`, `_SetMouthTexIndex`,
-//! `_UpdateSkelAnime`, `_UpdateBgCheckInfo`, `_GetCue`, `_CheckForCue`, `_CheckForNoCue`,
-//! `_SetStartPosRotFromCue`, `func_80969DDC`, the update and draw tables, `DemoDu_Draw_01` and
-//! `_02`, the destroy). **Not ported** (the user's call): the other two cutscenes, chosen at
-//! init (`DemoDu_Init`'s switch) and spawned as placeholders with a `log::info!`: the
-//! Chamber of Sages after Ganon (Phase 19: `DemoDu_InitCs_AfterGanon` .. `_AG_02`, `Demo_6K`, the
-//! fade) and the credits (Phase 19: `DemoDu_InitCs_Credits` .. `_CR_04`).
+//! **Ganon's sealing and the Fire trial's barrier** (`DEMO_DU_CS_CHAMBER_AFTER_GANON`), on channel 2:
+//! cue 4 fades him in over 10 frames (`NA_SE_SY_WHITE_OUT_T`), his hand raised
+//! (`gDaruniaSageFormationAnim`); any other fades him out and leaves his ball of light (`Demo_6K` 3,
+//! 22 up), once. The debug build starts him over as the script ends
+//! (`DemoDu_CsAfterGanon_CheckIfShouldReset`).
+//!
+//! **The credits** (`DEMO_DU_CS_CREDITS`, `gDMTCreditsSixSagesCs`), on channel 2: cue 9 places him and
+//! fades him in, sitting; 10 he looks up at Saria; 11 he beats his chest, then sits again. The happy
+//! mouth.
+//!
+//! The whole overlay is ported.
 //!
 //! Placed: Death Mountain Trail layers 5 (the Ruby's cutscene) and 6 (`gDMTUnusedCs`, no cues: he
 //! stays hidden), params 1; layer 8 (`gDMTCreditsSixSagesCs`) params 3; the Chamber of Sages'
@@ -61,7 +64,7 @@
 //!
 //! Params: `params` whole, the cutscene (0, and any other not listed: the Chamber of Sages' Fire
 //! Medallion, cue channels 2 and 6; 1: the Goron's Ruby, cue channel 2; 2: the Chamber of Sages
-//! after Ganon, channel 2; 3: the credits, channel 2); 0 and 1 are ported. `shape.rot.x`: a tilt,
+//! after Ganon and the Fire trial, channel 2; 3: the credits, channel 2). `shape.rot.x`: a tilt,
 //! drawn as placed (Inside Ganon's Castle's, 0x2000).
 //! Flags: none for the Ruby; the Fire Medallion reads
 //! `gSaveContext.chamberCutsceneNum` (CHAMBER_CS_FIRE outside a cutscene layer starts it).
@@ -105,8 +108,8 @@ pub const TYPE: Field = Field::whole(
     Kind::Named(&[
         (0, "the Chamber of Sages: the Fire Medallion (any other not listed too): cue channels 2 and 6"),
         (1, "the Goron's Ruby (Death Mountain Trail's layer 5): cue channel 2"),
-        (2, "the Chamber of Sages after Ganon's last blow (not ported, Phase 19: cue channel 2)"),
-        (3, "the credits (not ported, Phase 19: cue channel 2)"),
+        (2, "the Chamber of Sages after Ganon's last blow, and the Fire trial's barrier: cue channel 2"),
+        (3, "the credits (Death Mountain Trail's layer 8): cue channel 2"),
     ]),
     "which cutscene Darunia is in",
 );
@@ -137,6 +140,10 @@ const FIRE_MEDALLION_RISE: f32 = 250.0 / 3.0;
 /// `CS_CHAMBERAFTERGANON_SUBSCENE(0)`, `CS_CREDITS_SUBSCENE(0)`.
 pub const CS_CHAMBERAFTERGANON_SUBSCENE_0: i32 = 21;
 pub const CS_CREDITS_SUBSCENE_0: i32 = 24;
+/// `kREG(5) + 10`, `kREG(17) + 10`: the fades' frames.
+const FADE: f32 = 10.0;
+/// `NA_SE_SY_WHITE_OUT_T`.
+const NA_SE_SY_WHITE_OUT_T: u16 = crate::demo_sa::NA_SE_SY_WHITE_OUT_T;
 /// `sUpdateFuncs`' length.
 const UPDATE_FUNCS: i32 = 29;
 /// `sDrawFuncs`' length: `DemoDu_Draw_NoDraw`, `DemoDu_Draw_01`, `DemoDu_Draw_02`.
@@ -226,6 +233,11 @@ pub const ANIM_HIT_BREAST: &str = "gDaruniaHitBreastAnim";
 pub const ANIM_HIT_LINK: &str = "gDaruniaHitLinkAnim";
 pub const ANIM_ITEM_GIVE: &str = "gDaruniaItemGiveAnim";
 pub const ANIM_ITEM_GIVE_IDLE: &str = "gDaruniaItemGiveIdleAnim";
+/// The last two scenes'.
+pub const ANIM_SAGE_FORMATION: &str = "gDaruniaSageFormationAnim";
+pub const ANIM_CREDITS_IDLE: &str = "gDaruniaCreditsIdleAnim";
+pub const ANIM_LOOKING_UP_TO_SARIA: &str = "gDaruniaLookingUpToSariaAnim";
+pub const ANIM_CREDITS_HIT_BREAST: &str = "gDaruniaCreditsHitBreastAnim";
 
 /// `dustPosOffsets` (`DemoDu_CsGoronsRuby_SpawnDustWhenHittingLink`).
 const DUST_POS_OFFSETS: [Vec3; 10] = [
@@ -248,6 +260,10 @@ struct Anims {
     hit_link: Anim,
     item_give: Anim,
     item_give_idle: Anim,
+    sage_formation: Anim,
+    credits_idle: Anim,
+    looking_up_to_saria: Anim,
+    credits_hit_breast: Anim,
 }
 
 pub struct DemoDu {
@@ -270,7 +286,8 @@ pub struct DemoDu {
     anims: Anims,
     /// The face textures as images: `EYE_TEXTURES`, `MOUTH_TEXTURES`, `NOSE_TEXTURE`.
     face: Vec<DrawImage>,
-    not_ported_logged: bool,
+    /// `D_8096CE94` (static in the C): a script has run.
+    cs_was_active: bool,
 }
 
 /// `DECR`: 0 when it was 0, else the decremented value.
@@ -293,20 +310,10 @@ fn player_sfx_pos(play: &PlayState) -> SfxPos {
 }
 
 impl DemoDu {
-    /// `DemoDu_Init`: the circle shadow (30), then the cutscene's init; the two not ported are
-    /// placeholders.
+    /// `DemoDu_Init`: the circle shadow (30), then the cutscene's init.
     pub fn init(actor: Actor, play: &mut PlayState) -> Box<dyn ActorImpl> {
         let mut actor = actor;
         actor.shape_init(0.0, oot_game::shadow::ShadowDraw::Circle, 30.0);
-        let what = match TYPE.get(actor.params) {
-            DEMO_DU_CS_CREDITS => Some("DemoDu_InitCs_Credits: the credits (Phase 19)"),
-            DEMO_DU_CS_CHAMBER_AFTER_GANON => Some("DemoDu_InitCs_AfterGanon: the Chamber of Sages after Ganon's last blow (Phase 19)"),
-            _ => None,
-        };
-        if let Some(what) = what {
-            log::info!("Demo_Du: {what} isn't ported: a placeholder");
-            return oot_game::spawn::Placeholder::init(actor, play);
-        }
         let Some(assets) = play.assets.clone() else {
             actor.kill();
             return oot_game::spawn::Placeholder::init(actor, play);
@@ -321,6 +328,10 @@ impl DemoDu {
                 hit_link: anim(ANIM_HIT_LINK)?,
                 item_give: anim(ANIM_ITEM_GIVE)?,
                 item_give_idle: anim(ANIM_ITEM_GIVE_IDLE)?,
+                sage_formation: anim(ANIM_SAGE_FORMATION)?,
+                credits_idle: anim(ANIM_CREDITS_IDLE)?,
+                looking_up_to_saria: anim(ANIM_LOOKING_UP_TO_SARIA)?,
+                credits_hit_breast: anim(ANIM_CREDITS_HIT_BREAST)?,
             };
             let mut face = Vec::new();
             for s in EYE_TEXTURES.iter().chain(MOUTH_TEXTURES.iter()).chain([NOSE_TEXTURE].iter()) {
@@ -353,10 +364,12 @@ impl DemoDu {
             cue_id: 0,
             anims,
             face,
-            not_ported_logged: false,
+            cs_was_active: false,
         };
         match TYPE.get(this.actor.params) {
             DEMO_DU_CS_GORONS_RUBY => this.init_cs_gorons_ruby(),
+            DEMO_DU_CS_CHAMBER_AFTER_GANON => this.init_cs_after_ganon(),
+            DEMO_DU_CS_CREDITS => this.init_cs_credits(),
             _ => this.init_cs_fire_medallion(),
         }
         Box::new(this)
@@ -403,12 +416,12 @@ impl DemoDu {
         Self::get_cue(play, cue_channel).is_some_and(|c| c.action == cue_id)
     }
 
-    /// `DemoDu_CheckForNoCue`: the AG part's (not ported).
+    /// `DemoDu_CheckForNoCue`: a cue that isn't `cue_id`.
     pub fn check_for_no_cue(play: &PlayState, cue_id: u16, cue_channel: usize) -> bool {
         Self::get_cue(play, cue_channel).is_some_and(|c| c.action != cue_id)
     }
 
-    /// `DemoDu_SetStartPosRotFromCue`: the credits' (not ported).
+    /// `DemoDu_SetStartPosRotFromCue`.
     pub fn set_start_pos_rot_from_cue(&mut self, play: &PlayState, cue_channel: usize) {
         if let Some(cue) = Self::get_cue(play, cue_channel) {
             self.actor.world_pos = Vec3::new(cue.start_pos.x as f32, cue.start_pos.y as f32, cue.start_pos.z as f32);
@@ -417,8 +430,7 @@ impl DemoDu {
         }
     }
 
-    /// `func_80969DDC`: `animation` from its start (or, reversed, from its end) at speed 1: the
-    /// credits' (not ported).
+    /// `func_80969DDC`: `animation` from its start (or, reversed, from its end) at speed 1.
     pub fn func_80969ddc(&mut self, animation: Anim, mode: u8, morph_frames: f32, arg4: bool) {
         let last_frame = animation.last_frame() as i16 as f32;
         let (start_frame, end_frame, play_speed) = if !arg4 { (0.0, last_frame, 1.0) } else { (last_frame, 0.0, -1.0) };
@@ -779,6 +791,176 @@ impl DemoDu {
         }
     }
 
+    // Ganon's sealing.
+
+    /// Both alphas (`shadowAlpha`, `shape.shadowAlpha`).
+    fn set_alpha(&mut self, alpha: i32) {
+        self.shadow_alpha = alpha;
+        self.actor.shape_shadow_alpha = alpha as u8;
+    }
+
+    /// `DemoDu_InitCs_AfterGanon`.
+    fn init_cs_after_ganon(&mut self) {
+        self.change(self.anims.sage_formation.clone(), ANIMMODE_ONCE, 0.0);
+        self.update_index = CS_CHAMBERAFTERGANON_SUBSCENE_0;
+        self.actor.shape_shadow_alpha = 0;
+    }
+
+    /// `DemoDu_CsAfterGanon_CheckIfShouldReset`, and `_Reset`: the script over, hidden again.
+    fn cs_after_ganon_check_if_should_reset(&mut self, play: &PlayState) {
+        if play.cs_ctx.state != CS_STATE_IDLE {
+            self.cs_was_active = true;
+        } else if self.cs_was_active {
+            self.update_index = CS_CHAMBERAFTERGANON_SUBSCENE_0;
+            self.draw_index = 0;
+            self.demo6k_spawned = 0;
+            self.unk_1a4 = 0.0;
+            self.set_alpha(0);
+            self.cs_was_active = false;
+        }
+    }
+
+    /// `DemoDu_CsAfterGanon_AdvanceTo01`: cue 4: fading in.
+    fn cs_after_ganon_advance_to_01(&mut self, play: &mut PlayState) {
+        if Self::check_for_cue(play, 4, 2) {
+            self.update_index = CS_CHAMBERAFTERGANON_SUBSCENE_0 + 1;
+            self.draw_index = 2;
+            self.unk_1a4 = 0.0;
+            self.set_alpha(0);
+            play.audio.play_sfx_centered2(NA_SE_SY_WHITE_OUT_T);
+        }
+    }
+
+    /// `DemoDu_CsAfterGanon_AdvanceTo02`: in while the cue lasts, else out.
+    fn cs_after_ganon_advance_to_02(&mut self, play: &PlayState) {
+        if Self::check_for_cue(play, 4, 2) {
+            self.unk_1a4 += 1.0;
+            if self.unk_1a4 >= FADE {
+                self.update_index = CS_CHAMBERAFTERGANON_SUBSCENE_0 + 2;
+                self.draw_index = 1;
+                self.unk_1a4 = FADE;
+                self.set_alpha(255);
+                return;
+            }
+        } else {
+            self.unk_1a4 -= 1.0;
+            if self.unk_1a4 <= 0.0 {
+                self.update_index = CS_CHAMBERAFTERGANON_SUBSCENE_0;
+                self.draw_index = 0;
+                self.unk_1a4 = 0.0;
+                self.set_alpha(0);
+                return;
+            }
+        }
+        self.set_alpha(((self.unk_1a4 / FADE) * 255.0) as i32);
+    }
+
+    /// `DemoDu_CsAfterGanon_BackTo01`: another cue: fading out, his ball of light left once
+    /// (`DemoDu_CsAfterGanon_SpawnDemo6K`).
+    fn cs_after_ganon_back_to_01(&mut self, play: &mut PlayState) {
+        if Self::check_for_no_cue(play, 4, 2) {
+            self.update_index = CS_CHAMBERAFTERGANON_SUBSCENE_0 + 1;
+            self.draw_index = 2;
+            self.unk_1a4 = FADE;
+            if self.demo6k_spawned == 0 {
+                let pos = self.actor.world_pos + Vec3::new(0.0, 22.0, 0.0);
+                self.spawn_child(play, crate::demo_6k::ACTOR_DEMO_6K, pos, 3);
+                self.demo6k_spawned = 1;
+            }
+            self.set_alpha(255);
+        }
+    }
+
+    // The credits.
+
+    /// `DemoDu_InitCs_Credits`.
+    fn init_cs_credits(&mut self) {
+        self.skel = SkelAnimeStd::init_flex(self.skeleton.limbs.len(), Some(self.anims.credits_idle.clone()));
+        self.update_index = CS_CREDITS_SUBSCENE_0;
+        self.draw_index = 0;
+        self.actor.shape_shadow_alpha = 0;
+        self.set_mouth_tex_index(3);
+    }
+
+    /// `DemoDu_CsCredits_UpdateShadowAlpha`.
+    fn cs_credits_update_shadow_alpha(&mut self) {
+        self.unk_1a4 += 1.0;
+        self.set_alpha(if FADE <= self.unk_1a4 { 255 } else { (self.unk_1a4 / FADE * 255.0) as i32 });
+    }
+
+    /// `DemoDu_CsCredits_AdvanceTo02`: faded in.
+    fn cs_credits_advance_to_02(&mut self) {
+        if self.unk_1a4 >= FADE {
+            self.update_index = CS_CREDITS_SUBSCENE_0 + 2;
+            self.draw_index = 1;
+        }
+    }
+
+    /// `DemoDu_CsCredits_BackTo02`: his chest beaten, he sits again.
+    fn cs_credits_back_to_02(&mut self, anim_finished: bool) {
+        if anim_finished {
+            self.func_80969ddc(self.anims.credits_idle.clone(), ANIMMODE_LOOP, 0.0, false);
+            self.update_index = CS_CREDITS_SUBSCENE_0 + 2;
+        }
+    }
+
+    /// `DemoDu_CsCredits_HandleCues`: a new cue: 9 `_AdvanceTo01`, 10 `_AdvanceTo03`, 11
+    /// `_AdvanceTo04`.
+    fn cs_credits_handle_cues(&mut self, play: &PlayState) {
+        let Some(cue) = Self::get_cue(play, 2) else { return };
+        let next = cue.action as i32;
+        if next == self.cue_id {
+            return;
+        }
+        match next {
+            9 => {
+                self.set_start_pos_rot_from_cue(play, 2);
+                self.update_index = CS_CREDITS_SUBSCENE_0 + 1;
+                self.draw_index = 2;
+            }
+            10 => {
+                self.func_80969ddc(self.anims.looking_up_to_saria.clone(), ANIMMODE_ONCE, -8.0, false);
+                self.update_index = CS_CREDITS_SUBSCENE_0 + 3;
+            }
+            11 => {
+                self.func_80969ddc(self.anims.credits_hit_breast.clone(), ANIMMODE_ONCE, 0.0, false);
+                self.update_index = CS_CREDITS_SUBSCENE_0 + 4;
+            }
+            _ => log::debug!("Demo_Du_inEnding_Check_DemoMode: There is no such action!!!!!!!!"),
+        }
+        self.cue_id = next;
+    }
+
+    /// `sUpdateFuncs`' last eight, `DemoDu_UpdateCs_AG_00` .. `_CR_04`.
+    fn run_ending(&mut self, play: &mut PlayState) {
+        // DemoDu_UpdateCs_AG_00, _CR_00: hidden, nothing moves.
+        let shown = !matches!(self.update_index, CS_CHAMBERAFTERGANON_SUBSCENE_0 | CS_CREDITS_SUBSCENE_0);
+        let mut anim_finished = false;
+        if shown {
+            self.update_bg_check_info(play);
+            anim_finished = self.update_skel_anime();
+            self.update_eyes(play);
+        }
+        if self.update_index < CS_CREDITS_SUBSCENE_0 {
+            match self.update_index - CS_CHAMBERAFTERGANON_SUBSCENE_0 {
+                0 => self.cs_after_ganon_advance_to_01(play),
+                1 => self.cs_after_ganon_advance_to_02(play),
+                _ => self.cs_after_ganon_back_to_01(play),
+            }
+            self.cs_after_ganon_check_if_should_reset(play);
+            return;
+        }
+        match self.update_index - CS_CREDITS_SUBSCENE_0 {
+            1 => {
+                self.cs_credits_update_shadow_alpha();
+                self.cs_credits_advance_to_02();
+            }
+            4 => self.cs_credits_back_to_02(anim_finished),
+            // _00, _02, _03.
+            _ => self.cs_credits_handle_cues(play),
+        }
+    }
+
     /// `sUpdateFuncs[updateIndex]`: the Ruby's `DemoDu_UpdateCs_GR_00` .. `_13`.
     fn run_update(&mut self, play: &mut PlayState) {
         if self.update_index < cs_goronsruby_subscene(0) {
@@ -884,14 +1066,8 @@ impl DemoDu {
                 self.cs_gorons_ruby_update_face_textures(play);
                 Self::cs_play_sfx_link_escape_from_gorons(play);
             }
-            // DemoDu_UpdateCs_AG_00 .. _02, _CR_00 .. _04: their cutscenes are
-            // placeholders from init, so never reached.
-            _ => {
-                if !self.not_ported_logged {
-                    log::debug!("Demo_Du: sUpdateFuncs[{}] (after Ganon, the credits) isn't ported", self.update_index);
-                    self.not_ported_logged = true;
-                }
-            }
+            // DemoDu_UpdateCs_AG_00 .. _02, _CR_00 .. _04.
+            _ => self.run_ending(play),
         }
     }
 }
@@ -920,10 +1096,7 @@ impl ActorImpl for DemoDu {
     /// `DemoDu_Update`.
     fn update(&mut self, play: &mut PlayState) {
         if !(0..UPDATE_FUNCS).contains(&self.update_index) {
-            if !self.not_ported_logged {
-                log::debug!("Demo_Du: The main mode is wrong!!!!!!!!!!!!!!!!!!!!!!!!!");
-                self.not_ported_logged = true;
-            }
+            log::debug!("Demo_Du: The main mode is wrong!!!!!!!!!!!!!!!!!!!!!!!!!");
             return;
         }
         self.run_update(play);

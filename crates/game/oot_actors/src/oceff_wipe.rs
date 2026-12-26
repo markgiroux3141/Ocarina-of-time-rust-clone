@@ -9,8 +9,7 @@
 //! colours from them (`FrustumVertices`, as `Demo_Effect`'s, ADR 0053). The other wipes
 //! (`oceff_wipe2`, `_3`, `_4`) share this file's helpers.
 //!
-//! The whole overlay is ported, its destroy's `Magic_Reset` too; Nayru's Love's restore never
-//! applies (the spells aren't ported: `nayrusLoveTimer` stays 0).
+//! The whole overlay is ported, its destroy's `Magic_Reset` and Nayru's Love's restore too.
 //!
 //! Params: `params` whole (`OceffWipeType`: 0 `OCEFF_WIPE_ZL` Zelda's Lullaby's colours, any other
 //! `OCEFF_WIPE_SOT`'s, the Song of Time's); only spawned, by `Message_DrawMain`
@@ -124,10 +123,15 @@ pub fn wipe_cmd(bake: &str, m: Mat4, sv: SegmentValues, vertex_colors: Option<Ve
 }
 
 /// The song effects' destroy: `Magic_Reset`, and Nayru's Love's restore while its timer runs
-/// (`PLAYER_STATE3_RESTORE_NAYRUS_LOVE`). The spells aren't ported: `nayrusLoveTimer` is never
-/// set, so the restore never applies.
-pub fn destroy_magic_reset(play: &mut PlayState, _name: &str) {
+/// (`PLAYER_STATE3_RESTORE_NAYRUS_LOVE`: a song's effect ends the spell's actor, and Player spawns
+/// it again).
+pub fn destroy_magic_reset(play: &mut PlayState) {
     play.magic_reset();
+    if play.save.nayrus_love_timer != 0
+        && let Some(p) = play.player.and_then(|h| play.actors.get_mut(h)).and_then(|a| a.as_player_mut())
+    {
+        p.restore_nayrus_love();
+    }
 }
 
 pub struct OceffWipe {
@@ -169,7 +173,7 @@ impl ActorImpl for OceffWipe {
     }
     /// `OceffWipe_Destroy`.
     fn destroy(&mut self, play: &mut PlayState) {
-        destroy_magic_reset(play, PROFILE.name);
+        destroy_magic_reset(play);
     }
     fn render_state(&self) -> RenderState {
         let mut rs = RenderState::of(&self.actor);

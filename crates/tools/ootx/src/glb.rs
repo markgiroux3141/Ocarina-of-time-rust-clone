@@ -245,7 +245,10 @@ impl<'a> Exporter<'a> {
             Source::Bake(bake) => {
                 let BakeBody::Skeleton { file, symbol, limbs } = &bake.body else { anyhow::bail!("{} isn't a skeleton's bake", bake.name) };
                 let skel = self.pack.skeleton(file, symbol)?;
-                let draw = self.pack.bake(&bake.name)?;
+                let mut draw = self.pack.bake(&bake.name)?;
+                if bake.name.starts_with(oot_actors::zelda2::BAKE_PREFIX) {
+                    hang_zelda_hair(&mut draw);
+                }
                 // Segment 6 is the bake's object, or a limb override's file while that limb draws.
                 let mut files = vec![bake.object.as_str(), file.as_str()];
                 files.extend(limbs.iter().map(|l| l.file.as_str()));
@@ -491,6 +494,19 @@ fn set_colors(draw: &mut DrawList, colors: &[(u8, Color, [u8; 4])]) {
                 Color::Prim if m.prim_dyn == Some(seg) => m.prim = rgba,
                 _ => {}
             }
+        }
+    }
+}
+
+/// Adult Zelda's hair on her head's limb: her draw puts its seven pieces on matrices of its own
+/// (bones past the skeleton's), at rest here.
+fn hang_zelda_hair(draw: &mut DrawList) {
+    use oot_actors::zelda2::{LIMB_COUNT, hair_at_rest};
+    let at = hair_at_rest();
+    for v in draw.batches.iter_mut().flat_map(|b| &mut b.vertices) {
+        if let Some(d) = (v.bone as usize).checked_sub(LIMB_COUNT).and_then(|i| at.get(i)) {
+            v.pos += *d;
+            v.bone = LIMB_COUNT as u16 - 1;
         }
     }
 }

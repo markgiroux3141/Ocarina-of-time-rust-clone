@@ -428,7 +428,17 @@ pub(crate) struct DrawRand([i32; 3]);
 impl DrawRand {
     /// `BossMo_InitRand(1, 29100, 9786)`.
     pub fn new() -> DrawRand {
-        DrawRand([1, 29100, 9786])
+        DrawRand::seeded(1)
+    }
+
+    /// `BossMo_InitRand(seed, 29100, 9786)`: `BossGanon_InitRand`'s other two are the same.
+    pub fn seeded(seed: i32) -> DrawRand {
+        DrawRand([seed, 29100, 9786])
+    }
+
+    /// `BossGanon2_InitRand(a, b, c)`.
+    pub fn seeded3(seeds: [i32; 3]) -> DrawRand {
+        DrawRand(seeds)
     }
 
     pub fn zero_one(&mut self) -> f32 {

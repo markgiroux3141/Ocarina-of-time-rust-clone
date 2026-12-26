@@ -19,7 +19,8 @@
 //! the playback, "You played", the songs' effects spawned, the treble clef and the notes), and
 //! the Skull Kids' memory game (`MSGMODE_MEMORY_GAME_*`, `Message_UpdateOcarinaMemoryGame`,
 //! GAME-08 milestone 2), the scarecrows' recordings and playbacks (`MSGMODE_SCARECROW_*`) and the
-//! frogs' song game (`MSGMODE_FROGS_*`, GAME-10 milestone 9). Not ported: the textbox backgrounds (decoded, not drawn), the credits and the debug
+//! frogs' song game (`MSGMODE_FROGS_*`, GAME-10 milestone 9). The credits' texts (ids 0x500 to 0x5FF)
+//! are the staff's own table (GAME-19). Not ported: the textbox backgrounds (decoded, not drawn) and the debug
 //! message viewer (`BREG(0)` 0). `YREG(31)` is the shop's (`yreg_31`).
 
 #![allow(non_snake_case)] // sMessageStartFrameCount and the unk_ fields keep the decomp's names
@@ -32,7 +33,7 @@ use crate::actor_ctx::ActorHandle;
 use crate::audio::ocarina::{self, OCARINA_BTN_A, OCARINA_BTN_INVALID, OCARINA_INSTRUMENT_DEFAULT, OCARINA_INSTRUMENT_FLUTE, OCARINA_INSTRUMENT_GRIND_ORGAN, OCARINA_INSTRUMENT_HARP, OCARINA_INSTRUMENT_MALON, OCARINA_INSTRUMENT_OFF, OCARINA_INSTRUMENT_WHISTLE, StaffRef};
 use crate::gbi::{G_IM_FMT_I, G_IM_FMT_IA, G_IM_SIZ_4B, G_IM_SIZ_8B, G_TX_CLAMP, G_TX_MIRROR, G_TX_NOMIRROR, G_TX_WRAP, ac, cc_ab, cc_c, cc_d, setup_dl};
 use crate::interface::{DO_ACTION_NEXT, DO_ACTION_RETURN, DO_ACTION_STOP, InterfaceContext, change_alpha};
-use crate::item::QUEST_HEART_PIECE_COUNT;
+use crate::item::{EQUIP_INV_SWORD_BIGGORON, EQUIP_TYPE_SWORD, QUEST_HEART_PIECE_COUNT};
 use crate::save::SaveContext;
 use crate::sprite::{Load, Quad, Sprite, SpriteBake, TexSrc};
 
@@ -294,6 +295,8 @@ pub struct MessageTableEntry {
 pub struct MessageTable {
     pub entries: Vec<MessageTableEntry>,
     pub data: Vec<u8>,
+    /// `sStaffMessageEntryTable` and `staff_message_data_static`: the credits' texts (0x500 to 0x5FF).
+    pub staff: Option<Box<MessageTable>>,
 }
 
 impl MessageTable {
@@ -358,6 +361,8 @@ pub struct TextRegs {
     pub text_init_ypos: i16,
     pub text_line_spacing: i16,
     pub text_char_scale: i16,
+    /// `YREG(1)`: the credits' texts' `R_TEXT_INIT_YPOS`.
+    pub yreg_1: i16,
     /// `R_TEXT_DROP_SHADOW_OFFSET`, `R_TEXTBOX_BG_YPOS`.
     pub text_drop_shadow_offset: i16,
     pub textbox_bg_ypos: i16,
@@ -414,6 +419,7 @@ impl Default for TextRegs {
             text_init_ypos: 60,
             text_line_spacing: 16,
             text_char_scale: 80,
+            yreg_1: 0,
             text_drop_shadow_offset: 1,
             textbox_bg_ypos: 3,
             textbox_end_xpos: 158,
@@ -558,6 +564,8 @@ struct Statics {
     textbox_skipped: bool,
     next_text_id: u16,
     message_has_set_sfx: bool,
+    /// `sTextIsCredits`: a credits' text is open (ids 0x500 to 0x5FF).
+    text_is_credits: bool,
     /// `sLastPlayedSong` (0xFF).
     last_played_song: i16,
     /// `Message_HandleChoiceSelection`'s `sAnalogStickHeld`.
@@ -596,6 +604,7 @@ impl Default for Statics {
             textbox_skipped: false,
             next_text_id: 0,
             message_has_set_sfx: false,
+            text_is_credits: false,
             last_played_song: 0xFF,
             analog_stick_held: false,
             d_80153d74: 0,
@@ -948,6 +957,19 @@ impl MessageContext {
         self.font.msg_length = next.wrapping_sub(found);
     }
 
+    /// `Message_FindCreditsMessage`. A missing id leaves the last message's offset and length.
+    fn find_credits_message(&mut self, table: &MessageTable, text_id: u16) {
+        let Some(first) = table.entries.first() else { return };
+        let Some(i) = table.entries.iter().take_while(|e| e.text_id != 0xFFFF).position(|e| e.text_id == text_id) else {
+            log::debug!("credits' message {text_id:#06x} not found");
+            return;
+        };
+        let found = table.entries[i].segment;
+        self.font.type_pos = table.entries[i].type_pos;
+        self.font.msg_offset = found.wrapping_sub(first.segment);
+        self.font.msg_length = table.entries[i + 1].segment.wrapping_sub(found);
+    }
+
     /// `Message_SetTextColor`.
     fn set_text_color(&mut self, color: u8) {
         let wooden = self.text_box_type == TEXTBOX_TYPE_WOODEN;
@@ -975,6 +997,9 @@ impl MessageContext {
     /// `Message_DrawTextboxIcon`: the arrow, square or choice arrow, its colours flashing
     /// between two pairs over 12 frames.
     fn draw_textbox_icon(&mut self, x: i16, y: i16, out: &mut Vec<Sprite>) {
+        if self.s.text_is_credits {
+            return;
+        }
         const PRIM: [[i16; 3]; 2] = [[0, 200, 80], [50, 255, 130]];
         const ENV: [[i16; 3]; 2] = [[0, 0, 0], [0, 255, 130]];
         let s = &mut self.s;
@@ -1032,7 +1057,7 @@ impl MessageContext {
     /// characters that end or pause it taking effect when the typing reaches them.
     fn draw_text(&mut self, f: &mut MsgFrame, out: &mut Vec<Sprite>) {
         self.text_pos_x = self.regs.text_init_xpos;
-        self.text_pos_y = self.regs.text_init_ypos;
+        self.text_pos_y = if self.s.text_is_credits { self.regs.yreg_1 } else { self.regs.text_init_ypos };
         let c = if self.text_box_type == TEXTBOX_TYPE_NONE_NO_SHADOW { 0 } else { 255 };
         self.text_color[0] = c;
         self.text_color[1] = c;
@@ -1480,15 +1505,27 @@ impl MessageContext {
         self.s.message_has_set_sfx = false;
         self.s.message_start_frame_count = 0;
         self.s.textbox_skipped = false;
-        // Text ids 0x500..0x5FF are the credits (sTextIsCredits): not imported.
-        self.regs.text_char_scale = 75;
-        self.regs.text_line_spacing = 12;
-        self.regs.text_init_xpos = 65;
+        // Text ids 0x500 to 0x5FF are the credits'.
+        self.s.text_is_credits = (0x0500..0x0600).contains(&text_id);
+        if self.s.text_is_credits {
+            self.regs.text_char_scale = 85;
+            self.regs.text_line_spacing = 6;
+            self.regs.text_init_xpos = 20;
+            self.regs.yreg_1 = 48;
+        } else {
+            self.regs.text_char_scale = 75;
+            self.regs.text_line_spacing = 12;
+            self.regs.text_init_xpos = 65;
+        }
         if text_id == 0xC2 || text_id == 0xFA {
             // The piece of heart texts follow each other: one per piece already held.
             text_id += ((f.save.inventory.quest_items & 0xF000_0000) >> QUEST_HEART_PIECE_COUNT) as u16;
         }
-        // (The Biggoron's Sword variant of 0xC needs equipment this save doesn't keep.)
+        // The Giant's Knife's text when the Biggoron's Sword is already owned (read of the last
+        // text's id, as 0xB4 below).
+        else if self.text_id == 0xC && f.save.check_owned_equip(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_BIGGORON) {
+            text_id = 0xB;
+        }
         // EVENTCHKINF_96 (`save.h`, 0x96): the Gold Skulltula token's text, 0xB5 once it's set.
         // @bug (game): it reads `msgCtx->textId`, the last text's id (the new one is set
         // below), so it takes the last text to have been 0xB4 too.
@@ -1499,10 +1536,19 @@ impl MessageContext {
             change_alpha(f.save, 1);
         }
         self.text_id = text_id;
-        self.find_message(f.table, text_id);
+        let table = match &f.table.staff {
+            Some(staff) if self.s.text_is_credits => {
+                self.find_credits_message(staff, text_id);
+                staff
+            }
+            _ => {
+                self.find_message(f.table, text_id);
+                f.table
+            }
+        };
         self.msg_length = self.font.msg_length as i32;
         let start = self.font.msg_offset as usize;
-        self.font.msg_buf = f.table.data.get(start..start + self.font.msg_length as usize).map(|b| b.to_vec()).unwrap_or_default();
+        self.font.msg_buf = table.data.get(start..start + self.font.msg_length as usize).map(|b| b.to_vec()).unwrap_or_default();
         self.text_box_properties = self.font.type_pos;
         self.text_box_type = self.text_box_properties >> 4;
         self.text_box_pos = self.text_box_properties & 0xF;

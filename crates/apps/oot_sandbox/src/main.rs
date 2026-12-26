@@ -939,6 +939,7 @@ fn write_audio(cli: &Cli, w: &PlayState, run: &RunAudio) -> Result<()> {
         let mut actor_numbers = std::collections::HashMap::new();
         let sfx_pos = |n: &mut std::collections::HashMap<oot_game::audio::sfx::SfxPos, usize>, p: oot_game::audio::sfx::SfxPos| match p {
             oot_game::audio::sfx::SfxPos::Default => "default".to_string(),
+            oot_game::audio::sfx::SfxPos::FaroresWind => "farores wind".to_string(),
             oot_game::audio::sfx::SfxPos::Source(i) => format!("source {i}"),
             oot_game::audio::sfx::SfxPos::EffectSsPos(i) => format!("effect {i} pos"),
             oot_game::audio::sfx::SfxPos::EffectSsVec(i) => format!("effect {i} vec"),

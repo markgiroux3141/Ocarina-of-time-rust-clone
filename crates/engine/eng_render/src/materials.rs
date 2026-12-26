@@ -19,6 +19,7 @@ pub(crate) struct MaterialUniform {
     /// Texture coordinate offsets from dynamic segments: slot 0 in xy, slot 1 in zw.
     pub(crate) uv_off: [f32; 4],
     /// The draw's point lights (`params.z` of them): each a direction (xyz), then a colour (rgb).
+    /// The first's w is 1 less the draw's normals' length (`eng_gfx::DrawParams::normal_length`).
     pub(crate) lights: [[f32; 4]; 2 * MAX_POINT_LIGHTS],
     /// The draw's fog colour (`eng_gfx::DrawParams::fog`), w 1 when it has one.
     pub(crate) fog_color: [f32; 4],

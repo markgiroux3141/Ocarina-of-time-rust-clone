@@ -35,8 +35,9 @@ pub fn sprite_name(title_file: &str) -> String {
 /// the texture holds the three languages one after another, English first; `BossVa_BodyIntro`'s:
 /// `gBarinadeTitleCardTex`, 128 by 40 of `object_bv_pal.xml`'s 128 by 120 at 0x1230;
 /// `BossFd_Fly`'s: `gVolvagiaTitleCardTex`, 128 by 40; `BossSst_HeadIntro`'s:
-/// `gBongoTitleCardTex`, 128 by 40).
-pub const BOSS_NAMES: &[(&str, u32, u8, u8)] = &[("object_goma", 0x19BA8, 128, 40), ("object_kingdodongo", 0x17410, 128, 40), ("object_bv", 0x1230, 128, 40), ("object_fhg", 0x59A0, 128, 40), ("object_fd", 0xD700, 128, 40), ("object_mo", 0x1010, 128, 40), ("object_sst", 0x13D80, 128, 40), ("object_tw", 0x2E170, 128, 40)];
+/// `gBongoTitleCardTex`, 128 by 40; `BossGanon_IntroCutscene`'s: `gGanondorfTitleCardTex`, 128
+/// by 40; `func_808FD5F4`'s, Ganon's: `gGanonTitleCardTex`, 128 by 40).
+pub const BOSS_NAMES: &[(&str, u32, u8, u8)] = &[("object_goma", 0x19BA8, 128, 40), ("object_kingdodongo", 0x17410, 128, 40), ("object_bv", 0x1230, 128, 40), ("object_fhg", 0x59A0, 128, 40), ("object_fd", 0xD700, 128, 40), ("object_mo", 0x1010, 128, 40), ("object_sst", 0x13D80, 128, 40), ("object_tw", 0x2E170, 128, 40), ("object_ganon", 0xCF00, 128, 40), ("object_ganon2", 0x21A90, 128, 40)];
 
 /// The sprite of a boss name's block starting `offset` bytes into its texture (0, then 0x1000
 /// for the rest of one bigger than that).

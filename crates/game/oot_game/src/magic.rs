@@ -133,16 +133,23 @@ pub fn magic_reset(save: &mut SaveContext) {
 /// or the meter is busy. A consumption while the lens is on turns it off. `lens_active` is
 /// `actorCtx.lensActive`, `lens_timer` `interfaceCtx->lensMagicConsumptionTimer`.
 pub fn magic_request_change(save: &mut SaveContext, audio: &mut GameAudio, lens_active: &mut bool, lens_timer: &mut i16, amount: i16, ty: i16) -> bool {
+    let (ok, error) = magic_request_change_silent(save, lens_active, lens_timer, amount, ty);
+    if error {
+        audio.play_sfx_centered(NA_SE_SY_ERROR);
+    }
+    ok
+}
+
+/// `Magic_RequestChange`'s result, and whether it gives `NA_SE_SY_ERROR` (left to the caller: Player's
+/// update has the save but not the audio).
+pub fn magic_request_change_silent(save: &mut SaveContext, lens_active: &mut bool, lens_timer: &mut i16, amount: i16, ty: i16) -> (bool, bool) {
     if !save.is_magic_acquired {
-        return false;
+        return (false, false);
     }
     if ty != MAGIC_ADD && (save.magic as i16 - amount) < 0 {
-        if save.magic_capacity != 0 {
-            audio.play_sfx_centered(NA_SE_SY_ERROR);
-        }
-        return false;
+        return (false, save.magic_capacity != 0);
     }
-    match ty {
+    let ok = match ty {
         MAGIC_CONSUME_NOW | MAGIC_CONSUME_NOW_ALT | MAGIC_CONSUME_WAIT_NO_PREVIEW | MAGIC_CONSUME_WAIT_PREVIEW => {
             if save.magic_state == MAGIC_STATE_IDLE || save.magic_state == MAGIC_STATE_CONSUME_LENS {
                 if save.magic_state == MAGIC_STATE_CONSUME_LENS {
@@ -156,8 +163,7 @@ pub fn magic_request_change(save: &mut SaveContext, audio: &mut GameAudio, lens_
                 };
                 true
             } else {
-                audio.play_sfx_centered(NA_SE_SY_ERROR);
-                false
+                return (false, true);
             }
         }
         MAGIC_CONSUME_LENS => {
@@ -175,7 +181,8 @@ pub fn magic_request_change(save: &mut SaveContext, audio: &mut GameAudio, lens_
         }
         MAGIC_ADD => magic_request_add(save, amount),
         _ => false,
-    }
+    };
+    (ok, false)
 }
 
 /// `Magic_RequestChange(play, amount, MAGIC_ADD)`, which touches neither the sound nor the lens:

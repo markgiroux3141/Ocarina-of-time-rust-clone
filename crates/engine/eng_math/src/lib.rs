@@ -259,7 +259,13 @@ pub fn smooth_step_to_s(v: &mut i16, target: i16, scale: i16, step: i16, min_ste
     let mut step_size = (diff as i32 / scale as i32) as i16;
     if *v != target {
         if step_size > min_step || step_size < -min_step {
-            step_size = step_size.clamp(-step, step);
+            // Not `clamp`: a negative `step` (En_Zl3's turn from exactly behind her) turns the other way.
+            if step_size > step {
+                step_size = step;
+            }
+            if step_size < -step {
+                step_size = -step;
+            }
             *v = v.wrapping_add(step_size);
         } else if diff >= 0 {
             *v = v.wrapping_add(min_step);

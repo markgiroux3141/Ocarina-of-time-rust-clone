@@ -10,8 +10,7 @@
 //! screen in the screen's space (`DrawParams::screen`), its texture coordinates the rectangle's
 //! (0.13671875 a pixel, t falling); `SETUPDL_64` turns texturing off for the triangles it doesn't
 //! draw, so the quad's commands turn it on (`gSPTexture`), as the rectangle is textured
-//! regardless. Its destroy's `Magic_Reset` is ported; Nayru's Love's restore never applies (no
-//! spells).
+//! regardless. Its destroy's `Magic_Reset` and Nayru's Love's restore are ported.
 //!
 //! Params: `params` whole (1: only the screen of rain, forever; any other: the storm, its
 //! `En_Okarina_Effect` spawned); `Message_DrawMain` spawns it with 0.
@@ -246,7 +245,7 @@ impl ActorImpl for OceffStorm {
     }
     /// `OceffStorm_Destroy`.
     fn destroy(&mut self, play: &mut PlayState) {
-        destroy_magic_reset(play, PROFILE.name);
+        destroy_magic_reset(play);
     }
     fn render_state(&self) -> RenderState {
         let mut rs = RenderState::of(&self.actor);

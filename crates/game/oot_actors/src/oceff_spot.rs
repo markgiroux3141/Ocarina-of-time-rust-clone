@@ -7,8 +7,7 @@
 //! disabled here (`Message_StartOcarinaSunsSongDisabled`) or Epona's rented for Ingo's race: then
 //! the ocarina is only put away (`OCARINA_MODE_04`).
 //!
-//! The whole overlay is ported, its destroy's `Magic_Reset` too; Nayru's Love's restore never
-//! applies (the spells aren't ported: `nayrusLoveTimer` stays 0).
+//! The whole overlay is ported, its destroy's `Magic_Reset` and Nayru's Love's restore too.
 //!
 //! Params: none (`Message_DrawMain` spawns it with 0).
 //! Flags: sets `gSaveContext.sunsSongState` (`SUNSSONG_START`) as it goes; reads the Ingo race's
@@ -182,7 +181,7 @@ impl ActorImpl for OceffSpot {
     fn destroy(&mut self, play: &mut PlayState) {
         play.light_ctx.remove_light(self.light_node1.take());
         play.light_ctx.remove_light(self.light_node2.take());
-        destroy_magic_reset(play, PROFILE.name);
+        destroy_magic_reset(play);
     }
     fn render_state(&self) -> RenderState {
         RenderState::of(&self.actor)

@@ -24,7 +24,7 @@ use oot_game::pack::MeshBake;
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo};
 use oot_game::scene_table::gfx_two_tex_scroll;
 
-use crate::oceff_wipe::{FrustumVertices, SEG_SCROLL, destroy_magic_reset, wipe_bake, wipe_cmd, wipe_matrix};
+use crate::oceff_wipe::{FrustumVertices, SEG_SCROLL, wipe_bake, wipe_cmd, wipe_matrix};
 
 /// `ACTOR_OCEFF_WIPE4` (`actor_table.h`: 0x01CB).
 pub const ACTOR_OCEFF_WIPE4: i16 = 0x01CB;
@@ -105,7 +105,7 @@ impl ActorImpl for OceffWipe4 {
     }
     /// `OceffWipe4_Destroy`.
     fn destroy(&mut self, play: &mut PlayState) {
-        destroy_magic_reset(play, PROFILE.name);
+        play.magic_reset();
     }
     fn render_state(&self) -> RenderState {
         let mut rs = RenderState::of(&self.actor);

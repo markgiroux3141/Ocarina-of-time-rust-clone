@@ -35,12 +35,13 @@ use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTOR_PLAYER, ACTORCAT_NPC, ACTORCAT_PLAYER, ActorContext, ActorHandle, ActorImpl, PLAYER_BODYPART_WAIST, PlayerIface};
 use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::camera::CAM_ID_MAIN;
+use crate::bg_heavy_block::ACTOR_BG_HEAVY_BLOCK;
 use oot_game::cutscene::CsCmdActorCue;
 use oot_game::play_scene::{PlayIo, SCENE_GANONS_TOWER_COLLAPSE_EXTERIOR, SCENE_SHADOW_TEMPLE, SCENE_KOKIRI_FOREST};
 /// `SCENE_LAKE_HYLIA`, `SCENE_CHAMBER_OF_THE_SAGES` (`scene_table.h`).
 const SCENE_LAKE_HYLIA: u16 = 0x57;
 const SCENE_CHAMBER_OF_THE_SAGES: u16 = 0x44;
-use oot_game::save::{RESPAWN_MODE_DOWN, RESPAWN_MODE_RETURN};
+use oot_game::save::{RESPAWN_MODE_DOWN, RESPAWN_MODE_RETURN, RESPAWN_MODE_TOP};
 use oot_game::scene::EntranceInfo;
 use oot_game::transition::{TRANS_TRIGGER_OFF, TRANS_TRIGGER_START, TRANS_TYPE_FADE_BLACK, TRANS_TYPE_FADE_BLACK_FAST, TRANS_TYPE_FADE_WHITE, TRANS_TYPE_SANDSTORM_END};
 use std::cell::RefCell;
@@ -137,6 +138,8 @@ pub const STATE3_3: u32 = 1 << 3;
 pub const STATE3_4: u32 = 1 << 4;
 /// `PLAYER_STATE3_5`: the ocarina out as soon as the talk ends (`En_Skj` sets it).
 pub const STATE3_5: u32 = 1 << 5;
+/// `PLAYER_STATE3_RESTORE_NAYRUS_LOVE`: Nayru's Love to come back once the magic is idle.
+pub const STATE3_6: u32 = 1 << 6;
 pub const STATE3_7: u32 = 1 << 7;
 
 // PlayerDoorType.
@@ -251,6 +254,20 @@ pub enum PlayRequest {
     /// world.pos, 0, shape.rot.y, 0, params)` (`func_8083442C`): the seed or arrow held, Player's
     /// child. Applied by Player's update, which sets `heldActor`.
     SpawnHeldArrow { pos: Vec3, yaw: i16, params: i16 },
+    /// `Player_SpawnMagicSpell(play, this, spell)` (`Player_Action_808507F4`): Farore's Wind (0),
+    /// Nayru's Love (1) or Din's Fire (2). Player holds (`PLAYER_STATE1_28`, `_29`) and the meter is
+    /// set to go down as if it spawned; applied by Player's update, which undoes both if it didn't
+    /// (`Magic_Reset`).
+    SpawnMagicSpell { spell: usize, pos: Vec3 },
+    /// `this->subCamId = OnePointCutscene_Init(play, 1100, -101, NULL, CAM_ID_MAIN)` (Din's Fire,
+    /// `func_8083AF44`). Applied by Player's update.
+    SpellCamera,
+    /// `func_80832340`'s end of that camera, if it's still the 1100's. Applied by Player's update.
+    EndSpellCamera,
+    /// `Interface_SetSubTimerToFinalSecond(play)`.
+    SubTimerToFinalSecond,
+    /// `Player_SpawnMagicSpell(play, this, 1)` for `PLAYER_STATE3_RESTORE_NAYRUS_LOVE`.
+    RestoreNayrusLove(Vec3),
     /// `Player_InitExplosiveIA`'s `Actor_SpawnAsChild(&play->actorCtx, &this->actor, play,
     /// explosiveInfo->actorId, world.pos, 0, shape.rot.y, 0, 0)` and what follows it: the bomb (or
     /// Bombchu) in hand, Player's child, `Inventory_ChangeAmmo(explosiveInfo->itemId, -1)`.
@@ -278,6 +295,9 @@ pub enum PlayRequest {
     Throw { actor: ActorHandle, yaw: i16, speed: f32, velocity_y: f32 },
     /// `Player_Action_808464B0`: what Player carried is put down: `velocity.y` and `speed` 0.
     PutDown(ActorHandle),
+    /// `Player_Action_80846120`: `Actor_WorldToActorCoords(heavyBlock, &heavyBlock->unk_164,
+    /// &this->leftHandPos)`: where the left hand has the heavy block.
+    HoldHeavyBlock { actor: ActorHandle, hand: Vec3 },
     /// `Player_Action_80846120`: the heavy block thrown: `speed`, `velocity.y`, `gravity` and
     /// `minVelocityY` set before Player lets go.
     Launch { actor: ActorHandle, speed: f32, velocity_y: f32, gravity: f32, min_velocity_y: f32 },
@@ -322,6 +342,40 @@ pub enum PlayRequest {
     HorseClearFlag8(ActorHandle),
     /// `Actor_RequestHorseCameraSetting(play, this)`.
     HorseCameraSetting,
+}
+
+/// `sMagicArrowCosts`: the Fire, Ice and Light Arrows'.
+pub const MAGIC_ARROW_COSTS: [i16; 3] = [4, 4, 8];
+/// `sMagicSpellCosts`: three unused spells', Farore's Wind's, Nayru's Love's, Din's Fire's.
+pub const MAGIC_SPELL_COSTS: [i16; 6] = [12, 24, 24, 12, 24, 12];
+
+/// What `Player_UseItem` reads of the save for a spell: `respawn[RESPAWN_MODE_TOP].data`,
+/// `magicCapacity`, `magicState`, `playerData.magic`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct MagicView {
+    pub respawn_top_data: i8,
+    pub capacity: i16,
+    pub state: i16,
+    pub magic: i8,
+}
+
+impl MagicView {
+    fn of(save: &oot_game::save::SaveContext) -> Self {
+        MagicView { respawn_top_data: save.respawn[RESPAWN_MODE_TOP].data, capacity: save.magic_capacity, state: save.magic_state, magic: save.magic }
+    }
+}
+
+/// `Player_SpawnMagicSpell`: the actor of `spell` (0 Farore's Wind, 1 Nayru's Love, 2 Din's Fire) at
+/// `pos`. False if it didn't spawn.
+fn player_spawn_magic_spell(play: &mut PlayState, pos: Vec3, spell: usize) -> bool {
+    const MAGIC_SPELL_ACTOR_IDS: [i16; 3] = [crate::magic_wind::ACTOR_MAGIC_WIND, crate::magic_dark::ACTOR_MAGIC_DARK, crate::magic_fire::ACTOR_MAGIC_FIRE];
+    match play.actor_spawn(MAGIC_SPELL_ACTOR_IDS[spell], pos, [0; 3], 0) {
+        Ok(_) => true,
+        Err(e) => {
+            log::warn!("Player_SpawnMagicSpell({spell}): {e:?}");
+            false
+        }
+    }
 }
 
 /// `Player_UpdateBottleHeld` (`z_player_lib.c`): the bottle on the button Link used holds `item`
@@ -592,13 +646,15 @@ pub fn bakes() -> Vec<oot_game::pack::MeshBake> {
 }
 
 /// The left hand's lists a cutscene puts in `leftHandDLists` over the model group's
-/// (`func_80851A50`, the Master Sword's pedestal).
+/// (`func_80851A50`, the Master Sword's pedestal; `func_80852648`, Ganon's knock).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LeftHandDLists {
     /// `gPlayerLeftHandBgsDLs` (the child's: holding the Master Sword).
     Bgs,
     /// `gPlayerLeftHandClosedDLs`.
     Closed,
+    /// `gPlayerLeftHandOpenDLs` (the sword knocked out of it, `func_80852648`).
+    Open,
 }
 
 impl LeftHandDLists {
@@ -609,6 +665,7 @@ impl LeftHandDLists {
             None => 0,
             Some(LeftHandDLists::Bgs) => 1,
             Some(LeftHandDLists::Closed) => 2,
+            Some(LeftHandDLists::Open) => 3,
         }
     }
 }
@@ -634,6 +691,8 @@ pub enum PlayerSfx {
     BaseFilter(u8),
     /// `Actor_PlaySfx(actor, sfxId)` on another actor (the held one).
     AtActor(ActorHandle, u16),
+    /// `Sfx_PlaySfxAtPos(&gSaveContext.respawn[RESPAWN_MODE_TOP].pos, sfxId)`: Farore's Wind's point.
+    AtFaroresWind(u16),
 }
 
 /// `SurfaceMaterial` (`bgcheck.h`): the ones Player names.
@@ -646,7 +705,7 @@ const SURFACE_MATERIAL_WATER_DEEP: u16 = 5;
 /// `PLAYER_BOOTS_IRON` (`player.h`).
 pub const PLAYER_BOOTS_IRON: u8 = 1;
 /// `PLAYER_BOOTS_HOVER` (`player.h`).
-const PLAYER_BOOTS_HOVER: u8 = 2;
+pub const PLAYER_BOOTS_HOVER: u8 = 2;
 use oot_game::audio::sfx::*;
 
 // floor properties (FLOOR_PROPERTY_*)
@@ -897,6 +956,14 @@ pub enum Action {
     Grabbed,
     /// `Player_Action_8084E30C`: hit while swimming.
     SwimDamaged,
+    /// `Player_Action_808507F4`: casting a spell.
+    CastSpell,
+    /// `Player_Action_8085063C`: Farore's Wind's question, to go back or let the point go.
+    FaroresWindAsk,
+    /// `Player_Action_FaroresWindArrive`: arriving at Farore's Wind's point.
+    FaroresWindArrive,
+    /// `Player_Action_TryOpeningDoor`: starting at a door, opening it.
+    TryOpeningDoor,
     /// `Player_Action_80843CEC`: dying (or revived) on the ground.
     Dying,
     /// `Player_Action_8084E368`: dying (or revived) while swimming.
@@ -989,8 +1056,6 @@ const EXCH_ITEM_BOTTLE_POE: u8 = 0x1B;
 const EXCH_ITEM_BOTTLE_RUTOS_LETTER: u8 = 0x1D;
 /// `NA_SE_PL_PUT_OUT_ITEM` (`playerbank_table.h`: 0x0877).
 const NA_SE_PL_PUT_OUT_ITEM: u16 = 0x0877;
-/// `ACTOR_BG_HEAVY_BLOCK` (`actor_table.h`: 0x0092).
-const ACTOR_BG_HEAVY_BLOCK: i16 = 0x0092;
 /// `SPEED_MODE_LINEAR` (`Player_GetMovementSpeedAndYaw`'s `speedMode`).
 const SPEED_MODE_LINEAR: f32 = 0.0;
 /// `SPEED_MODE_CURVED`.
@@ -1089,6 +1154,10 @@ impl Action {
             Action::HookshotFly => "Player_Action_HookshotFly",
             Action::Dismount => "Player_Action_8084D3E4",
             Action::Ocarina => "Player_Action_8084E3C4",
+            Action::CastSpell => "Player_Action_808507F4",
+            Action::FaroresWindAsk => "Player_Action_8085063C",
+            Action::FaroresWindArrive => "Player_Action_FaroresWindArrive",
+            Action::TryOpeningDoor => "Player_Action_TryOpeningDoor",
             Action::StartWarpSongArrive => "Player_Action_StartWarpSongArrive",
             Action::WaitForCutscene => "Player_Action_WaitForCutscene",
             Action::ExitGrotto => "Player_Action_ExitGrotto",
@@ -1265,6 +1334,8 @@ pub struct Env<'a> {
     pub scene_cam_type: u8,
     /// `play->actorCtx.titleCtx.delayTimer == 0 && titleCtx.alpha == 0`: no place name showing.
     pub title_card_clear: bool,
+    /// `play->msgCtx.choiceIndex`.
+    pub choice_index: u8,
     /// `play->msgCtx.ocarinaMode`, `lastPlayedSong`.
     pub ocarina_mode: u16,
     pub last_played_song: u16,
@@ -1309,6 +1380,7 @@ impl<'a> Env<'a> {
             main_cam_mode: play.game_camera.mode,
             scene_cam_type: play.scene_cam_type,
             title_card_clear: play.title_ctx.delay_timer == 0 && play.title_ctx.alpha == 0,
+            choice_index: play.msg_ctx.choice_index,
             ocarina_mode: play.msg_ctx.ocarina_mode,
             last_played_song: play.msg_ctx.last_played_song,
         }
@@ -1482,6 +1554,10 @@ pub struct Player {
     /// The save's `AMMO()` and the explosives out (`actorLists[ACTORCAT_EXPLOSIVE].length`) as
     /// `Player_UseItem` reads them, refreshed at the start of Player's update (see `ammo`).
     pub ammo_view: [i8; 16],
+    /// What `Player_UseItem` reads of the save for a spell, as this frame began.
+    pub magic_view: MagicView,
+    /// `subCamId`: Din's Fire's camera.
+    pub sub_cam_id: i16,
     /// `interfaceCtx.hbaAmmo` in horseback archery (`minigameState` 1), as of this frame's start.
     pub hba_ammo_view: Option<u16>,
     pub explosive_count: usize,
@@ -1785,6 +1861,8 @@ impl Player {
             unk_858: 0.0,
             unk_834: 0,
             ammo_view: [0; 16],
+            magic_view: MagicView::default(),
+            sub_cam_id: oot_game::camera::CAM_ID_NONE,
             hba_ammo_view: None,
             explosive_count: 0,
             left_hand_pos: pos,
@@ -1942,6 +2020,12 @@ impl Player {
                 play.save.dog_params |= 0x8000u16 as i16;
             }
         }
+        // Nayru's Love comes along.
+        if play.save.nayrus_love_timer != 0 {
+            play.save.magic_state = oot_game::magic::MAGIC_STATE_METER_FLASH_1;
+            player_spawn_magic_spell(play, p.actor.world_pos, 1);
+            p.state3 &= !STATE3_6;
+        }
         Box::new(p)
     }
 
@@ -1950,7 +2034,10 @@ impl Player {
     /// shield into account), and the boots' registers (`Player_SetBootData`).
     pub fn set_equipment_data(&mut self, data: &GameData, save: &oot_game::save::SaveContext) {
         use oot_game::item::{EQUIP_TYPE_BOOTS, EQUIP_TYPE_SHIELD, EQUIP_TYPE_TUNIC};
-        // csMode 0x56 (a cutscene's equipment) never comes up.
+        // PLAYER_CSACTION_86: Ganon has just knocked the Master Sword away.
+        if self.cs_mode == 86 {
+            return;
+        }
         self.current_shield = save.cur_equip_value(EQUIP_TYPE_SHIELD) as u8;
         self.current_tunic = (save.cur_equip_value(EQUIP_TYPE_TUNIC) as u8).wrapping_sub(1);
         self.current_boots = (save.cur_equip_value(EQUIP_TYPE_BOOTS) as u8).wrapping_sub(1);
@@ -2059,8 +2146,20 @@ impl Player {
                 }
                 self.action_var2 = 20;
             }
-            // 3, 6: a door, Farore's Wind: not ported. Standing still.
-            m => self.note(format!("start mode {m} (sStartModeFuncs) not ported: standing")),
+            // Player_StartMode_Door: the door in front of him opened (ANIM_FLAG_UPDATE_XZ | _Y |
+            // _ENABLE_MOVEMENT | _ADJUST_STARTING_POS | _OVERRIDE_MOVEMENT).
+            3 => {
+                self.setup_action(&data, Action::TryOpeningDoor, 0);
+                self.start_anim_movement(0x9B);
+            }
+            // Player_StartMode_FaroresWind: invisible (actor.draw = NULL), held.
+            6 => {
+                self.hidden = true;
+                self.setup_action(&data, Action::FaroresWindArrive, 0);
+                self.state1 |= STATE1_29;
+            }
+            // (PLAYER_GET_START_MODE is 4 bits.)
+            m => unreachable!("start mode {m}"),
         }
     }
 
@@ -2137,6 +2236,7 @@ impl Player {
         self.gameplay_frames = env.gameplay_frames;
         self.input = input;
         self.ammo_view = env.io.borrow().save.inventory.ammo;
+        self.magic_view = MagicView::of(&env.io.borrow().save);
         self.hba_ammo_view = env.hba_ammo;
         self.explosive_count = env.actors.category(oot_game::actor_ctx::ACTORCAT_EXPLOSIVE).len();
         // The handle an explosive spawned in hand this update gets (Player_InitExplosiveIA).
@@ -2183,6 +2283,15 @@ impl Player {
         }
         if self.body_is_burning {
             self.update_body_burn(env);
+        }
+        // Nayru's Love back after a song.
+        if self.state3 & STATE3_6 != 0 {
+            let mut io = env.io.borrow_mut();
+            if io.save.nayrus_love_timer != 0 && io.save.magic_state == oot_game::magic::MAGIC_STATE_IDLE {
+                io.save.magic_state = oot_game::magic::MAGIC_STATE_METER_FLASH_1;
+                self.play_requests.push(PlayRequest::RestoreNayrusLove(self.actor.world_pos));
+                self.state3 &= !STATE3_6;
+            }
         }
 
         // Held still (Boss_Tw's ice): none of the rest of the update but the collision.
@@ -2279,8 +2388,8 @@ impl Player {
             }
             self.actor.update_velocity();
             // Not in a cutscene mode, on a ledge, a wall or a ladder, climbing up a ledge, or
-            // warping out by Farore's Wind (Player_Action_808507F4, not ported).
-            if self.pushed_speed != 0.0 && !self.player_in_cs_mode(env) && self.state1 & (STATE1_13 | STATE1_14 | STATE1_21) == 0 && self.action != Action::ClimbLedge {
+            // casting a spell.
+            if self.pushed_speed != 0.0 && !self.player_in_cs_mode(env) && self.state1 & (STATE1_13 | STATE1_14 | STATE1_21) == 0 && !matches!(self.action, Action::ClimbLedge | Action::CastSpell) {
                 self.actor.velocity.x += self.pushed_speed * sin_s(self.pushed_yaw);
                 self.actor.velocity.z += self.pushed_speed * cos_s(self.pushed_yaw);
             }
@@ -2503,8 +2612,9 @@ impl Player {
 
     /// The draw-time part of Player that changes its joint table: `func_8008F87C` (foot IK) for
     /// both legs, as `Player_OverrideLimbDrawGameplayCommon` runs it for `PLAYER_LIMB_L_THIGH`
-    /// and `PLAYER_LIMB_R_THIGH`. Call after `finish_frame` (Player_Draw follows every update).
-    pub fn apply_foot_ik(&mut self, data: &GameData, col: &CollisionContext) -> [oot_game::footik::LegResult; 2] {
+    /// and `PLAYER_LIMB_R_THIGH`: not dead (`PLAYER_STATE1_DEAD`), nor casting a spell. Call after
+    /// `finish_frame` (Player_Draw follows every update).
+    pub fn apply_foot_ik(&mut self, data: &GameData, col: &CollisionContext) -> Option<[oot_game::footik::LegResult; 2]> {
         // Player_OverrideLimbDrawGameplayCommon, PLAYER_LIMB_ROOT: child root scaling, minus unk_6C4.
         let j0 = self.skel.joint[0];
         let mut root = glam::Vec3::new(j0[0] as f32, j0[1] as f32, j0[2] as f32);
@@ -2523,9 +2633,10 @@ impl Player {
         let actor = oot_game::footik::actor_matrix(self.actor.world_pos, self.actor.shape_y_offset, [r.x, r.y, r.z]);
         let rig = &data.rigs[if self.adult { 0 } else { 1 }];
         let legs = [("L_THIGH", "L_SHIN", "L_FOOT"), ("R_THIGH", "R_SHIN", "R_FOOT")];
-        let legs = legs.map(|(t, s, f)| {
+        let solves = self.actor.scale.y >= 0.0 && self.state1 & STATE1_7 == 0 && Self::action_to_magic_spell(data, self.item_ap) < 0;
+        let legs = solves.then(|| legs.map(|(t, s, f)| {
             oot_game::footik::solve_leg(&data.foot_ik, rig, col, self.adult, actor, root, &mut self.skel.joint, self.unk_6C4, data.limb(t), data.limb(s), data.limb(f))
-        });
+        }));
         // Player_PostLimbDraw's bodyPartsPos[PLAYER_BODYPART_HEAD]: the head limb's origin (the
         // look rotations of the upper body are left out here).
         let head = oot_game::footik::limb_matrix(rig, actor, root, &self.skel.joint, data.limb("HEAD"));
@@ -2549,6 +2660,12 @@ impl Player {
             Action::HookshotFly => self.action_hookshot_fly(env),
             Action::Dismount => self.action_8084d3e4(env),
             Action::Ocarina => self.action_8084e3c4(env),
+            Action::CastSpell => self.action_808507f4(env),
+            Action::FaroresWindAsk => self.action_8085063c(env),
+            Action::FaroresWindArrive => self.action_farores_wind_arrive(env),
+            Action::TryOpeningDoor => {
+                self.action_handler_1(env);
+            }
             Action::StartWarpSongArrive => self.action_start_warp_song_arrive(env),
             Action::WaitForCutscene => self.action_wait_for_cutscene(env),
             Action::ExitGrotto => self.action_exit_grotto(env),
@@ -3646,7 +3763,7 @@ impl Player {
     /// `WALL_FLAG_6` wall 39 or more high, "Grab" (`PLAYER_STATE2_0`) and on A holding on to it to
     /// push or pull (`func_8083F72C`), `unk_3C4` the wall's DynaPoly actor (none for the scene's).
     /// A `Bg_Heavy_Block`'s wall needs the gold gauntlets (`Player_GetStrength`) and is lifted
-    /// (`func_8083A0F4`): Player's lift isn't ported, so that logs and returns as the C does.
+    /// (`func_8083A0F4`).
     fn action_handler_5(&mut self, env: &Env) -> bool {
         if self.state1 & STATE1_11 == 0 && self.actor.bg_check_flags & BGCHECKFLAG_PLAYER_WALL_INTERACT != 0 && self.s.wall_facing_diff < 0x3000 {
             let flags = self.s.wall_flags;
@@ -3664,10 +3781,12 @@ impl Player {
                             if oot_game::player_lib::player_get_strength(&env.io.borrow().save) < oot_game::player_lib::PLAYER_STR_GOLD_G {
                                 return false;
                             }
-                            // Player_SetupWaitForPutAway(func_8083A0F4), PLAYER_STATE1_CARRYING_ACTOR,
-                            // interactRangeActor the block, getItemId GI_NONE, the yaw off the wall,
-                            // func_80832224: Player's lift isn't ported.
-                            self.note("lifting a Bg_Heavy_Block (func_8083A0F4) not ported");
+                            self.setup_wait_for_put_away(env.data, env, A74::Lift);
+                            self.state1 |= STATE1_11;
+                            self.interact_range_actor = Some(h);
+                            self.get_item_id = oot_game::item::GI_NONE;
+                            self.current_yaw = self.actor.wall_yaw.wrapping_add(i16::MIN);
+                            self.func_80832224();
                             return true;
                         }
                         self.unk_3c4 = wall_poly_actor;
@@ -5191,9 +5310,10 @@ impl Player {
         if self.action == action {
             return false;
         }
-        // Leaving the ocarina: it stops (Player_Action_808507F4's func_80832340, the Farore's Wind
-        // warp, isn't ported).
-        if self.action == Action::Ocarina {
+        // Leaving the ocarina: it stops; leaving a spell's casting, its camera ends.
+        if self.action == Action::CastSpell {
+            self.func_80832340();
+        } else if self.action == Action::Ocarina {
             self.play_requests.push(PlayRequest::OcarinaSetInstrument(oot_game::audio::ocarina::OCARINA_INSTRUMENT_OFF));
             self.state2 &= !(STATE2_24 | STATE2_25);
         }
@@ -6845,8 +6965,10 @@ impl Player {
     /// `Player_Action_8084411C`: in the air.
     fn action_8084411c(&mut self, env: &Env) {
         let data = env.data;
-        // respawn[RESPAWN_MODE_TOP].data > 40 (void-out float): not modelled.
-        if self.state1 & STATE1_4 != 0 {
+        // Farore's Wind's light still gathering: he hangs in the air.
+        if env.io.borrow().save.respawn[RESPAWN_MODE_TOP].data > 40 {
+            self.actor.gravity = 0.0;
+        } else if self.state1 & STATE1_4 != 0 {
             self.actor.gravity = -1.2;
         }
         let (_, speed, yaw) = self.get_movement_speed_and_yaw(env, 0.0);
@@ -8405,13 +8527,16 @@ impl Player {
 
     /// `func_8083442C`: draw the string (`func_808351D4`, `PLAYER_STATE1_9`, `unk_834` 14) with its
     /// sound (`D_80854398`), a seed or arrow in hand if there's ammo (`En_Arrow`, Player's child:
-    /// `PlayRequest::SpawnHeldArrow`). A magic arrow with the magic busy gives the error instead
-    /// (`gSaveContext.magicState` busy: no magic arrow is held yet, BACKLOG #85); a magic arrow's
-    /// cost (`Magic_RequestChange`, `sMagicArrowCosts`) logs and the arrow is a plain one.
+    /// `PlayRequest::SpawnHeldArrow`). A magic arrow with the magic busy gives the error instead,
+    /// false; one costs its magic now (`Magic_RequestChange`, `sMagicArrowCosts`), a plain arrow if
+    /// there isn't enough.
     fn func_8083442c(&mut self, env: &Env) -> bool {
         let data = env.data;
-        // (heldItemAction BOW_FIRE..BOW_0E with gSaveContext.magicState != MAGIC_STATE_IDLE: the
-        // error. No magic arrow is held yet: BACKLOG #85.)
+        // PLAYER_IA_BOW_FIRE to PLAYER_IA_BOW_0E: 1 to 6 past the bow's.
+        if (1..=6).contains(&(self.held_item_ap - data.items.ap("BOW"))) && env.io.borrow().save.magic_state != oot_game::magic::MAGIC_STATE_IDLE {
+            self.sfx(PlayerSfx::NoPos(NA_SE_SY_ERROR));
+            return false;
+        }
         self.set_upper_action_func(UpperAction::BowDrawn);
         self.state1 |= STATE1_9;
         self.unk_834 = 14;
@@ -8421,8 +8546,7 @@ impl Player {
             if !self.holds_hookshot(data) && ammo > 0 {
                 let magic_arrow_type = arrow_type - ARROW_FIRE;
                 if self.unk_860 >= 0 {
-                    if (0..=2).contains(&magic_arrow_type) {
-                        self.note("func_8083442C: a magic arrow's cost (Magic_RequestChange) isn't ported: a plain arrow");
+                    if (0..=2).contains(&magic_arrow_type) && !self.magic_request_change(env, MAGIC_ARROW_COSTS[magic_arrow_type as usize], oot_game::magic::MAGIC_CONSUME_NOW) {
                         arrow_type = ARROW_NORMAL;
                     }
                     self.play_requests.push(PlayRequest::SpawnHeldArrow { pos: self.actor.world_pos, yaw: self.actor.shape_rot.y, params: arrow_type });
@@ -8787,8 +8911,10 @@ impl Player {
     /// weapon or nothing asked for, or no item action at all), and not swimming (but nothing, or
     /// the hookshot on the ground):
     /// - no stick, bean or explosive left (or three explosives out): `NA_SE_SY_ERROR`;
-    /// - nuts thrown (`func_8083C61C`); the lens turned on or off (`PlayState::player_use_lens`); spells, masks,
-    ///   the ocarina and the bottles their own ways (the spells logged);
+    /// - nuts thrown (`func_8083C61C`); the lens turned on or off (`PlayState::player_use_lens`); masks,
+    ///   the ocarina and the bottles their own ways; a spell (its cost in `sMagicSpellCosts`, the
+    ///   magic idle; Farore's Wind with a point set always) becomes the item in use
+    ///   (`func_8083AF44` casts it), or gives the error;
     /// - another item: the change animation (`PLAYER_STATE1_START_CHANGING_HELD_ITEM`), or the
     ///   item at once when the two hold alike;
     /// - the item in hand: used (`sUseHeldItem`).
@@ -8823,13 +8949,22 @@ impl Player {
                 self.sfx(PlayerSfx::NoPos(NA_SE_SY_ERROR));
             }
         } else if Self::action_to_magic_spell(data, item_action) >= 0 {
-            self.note("Player_UseItem: the spells (the magic meter, unk_6AD 4) aren't ported");
+            let spell = Self::action_to_magic_spell(data, item_action);
+            let m = self.magic_view;
+            if (item_action == it.ap("FARORES_WIND") && m.respawn_top_data > 0)
+                || (m.capacity != 0 && m.state == oot_game::magic::MAGIC_STATE_IDLE && m.magic as i16 >= MAGIC_SPELL_COSTS[spell as usize])
+            {
+                self.item_ap = item_action;
+                self.unk_6AD = 4;
+            } else {
+                self.sfx(PlayerSfx::NoPos(NA_SE_SY_ERROR));
+            }
         } else if item_action >= it.ap("MASK_KEATON") {
             // The masks (not drawn).
             self.current_mask = if self.current_mask != PLAYER_MASK_NONE { PLAYER_MASK_NONE } else { (item_action - it.ap("MASK_KEATON") + 1) as u8 };
             self.func_808328EC(NA_SE_PL_CHANGE_ARMS);
         } else if (item_action >= it.ap("OCARINA_FAIRY") && item_action <= it.ap("OCARINA_OF_TIME")) || item_action >= it.ap("BOTTLE_FISH") {
-            // The cutscene items: their action (Player_ActionHandler_13 with unk_6AD 4) isn't ported.
+            // The cutscene items: Player_ActionHandler_13 with unk_6AD 4.
             if !self.check_hostile_lock_on() || (item_action >= it.ap("BOTTLE_POTION_RED") && item_action <= it.ap("BOTTLE_FAIRY")) {
                 self.play_requests.push(PlayRequest::TitleCardClear);
                 self.unk_6AD = 4;
@@ -9691,8 +9826,9 @@ impl Player {
         self.set_boot_data(env.data);
     }
 
-    /// `func_80832340`.
+    /// `func_80832340`: Din's Fire's camera over, and the dive's flags off.
     fn func_80832340(&mut self) {
+        self.play_requests.push(PlayRequest::EndSpellCamera);
         self.state2 &= !(STATE2_10 | STATE2_11);
     }
 
@@ -10336,7 +10472,7 @@ impl Player {
     /// A false door (`Door_Killer`, `PLAYER_DOORTYPE_FAKE`) is opened as one with a handle, but nothing
     /// is behind it: no exit, no door camera, no room.
     ///
-    /// Not ported: `Player_Action_TryOpeningDoor` (a cutscene's door walk).
+    /// A start at a door (`Player_Action_TryOpeningDoor`) opens it without A.
     fn action_handler_1(&mut self, env: &Env) -> bool {
         if self.door_type == PLAYER_DOORTYPE_NONE {
             return false;
@@ -10344,7 +10480,7 @@ impl Player {
         if self.state1 & STATE1_11 != 0 && !self.held_actor.and_then(|h| env.actors.actor(h)).is_some_and(|a| a.id == ACTOR_EN_RU1) {
             return false;
         }
-        if !self.input.press.held(BTN_A) {
+        if !self.input.press.held(BTN_A) && self.action != Action::TryOpeningDoor {
             return false;
         }
         let Some(dh) = self.door_actor else { return false };
@@ -10581,16 +10717,27 @@ impl Player {
     /// (`Player_Action_8084EED8`), a fish, blue fire or bugs let out (`Player_Action_8084EFC0`),
     /// anything else drunk (`Player_Action_8084EAC0`); the ocarina is taken out
     /// (`Player_Action_8084E3C4`, the turn-around camera's ocarina kind, 91 when it's played to
-    /// `unk_6A8`). Not ported, logged: the spells (#85).
+    /// `unk_6A8`). A spell is cast (`func_8083AF44`), but Farore's Wind with its point set asks what to
+    /// do with it (`Player_Action_8085063C`).
     fn action_handler_13(&mut self, env: &Env) -> bool {
         if self.unk_6AD != 0 && (self.func_808332B8() || self.grounded() || self.state1 & STATE1_23 != 0) {
             if !self.start_cs_action(env.data) {
                 if self.unk_6AD == 4 {
                     let it = &env.data.items;
                     let item_action = self.item_ap;
-                    if Self::action_to_magic_spell(env.data, item_action) >= 0 {
-                        self.note("Player_ActionHandler_13: the spells (func_8083AF44, the magic meter) aren't ported");
-                        return false;
+                    let spell = Self::action_to_magic_spell(env.data, item_action);
+                    if spell >= 0 {
+                        if spell != 3 || env.io.borrow().save.respawn[RESPAWN_MODE_TOP].data <= 0 {
+                            self.func_8083af44(env, spell);
+                        } else {
+                            self.setup_action(env.data, Action::FaroresWindAsk, 1);
+                            self.state1 |= STATE1_28 | STATE1_29;
+                            let a = self.anim(env.data, group::WAIT);
+                            self.skel.play_once(env.data, a);
+                            self.set_turn_around_camera(4);
+                        }
+                        self.func_80832224();
+                        return true;
                     }
                     let sp2c = item_action - it.ap("ZELDAS_LETTER");
                     let mut sp28 = -1;
@@ -10661,6 +10808,182 @@ impl Player {
             return true;
         }
         false
+    }
+
+    /// `Magic_RequestChange(play, amount, type)` for Player's costs, the error with it. (The lens is
+    /// off: these need the magic idle, or they fail.)
+    fn magic_request_change(&mut self, env: &Env, amount: i16, ty: i16) -> bool {
+        let (ok, error) = oot_game::magic::magic_request_change_silent(&mut env.io.borrow_mut().save, &mut false, &mut 0, amount, ty);
+        if error {
+            self.sfx(PlayerSfx::NoPos(NA_SE_SY_ERROR));
+        }
+        ok
+    }
+
+    /// `func_8083AF44`: a spell's casting begins (`Player_Action_808507F4`, `actionVar1` 0 Farore's
+    /// Wind, 1 Nayru's Love, 2 Din's Fire): `link_magic_tame` at 0.83, the cost shown on the meter
+    /// (`MAGIC_CONSUME_WAIT_PREVIEW`), and the camera, Din's Fire's own one-point cutscene (1100) or
+    /// the turn-around camera's.
+    /// `@bug (game)`: the request's result isn't checked ("if the magic state change request fails,
+    /// gSaveContext.magicTarget will never be set correctly").
+    fn func_8083af44(&mut self, env: &Env, spell: i32) {
+        let data = env.data;
+        self.setup_action_preserve_item_action(data, Action::CastSpell, 0);
+        self.action_var1 = spell as _;
+        self.action_var1 -= 3;
+        self.magic_request_change(env, MAGIC_SPELL_COSTS[spell as usize], oot_game::magic::MAGIC_CONSUME_WAIT_PREVIEW);
+        self.skel.play_once_set_speed(data, data.anim("link_magic_tame"), 0.83);
+        if spell == 5 {
+            self.play_requests.push(PlayRequest::SpellCamera);
+        } else {
+            self.set_turn_around_camera(10);
+        }
+    }
+
+    /// `Player_Action_808507F4`: casting. The wind-up (`link_magic_tame`), then the spell itself with
+    /// its actor (`Player_SpawnMagicSpell`) and the magic taken (`link_magic_kaze1`, `_honoo1`,
+    /// `_tamashii1`), its loop (`..2`) for 70 frames (Farore's Wind) or 10, the end (`..3`), and he
+    /// stands once the meter's idle (Nayru's Love keeps it busy, and doesn't wait). Farore's Wind sets
+    /// its point ten frames into its loop: `respawn[RESPAWN_MODE_TOP]` here (Player's place and the
+    /// scene's temporary flags), its light starting (`data` 1), and the save's `fw`, which
+    /// `@bug (game)` takes everything from `respawn[RESPAWN_MODE_DOWN]` (the last entrance or
+    /// door), so a file loaded again has the point there. Din's Fire lets him go at frame 30.
+    fn action_808507f4(&mut self, env: &Env) {
+        use oot_game::magic::{MAGIC_STATE_CONSUME_SETUP, MAGIC_STATE_IDLE};
+        // The spells' animations (D_80854A58, D_80854A64, D_80854A70) and loops (D_80854A7C). The names
+        // and the order are the table's: Nayru's Love (1) has honoo's, Din's Fire (2) tamashii's.
+        const D_80854A58: [&str; 3] = ["link_magic_kaze1", "link_magic_honoo1", "link_magic_tamashii1"];
+        const D_80854A64: [&str; 3] = ["link_magic_kaze2", "link_magic_honoo2", "link_magic_tamashii2"];
+        const D_80854A70: [&str; 3] = ["link_magic_kaze3", "link_magic_honoo3", "link_magic_tamashii3"];
+        const D_80854A7C: [i32; 3] = [70, 10, 10];
+        const D_80854A80: [(u16, i16); 3] = [(NA_SE_PL_SKIP, 0x800 | 20), (NA_SE_VO_LI_SWORD_N, 0x2000 | 20), (0, -(0x3000 | 26))];
+        const D_80854A8C: [[(u16, i16); 2]; 3] = [
+            [(0, 0x4000 | 20), (NA_SE_VO_LI_MAGIC_FROL, -(0x2000 | 30))],
+            [(0, 0x4000 | 20), (NA_SE_VO_LI_MAGIC_NALE, -(0x2000 | 44))],
+            [(NA_SE_VO_LI_MAGIC_ATTACK, 0x2000 | 20), (NA_SE_IT_SWORD_SWING_HARD, -(0x800 | 20))],
+        ];
+        let data = env.data;
+        let spell = self.action_var1 as i32;
+        if self.skel.update(data) {
+            if spell < 0 {
+                if self.item_ap == data.items.ap("NAYRUS_LOVE") || env.io.borrow().save.magic_state == MAGIC_STATE_IDLE {
+                    self.func_80839FFC(data);
+                    self.play_requests.push(PlayRequest::CamDone);
+                }
+            } else {
+                let spell = spell as usize;
+                if self.action_var2 == 0 {
+                    self.skel.play_once_set_speed(data, data.anim(D_80854A58[spell]), 0.83);
+                    self.play_requests.push(PlayRequest::SpawnMagicSpell { spell, pos: self.actor.world_pos });
+                    self.state1 |= STATE1_28 | STATE1_29;
+                    let mut io = env.io.borrow_mut();
+                    if spell != 0 || io.save.respawn[RESPAWN_MODE_TOP].data <= 0 {
+                        io.save.magic_state = MAGIC_STATE_CONSUME_SETUP;
+                    }
+                } else {
+                    self.skel.play_loop_set_speed(data, data.anim(D_80854A64[spell]), 0.83);
+                    if spell == 0 {
+                        self.action_var2 = -10;
+                    }
+                }
+                self.action_var2 += 1;
+            }
+        } else if self.action_var2 < 0 {
+            self.action_var2 += 1;
+            if self.action_var2 == 0 {
+                /// `PLAYER_PARAMS(PLAYER_START_MODE_FARORES_WIND, PLAYER_START_BG_CAM_DEFAULT)`.
+                const PARAMS: i16 = oot_game::farores_wind::FARORES_WIND_PLAYER_PARAMS;
+                let mut io = env.io.borrow_mut();
+                io.save.respawn[RESPAWN_MODE_TOP].data = 1;
+                io.setup_respawn_point(RESPAWN_MODE_TOP, PARAMS, self.actor.world_pos, self.actor.shape_rot.y);
+                let down = io.save.respawn[RESPAWN_MODE_DOWN];
+                io.save.fw = oot_game::save::FaroresWindData {
+                    set: 1,
+                    pos: [down.pos.x as i32, down.pos.y as i32, down.pos.z as i32],
+                    yaw: down.yaw as i32,
+                    player_params: PARAMS as i32,
+                    entrance_index: down.entrance_index as i32,
+                    room_index: down.room_index as i32,
+                    temp_swch_flags: down.temp_swch_flags as i32,
+                    temp_collect_flags: down.temp_collect_flags as i32,
+                };
+                self.action_var2 = 2;
+            }
+        } else if spell >= 0 {
+            let spell = spell as usize;
+            if self.action_var2 == 0 {
+                self.process_anim_sfx_list(&D_80854A80);
+            } else if self.action_var2 == 1 {
+                self.process_anim_sfx_list(&D_80854A8C[spell]);
+                if spell == 2 && self.skel.on_frame(30.0) {
+                    self.state1 &= !(STATE1_28 | STATE1_29);
+                }
+            } else {
+                let var2 = self.action_var2 as i32;
+                self.action_var2 += 1;
+                if D_80854A7C[spell] < var2 {
+                    self.skel.play_once_set_speed(data, data.anim(D_80854A70[spell]), 0.83);
+                    self.current_yaw = self.actor.shape_rot.y;
+                    self.action_var1 = -1;
+                }
+            }
+        }
+        self.decelerate_to_zero();
+    }
+
+    /// `Player_Action_8085063C`: Farore's Wind used with its point set: the question (text 0x3B). The
+    /// first answer goes back to the point (`respawnFlag` 3, a fast white fade, the sub timer to its
+    /// last second); the second lets it go (its light flies to him: `data` negative), and he stands.
+    fn action_8085063c(&mut self, env: &Env) {
+        self.state2 |= STATE2_5;
+        self.skel.update(env.data);
+        self.update_upper_body(env);
+        if self.action_var2 == 0 {
+            self.play_requests.push(PlayRequest::StartTextbox { text_id: 0x3B, actor: env.me });
+            self.action_var2 = 1;
+            return;
+        }
+        if env.msg_state == oot_game::message::TEXT_STATE_CLOSING {
+            let mut io = env.io.borrow_mut();
+            let respawn_data = io.save.respawn[RESPAWN_MODE_TOP].data;
+            if env.choice_index == 0 {
+                io.save.respawn_flag = 3;
+                io.transition.trigger = TRANS_TRIGGER_START;
+                io.transition.next_entrance_index = io.save.respawn[RESPAWN_MODE_TOP].entrance_index;
+                io.transition.ty = oot_game::transition::TRANS_TYPE_FADE_WHITE_FAST;
+                self.play_requests.push(PlayRequest::SubTimerToFinalSecond);
+                return;
+            }
+            if env.choice_index == 1 {
+                io.save.respawn[RESPAWN_MODE_TOP].data = -respawn_data;
+                io.save.fw.set = 0;
+                self.sfx(PlayerSfx::AtFaroresWind(NA_SE_PL_MAGIC_WIND_VANISH));
+            }
+            drop(io);
+            self.func_80853080(env.data);
+            self.play_requests.push(PlayRequest::CamDone);
+        }
+    }
+
+    /// `Player_Action_FaroresWindArrive`: 21 frames unseen, the point's light opening
+    /// (`NA_SE_PL_MAGIC_WIND_WARP`, `data` 41), then he appears 60 up in the air and hangs there
+    /// (`Player_Action_8084411C`) until the light has gone.
+    fn action_farores_wind_arrive(&mut self, env: &Env) {
+        if self.action_var2 > 20 {
+            self.hidden = false;
+            self.actor.world_pos.y += 60.0;
+            self.func_80837B9C(env.data);
+            return;
+        }
+        let timer = self.action_var2;
+        self.action_var2 += 1;
+        if timer == 20 {
+            let mut io = env.io.borrow_mut();
+            let data = io.save.respawn[RESPAWN_MODE_TOP].data;
+            io.save.respawn[RESPAWN_MODE_TOP].data = data.wrapping_add(1);
+            drop(io);
+            self.sfx(PlayerSfx::AtFaroresWind(NA_SE_PL_MAGIC_WIND_WARP));
+        }
     }
 
     /// `func_8083C6B8`: B with a bottle in hand (`sUseHeldItem`, `Player_GetBottleHeld`) swings it
@@ -11434,7 +11757,9 @@ impl Player {
                     self.skel.play_loop_set_speed(data, data.anim("demo_link_twait"), 2.0 / 3.0);
                     self.action_var2 = 1;
                 }
-                // (rightHandType: the hand's model, PLAYER_MODELTYPE_LH_OPEN at 900 or RH_FF.)
+                // rightHandType: PLAYER_MODELTYPE_LH_OPEN from frame 900 (the ocarina's Zelda's then,
+                // En_Zl2), else RH_FF.
+                self.right_hand_ff = !(self.action_var2 != 0 && env.cs_frames >= 900);
             }
             "func_80852450" => self.func_80852414(env, data.anim("clink_demo_koutai_wait"), "D_808551F0"),
             "func_80852480" => self.func_80852414(env, data.anim("link_demo_kakeyori_wait"), "D_808551F8"),
@@ -11463,6 +11788,59 @@ impl Player {
             }
             "func_80852514" => self.action_80844e68(env),
             // ---- end of the charged spin attack ----
+            // ---- Ganon's fight (Boss_Ganon2) ----
+            // PLAYER_CSACTION_94's start: the sword drawn silently, the pose of the return from
+            // the past.
+            "func_80852608" => {
+                self.put_sword_in_hand(data, false);
+                self.skel.play_once_set_speed(data, data.anim("link_demo_return_to_past"), 2.0 / 3.0);
+            }
+            // PLAYER_CSACTION_86: the Master Sword knocked out of his hand: on frame 10 nothing in
+            // hand, the hand open, the sword no longer his (Inventory_ChangeEquipment to it first,
+            // so it's what Inventory_DeleteEquipment takes).
+            "func_80852648" => {
+                self.skel.update(data);
+                if self.skel.on_frame(10.0) {
+                    use oot_game::item::{EQUIP_TYPE_SWORD, EQUIP_VALUE_SWORD_MASTER, ITEM_NONE, ITEM_SWORD_MASTER, inventory_delete_equipment};
+                    let none = data.items.ap("NONE");
+                    self.held_item_ap = none;
+                    self.item_ap = none;
+                    self.held_item_id = ITEM_NONE;
+                    self.next_model_group = self.action_to_model_group(data, none);
+                    self.model_group = self.next_model_group;
+                    self.left_hand_dlists = Some(LeftHandDLists::Open);
+                    let mut io = env.io.borrow_mut();
+                    let equips = &mut io.save.equips;
+                    equips.equipment = equips.equipment & !(0xF << (EQUIP_TYPE_SWORD * 4)) | EQUIP_VALUE_SWORD_MASTER << (EQUIP_TYPE_SWORD * 4);
+                    equips.button_items[0] = ITEM_SWORD_MASTER;
+                    inventory_delete_equipment(&mut io.save, EQUIP_TYPE_SWORD);
+                }
+            }
+            // PLAYER_CSACTION_96: he picks it up again.
+            // @bug (game): nothing in the mode sets av2.actionVar2, so the sword is given and put
+            // in his hand on every frame, and the swing's sound (func_8084E988) is never heard.
+            "func_8085283C" => {
+                if self.skel.update(data) {
+                    self.func_80852944(env);
+                } else if self.action_var2 == 0 {
+                    oot_game::item::item_give(&mut env.io.borrow_mut().save, None, oot_game::item::ITEM_SWORD_MASTER);
+                    self.put_sword_in_hand(data, false);
+                } else {
+                    let t = env.audio.player_anim_sfx("D_808549F0").to_vec();
+                    self.process_anim_sfx_list(&t);
+                }
+            }
+            // PLAYER_CSACTION_97 and _98: the blows that finish Ganon, the sword active at each
+            // one's end.
+            "func_808528C8" => {
+                if self.skel.update(data) {
+                    self.func_8084285C(env, 0.0, 99.0, self.skel.end_frame - 8.0);
+                }
+                if self.held_item_ap != data.items.ap("SWORD_MASTER") {
+                    self.put_sword_in_hand(data, true);
+                }
+            }
+            // ---- end of Ganon's fight ----
             n => self.note(format!("cutscene mode function {n} not ported (swimming, the ocarina, the items in hand or the effects)")),
         }
     }
@@ -12064,14 +12442,20 @@ impl Player {
     /// (about `actor`) starts.
     fn try_cs_action(&mut self, env: &Env, actor: Option<ActorHandle>, cs_action: u8) -> bool {
         if !self.in_blocking_cs_mode(env) {
-            self.func_80832564(env.data);
-            self.setup_action(env.data, Action::Cutscene, 0);
-            self.cs_mode = cs_action;
-            self.cs_actor = actor;
-            self.func_80832224();
+            self.start_tried_cs_action(env.data, actor, cs_action);
             return true;
         }
         false
+    }
+
+    /// What `Player_TryCsAction` does once it may: `Boss_Ganon2`'s `play->tryPlayerCsAction`, which
+    /// asks `PlayState::player_in_blocking_cs_mode` itself.
+    pub(crate) fn start_tried_cs_action(&mut self, data: &GameData, actor: Option<ActorHandle>, cs_action: u8) {
+        self.func_80832564(data);
+        self.setup_action(data, Action::Cutscene, 0);
+        self.cs_mode = cs_action;
+        self.cs_actor = actor;
+        self.func_80832224();
     }
 
     /// `Player_Action_StartWarpSongArrive`: the wait for the warp-in's script (40 frames), and its
@@ -12507,8 +12891,7 @@ impl Player {
 
     /// `Player_Action_80846120`: a `Bg_Heavy_Block` lifted (from the 21st frame after the
     /// animation's end, Player's items again, or `link_normal_heavy_carry_end`): taken on frame 41,
-    /// thrown on 229 (40 along its pitch, gravity -2, at most 30 a frame). `Bg_Heavy_Block` isn't
-    /// ported: its `unk_164` (the left hand in its space, `Actor_WorldToActorCoords`) is noted.
+    /// thrown on 229 (40 along its pitch, gravity -2, at most 30 a frame).
     fn action_80846120(&mut self, env: &Env) {
         let data = env.data;
         if self.skel.update(data) && {
@@ -12524,7 +12907,7 @@ impl Player {
                 self.held_actor = Some(h);
                 self.actor.child = Some(h);
                 self.play_requests.push(PlayRequest::Lift { actor: h, bg_check_clear: 0 });
-                self.note("Player_Action_80846120: Bg_Heavy_Block's unk_164 (Actor_WorldToActorCoords) isn't ported");
+                self.play_requests.push(PlayRequest::HoldHeavyBlock { actor: h, hand: self.left_hand_pos });
             }
         } else if self.skel.on_frame(229.0) {
             if let Some(h) = self.held_actor {
@@ -12770,7 +13153,7 @@ impl Player {
         let sp20 = self.control_stick_directions[self.control_stick_data_index as usize];
         let sp1c = self.func_808332B8();
         let mut do_action = DO_ACTION_NONE;
-        if !self.in_cs_mode() {
+        if !self.player_in_cs_mode(env) {
             if self.state1 & STATE1_20 != 0 {
                 do_action = DO_ACTION_RETURN;
             } else if self.state2 & STATE2_18 == 0 {
@@ -13015,6 +13398,9 @@ impl Player {
     }
 
     fn right_hand_is_shield(&self, play: &PlayState) -> bool {
+        if self.right_hand_ff {
+            return false;
+        }
         if self.holding_shield {
             return true;
         }
@@ -13439,6 +13825,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(0x00D0).cond("A at an ajar door").note("it won't open!"),
         TextLine::new(0x4005).cond("Ruto's Letter shown to no one").note("something already inside this bottle"),
         TextLine::new(0x00CF).cond("another item shown to no one").note("this item doesn't work here"),
+        TextLine::new(0x003B).cond("Farore's Wind used with its point set").note("return to the point, or let it go"),
     ],
 };
 
@@ -13726,6 +14113,27 @@ impl Player {
                 self.held_actor = play.actor_spawn_as_child(&mut self.actor, ACTOR_EN_ARROW, pos, [0, yaw, 0], params).map_err(|e| log::debug!("En_Arrow: {e:?}")).ok();
                 continue;
             }
+            match r {
+                PlayRequest::SpawnMagicSpell { spell, pos } => {
+                    if !player_spawn_magic_spell(play, pos, spell) {
+                        self.state1 &= !(STATE1_28 | STATE1_29);
+                        play.magic_reset();
+                    }
+                    continue;
+                }
+                PlayRequest::SpellCamera => {
+                    self.sub_cam_id = play.onepoint_cutscene_init(1100, -101, None, CAM_ID_MAIN);
+                    continue;
+                }
+                PlayRequest::EndSpellCamera => {
+                    if self.sub_cam_id != oot_game::camera::CAM_ID_NONE && play.camera_mut(self.sub_cam_id).is_some_and(|c| c.cs_id == 1100) {
+                        play.onepoint_end_cutscene(self.sub_cam_id);
+                        self.sub_cam_id = oot_game::camera::CAM_ID_NONE;
+                    }
+                    continue;
+                }
+                _ => {}
+            }
             if let PlayRequest::SpawnHeldHook { pos, yaw } = r {
                 // Actor_SpawnAsChild: Player its parent, it his child and held.
                 self.held_actor = play.actor_spawn_as_child(&mut self.actor, crate::arms_hook::ACTOR_ARMS_HOOK, pos, [0, yaw, 0], 0).map_err(|e| log::debug!("Arms_Hook: {e:?}")).ok();
@@ -13831,11 +14239,12 @@ impl ActorImpl for Player {
     }
 
     /// `Player_Destroy`: the sword's trail deleted (the colliders have nothing to free;
-    /// `Magic_Reset` is for a spell cast (`unk_6AD` 4: the spells aren't ported, #85)), and
+    /// `Magic_Reset` ends a spell cast), and
     /// `linkAge = linkAgeOnLoad` (`z_player.c:12362`): a new age from a cutscene destination
     /// becomes the save's as the scene ends.
     fn destroy(&mut self, play: &mut PlayState) {
         play.effect_delete(self.melee_weapon_effect_index);
+        play.magic_reset();
         play.save.adult = play.link_age_on_load == oot_game::save::LINK_AGE_ADULT;
     }
 
@@ -13900,7 +14309,7 @@ impl ActorImpl for Player {
             self.damage_flash_far = Some(far);
         }
         if play.debug.foot_ik {
-            self.legs = Some(self.apply_foot_ik(&play.data, &play.col));
+            self.legs = self.apply_foot_ik(&play.data, &play.col);
         }
         let data = play.data.clone();
         let world = self.update_body_parts(&data);
@@ -13913,6 +14322,10 @@ impl ActorImpl for Player {
         }
         self.post_limb_draw_r_hand_hookshot(play, world[data.limb("R_HAND")]);
         self.post_limb_draw_r_hand_held(play);
+        // PLAYER_LIMB_R_HAND, rightHandType RH_FF: the hand's matrix kept (the ocarina in it).
+        if self.right_hand_ff {
+            self.shield_mf = world[data.limb("R_HAND")];
+        }
         // PLAYER_LIMB_R_HAND: the shield in hand (sRightHandLimbModelShieldQuadVertices).
         let right_hand_is_shield = self.right_hand_is_shield(play);
         if self.actor.scale.y >= 0.0 && right_hand_is_shield {
@@ -13920,10 +14333,9 @@ impl ActorImpl for Player {
             self.shield_mf = world[data.limb("R_HAND")];
             self.update_shield_collider(play, world[data.limb("R_HAND")], &V);
         }
-        // PLAYER_LIMB_SHEATH, the right hand not holding the shield (RH_FF, Farore's Wind, isn't
-        // ported): the child's Hylian Shield guards on his back (sSheathLimbModelShieldQuadVertices),
+        // PLAYER_LIMB_SHEATH, the right hand neither holding the shield nor RH_FF: the child's Hylian Shield guards on his back (sSheathLimbModelShieldQuadVertices),
         // and the shield's matrix is on the back (sSheathLimbModelShieldOnBackPos, ...ZyxRot).
-        if self.actor.scale.y >= 0.0 && !right_hand_is_shield {
+        if self.actor.scale.y >= 0.0 && !right_hand_is_shield && !self.right_hand_ff {
             const V: [Vec3; 4] = [Vec3::new(-3000.0, -3000.0, -900.0), Vec3::new(3000.0, -3000.0, -900.0), Vec3::new(-3000.0, 3000.0, -900.0), Vec3::new(3000.0, 3000.0, -900.0)];
             let sheath = world[data.limb("SHEATH")];
             if self.is_child_with_hylian_shield() {
@@ -14059,6 +14471,7 @@ impl ActorImpl for Player {
             left_hand: match st.switches.get(rs::LEFT_HAND).copied().unwrap_or(0) {
                 1 => Some(rules.model_type("LH_BGS")),
                 2 => Some(rules.model_type("LH_CLOSED")),
+                3 => Some(rules.model_type("LH_OPEN")),
                 _ => None,
             },
             // gSaveContext.save.info.playerData.swordHealth <= 0.0f.
@@ -14119,10 +14532,10 @@ impl ActorImpl for Player {
                 out.xlu.push(DrawCmd { mesh, transform: hand, bones: Vec::new(), params: eng_gfx::DrawParams { segments: Some(sv), ..Default::default() } });
             }
             // Player_DrawImpl after the skeleton, with the default limb draw (not first person,
-            // nor crawling behind the camera; the credits' game mode isn't ported): a child with
+            // nor crawling behind the camera, nor in the credits): a child with
             // strength (Player_GetStrength) wears the Goron's Bracelet, on the limbs' matrices.
             let crawling_behind = unk_6ad == 0 && st.switches[rs::CRAWLING] != 0 && projected_z < 0.0;
-            let tail = !first_person && !crawling_behind;
+            let tail = !first_person && !crawling_behind && play.save.game_mode != oot_game::save::GAMEMODE_END_CREDITS;
             let bracelet = !self.adult && tail && oot_game::player_lib::player_get_strength(&play.save) > oot_game::player_lib::PLAYER_STR_NONE;
             // The adult's tail: the silver or gold gauntlets' plates (CUR_UPG_VALUE(UPG_STRENGTH)
             // 2 or 3, sGauntletColors as the env colour; the second plate open or closed by the
@@ -14369,13 +14782,20 @@ impl PlayerIface for Player {
     fn env_hazard_state(&self) -> (i16, u8, u8, bool) {
         (self.underwater_timer, self.current_boots, self.current_tunic, self.grounded())
     }
-    /// `Player_InCsMode`'s part: `Player_InBlockingCsMode` without `transitionTrigger` (and without
-    /// its spell part, which needs the save: no spell is cast yet, #85), or `unk_6AD == 4`.
+    /// `Player_InCsMode`'s part: `Player_InBlockingCsMode`'s without `transitionTrigger` and the
+    /// spell part (`PlayState::player_in_blocking_cs_mode`), or `unk_6AD == 4`.
     fn in_cs_mode(&self) -> bool {
         self.state1 & (STATE1_7 | STATE1_29) != 0 || self.cs_mode != 0 || self.state1 & STATE1_0 != 0 || self.state3 & STATE3_7 != 0 || self.unk_6AD == 4
     }
     fn in_blocking_cs_mode(&self) -> bool {
         self.state1 & (STATE1_7 | STATE1_29) != 0 || self.cs_mode != 0 || self.state1 & STATE1_0 != 0 || self.state3 & STATE3_7 != 0
+    }
+    fn spell_in_use(&self) -> bool {
+        // Player_ActionToMagicSpell: PLAYER_IA_MAGIC_SPELL_15 to PLAYER_IA_DINS_FIRE.
+        (0x15..=0x1A).contains(&self.item_ap)
+    }
+    fn restore_nayrus_love(&mut self) {
+        self.state3 |= STATE3_6;
     }
     fn unk_a73(&self) -> u8 {
         self.unk_A73
@@ -14650,6 +15070,10 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
             }
         }
         PlayRequest::HammerShock => play.actors.unk_02 = 4,
+        PlayRequest::SubTimerToFinalSecond => play.interface_set_sub_timer_to_final_second(),
+        PlayRequest::RestoreNayrusLove(pos) => {
+            player_spawn_magic_spell(play, pos, 1);
+        }
         PlayRequest::UseLens => play.player_use_lens(),
         PlayRequest::DisableLens => play.actor_disable_lens(),
         PlayRequest::Blood { kind, pos } => play.collision_check_hit_fx(vec![cc::HitFx::Blood(kind, pos)]),
@@ -14664,7 +15088,7 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
             play.title_ctx.clear();
         }
         // Handled by Player's update, which keeps the handle.
-        PlayRequest::SpawnHeldArrow { .. } | PlayRequest::SpawnHeldHook { .. } | PlayRequest::SpawnHeldExplosive { .. } | PlayRequest::SpawnMThunder { .. } | PlayRequest::SpawnBoomerang { .. } => {}
+        PlayRequest::SpawnMagicSpell { .. } | PlayRequest::SpellCamera | PlayRequest::EndSpellCamera | PlayRequest::SpawnHeldArrow { .. } | PlayRequest::SpawnHeldHook { .. } | PlayRequest::SpawnHeldExplosive { .. } | PlayRequest::SpawnMThunder { .. } | PlayRequest::SpawnBoomerang { .. } => {}
         PlayRequest::KillHeld(h) => {
             if let Some(a) = play.actors.actor_mut(h) {
                 a.kill();
@@ -14693,6 +15117,11 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
             if let Some(a) = play.actors.actor_mut(h) {
                 a.velocity.y = 0.0;
                 a.speed_xz = 0.0;
+            }
+        }
+        PlayRequest::HoldHeavyBlock { actor, hand } => {
+            if let Some(b) = play.actors.get_mut(actor).and_then(|a| a.as_any_mut().downcast_mut::<crate::bg_heavy_block::BgHeavyBlock>()) {
+                b.unk_164 = b.actor.world_to_actor_coords(hand);
             }
         }
         PlayRequest::Launch { actor, speed, velocity_y, gravity, min_velocity_y } => {
@@ -14733,6 +15162,7 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
                 PlayerSfx::StopById(id) => a.stop_sfx_by_id(id),
                 PlayerSfx::BaseFilter(f) => a.set_base_filter(f),
                 PlayerSfx::AtActor(h, id) => a.play_sfx_at_pos(SfxPos::Actor(h), id),
+                PlayerSfx::AtFaroresWind(id) => a.play_sfx_at_pos(SfxPos::FaroresWind, id),
             }
         }
     }

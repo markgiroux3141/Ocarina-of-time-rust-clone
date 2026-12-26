@@ -26,6 +26,9 @@ pub struct GpuModel {
     /// (about 0.45 ms on Vulkan on Windows, 2026-10-27), so a write per material per frame
     /// (Link's 54) dominated the frame.
     pub(crate) material_shadow: std::cell::RefCell<Vec<u8>>,
+    /// The draw's normals' length (`eng_gfx::DrawParams::normal_length`), 1 for full ones: written
+    /// with the next `set_draw_values`.
+    pub(crate) normal_length: f32,
     pub(crate) material_bg: wgpu::BindGroup,
     pub(crate) texture_bgs: Vec<wgpu::BindGroup>,
     /// Each texture bind group's slots and filter, and the mesh's texture views: what
@@ -161,6 +164,7 @@ impl Renderer {
             dynamic,
             material_buf,
             material_shadow: std::cell::RefCell::new(uniforms),
+            normal_length: 1.0,
             material_bg,
             texture_bgs,
             tex_keys,
@@ -319,7 +323,8 @@ impl GpuModel {
             if !(dynamic && v.is_some()) && !m.lit && !(fog_changed && uses_fog(m)) {
                 continue;
             }
-            let u = material_uniform_with(m, v.filter(|_| dynamic), lights, fog);
+            let mut u = material_uniform_with(m, v.filter(|_| dynamic), lights, fog);
+            u.lights[0][3] = 1.0 - self.normal_length;
             let bytes = bytemuck::bytes_of(&u);
             let held = &mut shadow[i * stride..i * stride + bytes.len()];
             if held != bytes {

@@ -99,7 +99,10 @@ impl MeshCache {
         }
         let lights_changed = inst.lights != cmd.params.lights;
         let fog_changed = inst.fog != cmd.params.fog;
-        if (cmd.params.segments.is_some() && inst.model.has_dynamic_materials()) || lights_changed || fog_changed {
+        let normal_length = cmd.params.normal_length.unwrap_or(1.0);
+        let normals_changed = inst.model.normal_length != normal_length;
+        inst.model.normal_length = normal_length;
+        if (cmd.params.segments.is_some() && inst.model.has_dynamic_materials()) || lights_changed || fog_changed || normals_changed {
             inst.model.set_draw_values(queue, cmd.params.segments.as_ref(), &cmd.params.lights, cmd.params.fog.as_ref(), fog_changed);
             inst.lights = cmd.params.lights.clone();
             inst.fog = cmd.params.fog;
@@ -173,6 +176,7 @@ impl Renderer {
             opa_fill: lists.opa_fill,
             xlu_fill: lists.xlu_fill,
             overlay_fill: lists.overlay_fill,
+            vis_mono: lists.vis_mono,
             depth_probe: lists.depth_probe,
             distortion: lists.distortion,
         };

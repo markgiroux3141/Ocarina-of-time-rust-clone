@@ -278,6 +278,11 @@ pub const CHARACTERS: &[Character] = &[
     c("Kotake", "Boss_Tw/kotake_flying_0", Some(("object_tw", "gTwinrovaKotakeKoumeFlyAnim")), &[], &[], &[]),
     c("Koume", "Boss_Tw/koume_flying_0", Some(("object_tw", "gTwinrovaKotakeKoumeFlyAnim")), &[], &[], &[]),
     c("Twinrova", "Boss_Tw/twinrova_00", Some(("object_tw", "gTwinrovaHoverAnim")), &[], &[], &[]),
+    c("Princess Zelda (child, older model)", "En_Zl1/skel", Some(("object_zl1", "gChildZelda1Anim_00438")), &[], &[10, 11, 12], &[13, 14, 15]),
+    // GAME-19: Ganondorf (Boss_Ganon), floating as he fights.
+    c("Ganondorf (Fight)", "Boss_Ganon/ganondorf", Some(("object_ganon_anime1", "gGanondorfFloatAnim")), &[], &[], &[]),
+    // Ganon (Boss_Ganon2), on guard in the last fight, his swords with him.
+    c("Ganon", "Boss_Ganon2/ganon_open", Some(("object_ganon2", "gGanonGuardIdleAnim")), &[], &[], &[]),
     // GAME-10 milestone 8: the Bari (En_Vali), its skeleton whole (nucleus, core and hood limbs
     // included) idling.
     skel("Bari (Jellyfish)", "object_vali", "gBariSkel", Some(("object_vali", "gBariIdleAnim")), &[], &[]),
@@ -311,6 +316,7 @@ pub const CHARACTERS: &[Character] = &[
     c("Dog (brown)", "En_Dog/color1", Some(("object_dog", "gDogSitAnim")), &[], &[], &[]),
     c("Hyrule Guard", "En_Heishi/skel", Some(("object_sd", "gEnHeishiIdleAnim")), &[], &[9, 10, 11], &[12, 13, 14]),
     c("Princess Zelda (child)", "En_Zl4/skel", Some(("object_zl4", "gChildZeldaAnim_000654")), &[], &[10, 11, 12], &[13, 14, 15]),
+    c("Princess Zelda (adult)", "En_Zl3/opa_eye0_mouth0", Some(("object_zl2_anime2", "gZelda2Anime2Anim_009FBC")), &[OPAQUE_0E], &[7, 8, 9], &[10, 11, 12]),
     c("Princess Zelda (child, riding dress)", "En_Viewer/zelda_field_0_0", Some(("object_zl4", "gChildZeldaAnim_000654")), &[], &[10, 11, 12], &[13, 14, 15]),
     c("Impa", "Demo_Im/skel", Some(("object_im", "gImpaIdleAnim")), &[], &[9, 10, 11], &[12, 13, 14]),
     c("Impa (masked)", "En_Viewer/impa", Some(("object_im", "gImpaIdleAnim")), &[], &[9, 10, 11], &[12, 13, 14]),

@@ -224,6 +224,9 @@ echo   210  sandbox-shadow       The four runs' traces and screenshots, into out
 echo   211  game-spirit          The valley, the fortress, the desert, the Spirit Temple (asks: or cells, archery, ..., boss)
 echo   212  test-spirit          The desert's runs, set pieces, Gerudos, Iron Knuckle, Twinrova, archery (cargo test)
 echo   213  sandbox-spirit       The six runs' traces and screenshots, into out\run
+echo   214  game-ganon           Ganon's Castle and the ending (asks: or spells, bridge, castle, ganondorf, ganon, ending, ...)
+echo   215  test-ganon           The spells, the castle, Ganondorf, the escape, Ganon, the ending (cargo test)
+echo   216  sandbox-ganon        The Light Arrows' and the ending's traces and screenshots, into out\run
 echo.
 echo     0  quit (or an empty line)
 echo.
@@ -447,6 +450,9 @@ if "%pick%"=="210" set "script=sandbox-shadow"
 if "%pick%"=="211" goto spirit
 if "%pick%"=="212" set "script=test-spirit"
 if "%pick%"=="213" set "script=sandbox-spirit"
+if "%pick%"=="214" goto ganon
+if "%pick%"=="215" set "script=test-ganon"
+if "%pick%"=="216" set "script=sandbox-ganon"
 if not defined script goto menu
 echo.
 call "%~dp0%script%.bat"
@@ -545,6 +551,17 @@ echo lake, ruto, triforce, platforms, dragons, darklink, river, whirl, boulders,
 set /p "where=boss or beaten: "
 call "%~dp0game-water-temple.bat" %where%
 echo game-water-temple finished (exit code %errorlevel%).
+pause
+goto menu
+
+:ganon
+set "where="
+echo Where: empty (the Light Arrows), spells, torches, arrows, bridge, pillar, castle, water, water2, water3,
+echo forest, forest2, forest3, light, light2, light3, fire, fire2, shadow, shadow2, spirit, spirit2, spirit3,
+echo tower, ganondorf, escape, stalfos, lastdoor, ganon, ending, credits, dance
+set /p "where=or theend: "
+call "%~dp0game-ganon.bat" %where%
+echo game-ganon finished (exit code %errorlevel%).
 pause
 goto menu
 

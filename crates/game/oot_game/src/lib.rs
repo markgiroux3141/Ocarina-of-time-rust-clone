@@ -30,6 +30,7 @@ pub mod elf_message;
 pub mod env;
 pub mod env_draw;
 pub mod lens;
+pub mod farores_wind;
 pub mod file_select;
 pub mod footik;
 pub mod game_over;

@@ -104,7 +104,7 @@ pub struct KakeraInit {
 }
 
 /// The display lists the ported callers spawn fragments with: `(file, symbol)`.
-pub const KAKERA_DLISTS: [(&str, &str); 10] = [
+pub const KAKERA_DLISTS: [(&str, &str); 17] = [
     // Obj_Kibako2.
     ("object_kibako2", "gLargeCrateFragmentDL"),
     // Obj_Lift.
@@ -122,6 +122,19 @@ pub const KAKERA_DLISTS: [(&str, &str); 10] = [
     // Obj_Tsubo.
     ("gameplay_dangeon_keep", "gPotFragmentDL"),
     ("object_tsubo", "object_tsubo_DL_001960"),
+    // Obj_Kibako.
+    ("gameplay_dangeon_keep", "gSmallWoodenBoxFragmentDL"),
+    // Obj_Comb.
+    ("gameplay_field_keep", "gFieldBeehiveFragmentDL"),
+    // Bg_Hidan_Kowarerukabe.
+    ("gameplay_dangeon_keep", "gBrownFragmentDL"),
+    // Bg_Jya_Bombiwa, Bg_Jya_Bombchuiwa, Bg_Jya_Megami.
+    ("object_jya_obj", "gBombiwaEffectDL"),
+    ("object_jya_obj", "gMegami2DL"),
+    // Bg_Jya_Haheniron, Bg_Jya_Ironobj.
+    ("object_jya_iron", "gObjectJyaIronDL_000880"),
+    // Demo_Gt, Demo_Gj.
+    ("object_geff", "gGanonRubbleDL"),
 ];
 
 /// A fragment list's bake.
@@ -163,6 +176,11 @@ pub fn init(s: &mut SsSpawn<'_>, this: &mut EffectSs, p: &KakeraInit) -> bool {
     this.velocity = p.velocity;
     this.life = p.life as i16;
     this.priority = 101;
+    if let Some((file, symbol)) = p.dlist
+        && !KAKERA_DLISTS.contains(&(file, symbol))
+    {
+        log::error!("Effect_Ss_Kakera: {file} {symbol} isn't in KAKERA_DLISTS, so it has no mesh");
+    }
     if p.dlist.is_some() {
         this.gfx = p.dlist;
         let obj_id = p.obj_id;
