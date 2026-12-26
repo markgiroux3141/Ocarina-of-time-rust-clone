@@ -298,7 +298,7 @@ fn the_other_types_are_placeholders_after_their_checks() {
     });
     let at = Vec3::new(0.0, 71.0, 60.0);
     let live = |w: &PlayState, h: ActorHandle| !w.actors.actor(h).unwrap().killed;
-    for ty in [0, 3, 4, 5] {
+    for ty in [0, 4, 5] {
         let h = w.actor_spawn(ACTOR_EN_XC, at, [0; 3], ty).expect("spawned");
         assert!(w.actors.downcast::<EnXc>(h).is_none(), "type {ty} is a placeholder");
         assert!(live(&w, h));
@@ -698,4 +698,79 @@ fn type_6_teaches_the_minuet_past_z_2225_and_drops_on_her_cue() {
     assert!(xc(&w, h).skel.is("gSheikIdleAnim"));
     assert_eq!(run_while(&mut w, h, SHEIK_ACTION_HALT), 12);
     assert_eq!((xc(&w, h).action, xc(&w, h).actor.speed_xz), (SHEIK_ACTION_STOPPED, 0.0));
+}
+
+/// Death Mountain Crater (`ENTR_DEATH_MOUNTAIN_CRATER_0`) from `forest-medallion`, and room 1's
+/// Sheik (`En_Xc` 7 at (-340, 460, -331)).
+fn crater(a: &Arc<GameAssets>) -> (PlayState, ActorHandle) {
+    let e = a.scenes.entrance_index("ENTR_DEATH_MOUNTAIN_CRATER_0").expect("entrance");
+    let mut save = SaveContext::new(e, true, oot_game::env::clock_time(10, 0) as u16);
+    save.apply_preset("forest-medallion").unwrap();
+    let mut w = oot_actors::play_entrance(a.clone(), data().unwrap(), rules().unwrap(), save).expect("Play_Init");
+    settle(&mut w, ACTOR_EN_XC);
+    // The crater's first visit's cutscene over.
+    for _ in 0..300 {
+        w.tick_with(oot_game::play::scripted_input(eng_input::pad::PadState::default(), eng_input::pad::PadState::default()));
+    }
+    let h = sheiks(&w).into_iter().find(|&h| xc(&w, h).actor.params == SHEIK_TYPE_BOLERO && !xc(&w, h).actor.killed).expect("the crater's Sheik");
+    (w, h)
+}
+
+#[test]
+fn type_7_teaches_the_bolero_at_the_bridges_end() {
+    use oot_actors::PlayExt;
+    use oot_game::item::QUEST_SONG_MINUET;
+    let Some(a) = assets() else { return };
+    let (mut w, h) = crater(&a);
+    assert_eq!((xc(&w, h).action, xc(&w, h).draw_mode), (SHEIK_ACTION_INIT, SHEIK_DRAW_NOTHING));
+    // EnXc_BoleroCS: -784 < x < -584, 447 < y < 647, -446 < z < -246; each side alone out.
+    for out in [Vec3::new(-784.0, 460.0, -346.0), Vec3::new(-584.0, 460.0, -346.0), Vec3::new(-684.0, 447.0, -346.0), Vec3::new(-684.0, 647.0, -346.0), Vec3::new(-684.0, 460.0, -446.0), Vec3::new(-684.0, 460.0, -246.0)] {
+        w.place_player(out, 0);
+        update(&mut w, h);
+        assert_eq!(xc(&w, h).action, SHEIK_ACTION_INIT, "{out}");
+    }
+    assert!(!w.save.get_event_chk_inf(EVENTCHKINF_51));
+    w.place_player(Vec3::new(-684.0, 460.0, -346.0), 0);
+    update(&mut w, h);
+    assert_eq!(xc(&w, h).action, SHEIK_ACTION_WAIT);
+    assert!(w.save.get_event_chk_inf(EVENTCHKINF_51));
+    // ITEM_SONG_BOLERO: QUEST_SONG_BOLERO, the Minuet's next.
+    assert_ne!(w.save.inventory.quest_items & (1 << (QUEST_SONG_MINUET + 1)), 0);
+    assert!(w.cs_ctx.segment.is_some());
+    assert_eq!(w.save.cutscene_trigger, 1);
+}
+
+#[test]
+fn the_boleros_flame_follows_channel_0s_cue_and_takes_sheik_with_it() {
+    let Some(a) = assets() else { return };
+    let (mut w, h) = crater(&a);
+    let flame = |w: &PlayState| xc(w, h).flame_actor.and_then(|f| w.actors.actor(f)).map(|f| (f.id, f.params, f.world_pos, f.killed));
+    let cue0 = |w: &mut PlayState, action: u16, start: IVec3| {
+        w.cs_ctx.state = oot_game::cutscene::CS_STATE_RUN;
+        w.cs_ctx.npc_actions[0] = Some(CsCmdActorCue { action, start_frame: 0, end_frame: 100, rot: [0; 3], start_pos: start, end_pos: start, normal: IVec3::ZERO });
+    };
+    // EnXc_SetupDisappear, in the crater: cue 9 on channel 4: SHEIK_ACTION_FADE, unseen.
+    xc_mut(&mut w, h).action = SHEIK_ACTION_DELETE;
+    xc_mut(&mut w, h).draw_mode = SHEIK_DRAW_DEFAULT;
+    // D_80B41DA8 starts at 1: cue 1 does nothing.
+    cue0(&mut w, 1, IVec3::new(10, 20, 30));
+    cue(&mut w, 9, IVec3::ZERO, 0);
+    update(&mut w, h);
+    assert_eq!((xc(&w, h).action, xc(&w, h).draw_mode, xc(&w, h).actor.shape_shadow_alpha), (SHEIK_ACTION_FADE, SHEIK_DRAW_NOTHING, 0));
+    assert_eq!(flame(&w), None);
+    // EnXc_SpawnFlame: En_Light 5 at the cue's start; then kept on each cue's (EnXc_SetupFlamePos).
+    cue0(&mut w, 2, IVec3::new(10, 20, 30));
+    update(&mut w, h);
+    assert_eq!(flame(&w), Some((0x0008, 5, Vec3::new(10.0, 20.0, 30.0), false)));
+    let f = xc(&w, h).flame_actor.unwrap();
+    cue0(&mut w, 3, IVec3::new(40, 50, 60));
+    update(&mut w, h);
+    assert_eq!(xc(&w, h).flame_actor, Some(f));
+    assert_eq!(flame(&w).unwrap().2, Vec3::new(40.0, 50.0, 60.0));
+    // EnXc_DestroyFlame on cue 1: both gone.
+    cue0(&mut w, 1, IVec3::ZERO);
+    update(&mut w, h);
+    assert_eq!(flame(&w), None);
+    assert!(w.actors.actor(f).is_none_or(|x| x.killed));
+    assert!(w.actors.actor(h).is_none_or(|x| x.killed));
 }

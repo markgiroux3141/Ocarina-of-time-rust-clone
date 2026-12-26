@@ -21,7 +21,18 @@
 //! - Cue 7: idle to the end; at frame 1400 Link's cry as the Gorons chase him
 //!   (`NA_SE_VO_LI_FALL_L_KID`).
 //!
-//! From his stand on, his face follows the script's frame
+//! **The Fire Medallion** (`DEMO_DU_CS_FIREMEDALLION`, `gFireMedallionCs`, the Chamber of Sages'
+//! layers 0 to 3 and 5), on channels 2 and 6:
+//! - Unseen, 10000 under the floor (`shape.yOffset`, his face set: the eyes opening, the mouth
+//!   happy), until `gSaveContext.chamberCutsceneNum` is `CHAMBER_CS_FIRE` outside a cutscene layer:
+//!   the script (`cutsceneTrigger` 2), the medallion (`Item_Give`), Link turned to him.
+//! - Channel 2 past cue 1: drawn, the sages' warp under him (`Door_Warp1`'s `WARP_SAGES`), rising
+//!   250/3 a frame (120 frames); then idle on the floor.
+//! - Past cue 2: he raises the medallion (`gDaruniaItemGiveAnim`, then `_IdleAnim` looped).
+//! - Channel 6's cue 2: the medallion over Link (`Demo_Effect`'s `DEMO_EFFECT_MEDAL_FIRE`, 80 up),
+//!   given again.
+//!
+//! In the Ruby's, from his stand on, his face follows the script's frame
 //! (`DemoDu_CsGoronsRuby_UpdateFaceTextures`): blinking (`DemoDu_UpdateEyes`), the serious mouth
 //! to frame 260, happy to 335, eyes closing and the grin to 365, eyes open and happy to 395, blinking
 //! and serious to 410, then blinking and happy. Every state from the fall on keeps him on the floor
@@ -34,14 +45,12 @@
 //! module's bake). His circle shadow (30) is the shape's (`ActorShape_Init`'s, drawn by
 //! `Actor_Draw` once he has a floor).
 //!
-//! Ported: the Goron's Ruby whole (`DemoDu_InitCs_GoronsRuby` .. `DemoDu_UpdateCs_GR_13`) and the
-//! shared functions (`DemoDu_UpdateEyes`, `_SetEyeTexIndex`, `_SetMouthTexIndex`,
+//! Ported: the Fire Medallion whole (`DemoDu_InitCs_FireMedallion` .. `DemoDu_UpdateCs_FM_06`), the
+//! Goron's Ruby whole (`DemoDu_InitCs_GoronsRuby` .. `DemoDu_UpdateCs_GR_13`) and the shared functions (`DemoDu_UpdateEyes`, `_SetEyeTexIndex`, `_SetMouthTexIndex`,
 //! `_UpdateSkelAnime`, `_UpdateBgCheckInfo`, `_GetCue`, `_CheckForCue`, `_CheckForNoCue`,
 //! `_SetStartPosRotFromCue`, `func_80969DDC`, the update and draw tables, `DemoDu_Draw_01` and
-//! `_02`, the destroy). **Not ported** (the user's call): the other three cutscenes, chosen at
-//! init (`DemoDu_Init`'s switch) and spawned as placeholders with a `log::info!`: the Fire
-//! Medallion (Phase 15: `DemoDu_InitCs_FireMedallion` .. `DemoDu_UpdateCs_FM_06`, `gFireMedallionCs`,
-//! `Door_Warp1`'s `WARP_SAGES`, `Demo_Effect`'s `DEMO_EFFECT_MEDAL_FIRE`, `Item_Give`), the
+//! `_02`, the destroy). **Not ported** (the user's call): the other two cutscenes, chosen at
+//! init (`DemoDu_Init`'s switch) and spawned as placeholders with a `log::info!`: the
 //! Chamber of Sages after Ganon (Phase 19: `DemoDu_InitCs_AfterGanon` .. `_AG_02`, `Demo_6K`, the
 //! fade) and the credits (Phase 19: `DemoDu_InitCs_Credits` .. `_CR_04`).
 //!
@@ -52,9 +61,9 @@
 //!
 //! Params: `params` whole, the cutscene (0, and any other not listed: the Chamber of Sages' Fire
 //! Medallion, cue channels 2 and 6; 1: the Goron's Ruby, cue channel 2; 2: the Chamber of Sages
-//! after Ganon, channel 2; 3: the credits, channel 2); only 1 is ported. `shape.rot.x`: a tilt,
+//! after Ganon, channel 2; 3: the credits, channel 2); 0 and 1 are ported. `shape.rot.x`: a tilt,
 //! drawn as placed (Inside Ganon's Castle's, 0x2000).
-//! Flags: none for the Ruby; the Fire Medallion (not ported) reads
+//! Flags: none for the Ruby; the Fire Medallion reads
 //! `gSaveContext.chamberCutsceneNum` (CHAMBER_CS_FIRE outside a cutscene layer starts it).
 
 use std::sync::Arc;
@@ -68,8 +77,10 @@ use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, Source};
 use oot_game::audio::sfx::{SFX_FLAG, SfxPos};
 use oot_game::cutscene::{CS_STATE_IDLE, CsCmdActorCue};
 use oot_game::gbi::Dl;
+use oot_game::item::{ITEM_MEDALLION_FIRE, item_give};
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
+use oot_game::save::CHAMBER_CS_FIRE;
 use oot_game::skelanime_std::*;
 
 use crate::player::Player;
@@ -92,7 +103,7 @@ pub const DEMO_DU_CS_CREDITS: i16 = 3;
 pub const TYPE: Field = Field::whole(
     "params",
     Kind::Named(&[
-        (0, "the Chamber of Sages: the Fire Medallion (any other not listed too; not ported, Phase 15: cue channels 2 and 6)"),
+        (0, "the Chamber of Sages: the Fire Medallion (any other not listed too): cue channels 2 and 6"),
         (1, "the Goron's Ruby (Death Mountain Trail's layer 5): cue channel 2"),
         (2, "the Chamber of Sages after Ganon's last blow (not ported, Phase 19: cue channel 2)"),
         (3, "the credits (not ported, Phase 19: cue channel 2)"),
@@ -107,8 +118,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     fields: &[TYPE, TILT],
     flags: &[FlagUse::new(Flag::Other("gSaveContext.chamberCutsceneNum"))
         .reads()
-        .note("params 0: CHAMBER_CS_FIRE outside a cutscene layer starts the Fire Medallion's cutscene (gFireMedallionCs) and gives the medallion")
-        .indirect("not ported: DemoDu_CsFireMedallion_AdvanceTo01 (the Fire Medallion, Phase 15)")],
+        .note("params 0: CHAMBER_CS_FIRE outside a cutscene layer starts the Fire Medallion's cutscene (gFireMedallionCs) and gives the medallion")],
     todo: false,
     objects: &[],
     texts: &[],
@@ -118,8 +128,13 @@ pub const SCHEMA: ActorSchema = ActorSchema {
 pub const fn cs_goronsruby_subscene(x: i32) -> i32 {
     7 + x
 }
-/// `CS_FIREMEDALLION_SUBSCENE(0)`, `CS_CHAMBERAFTERGANON_SUBSCENE(0)`, `CS_CREDITS_SUBSCENE(0)`.
-pub const CS_FIREMEDALLION_SUBSCENE_0: i32 = 0;
+/// `CS_FIREMEDALLION_SUBSCENE(x)`: `sUpdateFuncs`' index of `DemoDu_UpdateCs_FM_0x`.
+pub const fn cs_firemedallion_subscene(x: i32) -> i32 {
+    x
+}
+/// `func_80969FB4`: his rise a frame.
+const FIRE_MEDALLION_RISE: f32 = 250.0 / 3.0;
+/// `CS_CHAMBERAFTERGANON_SUBSCENE(0)`, `CS_CREDITS_SUBSCENE(0)`.
 pub const CS_CHAMBERAFTERGANON_SUBSCENE_0: i32 = 21;
 pub const CS_CREDITS_SUBSCENE_0: i32 = 24;
 /// `sUpdateFuncs`' length.
@@ -204,7 +219,7 @@ pub fn bakes() -> Vec<MeshBake> {
     }]
 }
 
-/// The Ruby's animations.
+/// His animations (the Ruby's; the Fire Medallion's are the last two and the idle).
 pub const ANIM_STAND_UP_AFTER_FALLING: &str = "gDaruniaStandUpAfterFallingAnim";
 pub const ANIM_IDLE: &str = "gDaruniaIdleAnim";
 pub const ANIM_HIT_BREAST: &str = "gDaruniaHitBreastAnim";
@@ -278,23 +293,18 @@ fn player_sfx_pos(play: &PlayState) -> SfxPos {
 }
 
 impl DemoDu {
-    /// `DemoDu_Init`: the circle shadow (30), then the cutscene's init; the three not ported are
+    /// `DemoDu_Init`: the circle shadow (30), then the cutscene's init; the two not ported are
     /// placeholders.
     pub fn init(actor: Actor, play: &mut PlayState) -> Box<dyn ActorImpl> {
         let mut actor = actor;
         actor.shape_init(0.0, oot_game::shadow::ShadowDraw::Circle, 30.0);
         let what = match TYPE.get(actor.params) {
-            DEMO_DU_CS_GORONS_RUBY => None,
-            DEMO_DU_CS_CHAMBER_AFTER_GANON => Some("DemoDu_InitCs_AfterGanon: the Chamber of Sages after Ganon's last blow (Phase 19)"),
             DEMO_DU_CS_CREDITS => Some("DemoDu_InitCs_Credits: the credits (Phase 19)"),
-            _ => Some("DemoDu_InitCs_FireMedallion: the Chamber of Sages' Fire Medallion (Phase 15)"),
+            DEMO_DU_CS_CHAMBER_AFTER_GANON => Some("DemoDu_InitCs_AfterGanon: the Chamber of Sages after Ganon's last blow (Phase 19)"),
+            _ => None,
         };
         if let Some(what) = what {
             log::info!("Demo_Du: {what} isn't ported: a placeholder");
-            // DemoDu_CsFireMedallion_AdvanceTo01 (the Fire Medallion's type).
-            if !matches!(TYPE.get(actor.params), DEMO_DU_CS_CHAMBER_AFTER_GANON | DEMO_DU_CS_CREDITS) && play.save.chamber_cutscene_num == oot_game::save::CHAMBER_CS_FIRE && !play.is_cutscene_layer() {
-                log::warn!("Demo_Du: chamberCutsceneNum CHAMBER_CS_FIRE: the Fire Medallion's cutscene (gFireMedallionCs) would start (Phase 15)");
-            }
             return oot_game::spawn::Placeholder::init(actor, play);
         }
         let Some(assets) = play.assets.clone() else {
@@ -345,7 +355,10 @@ impl DemoDu {
             face,
             not_ported_logged: false,
         };
-        this.init_cs_gorons_ruby();
+        match TYPE.get(this.actor.params) {
+            DEMO_DU_CS_GORONS_RUBY => this.init_cs_gorons_ruby(),
+            _ => this.init_cs_fire_medallion(),
+        }
         Box::new(this)
     }
 
@@ -385,7 +398,7 @@ impl DemoDu {
         if play.cs_ctx.state != CS_STATE_IDLE { play.cs_ctx.npc_actions[cue_channel] } else { None }
     }
 
-    /// `DemoDu_CheckForCue`: the AG part's (not ported).
+    /// `DemoDu_CheckForCue`.
     pub fn check_for_cue(play: &PlayState, cue_id: u16, cue_channel: usize) -> bool {
         Self::get_cue(play, cue_channel).is_some_and(|c| c.action == cue_id)
     }
@@ -416,6 +429,119 @@ impl DemoDu {
     fn change(&mut self, anim: Anim, mode: u8, morph_frames: f32) {
         let end = anim.last_frame();
         self.skel.change(anim, 1.0, 0.0, end, mode, morph_frames);
+    }
+
+    // The Fire Medallion.
+
+    /// `DemoDu_InitCs_FireMedallion`: idling, far under the floor, his face set.
+    fn init_cs_fire_medallion(&mut self) {
+        self.skel = SkelAnimeStd::init_flex(self.skeleton.limbs.len(), Some(self.anims.idle.clone()));
+        self.actor.shape_y_offset = -10000.0;
+        self.set_eye_tex_index(1);
+        self.set_mouth_tex_index(3);
+    }
+
+    /// `Actor_SpawnAsChild(.., id, pos, 0, 0, 0, params)`.
+    fn spawn_child(&mut self, play: &mut PlayState, id: i16, pos: Vec3, params: i16) {
+        if let Err(e) = play.actor_spawn_as_child(&mut self.actor, id, pos, [0; 3], params) {
+            log::debug!("Demo_Du's child {id:#x} ({params}): {e:?}");
+        }
+    }
+
+    /// `DemoDu_CsFireMedallion_AdvanceTo01`: `CHAMBER_CS_FIRE` outside a cutscene layer: the
+    /// script, the medallion, Link turned to him.
+    fn cs_fire_medallion_advance_to_01(&mut self, play: &mut PlayState) {
+        if play.save.chamber_cutscene_num != CHAMBER_CS_FIRE || play.is_cutscene_layer() {
+            return;
+        }
+        self.update_index = cs_firemedallion_subscene(1);
+        play.cs_ctx.segment = play.cutscene_script("gFireMedallionCs");
+        play.save.cutscene_trigger = 2;
+        item_give(&mut play.save, Some(&mut play.audio), ITEM_MEDALLION_FIRE);
+        let yaw = self.actor.world_rot.y.wrapping_add(i16::MIN);
+        if let Some(p) = play.player.and_then(|h| play.actors.actor_mut(h)) {
+            p.world_rot.y = yaw;
+            p.shape_rot.y = yaw;
+        }
+    }
+
+    /// `DemoDu_CsFireMedallion_AdvanceTo02`: past cue 1: drawn, the sages' warp under him
+    /// (`DemoDu_CsFireMedallion_SpawnDoorWarp`).
+    fn cs_fire_medallion_advance_to_02(&mut self, play: &mut PlayState) {
+        if Self::cue_2_is_not(play, 1) {
+            self.update_index = cs_firemedallion_subscene(2);
+            self.draw_index = 1;
+            let pos = self.actor.world_pos;
+            self.spawn_child(play, crate::boss_goma::ACTOR_DOOR_WARP1, pos, crate::door_warp1::WARP_SAGES);
+        }
+    }
+
+    /// `DemoDu_CsFireMedallion_AdvanceTo03`: risen to the floor.
+    fn cs_fire_medallion_advance_to_03(&mut self) {
+        if self.actor.shape_y_offset >= 0.0 {
+            self.update_index = cs_firemedallion_subscene(3);
+            self.actor.shape_y_offset = 0.0;
+        }
+    }
+
+    /// `DemoDu_CsFireMedallion_AdvanceTo04`: past cue 2: raising the medallion.
+    fn cs_fire_medallion_advance_to_04(&mut self, play: &PlayState) {
+        if Self::cue_2_is_not(play, 2) {
+            self.change(self.anims.item_give.clone(), ANIMMODE_ONCE, 0.0);
+            self.update_index = cs_firemedallion_subscene(4);
+        }
+    }
+
+    /// `DemoDu_CsFireMedallion_AdvanceTo05`: holding it up.
+    fn cs_fire_medallion_advance_to_05(&mut self, anim_finished: bool) {
+        if anim_finished {
+            self.change(self.anims.item_give_idle.clone(), ANIMMODE_LOOP, 0.0);
+            self.update_index = cs_firemedallion_subscene(5);
+        }
+    }
+
+    /// `DemoDu_CsFireMedallion_AdvanceTo06`: channel 6's cue 2: the medallion 80 above Link, given
+    /// (`func_80969F38`).
+    fn cs_fire_medallion_advance_to_06(&mut self, play: &mut PlayState) {
+        if Self::check_for_cue(play, 2, 6) {
+            self.update_index = cs_firemedallion_subscene(6);
+            let pos = play.player.and_then(|h| play.actors.actor(h)).map_or(Vec3::ZERO, |p| p.world_pos);
+            self.spawn_child(play, crate::demo_effect::ACTOR_DEMO_EFFECT, pos + Vec3::new(0.0, 80.0, 0.0), crate::demo_effect::DEMO_EFFECT_MEDAL_FIRE as i16);
+            item_give(&mut play.save, Some(&mut play.audio), ITEM_MEDALLION_FIRE);
+        }
+    }
+
+    /// `sUpdateFuncs`' first seven, `DemoDu_UpdateCs_FM_00` .. `_06`.
+    fn run_fire_medallion(&mut self, play: &mut PlayState) {
+        match self.update_index {
+            0 => self.cs_fire_medallion_advance_to_01(play),
+            1 => self.cs_fire_medallion_advance_to_02(play),
+            2 => {
+                // func_80969FB4.
+                self.actor.shape_y_offset += FIRE_MEDALLION_RISE;
+                self.update_skel_anime();
+                self.cs_fire_medallion_advance_to_03();
+            }
+            3 => {
+                self.update_bg_check_info(play);
+                self.update_skel_anime();
+                self.cs_fire_medallion_advance_to_04(play);
+            }
+            4 => {
+                self.update_bg_check_info(play);
+                let anim_finished = self.update_skel_anime();
+                self.cs_fire_medallion_advance_to_05(anim_finished);
+            }
+            5 => {
+                self.update_bg_check_info(play);
+                self.update_skel_anime();
+                self.cs_fire_medallion_advance_to_06(play);
+            }
+            _ => {
+                self.update_bg_check_info(play);
+                self.update_skel_anime();
+            }
+        }
     }
 
     // The Goron's Ruby.
@@ -655,6 +781,10 @@ impl DemoDu {
 
     /// `sUpdateFuncs[updateIndex]`: the Ruby's `DemoDu_UpdateCs_GR_00` .. `_13`.
     fn run_update(&mut self, play: &mut PlayState) {
+        if self.update_index < cs_goronsruby_subscene(0) {
+            self.run_fire_medallion(play);
+            return;
+        }
         match self.update_index - cs_goronsruby_subscene(0) {
             // DemoDu_UpdateCs_GR_00.
             0 => {
@@ -754,11 +884,11 @@ impl DemoDu {
                 self.cs_gorons_ruby_update_face_textures(play);
                 Self::cs_play_sfx_link_escape_from_gorons(play);
             }
-            // DemoDu_UpdateCs_FM_00 .. _06, _AG_00 .. _02, _CR_00 .. _04: their cutscenes are
+            // DemoDu_UpdateCs_AG_00 .. _02, _CR_00 .. _04: their cutscenes are
             // placeholders from init, so never reached.
             _ => {
                 if !self.not_ported_logged {
-                    log::debug!("Demo_Du: sUpdateFuncs[{}] (the Fire Medallion, after Ganon, the credits) isn't ported", self.update_index);
+                    log::debug!("Demo_Du: sUpdateFuncs[{}] (after Ganon, the credits) isn't ported", self.update_index);
                     self.not_ported_logged = true;
                 }
             }

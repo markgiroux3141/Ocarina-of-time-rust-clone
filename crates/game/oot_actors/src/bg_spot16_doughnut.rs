@@ -62,7 +62,7 @@ const SCENE_TEMPLE_OF_TIME_EXTERIOR_RUINS: u16 = 0x25;
 const SCENE_KAKARIKO_VILLAGE: u16 = 0x52;
 
 /// `EVENTCHKINF_2F` (`save.h`): the mountain's fire put out.
-const EVENTCHKINF_2F: u16 = 0x2F;
+pub const EVENTCHKINF_2F: u16 = 0x2F;
 
 pub struct BgSpot16Doughnut {
     pub actor: Actor,

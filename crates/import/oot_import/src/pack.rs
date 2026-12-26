@@ -817,7 +817,7 @@ pub fn bake_state(layer: usize, room0_time: Option<[u8; 3]>) -> drawcfg::State {
     let night = layer == oot_game::scene::LAYER_CHILD_NIGHT || layer == oot_game::scene::LAYER_ADULT_NIGHT;
     let child = layer == oot_game::scene::LAYER_CHILD_DAY || layer == oot_game::scene::LAYER_CHILD_NIGHT || layer >= oot_game::scene::SCENE_LAYER_CUTSCENE_FIRST;
     let (day, _, _) = scene_times(bake_time(layer), room0_time);
-    drawcfg::State { gameplay_frames: 0, child, night, scene_layer: layer as i64, day_time: day }
+    drawcfg::State { gameplay_frames: 0, child, night, scene_layer: layer as i64, day_time: day, ..Default::default() }
 }
 
 /// The records of one layer of a scene: its `LayerData` and its rooms.

@@ -1075,6 +1075,78 @@ pub const SAVE_PRESETS: &[SavePreset] = &[
         },
     },
     SavePreset {
+        name: "fire-temple",
+        about: "forest-medallion with the Goron Tunic had and worn (Link the Goron's, or the shop's) and Sheik's Bolero of Fire in the crater (EnXc_BoleroCS: EVENTCHKINF_51, Item_Give(ITEM_SONG_BOLERO)), GAME-15 milestone 1's end: the Fire Temple's debug start, ENTR_FIRE_TEMPLE_0",
+        apply: fire_temple,
+    },
+    SavePreset {
+        name: "fire-hammer",
+        about: "fire-temple with the Megaton Hammer (room 13's great chest), on C-Down, the boss key, the map and the compass (a debug start: the temple's switches and doors are as a new visit finds them), GAME-15 milestone 3's end",
+        apply: |s| {
+            use crate::item::{ITEM_HAMMER, item_give, slot};
+            fire_temple(s);
+            item_give(s, None, ITEM_HAMMER);
+            s.equips.button_items[2] = ITEM_HAMMER;
+            s.equips.c_button_slots[1] = slot(ITEM_HAMMER) as u8;
+            // DUNGEON_BOSS_KEY, DUNGEON_COMPASS, DUNGEON_MAP.
+            s.inventory.dungeon_items[SCENE_FIRE_TEMPLE] |= 0b111;
+        },
+    },
+    SavePreset {
+        name: "fire-boss-beaten",
+        about: "fire-hammer with Volvagia beaten: his room (SCENE_FIRE_TEMPLE_BOSS, room 1) cleared, so Boss_Fd's init leaves the adult's blue warp and the heart container; the Fire Medallion not given yet, GAME-15 milestone 4's exit's debug start",
+        apply: |s| {
+            let hammer = SAVE_PRESETS.iter().find(|p| p.name == "fire-hammer").expect("a preset above");
+            (hammer.apply)(s);
+            s.scene_flags[0x15].clear |= 1 << 1;
+        },
+    },
+    SavePreset {
+        name: "fire-medallion",
+        about: "fire-boss-beaten with the blue warp taken (DoorWarp1_AdultWarpOut: EVENTCHKINF_49, the Fire Medallion, and Kakariko's script's chamberCutsceneNum CHAMBER_CS_FIRE): entered at ENTR_CHAMBER_OF_THE_SAGES_0, Darunia's gFireMedallionCs; GAME-15's end",
+        apply: |s| {
+            let beaten = SAVE_PRESETS.iter().find(|p| p.name == "fire-boss-beaten").expect("a preset above");
+            (beaten.apply)(s);
+            s.set_event_chk_inf(0x49);
+            crate::item::item_give(s, None, crate::item::ITEM_MEDALLION_FIRE);
+            s.chamber_cutscene_num = CHAMBER_CS_FIRE;
+        },
+    },
+    SavePreset {
+        name: "ice-cavern",
+        about: "fire-medallion back in the green tunic, two bottles of blue fire on C-Left and C-Down's bow kept: the Ice Cavern's debug start, ENTR_ICE_CAVERN_0 (and Zora's Domain and Fountain as an adult), GAME-16 milestone 1",
+        apply: ice_cavern,
+    },
+    SavePreset {
+        name: "water-temple",
+        about: "ice-cavern with the Iron Boots (room 7's chest) and Sheik's Serenade (EnXc_SerenadeCS: EVENTCHKINF_52, Item_Give(ITEM_SONG_SERENADE)), and the Zora Tunic (King Zora's) worn, the ocarina on C-Left: the Water Temple's debug start, ENTR_WATER_TEMPLE_0",
+        apply: water_temple,
+    },
+    SavePreset {
+        name: "water-longshot",
+        about: "water-temple with the Longshot (Dark Link's room beaten), on C-Right, the boss key, the map and the compass (a debug start: the temple's water, gates and doors are as a new visit finds them)",
+        apply: water_longshot,
+    },
+    SavePreset {
+        name: "water-boss-beaten",
+        about: "water-longshot with Morpha beaten: her room (SCENE_WATER_TEMPLE_BOSS, room 1) cleared, so Boss_Mo's init leaves the adult's blue warp and the heart container, the water gone; the Water Medallion not given yet, GAME-16's exit's debug start",
+        apply: |s| {
+            water_longshot(s);
+            s.scene_flags[0x16].clear |= 1 << 1;
+        },
+    },
+    SavePreset {
+        name: "water-medallion",
+        about: "water-boss-beaten with the blue warp taken (DoorWarp1_AdultWarpOut: EVENTCHKINF_4A, the Water Medallion, chamberCutsceneNum CHAMBER_CS_WATER): entered at ENTR_CHAMBER_OF_THE_SAGES_0, Ruto's gWaterMedallionCs and the lake after it; GAME-16's end",
+        apply: |s| {
+            let beaten = SAVE_PRESETS.iter().find(|p| p.name == "water-boss-beaten").expect("a preset above");
+            (beaten.apply)(s);
+            s.set_event_chk_inf(0x4A);
+            crate::item::item_give(s, None, crate::item::ITEM_MEDALLION_WATER);
+            s.chamber_cutscene_num = CHAMBER_CS_WATER;
+        },
+    },
+    SavePreset {
         name: "malon-record",
         about: "epona-won with Malon's obstacle course just ridden in 45 seconds, the first time (her thanks and the course's offer heard: INFTABLE_B8, _B9; EVENTINF_HORSES_0A, timerSeconds 45 and TIMER_STATE_UP_FREEZE, as EnHorseGameCheck_UpdateMalonRace's success leaves them; the race word as Ingo's init clears it at the ranch's gateway): entered at ENTR_LON_LON_RANCH_7, Malon at once: the record (0x208F), the cow's unlock (EVENTCHKINF_HORSE_RACE_COW_UNLOCK), the high score (HS_HORSE_RACE) 45",
         apply: malon_record,
@@ -1703,6 +1775,20 @@ fn minuet(s: &mut SaveContext) {
 
 /// `SCENE_FOREST_TEMPLE` (`scene_table.h`: 0x03).
 const SCENE_FOREST_TEMPLE: usize = 0x03;
+const SCENE_FIRE_TEMPLE: usize = 0x04;
+
+/// `fire-temple`'s save, a debug start: `forest-medallion` with the Goron Tunic worn and the Bolero of
+/// Fire learned.
+fn fire_temple(s: &mut SaveContext) {
+    use crate::item::{ITEM_SONG_BOLERO, ITEM_TUNIC_GORON, item_give};
+    let forest = SAVE_PRESETS.iter().find(|p| p.name == "forest-medallion").expect("a preset above");
+    (forest.apply)(s);
+    item_give(s, None, ITEM_TUNIC_GORON);
+    // Inventory_ChangeEquipment(EQUIP_TYPE_TUNIC, EQUIP_VALUE_TUNIC_GORON).
+    s.equips.equipment = s.equips.equipment & !0x0F00 | 2 << 8;
+    s.set_event_chk_inf(0x51);
+    item_give(s, None, ITEM_SONG_BOLERO);
+}
 
 /// `forest-bow`'s save, a debug start: `minuet` with the Forest Temple played to the bow. The
 /// elevator's flag is the Poe sisters' (`En_Po_Sisters`' intro sets 0x1B), the locked doors' are
@@ -1725,6 +1811,48 @@ fn forest_bow(s: &mut SaveContext) {
     item_give(s, None, ITEM_BOW);
     s.equips.button_items[2] = ITEM_BOW;
     s.equips.c_button_slots[1] = slot(ITEM_BOW) as u8;
+}
+
+/// `ice-cavern`'s save, a debug start: `fire-medallion` in the Kokiri Tunic
+/// (`Inventory_ChangeEquipment(EQUIP_TYPE_TUNIC, EQUIP_VALUE_TUNIC_KOKIRI)`) with blue fire caught in
+/// two bottles, on C-Left (the cavern has its own, En_Ice_Hono's; King Zora wants some).
+fn ice_cavern(s: &mut SaveContext) {
+    use crate::item::{ITEM_BOTTLE_BLUE_FIRE, SLOT_BOTTLE_1};
+    let fire = SAVE_PRESETS.iter().find(|p| p.name == "fire-medallion").expect("a preset above");
+    (fire.apply)(s);
+    s.equips.equipment = s.equips.equipment & !0x0F00 | 1 << 8;
+    s.inventory.items[SLOT_BOTTLE_1] = ITEM_BOTTLE_BLUE_FIRE;
+    s.inventory.items[SLOT_BOTTLE_1 + 1] = ITEM_BOTTLE_BLUE_FIRE;
+    s.equips.button_items[1] = ITEM_BOTTLE_BLUE_FIRE;
+    s.equips.c_button_slots[0] = SLOT_BOTTLE_1 as u8;
+}
+
+/// `water-temple`'s save, a debug start: `ice-cavern` with the cavern's chest and Sheik's song, and
+/// King Zora thawed (`EnKz_Update`: `INFTABLE_138`) and his tunic given.
+fn water_temple(s: &mut SaveContext) {
+    use crate::item::{ITEM_BOOTS_IRON, ITEM_OCARINA_OF_TIME, ITEM_SONG_SERENADE, ITEM_TUNIC_ZORA, item_give, slot};
+    ice_cavern(s);
+    item_give(s, None, ITEM_BOOTS_IRON);
+    s.set_event_chk_inf(0x52);
+    item_give(s, None, ITEM_SONG_SERENADE);
+    s.set_inf_table(0x138);
+    s.set_inf_table(0x139);
+    item_give(s, None, ITEM_TUNIC_ZORA);
+    // Inventory_ChangeEquipment(EQUIP_TYPE_TUNIC, EQUIP_VALUE_TUNIC_ZORA).
+    s.equips.equipment = s.equips.equipment & !0x0F00 | 3 << 8;
+    s.equips.button_items[1] = ITEM_OCARINA_OF_TIME;
+    s.equips.c_button_slots[0] = slot(ITEM_OCARINA_OF_TIME) as u8;
+}
+
+/// `water-longshot`'s save, a debug start: `water-temple` with the Longshot in the hookshot's place
+/// (`Item_Give(ITEM_LONGSHOT)`), on C-Right, and the temple's DUNGEON_BOSS_KEY, _COMPASS and _MAP.
+fn water_longshot(s: &mut SaveContext) {
+    use crate::item::{ITEM_LONGSHOT, item_give, slot};
+    water_temple(s);
+    item_give(s, None, ITEM_LONGSHOT);
+    s.equips.button_items[3] = ITEM_LONGSHOT;
+    s.equips.c_button_slots[2] = slot(ITEM_LONGSHOT) as u8;
+    s.inventory.dungeon_items[SCENE_WATER_TEMPLE] |= 0b111;
 }
 
 /// `malon-record`'s save, a debug start: `epona-won` with the obstacle course just won in 45

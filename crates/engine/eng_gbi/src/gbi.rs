@@ -697,10 +697,19 @@ impl Interpreter {
         let mat = self.material();
         let tex = self.texture_slots();
         let scale = self.tex_scale;
+        let texgen = self.geometry_mode & G_TEXTURE_GEN != 0;
         let make = |rv: &RawVertex| -> Vertex {
             let mut uv = [Vec2::ZERO; 2];
             for (i, slot) in tex.iter().enumerate() {
                 if let Some((_, tile)) = slot {
+                    if texgen {
+                        // G_TEXTURE_GEN: the RSP makes the coordinates of the normal, 1024 texels
+                        // from one side to the other before gSPTexture's scale: the texture's
+                        // repeats across, which the shader takes the normal's place times.
+                        let across = 1024.0 * Vec2::from(scale) * Vec2::new(TileDescriptor::shift_scale(tile.shifts), TileDescriptor::shift_scale(tile.shiftt));
+                        uv[i] = across / Vec2::new(tile.image_width() as f32, tile.image_height() as f32);
+                        continue;
+                    }
                     // S10.5 coordinates scaled by gSPTexture, shifted per tile, relative to the tile origin.
                     let s = rv.st[0] as f32 / 32.0 * scale[0] * TileDescriptor::shift_scale(tile.shifts);
                     let t = rv.st[1] as f32 / 32.0 * scale[1] * TileDescriptor::shift_scale(tile.shiftt);

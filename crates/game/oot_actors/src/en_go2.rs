@@ -43,24 +43,28 @@
 //! **Ported:** the init (every type's kills), the data tables, the dust, the talk dispatch and
 //! every child's type's texts and flags (`EnGo2_GetTextId*`, `EnGo2_UpdateTalkState*`), the bazaar's,
 //! the adult's generic texts (0x3043), the collision and shape, the waypoints, waking and curling,
-//! the rolling states, the get item, the update and the draw.
+//! the rolling states, the get item, the update and the draw, and the adult's Gorons (GAME-15):
+//! - **Link the Goron** (`GORON_CITY_LINK`) rolls Goron City's path 0 at 6, at 9 with Link within
+//!   400; with Link awake in front of him before waypoint `unk_216` (10) he slows, turns round
+//!   and rolls the path the other way (`EnGo2_ReverseRolling`). A blast stops him
+//!   (`EnGo2_StopRolling`): he settles, 0x3031 holds Link, and he curls up (`INFTABLE_10C`), then
+//!   wakes and talks: 0x3032 (or 0x3033), the choice 0x3034 of the dragon (0x3035, `INFTABLE_10B`)
+//!   and the Gorons (0x3036 once the dragon's told: the Goron Tunic, `INFTABLE_109`; 0x3033 before),
+//!   crying meanwhile (`gGoronAnim_000750`, `NA_SE_EN_GOLON_CRY` at frame 20; `gGoronAnim_000D5C`
+//!   while he tells). With the tunic he sits at his path's end: 0x3037 then 0x3038, and with the Fire
+//!   Medallion 0x3041 or 0x3042.
+//! - **Biggoron** (`GORON_DMT_BIGGORON`), curled over the trail until Link touches his cylinder
+//!   (400 across, 380 in front of him), then up with one-point cutscene 4200 and Link's camera
+//!   held in one direction (`CAM_SET_DIRECTED_YAW`): the broken sword gives the prescription, the
+//!   eye drops 0x3059, one-point 4190 and his relief (`EnGo2_BiggoronEyedrops`), then the claim
+//!   check (`bgsDayCount` cleared), and that three days on his sword (`bgsFlag`).
+//! - **The Fire Temple's** (`GORON_FIRE_GENERIC`) shakes curled up, begging (0x3051), until his
+//!   cage's switch frees him; up, he talks (0x3071, then his cell's secret,
+//!   `EnGo2_GoronFireGenericGetTextId`) and walks out along his path before a camera of his own
+//!   (`EnGo2_GoronFireGenericAction`, `NA_BGM_APPEAR`), some through an iron door.
 //!
-//! **Not ported** (the adult's Gorons, Phase 15): types 1 (Link the Goron, `GORON_CITY_LINK`), 2
-//! (Biggoron, `GORON_DMT_BIGGORON`) and 3 (the Fire Temple's, `GORON_FIRE_GENERIC`) are placeholders
-//! from their init's own case on (a type 3 whose switch flag is set is killed first, as the C
-//! does). Their functions: `EnGo2_GoronFireGenericGetTextId`, `EnGo2_GetTextIdGoronCityLink`,
-//! `EnGo2_UpdateTalkStateGoronCityLink`, `EnGo2_GetTextIdGoronDmtBiggoron`,
-//! `EnGo2_UpdateTalkStateGoronDmtBiggoron`, `EnGo2_GetTextIdGoronFireGeneric`,
-//! `EnGo2_UpdateTalkStateGoronFireGeneric`, `EnGo2_GetDialogState` (theirs only),
-//! `EnGo2_BiggoronSetTextId`, `EnGo2_IsFreeingGoronInFire`, `EnGo2_IsGoronFireGeneric`,
-//! `EnGo2_IsGoronLinkReversing`, `EnGo2_GoronLinkAnimation`, `EnGo2_GoronFireCamera`,
-//! `EnGo2_GoronFireClearCamera`, `EnGo2_BiggoronAnimation`, `EnGo2_ReverseRolling`,
-//! `EnGo2_BiggoronEyedrops`, `EnGo2_GoronLinkStopRolling`, `EnGo2_GoronFireGenericAction` and
-//! `func_80A44D84`; Biggoron's quake in `EnGo2_CurledUp`, his camera in `EnGo2_IsCameraModified`,
-//! one-point cutscenes 4190 and 4200, and `EnGo2_SetGetItem`'s Goron Tunic, Biggoron's Sword and
-//! claim check cases. Where a shared function branches on those types the branch logs
-//! (`log::debug!`). Also not ported: the mask reactions (`MaskReaction_GetTextId(play,
-//! MASK_REACTION_SET_GORON)`: no masks yet, so none).
+//! **Not ported:** the mask reactions (`MaskReaction_GetTextId(play, MASK_REACTION_SET_GORON)`:
+//! no masks yet, so none).
 //!
 //! Faithful bugs: Link the Goron's stop in `EnGo2_SlowRolling` waits for `EnGo2_Orient` to return
 //! 2, which it never does; a type over 0xD would read past the data tables (killed here).
@@ -74,9 +78,10 @@
 //! INFTABLE_E0 (0x3008 closed), INFTABLE_E3 (0x300E), INFTABLE_E6 (0x3024), INFTABLE_EB (0x300B:
 //! the bomb-flower Goron moved), INFTABLE_F0 (0x3014), INFTABLE_F4 (0x3016), INFTABLE_F8 (0x3018)
 //! and INFTABLE_11E (the bomb bag given; his speed); reads switch 0x1B (Darunia's door open: the
-//! lowest floor's texts) and switch 0x1C (the Lost Woods' shortcut open). The adult's (not ported):
-//! the Fire Temple Goron's switch flag, INFTABLE_109, _10A, _10B, _10C, _10E, _10F (Link the Goron),
-//! INFTABLE_B4 and `bgsFlag` (Biggoron).
+//! lowest floor's texts) and switch 0x1C (the Lost Woods' shortcut open). The adult's: the Fire
+//! Temple Goron's switch flag (read); INFTABLE_109, _10B, _10E (read and set), _10C (read, set and
+//! cleared), _10A, _10F (read) (Link the Goron); INFTABLE_B4 (read) and `bgsFlag` (read and set)
+//! (Biggoron).
 
 use std::cell::Cell;
 use std::sync::Arc;
@@ -92,16 +97,19 @@ use oot_game::actor::{
 };
 use oot_game::actor_ctx::{ACTORCAT_NPC, ActorImpl, ActorProfile, actor_set_player_knockback_large_no_damage, audio_play_actor_sfx2, audio_play_actor_sfx_at};
 use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, Source, TextLine};
-use oot_game::audio::sfx::{NA_SE_EN_DODO_M_GND, NA_SE_EV_BIGBALL_ROLL, NA_SE_PL_BODY_HIT, NA_SE_SY_CORRECT_CHIME, SFX_FLAG, SfxPos};
+use oot_game::audio::sfx::{NA_SE_EN_DODO_M_GND, NA_SE_EV_BIGBALL_ROLL, NA_SE_PL_BODY_HIT, NA_SE_SY_CORRECT_CHIME, NA_SE_SY_TRE_BOX_APPEAR, SFX_FLAG, SfxPos};
+use oot_game::camera::{CAM_ID_MAIN, CAM_ID_NONE, CAM_STAT_ACTIVE, CAM_STAT_WAIT};
 use oot_game::collision_check::*;
 use oot_game::gbi::setup_dl;
 use oot_game::get_item::{actor_has_parent, offer_get_item_range};
-use oot_game::item::{EQUIP_INV_TUNIC_GORON, EQUIP_TYPE_TUNIC, GI_TUNIC_GORON, ITEM_POCKET_EGG, QUEST_GORON_RUBY, UPG_BOMB_BAG, UPG_STRENGTH};
+use oot_game::item::{EQUIP_INV_TUNIC_GORON, EQUIP_TYPE_TUNIC, GI_TUNIC_GORON, ITEM_CLAIM_CHECK, ITEM_POCKET_EGG, QUEST_GORON_RUBY, UPG_BOMB_BAG, UPG_STRENGTH};
 use oot_game::message::*;
-use oot_game::npc::{NpcTrack, actor_update_fidget_tables, offer_talk, process_talk_request, talk_update, track_point};
+use oot_game::npc::{NpcTrack, actor_update_fidget_tables, get_player_exchange_item_id, offer_talk, process_talk_request, talk_update, track_point};
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
 use oot_game::path::{path_copy_last_point, path_get_by_index, path_orient_and_get_dist_sq};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
+use oot_game::quake::QUAKE_TYPE_3;
+use oot_game::save::SUBTIMER_STATE_OFF;
 use oot_game::scene::Path;
 use oot_game::skelanime_std::*;
 use oot_game::{event_chk_inf, inf_table};
@@ -146,9 +154,9 @@ pub const TYPE: Field = Field::params(
     5,
     Kind::Named(&[
         (0x00, "GORON_CITY_ROLLING_BIG: Goron City's big rolling Goron (the 30 bomb bag)"),
-        (0x01, "GORON_CITY_LINK: Link the Goron (an adult's; not ported)"),
-        (0x02, "GORON_DMT_BIGGORON: Biggoron (an adult's; not ported)"),
-        (0x03, "GORON_FIRE_GENERIC: a Goron locked in the Fire Temple (an adult's; not ported)"),
+        (0x01, "GORON_CITY_LINK: Link the Goron (an adult's: the Goron Tunic)"),
+        (0x02, "GORON_DMT_BIGGORON: Biggoron (an adult's: the trade for his sword)"),
+        (0x03, "GORON_FIRE_GENERIC: a Goron locked in the Fire Temple (an adult's)"),
         (0x04, "GORON_DMT_BOMB_FLOWER: the trail's Goron by the cliff's bomb flower"),
         (0x05, "GORON_DMT_ROLLING_SMALL: the trail's rolling Goron (his bomb at the end)"),
         (0x06, "GORON_DMT_DC_ENTRANCE: the Goron by Dodongo's Cavern"),
@@ -179,7 +187,7 @@ pub const UNK_216: Field = Field::rot(
     0,
     8,
     Kind::Range(0, 255),
-    "GORON_CITY_LINK: from this waypoint on he turns back when Link is near (EnGo2_IsGoronLinkReversing; not ported)",
+    "GORON_CITY_LINK: from this waypoint on he turns back when Link is near (EnGo2_IsGoronLinkReversing)",
 );
 
 // `EVENTCHKINF_*`, `INFTABLE_*` (`save.h`).
@@ -215,15 +223,15 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         FlagUse::new(inf_table!(INFTABLE_11E)).reads().sets().note("the big rolling Goron's bomb bag given: 0x3013, and he starts at 6"),
         FlagUse::new(Flag::Switch("0x1B")).reads().note("Darunia's door open: the lowest floor Goron's texts"),
         FlagUse::new(Flag::Switch("0x1C")).reads().note("the Lost Woods' shortcut open: 0x302F"),
-        FlagUse::new(Flag::Switch("switchFlag")).reads().note("GORON_FIRE_GENERIC: set, killed at init (his texts aren't ported)"),
-        FlagUse::new(inf_table!(INFTABLE_109)).reads().sets().note("Link the Goron's Goron Tunic given").indirect("not ported (Link the Goron, Phase 15)"),
-        FlagUse::new(inf_table!(INFTABLE_10A)).reads().note("Link the Goron's texts").indirect("not ported (Link the Goron, Phase 15)"),
-        FlagUse::new(inf_table!(INFTABLE_10B)).reads().sets().note("Link the Goron told about Volvagia").indirect("not ported (Link the Goron, Phase 15)"),
-        FlagUse::new(inf_table!(INFTABLE_10C)).reads().sets().clears().note("Link the Goron stopped").indirect("not ported (Link the Goron, Phase 15)"),
-        FlagUse::new(inf_table!(INFTABLE_10E)).reads().sets().note("Link the Goron spoken to with the tunic").indirect("not ported (Link the Goron, Phase 15)"),
-        FlagUse::new(inf_table!(INFTABLE_10F)).reads().note("Link the Goron's texts with the Fire Medallion").indirect("not ported (Link the Goron, Phase 15)"),
-        FlagUse::new(inf_table!(INFTABLE_B4)).reads().note("Biggoron's texts (the broken sword shown)").indirect("not ported (Biggoron, Phase 15)"),
-        FlagUse::new(Flag::Other("gSaveContext.save.info.playerData.bgsFlag")).reads().sets().note("Biggoron's Sword given").indirect("not ported (Biggoron, Phase 15)"),
+        FlagUse::new(Flag::Switch("switchFlag")).reads().note("GORON_FIRE_GENERIC: set, his cage is open: he wakes; at init, he's killed"),
+        FlagUse::new(inf_table!(INFTABLE_109)).reads().sets().note("Link the Goron's Goron Tunic given: he's at his path's end from then on"),
+        FlagUse::new(inf_table!(INFTABLE_10A)).reads().note("Link the Goron: 0x3033 for 0x3032 (set by nothing)"),
+        FlagUse::new(inf_table!(INFTABLE_10B)).reads().sets().note("Link the Goron told about Volvagia (0x3035)"),
+        FlagUse::new(inf_table!(INFTABLE_10C)).reads().sets().clears().note("Link the Goron stopped; cleared as he starts to roll"),
+        FlagUse::new(inf_table!(INFTABLE_10E)).reads().sets().note("Link the Goron spoken to with the tunic (0x3037 closed)"),
+        FlagUse::new(inf_table!(INFTABLE_10F)).reads().note("Link the Goron with the Fire Medallion: 0x3042 for 0x3041 (En_Go's to set)"),
+        FlagUse::new(inf_table!(INFTABLE_B4)).reads().note("Biggoron shown the broken sword: 0x3055 for 0x3054 (En_Go's to set)"),
+        FlagUse::new(Flag::Other("gSaveContext.save.info.playerData.bgsFlag")).reads().sets().note("Biggoron's Sword given"),
     ],
     todo: false,
     objects: &[],
@@ -269,12 +277,46 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(0x3064).when("GoronType", &[0x0C]).cond("Link a child, before the Goron's Ruby").note("a beautiful fairy on the summit"),
         TextLine::new(0x3043).when("GoronType", &[0x0C]).cond("Link an adult").note("thank you"),
         TextLine::new(0x7122).when("GoronType", &[0x0D]).note("selling bombs"),
+        TextLine::new(0x3030).when("GoronType", &[0x01]).cond("rolling").note("you won't get me"),
+        TextLine::new(0x3031).when("GoronType", &[0x01]).cond("stopped by a blast").note("his name, the hero of the Gorons"),
+        TextLine::new(0x3032).when("GoronType", &[0x01]).cond("stopped, before INFTABLE_10A").note("you're the legendary hero; his father is Darunia"),
+        TextLine::new(0x3033).when("GoronType", &[0x01]).cond("stopped, with INFTABLE_10A; or asked again").note("crying"),
+        TextLine::new(0x3034).when("GoronType", &[0x01]).cond("after each of the others").note("ask about the dragon or the Gorons?"),
+        TextLine::new(0x3035).when("GoronType", &[0x01]).cond("asked about the dragon the first time").note("Volvagia and the hammer"),
+        TextLine::new(0x3036).when("GoronType", &[0x01]).cond("asked about the Gorons once the dragon's told").note("all taken to the Fire Temple; the Goron Tunic"),
+        TextLine::new(0x3037).when("GoronType", &[0x01]).cond("with the Goron Tunic, the first time").note("only you can save them; the secret passage"),
+        TextLine::new(0x3038).when("GoronType", &[0x01]).cond("with the Goron Tunic, after that").note("move the statue in Dad's room"),
+        TextLine::new(0x3041).when("GoronType", &[0x01]).cond("with the Fire Medallion").note("everybody has come back"),
+        TextLine::new(0x3042).when("GoronType", &[0x01]).cond("with the Fire Medallion and INFTABLE_10F").note("he'll be a strong man like you"),
+        TextLine::new(0x3053).when("GoronType", &[0x02]).cond("before the broken sword").note("his brother's shop, and his own skill"),
+        TextLine::new(0x3054).when("GoronType", &[0x02]).cond("shown the broken sword").note("his eyes hurt: fetch the eye drops?"),
+        TextLine::new(0x3055).when("GoronType", &[0x02]).cond("shown the broken sword again, with INFTABLE_B4").note("the eye drops, please?"),
+        TextLine::new(0x3056).when("GoronType", &[0x02]).cond("answered no").note("his itchy eyes"),
+        TextLine::new(0x3058).when("GoronType", &[0x02]).cond("between the prescription and the claim check").note("waiting with tears in his eyes"),
+        TextLine::new(0x3059).when("GoronType", &[0x02]).cond("shown the eye drops").note("he'll use them right now"),
+        TextLine::new(0x305A).when("GoronType", &[0x02]).cond("the eye drops in").note("it works; the claim check"),
+        TextLine::new(0x305D).when("GoronType", &[0x02]).cond("with the claim check, before three days are up").note("not yet"),
+        TextLine::new(0x3002).when("GoronType", &[0x02]).cond("three days on, the claim check not shown").note("trade it for the claim check"),
+        TextLine::new(0x305E).when("GoronType", &[0x02]).cond("shown the claim check three days on, or once he's given the sword").note("his finest work"),
+        TextLine::new(0x3003).when("GoronType", &[0x02]).cond("shown the claim check once he's given the sword").note("a souvenir"),
+        TextLine::new(0x3051).when("GoronType", &[0x03]).cond("caged").note("don't eat me"),
+        TextLine::new(0x3071).when("GoronType", &[0x03]).cond("freed").note("am I free?"),
+        TextLine::new(0x3069).when("GoronType", &[0x03]).cond("freed, switchFlag 3").note("a secret: the doors that fall"),
+        TextLine::new(0x306A).when("GoronType", &[0x03]).cond("freed, switchFlag 5").note("a secret: putting out fire"),
+        TextLine::new(0x306B).when("GoronType", &[0x03]).cond("freed, switchFlag 4").note("a secret: the dancing creatures"),
+        TextLine::new(0x306C).when("GoronType", &[0x03]).cond("freed, switchFlag 2").note("a secret: the switches to cut"),
+        TextLine::new(0x306D).when("GoronType", &[0x03]).cond("freed, switchFlag 10").note("a secret: the ocarina"),
+        TextLine::new(0x306E).when("GoronType", &[0x03]).cond("freed, switchFlag 8").note("a secret: the pillar in the ceiling"),
+        TextLine::new(0x306F).when("GoronType", &[0x03]).cond("freed, switchFlag 11").note("a secret: the door in the statue"),
+        TextLine::new(0x3070).when("GoronType", &[0x03]).cond("freed, switchFlag 1").note("a secret: the walls that sound different"),
+        TextLine::new(0x3052).when("GoronType", &[0x03]).cond("freed, any other switchFlag").note("please help Darunia"),
     ],
 };
 
 /// `QUEST_MEDALLION_FIRE` (`item.h`: 0x01).
 const QUEST_MEDALLION_FIRE: u32 = 0x01;
 // `GetItemID` (`item.h`).
+pub const GI_PRESCRIPTION: i16 = 0x23;
 pub const GI_CLAIM_CHECK: i16 = 0x26;
 pub const GI_BOMB_BAG_30: i16 = 0x33;
 pub const GI_BOMB_BAG_40: i16 = 0x34;
@@ -283,12 +325,33 @@ pub const GI_SWORD_BIGGORON: i16 = 0x57;
 /// `ITEM_EYE_DROPS` (0x36).
 const ITEM_TRADE_ADULT: u8 = ITEM_POCKET_EGG;
 const ITEM_BROKEN_GORONS_SWORD: u8 = 0x33;
+const ITEM_PRESCRIPTION: u8 = 0x34;
 const ITEM_EYE_DROPS: u8 = 0x36;
+// `ExchangeItemID` (`item.h`).
+pub const EXCH_ITEM_BROKEN_GORONS_SWORD: u8 = 0x0B;
+pub const EXCH_ITEM_EYE_DROPS: u8 = 0x0E;
+pub const EXCH_ITEM_CLAIM_CHECK: u8 = 0x0F;
+/// `CAM_SET_DUNGEON1`, `CAM_SET_DIRECTED_YAW`, `CAM_STATE_CHECK_BG` (`camera.h`).
+const CAM_SET_DUNGEON1: i16 = 0x04;
+const CAM_SET_DIRECTED_YAW: i16 = 0x3F;
+const CAM_STATE_CHECK_BG: i16 = 1 << 2;
+/// `PLAYER_CSACTION_7`, `PLAYER_CSACTION_8` (`player.h`): Link let go, and held.
+const PLAYER_CSACTION_7: u8 = 7;
+const PLAYER_CSACTION_8: u8 = 8;
+/// `NA_BGM_APPEAR` (`sequence_table.h`: 81).
+pub const NA_BGM_APPEAR: u16 = 0x51;
 
 // Sound effects (`include/tables/sfx/enemybank_table.h`), besides `oot_game::audio::sfx`'s.
 const NA_SE_EN_GOLON_LAND_BIG: u16 = 0x3879;
 const NA_SE_EN_GOLON_WAKE_UP: u16 = 0x38FC;
 const NA_SE_EN_GOLON_SIT_DOWN: u16 = 0x38FD;
+const NA_SE_EN_GOLON_EYE_BIG: u16 = 0x391C;
+const NA_SE_EN_GOLON_GOOD_BIG: u16 = 0x391D;
+pub const NA_SE_EN_GOLON_CRY: u16 = 0x39EB;
+const NA_SE_EN_MORIBLIN_WALK: u16 = 0x38B8;
+const NA_SE_EV_GORON_WATER_DROP: u16 = 0x28B5;
+pub const NA_SE_EV_IRON_DOOR_OPEN: u16 = 0x28DB;
+pub const NA_SE_EV_IRON_DOOR_CLOSE: u16 = 0x28DC;
 
 /// `NpcTalkState` (`actor.h`).
 pub const NPC_TALK_STATE_IDLE: i16 = 0;
@@ -427,6 +490,8 @@ pub const ENGO2_ANIM_12: usize = 12;
 /// `gGoronAnim_004930`: uncurling (forwards) and curling (backwards); the one `func_80A45360` and
 /// `EnGo2_SitDownAnimation` look for.
 pub const ANIM_004930: &str = "gGoronAnim_004930";
+pub const ANIM_000750: &str = "gGoronAnim_000750";
+pub const ANIM_000D5C: &str = "gGoronAnim_000D5C";
 
 /// `sAnimationInfo`: animation, speed, start frame, frame count, mode, morph frames.
 const ANIMATION_INFO: [(&str, f32, f32, f32, u8, f32); 13] = [
@@ -567,17 +632,17 @@ pub enum Action {
     SlowRolling,
     /// `EnGo2_GroundRolling`: settling after a stop.
     GroundRolling,
-    /// `EnGo2_ReverseRolling` (Link the Goron's; not ported).
+    /// `EnGo2_ReverseRolling`: Link the Goron slowing to turn back.
     ReverseRolling,
     /// `EnGo2_SetupGetItem`: offering the item.
     SetupGetItem,
     /// `EnGo2_SetGetItem`: the item's text.
     SetGetItem,
-    /// `EnGo2_BiggoronEyedrops` (not ported).
+    /// `EnGo2_BiggoronEyedrops`.
     BiggoronEyedrops,
-    /// `EnGo2_GoronLinkStopRolling` (not ported).
+    /// `EnGo2_GoronLinkStopRolling`: Link the Goron, stopped: 0x3031.
     GoronLinkStopRolling,
-    /// `EnGo2_GoronFireGenericAction` (not ported).
+    /// `EnGo2_GoronFireGenericAction`: a freed Goron talking, then walking out.
     GoronFireGenericAction,
 }
 
@@ -588,6 +653,51 @@ struct TalkCtx {
     waypoint: i8,
     action: Action,
     get_item_id: i32,
+    unk_20c: u8,
+    dialog_state: u8,
+}
+
+impl TalkCtx {
+    /// `EnGo2_GetDialogState`: the message's state; `unk_20C` counts each box, choice and end left
+    /// behind.
+    fn get_dialog_state(&mut self, play: &PlayState) -> u8 {
+        let dialog_state = play.message_state();
+        if matches!(self.dialog_state, TEXT_STATE_AWAITING_NEXT | TEXT_STATE_EVENT | TEXT_STATE_CLOSING | TEXT_STATE_DONE_HAS_NEXT) && dialog_state != self.dialog_state {
+            self.unk_20c = self.unk_20c.wrapping_add(1);
+        }
+        self.dialog_state = dialog_state;
+        dialog_state
+    }
+}
+
+/// `EnGo2_GoronFireGenericGetTextId`: the caged Goron's secret, by his switch flag.
+pub fn goron_fire_generic_get_text_id(switch_flag: i16) -> u16 {
+    match switch_flag {
+        3 => 0x3069,
+        5 => 0x306A,
+        4 => 0x306B,
+        2 => 0x306C,
+        10 => 0x306D,
+        8 => 0x306E,
+        11 => 0x306F,
+        1 => 0x3070,
+        _ => 0x3052,
+    }
+}
+
+/// `EnGo2_GetTextIdGoronDmtBiggoron`: his text, and what he'd have shown him
+/// (`player->exchangeItemId`).
+fn biggoron_text_and_exchange(play: &PlayState) -> (u16, u8) {
+    let trade = play.save.inv_content(ITEM_TRADE_ADULT);
+    // An empty slot (ITEM_NONE, 0xFF) is past the claim check: EnGo2_BiggoronSetTextId puts its
+    // text right as the talk starts.
+    if play.save.bgs_flag || trade >= ITEM_CLAIM_CHECK {
+        (0x305E, EXCH_ITEM_CLAIM_CHECK)
+    } else if trade >= ITEM_PRESCRIPTION {
+        (0x3058, EXCH_ITEM_EYE_DROPS)
+    } else {
+        (0x3053, EXCH_ITEM_BROKEN_GORONS_SWORD)
+    }
 }
 
 pub struct EnGo2 {
@@ -647,7 +757,7 @@ fn adult_with_fire_medallion(play: &PlayState) -> bool {
 }
 
 /// `EnGo2_GetTextId` (`Npc_UpdateTalking`'s first callback): by type.
-fn get_text_id(play: &PlayState, ctx: &TalkCtx) -> u16 {
+fn get_text_id(play: &PlayState, actor: &Actor, ctx: &mut TalkCtx) -> u16 {
     // MaskReaction_GetTextId(play, MASK_REACTION_SET_GORON): no masks, so 0.
     let s = &play.save;
     match ctx.ty {
@@ -661,9 +771,28 @@ fn get_text_id(play: &PlayState, ctx: &TalkCtx) -> u16 {
                 0x3011
             }
         }
-        GORON_CITY_LINK | GORON_DMT_BIGGORON | GORON_FIRE_GENERIC => {
-            log::debug!("En_Go2: the texts of type {} (EnGo2_GetTextIdGoronCityLink, _GoronDmtBiggoron, _GoronFireGeneric; Phase 15) aren't ported", ctx.ty);
-            0
+        // EnGo2_GetTextIdGoronCityLink.
+        GORON_CITY_LINK => {
+            if s.check_quest_item(QUEST_MEDALLION_FIRE) {
+                if s.get_inf_table(INFTABLE_10F) { 0x3042 } else { 0x3041 }
+            } else if s.check_owned_equip(EQUIP_TYPE_TUNIC, EQUIP_INV_TUNIC_GORON) {
+                if s.get_inf_table(INFTABLE_10E) { 0x3038 } else { 0x3037 }
+            } else if s.get_inf_table(INFTABLE_10C) {
+                ctx.unk_20c = 0;
+                ctx.dialog_state = TEXT_STATE_NONE;
+                if s.get_inf_table(INFTABLE_10A) { 0x3033 } else { 0x3032 }
+            } else {
+                0x3030
+            }
+        }
+        GORON_DMT_BIGGORON => biggoron_text_and_exchange(play).0,
+        // EnGo2_GetTextIdGoronFireGeneric.
+        GORON_FIRE_GENERIC => {
+            if play.flags.get_switch(SWITCH_FLAG.value(actor.params)) {
+                0x3071
+            } else {
+                0x3051
+            }
         }
         // EnGo2_GetTextIdGoronDmtBombFlower.
         GORON_DMT_BOMB_FLOWER => {
@@ -812,10 +941,20 @@ fn update_talk_state(play: &mut PlayState, actor: &mut Actor, ctx: &mut TalkCtx)
             }
             _ => NPC_TALK_STATE_TALKING,
         },
-        GORON_CITY_LINK | GORON_DMT_BIGGORON | GORON_FIRE_GENERIC => {
-            log::debug!("En_Go2: the talk of type {} (EnGo2_UpdateTalkStateGoronCityLink, _GoronDmtBiggoron, _GoronFireGeneric; Phase 15) isn't ported", ctx.ty);
-            NPC_TALK_STATE_TALKING
-        }
+        GORON_CITY_LINK => update_talk_state_goron_city_link(play, actor, ctx),
+        GORON_DMT_BIGGORON => update_talk_state_goron_dmt_biggoron(play, actor, ctx),
+        // EnGo2_UpdateTalkStateGoronFireGeneric.
+        GORON_FIRE_GENERIC => match play.message_state() {
+            TEXT_STATE_CLOSING => NPC_TALK_STATE_IDLE,
+            TEXT_STATE_EVENT if play.message_should_advance() => {
+                if actor.text_id == 0x3071 {
+                    actor.text_id = goron_fire_generic_get_text_id(SWITCH_FLAG.get(actor.params));
+                    play.continue_textbox(actor.text_id);
+                }
+                NPC_TALK_STATE_TALKING
+            }
+            _ => NPC_TALK_STATE_TALKING,
+        },
         // EnGo2_UpdateTalkStateGoronDmtBombFlower: the choice.
         GORON_DMT_BOMB_FLOWER => match play.message_state() {
             TEXT_STATE_CLOSING => {
@@ -892,6 +1031,100 @@ fn update_talk_state(play: &mut PlayState, actor: &mut Actor, ctx: &mut TalkCtx)
         }
         // (AVOID_UB: false.)
         _ => NPC_TALK_STATE_IDLE,
+    }
+}
+
+/// `EnGo2_UpdateTalkStateGoronCityLink`.
+fn update_talk_state_goron_city_link(play: &mut PlayState, actor: &mut Actor, ctx: &mut TalkCtx) -> i16 {
+    match ctx.get_dialog_state(play) {
+        TEXT_STATE_CLOSING => match actor.text_id {
+            0x3036 => {
+                get_item(play, actor, &mut ctx.get_item_id, GI_TUNIC_GORON);
+                ctx.action = Action::SetupGetItem;
+                NPC_TALK_STATE_ACTION
+            }
+            id => {
+                if id == 0x3037 {
+                    play.save.set_inf_table(INFTABLE_10E);
+                }
+                NPC_TALK_STATE_IDLE
+            }
+        },
+        TEXT_STATE_CHOICE if play.message_should_advance() => {
+            if actor.text_id == 0x3034 {
+                let told = play.save.get_inf_table(INFTABLE_10B);
+                let (id, stops) = if play.msg_ctx.choice_index == 0 { (if told { 0x3033 } else { 0x3035 }, 0x3035) } else { (if told { 0x3036 } else { 0x3033 }, 0x3036) };
+                actor.text_id = id;
+                if id == stops {
+                    play.audio.stop_sfx_by_id(NA_SE_EN_GOLON_CRY);
+                }
+                play.continue_textbox(id);
+                ctx.unk_20c = 0;
+            }
+            NPC_TALK_STATE_TALKING
+        }
+        TEXT_STATE_EVENT if play.message_should_advance() => match actor.text_id {
+            id @ (0x3035 | 0x3032 | 0x3033) => {
+                if id == 0x3035 {
+                    play.save.set_inf_table(INFTABLE_10B);
+                }
+                actor.text_id = 0x3034;
+                play.continue_textbox(actor.text_id);
+                NPC_TALK_STATE_TALKING
+            }
+            _ => NPC_TALK_STATE_ACTION,
+        },
+        _ => NPC_TALK_STATE_TALKING,
+    }
+}
+
+/// `EnGo2_UpdateTalkStateGoronDmtBiggoron`.
+fn update_talk_state_goron_dmt_biggoron(play: &mut PlayState, actor: &mut Actor, ctx: &mut TalkCtx) -> i16 {
+    let dialog_state = ctx.dialog_state;
+    match ctx.get_dialog_state(play) {
+        // OOT_VERSION >= PAL_1_0.
+        TEXT_STATE_DONE => {
+            if actor.text_id == 0x305E && !play.save.bgs_flag {
+                get_item(play, actor, &mut ctx.get_item_id, GI_SWORD_BIGGORON);
+                ctx.action = Action::SetupGetItem;
+                NPC_TALK_STATE_ACTION
+            } else {
+                NPC_TALK_STATE_IDLE
+            }
+        }
+        TEXT_STATE_DONE_FADING => {
+            let id = actor.text_id;
+            // The box just up: his voice (his sword's text only for the claim check shown), then the
+            // chest's sound.
+            let voice = id == 0x3059 || (id == 0x305E && get_player_exchange_item_id(play) == EXCH_ITEM_CLAIM_CHECK);
+            if voice && dialog_state == TEXT_STATE_NONE {
+                play.audio.func_800f4524(SfxPos::Default, NA_SE_EN_GOLON_WAKE_UP, 60);
+            }
+            if (voice || id == 0x3054) && dialog_state == TEXT_STATE_NONE {
+                play.audio.play_sfx_centered(NA_SE_SY_TRE_BOX_APPEAR);
+            }
+            NPC_TALK_STATE_TALKING
+        }
+        TEXT_STATE_CHOICE if play.message_should_advance() => {
+            if actor.text_id == 0x3054 || actor.text_id == 0x3055 {
+                if play.msg_ctx.choice_index == 0 {
+                    get_item(play, actor, &mut ctx.get_item_id, GI_PRESCRIPTION);
+                    ctx.action = Action::SetupGetItem;
+                    return NPC_TALK_STATE_ACTION;
+                }
+                actor.text_id = 0x3056;
+                play.continue_textbox(actor.text_id);
+            }
+            NPC_TALK_STATE_TALKING
+        }
+        TEXT_STATE_EVENT if play.message_should_advance() => {
+            if actor.text_id == 0x3059 {
+                play.msg_ctx.msg_mode = MSGMODE_PAUSED;
+                ctx.action = Action::BiggoronEyedrops;
+            }
+            NPC_TALK_STATE_ACTION
+        }
+        _ => NPC_TALK_STATE_TALKING,
     }
 }
 
@@ -1005,8 +1238,22 @@ impl EnGo2 {
                 this.get_item_animation();
             }
             GORON_CITY_LINK => {
-                log::info!("En_Go2: Link the Goron (GORON_CITY_LINK: his rolling, his talk and the Goron Tunic, Phase 15) isn't ported: a placeholder");
-                return oot_game::spawn::Placeholder::init(this.actor, play);
+                if s.get_inf_table(INFTABLE_109) {
+                    let has_the_tunic = !s.check_quest_item(QUEST_MEDALLION_FIRE) && s.check_owned_equip(EQUIP_TYPE_TUNIC, EQUIP_INV_TUNIC_GORON);
+                    path_copy_last_point(this.path_of(play), &mut this.actor.world_pos);
+                    this.actor.home_pos = this.actor.world_pos;
+                    if has_the_tunic {
+                        this.get_item_animation();
+                    } else {
+                        this.action = Action::CurledUp;
+                    }
+                } else {
+                    // OOT_VERSION >= PAL_1_1.
+                    play.save.clear_inf_table(INFTABLE_10C);
+                    this.collider.dim.height = (D_80A4816C[ty as usize].height as f32 * 0.6) as i16;
+                    this.setup_rolling(play);
+                    this.is_awake = true;
+                }
             }
             GORON_CITY_ROLLING_BIG | GORON_DMT_ROLLING_SMALL => {
                 this.collider.dim.height = (D_80A4816C[ty as usize].height as f32 * 0.6) as i16;
@@ -1015,15 +1262,20 @@ impl EnGo2 {
             GORON_FIRE_GENERIC => {
                 if play.flags.get_switch(SWITCH_FLAG.get(this.actor.params) as i32) {
                     this.actor.kill();
-                    return Box::new(this);
+                } else {
+                    this.is_awake = true;
+                    this.action = Action::CurledUp;
                 }
-                log::info!("En_Go2: the Fire Temple's Goron (GORON_FIRE_GENERIC: his freeing, his texts and his walk out, Phase 15) isn't ported: a placeholder");
-                return oot_game::spawn::Placeholder::init(this.actor, play);
             }
             GORON_DMT_BIGGORON => {
                 this.actor.shape_shadow_draw = oot_game::shadow::ShadowDraw::None;
-                log::info!("En_Go2: Biggoron (GORON_DMT_BIGGORON: his texts, the eye drops and his sword, Phase 15) isn't ported: a placeholder");
-                return oot_game::spawn::Placeholder::init(this.actor, play);
+                this.actor.flags &= !ACTOR_FLAG_ATTENTION_ENABLED;
+                if (ITEM_BROKEN_GORONS_SWORD..=ITEM_EYE_DROPS).contains(&s.inv_content(ITEM_TRADE_ADULT)) {
+                    this.eye_mouth_tex_state = 1;
+                }
+                this.collider.base.ac_flags = AC_NONE;
+                this.collider.base.oc_flags1 = OC1_ON | OC1_NO_PUSH | OC1_TYPE_PLAYER;
+                this.action = Action::CurledUp;
             }
             GORON_DMT_BOMB_FLOWER => {
                 if s.get_inf_table(INFTABLE_EB) {
@@ -1126,12 +1378,14 @@ impl EnGo2 {
     }
 
     fn talk_ctx(&self) -> TalkCtx {
-        TalkCtx { ty: self.ty(), waypoint: self.waypoint, action: self.action, get_item_id: self.get_item_id }
+        TalkCtx { ty: self.ty(), waypoint: self.waypoint, action: self.action, get_item_id: self.get_item_id, unk_20c: self.unk_20c, dialog_state: self.dialog_state }
     }
 
     fn set_talk_ctx(&mut self, ctx: TalkCtx) {
         self.action = ctx.action;
         self.get_item_id = ctx.get_item_id;
+        self.unk_20c = ctx.unk_20c;
+        self.dialog_state = ctx.dialog_state;
     }
 
     /// `func_80A44790`: the talk. `Npc_UpdateTalking` but for Biggoron (only while Link touches
@@ -1147,7 +1401,12 @@ impl EnGo2 {
                 &mut self.actor,
                 &mut talk_state,
                 self.interact_range,
-                |play, _| get_text_id(play, &ctx.get()),
+                |play, actor| {
+                    let mut c = ctx.get();
+                    let id = get_text_id(play, actor, &mut c);
+                    ctx.set(c);
+                    id
+                },
                 |play, actor| {
                     let mut c = ctx.get();
                     let r = update_talk_state(play, actor, &mut c);
@@ -1170,7 +1429,15 @@ impl EnGo2 {
                 self.set_talk_ctx(c);
                 return false;
             } else if offer_talk(play, &self.actor, self.interact_range) {
-                self.actor.text_id = get_text_id(play, &self.talk_ctx());
+                let mut c = self.talk_ctx();
+                self.actor.text_id = get_text_id(play, &self.actor, &mut c);
+                self.set_talk_ctx(c);
+                if ty == GORON_DMT_BIGGORON {
+                    let exchange = biggoron_text_and_exchange(play).1;
+                    if let Some(p) = play.player.and_then(|h| play.actors.get_mut(h)).and_then(|p| p.as_player_mut()) {
+                        p.set_exchange_item_id(exchange);
+                    }
+                }
             }
             false
         }
@@ -1333,10 +1600,46 @@ impl EnGo2 {
         true
     }
 
-    /// `EnGo2_BiggoronSetTextId` (Biggoron's; not ported).
-    fn biggoron_set_text_id(&self) {
-        if self.ty() == GORON_DMT_BIGGORON {
-            log::debug!("En_Go2: EnGo2_BiggoronSetTextId (Biggoron, Phase 15) isn't ported");
+    /// `func_80A44D84`: turned at once to his waypoint.
+    fn func_80a44d84(&mut self, play: &PlayState) {
+        let (_, target_yaw) = path_orient_and_get_dist_sq(&self.actor, self.path_of(play), self.waypoint as i16);
+        self.actor.world_rot.y = target_yaw.unwrap_or(self.actor.world_rot.y);
+    }
+
+    /// `EnGo2_BiggoronSetTextId`: as a talk starts, Biggoron's text by what Link shows him, what he
+    /// has of the trade and the days gone by.
+    fn biggoron_set_text_id(&mut self, play: &mut PlayState) {
+        if self.ty() != GORON_DMT_BIGGORON {
+            return;
+        }
+        let shown = get_player_exchange_item_id(play);
+        let trade = play.save.inv_content(ITEM_TRADE_ADULT);
+        self.actor.text_id = if play.save.bgs_flag {
+            if shown == EXCH_ITEM_CLAIM_CHECK { 0x3003 } else { 0x305E }
+        } else if trade == ITEM_CLAIM_CHECK {
+            // Environment_GetBgsDayCount() >= 3.
+            if play.save.bgs_day_count < 3 {
+                0x305D
+            } else if shown == EXCH_ITEM_CLAIM_CHECK {
+                0x305E
+            } else {
+                0x3002
+            }
+        } else if (ITEM_PRESCRIPTION..=ITEM_CLAIM_CHECK).contains(&trade) {
+            if shown == EXCH_ITEM_EYE_DROPS {
+                play.save.sub_timer_state = SUBTIMER_STATE_OFF;
+                0x3059
+            } else {
+                0x3058
+            }
+        } else if trade <= ITEM_BROKEN_GORONS_SWORD && shown == EXCH_ITEM_BROKEN_GORONS_SWORD {
+            if play.save.get_inf_table(INFTABLE_B4) { 0x3055 } else { 0x3054 }
+        } else {
+            0x3053
+        };
+        let text_id = self.actor.text_id;
+        if let Some(p) = play.player.and_then(|h| play.actors.actor_mut(h)) {
+            p.text_id = text_id;
         }
     }
 
@@ -1353,7 +1656,7 @@ impl EnGo2 {
             self.interact_info = t;
         }
         if self.action != Action::SetGetItem && self.is_awake && self.func_80a44790(play) {
-            self.biggoron_set_text_id();
+            self.biggoron_set_text_id(play);
         }
     }
 
@@ -1406,11 +1709,18 @@ impl EnGo2 {
         }
     }
 
-    /// `EnGo2_IsCameraModified`: whether he stays awake when Link leaves.
-    fn is_camera_modified(&mut self, play: &PlayState) -> bool {
+    /// `EnGo2_IsCameraModified`: whether he stays awake when Link leaves; Biggoron's holds the
+    /// camera's direction while Link's by him.
+    fn is_camera_modified(&mut self, play: &mut PlayState) -> bool {
         let ty = self.ty();
         if ty == GORON_DMT_BIGGORON {
-            log::debug!("En_Go2: Biggoron's camera (CAM_SET_DIRECTED_YAW, Phase 15) isn't ported");
+            if self.is_waking_up() {
+                play.camera_change_setting(CAM_ID_MAIN, CAM_SET_DIRECTED_YAW);
+                play.game_camera.state_flags &= !CAM_STATE_CHECK_BG;
+            } else if play.game_camera.setting == CAM_SET_DIRECTED_YAW {
+                play.camera_change_setting(CAM_ID_MAIN, CAM_SET_DUNGEON1);
+                play.game_camera.state_flags |= CAM_STATE_CHECK_BG;
+            }
         }
         if matches!(ty, GORON_FIRE_GENERIC | GORON_CITY_ROLLING_BIG | GORON_CITY_STAIRWELL | GORON_DMT_BIGGORON | GORON_MARKET_BAZAAR) {
             return true;
@@ -1543,7 +1853,7 @@ impl EnGo2 {
             }
         }
         if self.ty() == GORON_DMT_BIGGORON {
-            log::debug!("En_Go2: Biggoron's one-point cutscene 4200 (Phase 15) isn't ported");
+            self.one_point(play, 4200);
             self.change_anim(ENGO2_ANIM_10);
             self.skel.play_speed = 0.5;
         } else {
@@ -1551,6 +1861,12 @@ impl EnGo2 {
             self.skel.play_speed = 1.0;
         }
         self.action = Action::Func80A46B40;
+    }
+
+    /// `OnePointCutscene_Init(play, csId, -99, &this->actor, CAM_ID_MAIN)`.
+    fn one_point(&self, play: &mut PlayState, cs_id: i16) {
+        let me = play.cur_actor.map(|h| play.cam_actor_of(h, &self.actor));
+        play.onepoint_cutscene_init(cs_id, -99, me, CAM_ID_MAIN);
     }
 
     /// `EnGo2_GetItemAnimation`: awake and sitting at once (`gGoronAnim_004930`'s end).
@@ -1607,13 +1923,14 @@ impl EnGo2 {
         self.actor.speed_xz = 0.0;
     }
 
-    /// `EnGo2_IsFreeingGoronInFire` (the Fire Temple's; not ported).
-    fn is_freeing_goron_in_fire(&self) -> bool {
+    /// `EnGo2_IsFreeingGoronInFire`: the Fire Temple's, shaking curled up; true once his cage's
+    /// switch is set.
+    fn is_freeing_goron_in_fire(&mut self, play: &PlayState) -> bool {
         if self.ty() != GORON_FIRE_GENERIC {
             return false;
         }
-        log::debug!("En_Go2: EnGo2_IsFreeingGoronInFire (the Fire Temple's Gorons, Phase 15) isn't ported");
-        false
+        self.actor.world_pos.x += if play.state_frames & 1 != 0 { 1.0 } else { -1.0 };
+        play.flags.get_switch(SWITCH_FLAG.value(self.actor.params))
     }
 
     /// `EnGo2_IsGoronDmtBombFlower`: the bomb-flower Goron's walk after 0x300B.
@@ -1640,22 +1957,18 @@ impl EnGo2 {
         true
     }
 
-    /// `EnGo2_IsGoronFireGeneric` (the Fire Temple's; not ported).
-    fn is_goron_fire_generic(&self) -> bool {
+    /// `EnGo2_IsGoronFireGeneric`: the freed Goron spoken to.
+    fn is_goron_fire_generic(&mut self) -> bool {
         if self.ty() != GORON_FIRE_GENERIC || self.interact_info.talk_state == NPC_TALK_STATE_IDLE {
             return false;
         }
-        log::debug!("En_Go2: EnGo2_IsGoronFireGeneric (the Fire Temple's Gorons, Phase 15) isn't ported");
-        false
+        self.action = Action::GoronFireGenericAction;
+        true
     }
 
-    /// `EnGo2_IsGoronLinkReversing` (Link the Goron's; not ported).
+    /// `EnGo2_IsGoronLinkReversing`: Link the Goron before waypoint `unk_216`, with Link by him.
     fn is_goron_link_reversing(&mut self) -> bool {
-        if self.ty() != GORON_CITY_LINK || self.waypoint as i32 >= self.unk_216 as i32 || !self.is_waking_up() {
-            return false;
-        }
-        log::debug!("En_Go2: EnGo2_IsGoronLinkReversing (Link the Goron, Phase 15) isn't ported");
-        false
+        self.ty() == GORON_CITY_LINK && (self.waypoint as i32) < self.unk_216 as i32 && self.is_waking_up()
     }
 
     /// `EnGo2_IsRolling`: rolling while talking (Link the Goron's).
@@ -1672,20 +1985,60 @@ impl EnGo2 {
         true
     }
 
-    /// `EnGo2_GoronLinkAnimation` (Link the Goron's; not ported).
-    fn goron_link_animation(&self) {
-        if self.ty() == GORON_CITY_LINK {
-            log::debug!("En_Go2: EnGo2_GoronLinkAnimation (Link the Goron, Phase 15) isn't ported");
+    /// `EnGo2_GoronLinkAnimation`: Link the Goron telling (`gGoronAnim_000D5C`) and crying
+    /// (`gGoronAnim_000750`), by his text and how far it's read (`unk_20C`).
+    fn goron_link_animation(&mut self, play: &mut PlayState) {
+        if self.ty() != GORON_CITY_LINK {
+            return;
+        }
+        let (id, n) = (self.actor.text_id, self.unk_20c);
+        let mut animation = None;
+        if matches!(id, 0x3035 | 0x3036) && n == 0 && !self.skel.is(ANIM_000D5C) {
+            animation = Some(ENGO2_ANIM_12);
+            self.eye_mouth_tex_state = 0;
+        }
+        if ((id == 0x3032 && n == 12) || id == 0x3033 || (id == 0x3035 && n == 6)) && !self.skel.is(ANIM_000750) {
+            animation = Some(ENGO2_ANIM_11);
+            self.eye_mouth_tex_state = 1;
+        }
+        if self.skel.is(ANIM_000750) && self.skel.cur_frame == 20.0 {
+            audio_play_actor_sfx2(play, NA_SE_EN_GOLON_CRY);
+        }
+        if let Some(i) = animation {
+            self.change_anim(i);
         }
     }
 
-    /// `EnGo2_BiggoronAnimation` (Biggoron's; not ported).
-    fn biggoron_animation(&self, play: &PlayState) {
+    /// `EnGo2_GoronFireCamera`: a camera of his own, before him as he sets out.
+    fn goron_fire_camera(&mut self, play: &mut PlayState) {
+        self.sub_cam_id = play.create_sub_camera();
+        play.change_camera_status(CAM_ID_MAIN, CAM_STAT_WAIT);
+        play.change_camera_status(self.sub_cam_id, CAM_STAT_ACTIVE);
+        let mut at = self.sub_cam_at;
+        path_copy_last_point(self.path_of(play), &mut at);
+        let pos = self.actor.world_pos;
+        let yaw = eng_math::vec3f_yaw(pos, at).wrapping_add(0xE38);
+        self.sub_cam_eye = Vec3::new(sin_s(yaw) * 100.0 + pos.x, pos.y + 20.0, cos_s(yaw) * 100.0 + pos.z);
+        self.sub_cam_at = Vec3::new(pos.x, pos.y + 40.0, pos.z);
+        play.camera_set_at_eye(self.sub_cam_id, self.sub_cam_at, self.sub_cam_eye);
+    }
+
+    /// `EnGo2_GoronFireClearCamera`.
+    fn goron_fire_clear_camera(&mut self, play: &mut PlayState) {
+        play.change_camera_status(CAM_ID_MAIN, CAM_STAT_ACTIVE);
+        play.clear_camera(self.sub_cam_id);
+    }
+
+    /// `EnGo2_BiggoronAnimation`: his sore eyes' sound, every 30 to 59 frames, while he wants the
+    /// drops.
+    fn biggoron_animation(&mut self, play: &mut PlayState) {
         if (ITEM_BROKEN_GORONS_SWORD..=ITEM_EYE_DROPS).contains(&play.save.inv_content(ITEM_TRADE_ADULT))
             && self.ty() == GORON_DMT_BIGGORON
             && self.interact_info.talk_state == NPC_TALK_STATE_IDLE
+            && decr(&mut self.anim_timer) == 0
         {
-            log::debug!("En_Go2: EnGo2_BiggoronAnimation (Biggoron, Phase 15) isn't ported");
+            self.anim_timer = play.rand.s16_offset(30, 30);
+            play.audio.func_800f4524(SfxPos::Default, NA_SE_EN_GOLON_EYE_BIG, 60);
         }
     }
 
@@ -1694,7 +2047,11 @@ impl EnGo2 {
         let index = self.ty() as usize;
         if self.on_end_frame() {
             if self.ty() == GORON_DMT_BIGGORON {
-                log::debug!("En_Go2: Biggoron's quake (QUAKE_TYPE_3, Phase 15) isn't ported");
+                // Quake_Request(GET_ACTIVE_CAM(play), QUAKE_TYPE_3).
+                let quake = play.quake_request(CAM_ID_NONE, QUAKE_TYPE_3);
+                play.quake_set_speed(quake, -0x3CB0);
+                play.quake_set_perturbations(quake, 8, 0, 0, 0);
+                play.quake_set_duration(quake, 16);
             } else {
                 self.get_dust_data(play, 1);
             }
@@ -1706,7 +2063,7 @@ impl EnGo2 {
             let height = D_80A4816C[index].height;
             self.collider.dim.height = ((D_80A4816C[index].height as f32 * 0.4 * (self.skel.cur_frame / self.skel.start_frame)) + (height as f32 * 0.6)) as i16;
         }
-        if self.is_freeing_goron_in_fire() {
+        if self.is_freeing_goron_in_fire(play) {
             self.is_awake = false;
             self.wake_up(play);
         }
@@ -1721,7 +2078,7 @@ impl EnGo2 {
         let index = self.ty() as usize;
         if self.unk_211 {
             self.biggoron_animation(play);
-            self.goron_link_animation();
+            self.goron_link_animation(play);
             self.select_goron_waking_up(play);
             if !self.is_goron_rolling_big() && !self.is_goron_fire_generic() {
                 if self.is_goron_dmt_bomb_flower() {
@@ -1825,6 +2182,176 @@ impl EnGo2 {
         }
     }
 
+    /// `EnGo2_ReverseRolling`: slowing to a stop, then round and back up to speed the other way.
+    fn reverse_rolling(&mut self, play: &mut PlayState) {
+        if self.is_rolling(play) {
+            return;
+        }
+        approach_f(&mut self.actor.speed_xz, 0.0, 0.6, 0.8);
+        if self.actor.speed_xz >= 1.0 {
+            self.get_dust_data(play, 3);
+        }
+        if self.actor.speed_xz as i32 == 0 {
+            self.actor.world_rot.y ^= i16::MIN;
+            self.actor.shape_rot.y = self.actor.world_rot.y;
+            self.reverse ^= 1;
+            self.update_waypoint(play);
+            self.setup_rolling(play);
+        }
+    }
+
+    /// `EnGo2_BiggoronEyedrops`: the drops in (a drop's sound at 120 and 60 frames left), his
+    /// relief with 0x305A, then the claim check offered.
+    fn biggoron_eyedrops(&mut self, play: &mut PlayState) {
+        match self.goron_state {
+            0 => {
+                self.change_anim(ENGO2_ANIM_5);
+                self.actor.flags &= !ACTOR_FLAG_ATTENTION_ENABLED;
+                self.actor.shape_rot.y = self.actor.shape_rot.y.wrapping_add(0x5B0);
+                self.tracking_mode = NPC_TRACKING_NONE;
+                self.anim_timer = (self.skel.end_frame + 60.0 + 60.0) as i16;
+                self.eye_mouth_tex_state = 2;
+                self.unk_20c = 0;
+                self.goron_state += 1;
+                play.audio.audio_set_main_bgm_volume(0x28, 5);
+                self.one_point(play, 4190);
+            }
+            1 => {
+                if decr(&mut self.anim_timer) != 0 {
+                    if self.anim_timer == 60 || self.anim_timer == 120 {
+                        // Camera_SetFinishedFlag(GET_ACTIVE_CAM(play)).
+                        play.camera_set_finished_flag(play.active_cam_id);
+                        play.audio.func_800f4524(SfxPos::Default, NA_SE_EV_GORON_WATER_DROP, 60);
+                    }
+                } else {
+                    play.audio.func_800f4524(SfxPos::Default, NA_SE_EN_GOLON_GOOD_BIG, 60);
+                    self.change_anim(ENGO2_ANIM_6);
+                    play.continue_textbox(0x305A);
+                    self.eye_mouth_tex_state = 3;
+                    self.goron_state += 1;
+                    play.audio.audio_set_main_bgm_volume(0x7F, 5);
+                }
+            }
+            2 => {
+                if self.on_end_frame() {
+                    self.eye_mouth_tex_state = 0;
+                }
+                if play.message_state() == TEXT_STATE_CLOSING {
+                    self.change_anim(ENGO2_ANIM_1);
+                    self.actor.flags |= ACTOR_FLAG_ATTENTION_ENABLED;
+                    self.tracking_mode = NPC_TRACKING_HEAD_AND_TORSO;
+                    self.skel.play_speed = 0.0;
+                    self.skel.cur_frame = self.skel.end_frame;
+                    get_item(play, &self.actor, &mut self.get_item_id, GI_CLAIM_CHECK);
+                    self.action = Action::SetupGetItem;
+                    self.goron_state = 0;
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// `EnGo2_GoronLinkStopRolling`: 0x3031, Link held (`freezeTimer`) until it closes; then he
+    /// curls up, to wake and talk.
+    fn goron_link_stop_rolling(&mut self, play: &mut PlayState) {
+        match self.goron_state {
+            0 => {
+                if play.message_state() != TEXT_STATE_NONE {
+                    return;
+                }
+                play.start_textbox(0x3031, None);
+                self.goron_state += 1;
+            }
+            1 => {}
+            _ => return,
+        }
+        if play.message_state() != TEXT_STATE_CLOSING {
+            if let Some(p) = play.player.and_then(|h| play.actors.actor_mut(h)) {
+                p.freeze_timer = 10;
+            }
+        } else {
+            play.save.set_inf_table(INFTABLE_10C);
+            self.tracking_mode = NPC_TRACKING_NONE;
+            self.unk_211 = false;
+            self.is_awake = false;
+            self.action = Action::CurledUp;
+        }
+    }
+
+    /// `EnGo2_GoronFireGenericAction`: his secret told, the freed Goron sets out along his path at
+    /// 2 for 60 frames, Link held 30 behind him, before his own camera; then on through an iron
+    /// door for some (45 frames of its sounds), and he's gone.
+    fn goron_fire_generic_action(&mut self, play: &mut PlayState) {
+        match self.goron_state {
+            // Wake up.
+            0 => {
+                if play.message_state() != TEXT_STATE_CLOSING {
+                    return;
+                }
+                self.goron_fire_camera(play);
+                play.msg_ctx.msg_mode = MSGMODE_PAUSED;
+                self.change_anim(ENGO2_ANIM_2);
+                self.waypoint = 1;
+                self.skel.play_speed = 2.0;
+                self.func_80a44d84(play);
+                self.actor.shape_rot = self.actor.world_rot;
+                self.anim_timer = 60;
+                self.actor.gravity = 0.0;
+                self.actor.speed_xz = 2.0;
+                self.interact_info.head = [0; 3];
+                self.interact_info.torso = [0; 3];
+                self.goron_state += 2;
+                let (pos, yaw) = (self.actor.world_pos, self.actor.world_rot.y);
+                if let Some(p) = play.player.and_then(|h| play.actors.actor_mut(h)) {
+                    p.world_rot.y = yaw;
+                    p.shape_rot.y = yaw;
+                    p.world_pos.x = (sin_s(yaw) * -30.0) + pos.x;
+                    p.world_pos.z = (cos_s(yaw) * -30.0) + pos.z;
+                }
+                play.player_set_cs_action_with_halted_actors(play.cur_actor, PLAYER_CSACTION_8);
+                play.audio.play_fanfare(NA_BGM_APPEAR);
+            }
+            // Walking away.
+            2 => {
+                if decr(&mut self.anim_timer) != 0 {
+                    if self.anim_timer % 8 == 0 {
+                        audio_play_actor_sfx2(play, NA_SE_EN_MORIBLIN_WALK);
+                    }
+                    self.actor.move_forward();
+                } else {
+                    self.anim_timer = 0;
+                    self.actor.speed_xz = 0.0;
+                    // The cells with an iron door go on to 3, the others straight to 4.
+                    if !matches!(SWITCH_FLAG.get(self.actor.params), 1 | 2 | 4 | 5 | 9 | 11) {
+                        self.goron_state += 1;
+                    }
+                    self.goron_state += 1;
+                }
+            }
+            3 | 4 => {
+                if self.goron_state == 3 {
+                    self.anim_timer += 1;
+                    if self.anim_timer % 8 == 0 && self.anim_timer < 10 {
+                        audio_play_actor_sfx2(play, NA_SE_EN_MORIBLIN_WALK);
+                    }
+                    if self.anim_timer == 10 {
+                        audio_play_actor_sfx2(play, NA_SE_EV_IRON_DOOR_OPEN);
+                    }
+                    if self.anim_timer <= 44 {
+                        return;
+                    }
+                    play.sfx_source_play_sfx_at_fixed_world_pos(self.actor.world_pos, 20, NA_SE_EV_IRON_DOOR_CLOSE);
+                }
+                // Finalize walking away.
+                close_textbox(play);
+                self.goron_fire_clear_camera(play);
+                play.player_set_cs_action_with_halted_actors(play.cur_actor, PLAYER_CSACTION_7);
+                self.actor.kill();
+            }
+            _ => {}
+        }
+    }
+
     /// `EnGo2_SetupGetItem`: offering the item until Link takes it.
     fn setup_get_item(&mut self, play: &mut PlayState) {
         if actor_has_parent(&self.actor) {
@@ -1841,18 +2368,17 @@ impl EnGo2 {
             self.interact_info.talk_state = NPC_TALK_STATE_IDLE;
             match self.get_item_id as i16 {
                 GI_CLAIM_CHECK => {
-                    log::debug!("En_Go2: the claim check's Environment_ClearBgsDayCount (Biggoron, Phase 15) isn't ported");
+                    // Environment_ClearBgsDayCount.
+                    play.save.bgs_day_count = 0;
                     self.get_item_animation();
                     return;
                 }
                 GI_TUNIC_GORON => {
-                    log::debug!("En_Go2: the Goron Tunic's INFTABLE_109 (Link the Goron, Phase 15) isn't ported");
+                    play.save.set_inf_table(INFTABLE_109);
                     self.get_item_animation();
                     return;
                 }
-                GI_SWORD_BIGGORON => {
-                    log::debug!("En_Go2: Biggoron's Sword's bgsFlag (Biggoron, Phase 15) isn't ported");
-                }
+                GI_SWORD_BIGGORON => play.save.bgs_flag = true,
                 GI_BOMB_BAG_30 | GI_BOMB_BAG_40 => {
                     self.rolling_animation();
                     self.action = Action::GoronRollingBigContinueRolling;
@@ -1970,9 +2496,10 @@ impl ActorImpl for EnGo2 {
             Action::GroundRolling => self.ground_rolling(play),
             Action::SetupGetItem => self.setup_get_item(play),
             Action::SetGetItem => self.set_get_item(play),
-            a @ (Action::ReverseRolling | Action::BiggoronEyedrops | Action::GoronLinkStopRolling | Action::GoronFireGenericAction) => {
-                log::debug!("En_Go2: EnGo2_{a:?} (the adult's Gorons, Phase 15) isn't ported");
-            }
+            Action::ReverseRolling => self.reverse_rolling(play),
+            Action::BiggoronEyedrops => self.biggoron_eyedrops(play),
+            Action::GoronLinkStopRolling => self.goron_link_stop_rolling(play),
+            Action::GoronFireGenericAction => self.goron_fire_generic_action(play),
         }
         if self.unk_211 {
             actor_update_fidget_tables(play, &mut self.fidget_table_y, &mut self.fidget_table_z, GORON_LIMB_MAX);

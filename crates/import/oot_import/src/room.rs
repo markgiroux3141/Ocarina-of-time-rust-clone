@@ -555,6 +555,9 @@ impl SceneCtx<'_> {
     }
 }
 
+/// The segment a draw config's direct commands run from (no config uses it).
+const PRE_SEGMENT: u8 = oot_game::scene_table::PRE_SEGMENT;
+
 /// Runs `dls` the way `Room_Draw*` does for one buffer: the draw config's direct commands,
 /// `Gfx_SetupDL_25Opa`/`Xlu` (`sSetupDL[SETUPDL_25]`), then the room's display lists.
 pub fn run_dls(segs: &BufferSegments, dls: &[u32]) -> DrawList {
@@ -562,9 +565,9 @@ pub fn run_dls(segs: &BufferSegments, dls: &[u32]) -> DrawList {
     it.segments = segs.segments.clone();
     it.dynamic_segments = segs.dynamic;
     if !segs.pre.is_empty() {
-        it.segments[0xF] = Some(Segment::Data { buf: cmds_to_bytes(&segs.pre).into(), base: 0 });
-        it.run(0x0F00_0000);
-        it.segments[0xF] = None;
+        it.segments[PRE_SEGMENT as usize] = Some(Segment::Data { buf: cmds_to_bytes(&segs.pre).into(), base: 0 });
+        it.run((PRE_SEGMENT as u32) << 24);
+        it.segments[PRE_SEGMENT as usize] = None;
     }
     it.apply_setup_dl_25();
     for &dl in dls {
@@ -639,10 +642,14 @@ impl SceneDraw {
         notes.extend(cfg.errors.iter().cloned());
         let ctx = self.ctx(p);
         let mut out = Vec::new();
+        let moving = self.moving_pre(tables, state);
         for (ri, r) in self.rooms.iter().enumerate() {
             let Some(shape) = &r.shape else { continue };
-            let opa = ctx.segments(ri, &self.keeps, &cfg.opa, notes);
-            let xlu = ctx.segments(ri, &self.keeps, &cfg.xlu, notes);
+            let mut opa = ctx.segments(ri, &self.keeps, &cfg.opa, notes);
+            let mut xlu = ctx.segments(ri, &self.keeps, &cfg.xlu, notes);
+            for (b, moving) in [&mut opa, &mut xlu].into_iter().zip(moving) {
+                b.dynamic |= (moving as u16) << PRE_SEGMENT;
+            }
             let entries = shape
                 .entries
                 .iter()
@@ -657,13 +664,27 @@ impl SceneDraw {
         out
     }
 
+    /// Whether the config's direct commands (the colours it sets straight in the OPA and XLU
+    /// buffers) change from frame to frame, as Death Mountain Crater's env colour does, or by
+    /// `roomCtx.drawParams`, as Morpha's room's: then they're the draw's, on segment
+    /// `PRE_SEGMENT`, rather than the mesh's.
+    fn moving_pre(&self, tables: &SceneTables, state: &drawcfg::State) -> [bool; 2] {
+        let at = |gameplay_frames, room_draw_params| self.run_draw_config(tables, &drawcfg::State { gameplay_frames, room_draw_params, ..state.clone() });
+        let (a, b) = (at(0, [0; 2]), at(21, [87; 2]));
+        [a.opa.pre != b.opa.pre, a.xlu.pre != b.xlu.pre]
+    }
+
     /// This frame's contents of the dynamic segments, for the OPA and XLU buffers.
     pub fn segment_values(&self, p: &Project, tables: &SceneTables, state: &drawcfg::State) -> [SegmentValues; 2] {
         let cfg = self.run_draw_config(tables, state);
         let ctx = self.ctx(p);
         let mut notes = BTreeSet::new();
-        [&cfg.opa, &cfg.xlu].map(|buf| {
+        let moving = self.moving_pre(tables, state);
+        [(&cfg.opa, moving[0]), (&cfg.xlu, moving[1])].map(|(buf, moving)| {
             let mut v = SegmentValues::default();
+            if moving {
+                v.read(PRE_SEGMENT, &ctx.materialize(&buf.pre, &mut notes));
+            }
             for (&s, b) in &buf.segments {
                 if let drawcfg::Bind::Dl(cmds) = &b.bind {
                     v.read(s, &ctx.materialize(cmds, &mut notes));

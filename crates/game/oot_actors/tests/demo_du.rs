@@ -175,12 +175,22 @@ fn the_rubys_darunia_starts_hidden_without_an_animation() {
 fn the_other_cutscenes_are_placeholders_chosen_at_init() {
     let Some(a) = assets() else { return };
     let mut w = trail(&a);
-    // DemoDu_Init's switch: 2 the Chamber after Ganon, 3 the credits, 0 and any other the Fire
-    // Medallion: not ported, placeholders.
-    for params in [DEMO_DU_CS_FIREMEDALLION, DEMO_DU_CS_CHAMBER_AFTER_GANON, DEMO_DU_CS_CREDITS, 4, -1] {
+    // DemoDu_Init's switch: 2 the Chamber after Ganon, 3 the credits: not ported, placeholders;
+    // 0 and any other the Fire Medallion.
+    for params in [DEMO_DU_CS_CHAMBER_AFTER_GANON, DEMO_DU_CS_CREDITS] {
         let h = spawn(&mut w, params);
         assert_eq!(w.actors.get(h).unwrap().name(), "Placeholder", "params {params}");
         assert!(w.actors.downcast::<DemoDu>(h).is_none());
+    }
+    for params in [DEMO_DU_CS_FIREMEDALLION, 4, -1] {
+        let h = spawn(&mut w, params);
+        // DemoDu_InitCs_FireMedallion: 10000 under the floor, the eyes opening, the mouth happy.
+        let d = du(&w, h);
+        assert_eq!((d.update_index, d.draw_index, d.actor.shape_y_offset), (0, 0, -10000.0), "params {params}");
+        assert_eq!((d.eye_tex_index, d.mouth_tex_index), (1, 3));
+        // The script waits on chamberCutsceneNum (0: the Forest's).
+        update(&mut w, h);
+        assert_eq!(du(&w, h).update_index, 0);
     }
     let h = spawn(&mut w, DEMO_DU_CS_GORONS_RUBY);
     assert_eq!(w.actors.get(h).unwrap().name(), "Demo_Du");

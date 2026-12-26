@@ -305,7 +305,7 @@ fn vec3f_pitch(a: Vec3, b: Vec3) -> i16 {
 
 /// `Math_FAcosF` (`math64.c`): `M_PI / 2 - Math_FAsinF(x)`, `Math_FAsinF(x)` being
 /// `Math_FAtan2F(x, sqrtf(1 - x²))`.
-fn f_acosf(x: f32) -> f32 {
+pub fn f_acosf(x: f32) -> f32 {
     std::f32::consts::FRAC_PI_2 - f_atan2f(x, (1.0 - x * x).sqrt())
 }
 

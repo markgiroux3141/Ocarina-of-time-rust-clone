@@ -10,8 +10,11 @@
 //! Zelda's Lullaby (`unk_E3F2`), the pieces fly back to the sign (`ENKANBAN_REPAIR`) and it's
 //! whole again.
 //!
-//! Not ported: the hammer's quake (`actorCtx.unk_02` is never set), the shadow (a texture the
-//! draw builds from the parts every frame), and the dust and water effects.
+//! A hammer's blow on the floor (`actorCtx.unk_02`) within 100 throws a piece on the ground up
+//! again, as a bomb does.
+//!
+//! Not ported: the shadow (a texture the draw builds from the parts every frame), and the dust and
+//! water effects.
 //!
 //! Params: the whole `params` the sign's text, `params | 0x300` (`ENKANBAN_FISHING` 0x300: the
 //! fishing pond's, 0x409D for a child, 0x4090 for an adult); `ENKANBAN_PIECE` (0xFFDD) is a
@@ -622,8 +625,28 @@ impl EnKanban {
         approach_f(&mut self.actor.shape_y_offset, 100.0, 1.0, 5.0);
         if self.action_state == ENKANBAN_WATER {
             self.update_water(play);
+        } else if play.actors.unk_02 != 0 && self.actor.xyz_dist_to_player_sq < 100.0 * 100.0 {
+            // A hammer's shock nearby.
+            let strength = (100.0 - self.actor.xyz_dist_to_player_sq.sqrt()) * 0.05;
+            self.action_state = ENKANBAN_AIR;
+            self.actor.gravity = -1.0;
+            let rand = &mut play.rand;
+            self.actor.world_rot.y = rand.centered_float(0x10000 as f32) as i32 as i16;
+            if self.part_count >= 4 {
+                self.bounce_x = (rand.zero_float(10.0) as i16) + 6;
+                self.bounce_z = (rand.zero_float(10.0) as i16) + 6;
+                self.actor.velocity.y = 2.0 + strength;
+                self.actor.speed_xz = rand.zero_float(1.0);
+            } else {
+                self.bounce_x = (rand.zero_float(7.0) as i16) + 3;
+                self.bounce_z = (rand.zero_float(7.0) as i16) + 3;
+                self.actor.velocity.y = 3.0 + strength;
+                self.actor.speed_xz = rand.zero_float(1.5);
+            }
+            self.spin_vel[1] = rand.centered_float(0x1800 as f32) as i16;
+            self.direction = if rand.zero_one() < 0.5 { 1 } else { -1 };
+            self.air_timer = 70;
         }
-        // play->actorCtx.unk_02 (a hammer's quake nearby): never set.
         if self.bounce_x == 0 {
             // A bomb (params 1) within 100 throws the piece up again.
             let bombs: Vec<ActorHandle> = play.actors.category(ACTORCAT_EXPLOSIVE).to_vec();

@@ -177,6 +177,11 @@ pub const CAM_SET_CS_0: i16 = 0x25;
 pub const CAM_SET_SLOW_CHEST_CS: i16 = 0x28;
 pub const CAM_SET_CS_ATTENTION: i16 = 0x2B;
 pub const CAM_SET_SCENE_TRANSITION: i16 = 0x2F;
+/// `CAM_SET_ELEVATOR_PLATFORM` ("HIDAN1"): the Fire Temple's rising platforms, the Spirit Temple's
+/// (`Camera_Special7`).
+pub const CAM_SET_ELEVATOR_PLATFORM: i16 = 0x30;
+/// `CAM_SET_FIRE_STAIRCASE` ("HIDAN2"): the Fire Temple's stairs driven down (`Camera_Special4`).
+pub const CAM_SET_FIRE_STAIRCASE: i16 = 0x31;
 pub const CAM_SET_MEADOW_BIRDS_EYE: i16 = 0x35;
 pub const CAM_SET_MEADOW_UNUSED: i16 = 0x36;
 pub const CAM_SET_TURN_AROUND: i16 = 0x38;
@@ -199,7 +204,9 @@ const PORTED: &[&str] = &[
     "CAM_FUNC_UNIQ0",
     "CAM_FUNC_UNIQ2",
     "CAM_FUNC_SPEC0",
+    "CAM_FUNC_SPEC4",
     "CAM_FUNC_SPEC5",
+    "CAM_FUNC_SPEC7",
     "CAM_FUNC_UNIQ3",
     "CAM_FUNC_UNIQ6",
     "CAM_FUNC_UNIQ7",
@@ -1673,6 +1680,9 @@ pub struct GameCamera {
     subj3: Subj3,
     fixd: FixedData,
     spec5: Special5,
+    /// `Special4ReadWriteData.initialTimer`, `Special7ReadWriteData.index`.
+    spec4_initial_timer: i16,
+    spec7_index: usize,
     spec6: Special6,
     uniq: UniqueData,
     update_direction: bool,
@@ -1818,6 +1828,8 @@ impl GameCamera {
             subj3: Subj3::default(),
             fixd: FixedData::default(),
             spec5: Special5::default(),
+            spec4_initial_timer: 0,
+            spec7_index: 0,
             spec6: Special6::default(),
             uniq: UniqueData::default(),
             update_direction: false,
@@ -3814,6 +3826,8 @@ impl GameCamera {
                 Some("CAM_FUNC_NORM3") => self.normal3(d, col, p, frames),
                 Some("CAM_FUNC_SPEC6") => self.special6(d, col),
                 Some("CAM_FUNC_SPEC0") => self.special0(d, f.target.as_ref()),
+                Some("CAM_FUNC_SPEC4") => self.special4(col, f.target.as_ref()),
+                Some("CAM_FUNC_SPEC7") => self.special7(p),
                 Some("CAM_FUNC_SPEC5") => self.special5(d, col, p, f.target.as_ref(), rand),
                 _ => self.normal1(d, col, p, (CAM_SET_NORMAL0, CAM_MODE_NORMAL), frames),
             }
@@ -6202,6 +6216,87 @@ impl GameCamera {
         if self.timer > 0 {
             self.timer -= 1;
         }
+    }
+
+    /// `Camera_GetFloorY`: the floor under 80 above `pos` (`Camera_GetFloorYNorm`).
+    fn floor_y(col: &CollisionContext, pos: Vec3) -> f32 {
+        col.raycast_down(pos + Vec3::Y * 80.0, bgcheck::IGNORE_CAMERA, bgcheck::DOWN_CHECK_WALLS | bgcheck::DOWN_CHECK_FLOORS, 1.0).0
+    }
+
+    /// `Camera_Special4` (`CAM_SET_FIRE_STAIRCASE`, one-point 3310's): 15 frames where it was, the
+    /// fov opening from 40 towards 80; then 780 behind the target and 5.5 degrees off, 20 over the
+    /// floor, looking 150 under it, tilted.
+    fn special4(&mut self, col: &CollisionContext, target: Option<&CamActor>) {
+        if self.anim_state == 0 {
+            // CAM_INTERFACE_FIELD(CAM_LETTERBOX_LARGE, CAM_HUD_VISIBILITY_NOTHING_ALT, 0).
+            self.interface_flags = 0x3200;
+            self.fov = 40.0;
+            self.anim_state += 1;
+            self.spec4_initial_timer = self.timer;
+        }
+        self.fov = lerp_ceil_f(80.0, self.fov, 1.0 / self.timer as f32, 0.1);
+        if self.spec4_initial_timer - self.timer < 0xF {
+            self.timer -= 1;
+            return;
+        }
+        self.roll = -0x1F4;
+        if let Some(t) = target {
+            self.at = t.world_pos - Vec3::Y * 150.0;
+            let yaw = t.world_rot[1].wrapping_sub(0x7FFF).wrapping_add(0x3E8);
+            self.eye.x = (sin_s(yaw) * 780.0) + self.at.x;
+            self.eye.z = (cos_s(yaw) * 780.0) + self.at.z;
+            self.eye_next = Vec3::new(self.eye.x, self.at.y, self.eye.z);
+            self.eye.y = t.world_pos.y;
+            self.eye.y = Self::floor_y(col, self.eye) + 20.0;
+        }
+        self.timer -= 1;
+    }
+
+    /// `Camera_Special7` (`CAM_SET_ELEVATOR_PLATFORM`): the eye at one of two points for the
+    /// platform Link's on (the Fire Temple's three, told by where he is; the Spirit Temple's),
+    /// changing where the at passes its height; the at after Link; on the way up to that the fov
+    /// opens from 60 to 80 and it tilts.
+    fn special7(&mut self, p: &PlayerView) {
+        /// `SCENE_SPIRIT_TEMPLE`.
+        const SCENE_SPIRIT_TEMPLE: u16 = 6;
+        /// `sCamElevatorPlatformLowerEyePoints`, `...UpperEyePoints`, `...TogglePosY`,
+        /// `...FovRollParam`, `...Rolls`: the lower floor's (Bg_Hidan_Rock), the east tower's
+        /// (Bg_Hidan_Fslift), the west tower's (Bg_Hidan_Syoku), the Spirit Temple's entrance's.
+        const LOWER: [Vec3; 4] = [Vec3::new(3050.0, 700.0, 0.0), Vec3::new(1755.0, 3415.0, -380.0), Vec3::new(-3120.0, 3160.0, 245.0), Vec3::new(0.0, -10.0, 240.0)];
+        const UPPER: [Vec3; 4] = [Vec3::new(3160.0, 2150.0, 0.0), Vec3::new(1515.0, 4130.0, -835.0), Vec3::new(-3040.0, 4135.0, 230.0), Vec3::new(-50.0, 600.0, -75.0)];
+        const TOGGLE_Y: [f32; 4] = [1570.0, 3680.0, 3700.0, 395.0];
+        const FOV_ROLL_PARAM: [f32; 4] = [320.0, 320.0, 320.0, 0.0];
+        const ROLLS: [i16; 4] = [-2000, -1000, 0, 0];
+        if self.anim_state == 0 {
+            self.spec7_index = if self.scene_id == SCENE_SPIRIT_TEMPLE {
+                3
+            } else if self.player_pos.x < 1500.0 {
+                2
+            } else if self.player_pos.y < 3000.0 {
+                0
+            } else {
+                1
+            };
+            self.anim_state += 1;
+            self.roll = 0;
+        }
+        let i = self.spec7_index;
+        if self.at.y < TOGGLE_Y[i] {
+            lerp_ceil_vec3(self.player_pos - Vec3::Y * 20.0, &mut self.at, 0.4, 0.4, 0.1);
+            self.eye = LOWER[i];
+            let k = (self.player_pos.y - FOV_ROLL_PARAM[i]) / (TOGGLE_Y[i] - FOV_ROLL_PARAM[i]);
+            self.roll = (ROLLS[i] as f32 * k) as i16;
+            self.fov = 60.0 + (20.0 * k);
+        } else {
+            lerp_ceil_vec3(self.player_pos + Vec3::Y * p.height(), &mut self.at, 0.4, 0.4, 0.1);
+            self.roll = 0;
+            self.eye = UPPER[i];
+            self.fov = 70.0;
+        }
+        self.eye_next = self.eye;
+        self.dist = self.at.distance(self.eye);
+        self.at_lerp_step_scale = 0.0;
+        self.pos_offset = self.at - self.player_pos;
     }
 
     /// `Camera_Special5` (`CAM_MODE_HOOKSHOT_FLY`: Link pulled by the hookshot): the eye stays

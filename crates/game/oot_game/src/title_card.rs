@@ -33,8 +33,9 @@ pub fn sprite_name(title_file: &str) -> String {
 /// width and height (`BossGoma_Encounter`'s call: `gGohmaTitleCardTex`, 128 by 40;
 /// `BossDodongo_IntroCutscene`'s: `gKingDodongoTitleCardTex`, 128 by 40 of its 128 by 120; on PAL
 /// the texture holds the three languages one after another, English first; `BossVa_BodyIntro`'s:
-/// `gBarinadeTitleCardTex`, 128 by 40 of `object_bv_pal.xml`'s 128 by 120 at 0x1230).
-pub const BOSS_NAMES: &[(&str, u32, u8, u8)] = &[("object_goma", 0x19BA8, 128, 40), ("object_kingdodongo", 0x17410, 128, 40), ("object_bv", 0x1230, 128, 40), ("object_fhg", 0x59A0, 128, 40)];
+/// `gBarinadeTitleCardTex`, 128 by 40 of `object_bv_pal.xml`'s 128 by 120 at 0x1230;
+/// `BossFd_Fly`'s: `gVolvagiaTitleCardTex`, 128 by 40).
+pub const BOSS_NAMES: &[(&str, u32, u8, u8)] = &[("object_goma", 0x19BA8, 128, 40), ("object_kingdodongo", 0x17410, 128, 40), ("object_bv", 0x1230, 128, 40), ("object_fhg", 0x59A0, 128, 40), ("object_fd", 0xD700, 128, 40), ("object_mo", 0x1010, 128, 40)];
 
 /// The sprite of a boss name's block starting `offset` bytes into its texture (0, then 0x1000
 /// for the rest of one bigger than that).

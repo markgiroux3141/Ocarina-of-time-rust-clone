@@ -1,5 +1,6 @@
 //! `En_Xc` (`ovl_En_Xc/z_en_xc.c`): Sheik. Her params pick one of ten uses; ported: the Temple of
-//! Time's (types 9, 1 and 2), the pedestal block they lead to, and the Minuet's (type 6).
+//! Time's (types 9, 1 and 2), the pedestal block they lead to, the Minuet's (type 6) and the
+//! Bolero's (type 7).
 //!
 //! **Type 6, the Minuet** (Sacred Forest Meadow's top, layers 2 and 3; `func_80B3CA38`): gone for a
 //! child or once `EVENTCHKINF_50` is set. Hidden (`SHEIK_ACTION_INIT`, `EnXc_ActionFunc0`) until
@@ -59,8 +60,17 @@
 //!   in front of her, 3 up, pitched 0xFA0. 43 (`EnXc_Delete`): cue 9 and she's gone
 //!   (`EnXc_SetupDisappear`; in Death Mountain Crater she'd fade instead). 44 does nothing.
 //!
-//! `EnXc_InitFlame` (the Bolero's flame, `En_Light` 5 on channel 0's cue, actions 13 to 19 and
-//! 38 to 43) only acts in Death Mountain Crater: there, logged (type 7's, Phase 15).
+//! **Type 7, the Bolero** (Death Mountain Crater, layers 2 and 3; `func_80B3CB58`): gone for a
+//! child or once `EVENTCHKINF_51` is set. The Minuet's actions, started by `EnXc_BoleroCS`: Link
+//! inside the box x -784 to -584, y 447 to 647, z -446 to -246 (the bridge's end) with no
+//! cutscene running sets 0x51, gives the Bolero of Fire (`Item_Give(ITEM_SONG_BOLERO)`) and starts
+//! `gDeathMountainCraterBoleroCs`. She'd turn unseen on cue 9 (`SHEIK_ACTION_FADE`)
+//! instead of going, but the script's flame ends first (channel 0's cue 1 at frame 1249, cue 9 at
+//! 1281), and she with it.
+//!
+//! `EnXc_InitFlame` (actions 13 to 19 and 38 to 43, Death Mountain Crater only): the Bolero's
+//! flame, `En_Light` 5, spawned once at channel 0's cue as it first isn't 1 and kept at each
+//! cue's start; as it's 1 again the flame and Sheik are gone (`EnXc_DestroyFlame`).
 //!
 //! **Type 1, the awakening** (`gTempleOfTimeFirstAdultCs`'s Sheik, layer 4): hidden
 //! (`SHEIK_ACTION_20`, `_21`) until a cue other than 1 on channel 4 (`func_80B3EC0C`) puts her at
@@ -87,19 +97,30 @@
 //! as `EnXc_DrawDefault` (which sets neither) draws the same lists. Her circle shadow (30) is the shape's. Not drawn: `func_8002EBCC`'s look-at (the lists'
 //! reflections).
 //!
+//! **Type 8, the Serenade** (the Ice Cavern's room 7, `EnXc_SetupSerenadeAction`): gone for a child,
+//! once `EVENTCHKINF_52` is set, or (the debug build's) with the Iron Boots owned as the room
+//! loads. `SHEIK_ACTION_SERENADE` waits for the boots out of the chest (Link let go, no
+//! cutscene): `gIceCavernSerenadeCs`, 0x52 set, `Item_Give(ITEM_SONG_SERENADE)`; then type 2's
+//! actions from 30.
+//!
+//! **Type 3, Lake Hylia after the Water Temple** (`gLakeHyliaRestoredCs`'s, spawned by the scene's
+//! layer; actions 45 to 52): on channel 4's cues she appears (46), stands (47; on the script's
+//! frame 310 the blue warp's arrival, `Door_Warp1` `WARP_DESTINATION`, by the lake's bed), walks
+//! backwards at cue 4 (48, 49), kneels at cue 16 (`gSheikKneelingAnim`), dives along cue 22
+//! (`gSheikAnim_01A048`) and is gone at cue 9; from the kneel on, channel 0's cues play
+//! `NA_SE_PL_SKIP` (2) and the splash with its three rings (3, `EnXc_LakeHyliaDive`).
+//!
 //! Ported, besides the above: the shared code they use (`EnXc_InitCollider`, `_UpdateCollider`,
 //! `_Destroy`, `_CalculateHeadTurn`, `_SetEyePattern`, `_BgCheck`, `_UpdateSkelAnime`,
 //! `_GetCue`, `_CheckForCue`, `_CheckForNoCue`, `func_80B3C588`, `_ChangeAnimation`,
-//! `_CheckAndSetAction`, `func_80B3C7D4`, `_SerenadeCS` (type 2's way), `_SetWalkingSFX`,
-//! `_SetNutThrowSFX`, `_SpawnNut`, `_InitFlame` (outside the crater), `_GetCurrentHarpAnim`,
+//! `_CheckAndSetAction`, `func_80B3C7D4`, `func_80B3C620`, `_SerenadeCS`, `_SetWalkingSFX`,
+//! `_SetNutThrowSFX`, `_SpawnNut`, `_SpawnFlame`, `_SetupFlamePos`, `_DestroyFlame`, `_InitFlame`,
+//! `_BoleroCS`, `func_80B3CB58`, `_Fade`, `_GetCurrentHarpAnim`,
 //! `_CalcXZAccel`, `func_80B3D644`, `_CalcXZSpeed`, `func_80B3D6F0`, `func_80B3D710`,
 //! `func_80B3D730`, actions 0 to 18 and their setups, `EnXc_SetupDialogueAction`,
 //! `func_80B41798`, `_Update`, `_Init`, `_OverrideLimbDraw`, `_PostLimbDraw`, `_DrawNothing`,
 //! `_DrawDefault`, `_Draw`). **Not ported (the user's call):** the other types, placeholders
-//! chosen at init (`EnXc_Init`'s switch: their checks, then a `log::info!`): 7 (the Bolero, Death
-//! Mountain Crater: Phase 15; `EnXc_BoleroCS`'s box is theirs), 8 (the Serenade, the
-//! Ice Cavern: Phase 16; `EnXc_SerenadeCS`'s boots check is theirs), 3 (Lake Hylia after the
-//! Water Temple: Phase 16), 5 (the Nocturne, Kakariko: Phase 17), 4 (the reveal, the Temple of
+//! chosen at init (`EnXc_Init`'s switch: their checks, then a `log::info!`): 5 (the Nocturne, Kakariko: Phase 17), 4 (the reveal, the Temple of
 //! Time's layers 12 and 13: Phase 19), 0 (the songs' scripts on their cutscene layers: Phases 14
 //! to 16) and any other. The Triforce's draw and the squint are theirs.
 //!
@@ -108,8 +129,8 @@
 //! Serenade, 9 the Temple of Time).
 //! Flags: type 9 reads and sets EVENTCHKINF_C5 (the awakening seen) and EVENTCHKINF_55 (the
 //! Prelude learned), reads EVENTCHKINF_48 (the Forest Medallion's warp); type 2 reads none; type
-//! 6 reads and sets EVENTCHKINF_50 (the Minuet learned); the placeholders' checks read
-//! EVENTCHKINF_51 (the Bolero, 7) and EVENTCHKINF_52 (the Serenade, 8, and the Iron Boots owned).
+//! 6 reads and sets EVENTCHKINF_50 (the Minuet learned), type 7 EVENTCHKINF_51 (the Bolero
+//! learned), type 8 EVENTCHKINF_52 (the Serenade learned).
 
 use std::sync::Arc;
 
@@ -118,13 +139,13 @@ use eng_collision::math3d::Cylinder16;
 use eng_gfx::{DrawCmd, DrawImage, DrawParams, MeshKey, SourceImage};
 use glam::{Mat4, Vec3};
 use oot_game::actor::{ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor, BGCHECKFLAG_GROUND, UPDBGCHECKINFO_FLAG_2};
-use oot_game::actor_ctx::{ACTORCAT_NPC, ActorImpl, ActorProfile};
+use oot_game::actor_ctx::{ACTORCAT_NPC, ActorHandle, ActorImpl, ActorProfile};
 use oot_game::actor_schema::{ActorSchema, Field, FlagUse, Kind, TextLine};
-use oot_game::audio::sfx::{NA_SE_PL_SKIP, NA_SE_PL_WALK_GROUND, SfxPos};
+use oot_game::audio::sfx::{NA_SE_EV_DIVE_INTO_WATER, NA_SE_PL_SKIP, NA_SE_PL_WALK_GROUND, SfxPos};
 use oot_game::collision_check::*;
 use oot_game::cutscene::{CS_STATE_IDLE, CsCmdActorCue};
 use oot_game::event_chk_inf;
-use oot_game::item::{EQUIP_INV_BOOTS_IRON, EQUIP_TYPE_BOOTS, ITEM_HOOKSHOT, ITEM_NONE, ITEM_SONG_MINUET};
+use oot_game::item::{EQUIP_INV_BOOTS_IRON, EQUIP_TYPE_BOOTS, ITEM_HOOKSHOT, ITEM_NONE, ITEM_SONG_BOLERO, ITEM_SONG_MINUET, ITEM_SONG_SERENADE};
 use oot_game::message::TEXT_STATE_CLOSING;
 use oot_game::npc::{NpcTrack, offer_talk_default, process_talk_request, track_point};
 use oot_game::pack::{BakeBody, BakeSegment, LimbOverride, MeshBake, keys};
@@ -133,6 +154,7 @@ use oot_game::skelanime_std::*;
 use oot_game::surface::SurfaceType;
 
 use crate::en_arrow::{ACTOR_EN_ARROW, ARROW_CS_NUT};
+use crate::en_light::ACTOR_EN_LIGHT;
 use crate::en_md::EVENTCHKINF_48;
 
 /// `NA_SE_VO_SK_SHOUT` (`voicebank_table.h`: 0x6874).
@@ -143,6 +165,10 @@ const SCENE_DEATH_MOUNTAIN_CRATER: u16 = 0x61;
 const SCENE_DESERT_COLOSSUS: u16 = 0x5C;
 /// `EnXc_MinuetCS`: Link past this z (the meadow's top) starts the Minuet's script.
 const MINUET_TRIGGER_Z: f32 = -2225.0;
+/// `EnXc_BoleroCS`: Link inside this box (each side exclusive) starts the Bolero's script.
+const BOLERO_BOX: (Vec3, Vec3) = (Vec3::new(-784.0, 447.0, -446.0), Vec3::new(-584.0, 647.0, -246.0));
+/// `EnXc_SpawnFlame`: the Bolero's flame's `En_Light` params.
+const BOLERO_FLAME: i16 = 5;
 
 /// `ACTOR_EN_XC` (`actor_table.h`: 0x0048).
 pub const ACTOR_EN_XC: i16 = 0x0048;
@@ -188,7 +214,7 @@ pub const TYPE: Field = Field::whole(
         (8, "the Ice Cavern: the Serenade"),
         (9, "the Temple of Time: the awakening, the Prelude, the pedestal"),
     ]),
-    "which of Sheik's scenes (1, 2, 6 and 9 ported, the others placeholders)",
+    "which of Sheik's scenes (1, 2, 6, 7 and 9 ported, the others placeholders)",
 );
 
 /// En_Xc's configuration (docs/adr/0066-the-actor-schema.md).
@@ -199,8 +225,8 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         FlagUse::new(event_chk_inf!(EVENTCHKINF_48)).reads().note("type 9: the Forest Medallion's warp, for the Prelude"),
         FlagUse::new(event_chk_inf!(EVENTCHKINF_55)).reads().sets().note("type 9: the Prelude of Light learned"),
         FlagUse::new(event_chk_inf!(EVENTCHKINF_50)).reads().sets().note("type 6: the Minuet learned (set as its script starts), gone"),
-        FlagUse::new(event_chk_inf!(EVENTCHKINF_51)).reads().note("type 7 (a placeholder): the Bolero learned, gone"),
-        FlagUse::new(event_chk_inf!(EVENTCHKINF_52)).reads().note("type 8 (a placeholder): the Serenade learned, gone"),
+        FlagUse::new(event_chk_inf!(EVENTCHKINF_51)).reads().sets().note("type 7: the Bolero learned (set as its script starts), gone"),
+        FlagUse::new(event_chk_inf!(EVENTCHKINF_52)).reads().sets().note("type 8: the Serenade learned (set as its script starts), gone"),
     ],
     todo: false,
     objects: &[],
@@ -254,6 +280,14 @@ pub const SHEIK_ACTION_41: i32 = 41;
 pub const SHEIK_ACTION_42: i32 = 42;
 pub const SHEIK_ACTION_43: i32 = 43;
 pub const SHEIK_ACTION_44: i32 = 44;
+pub const SHEIK_ACTION_45: i32 = 45;
+pub const SHEIK_ACTION_46: i32 = 46;
+pub const SHEIK_ACTION_47: i32 = 47;
+pub const SHEIK_ACTION_48: i32 = 48;
+pub const SHEIK_ACTION_49: i32 = 49;
+pub const SHEIK_ACTION_KNEEL: i32 = 50;
+pub const SHEIK_ACTION_51: i32 = 51;
+pub const SHEIK_ACTION_52: i32 = 52;
 pub const SHEIK_ACTION_BLOCK_PEDESTAL: i32 = 79;
 pub const SHEIK_ACTION_IN_DIALOGUE: i32 = 80;
 /// `ARRAY_COUNT(sActionFuncs)`.
@@ -347,7 +381,17 @@ pub struct EnXc {
     /// Root motion queued this frame (`AnimTaskQueue_AddActorMovement`).
     movement_queued: bool,
     logged: bool,
-    logged_flame: bool,
+    logged_colossus: bool,
+    /// `flameActor`: the Bolero's.
+    pub flame_actor: Option<ActorHandle>,
+    /// `EnXc_SpawnFlame`'s `sFlameSpawned` and `EnXc_InitFlame`'s `D_80B41DA8` (the last cue on
+    /// channel 0): the overlay's statics, loaded anew with each crater.
+    flame_spawned: bool,
+    flame_cue: u16,
+    /// `func_80B3F59C`'s `D_80B41DAC`: the last cue on channel 0 at Lake Hylia.
+    dive_cue: u16,
+    /// `EnXc_PlayDiveSFX`'s `D_80B42DA0`: the dive through the view, where its splash sounds.
+    dive_sfx_pos: Vec3,
 }
 
 /// The animations the ported actions play (`object_xc`).
@@ -361,6 +405,9 @@ struct Anims {
     /// `gSheikPlayingHarpAnim`, `_2Anim` .. `_5Anim`.
     playing_harp: [Anim; 5],
     throwing_nut: Anim,
+    kneeling: Anim,
+    /// `gSheikAnim_01A048`: the dive.
+    dive: Anim,
 }
 
 impl Anims {
@@ -375,6 +422,8 @@ impl Anims {
             initial_harp: a("gSheikInitialHarpAnim")?,
             playing_harp: [a("gSheikPlayingHarpAnim")?, a("gSheikPlayingHarp2Anim")?, a("gSheikPlayingHarp3Anim")?, a("gSheikPlayingHarp4Anim")?, a("gSheikPlayingHarp5Anim")?],
             throwing_nut: a("gSheikThrowingNutAnim")?,
+            kneeling: a("gSheikKneelingAnim")?,
+            dive: a("gSheikAnim_01A048")?,
         })
     }
 }
@@ -396,26 +445,9 @@ impl EnXc {
         let mut actor = actor;
         let ty = TYPE.get(actor.params);
         let what = match ty {
-            SHEIK_TYPE_1 | SHEIK_TYPE_2 | SHEIK_TYPE_MINUET | SHEIK_TYPE_9 => None,
-            SHEIK_TYPE_3 => Some("func_80B3F3C8: Lake Hylia after the Water Temple (Phase 16)"),
+            SHEIK_TYPE_1 | SHEIK_TYPE_2 | SHEIK_TYPE_3 | SHEIK_TYPE_MINUET | SHEIK_TYPE_BOLERO | SHEIK_TYPE_SERENADE | SHEIK_TYPE_9 => None,
             SHEIK_TYPE_4 => Some("func_80B3FA08: the reveal, the Temple of Time (Phase 19)"),
             SHEIK_TYPE_5 => Some("func_80B40590: the Nocturne, Kakariko (Phase 17)"),
-            SHEIK_TYPE_BOLERO => {
-                // func_80B3CB58: an adult without the Bolero, else gone.
-                if !(!play.save.get_event_chk_inf(EVENTCHKINF_51) && play.save.adult) {
-                    actor.kill();
-                }
-                Some("func_80B3CB58: the Bolero, Death Mountain Crater (Phase 15)")
-            }
-            SHEIK_TYPE_SERENADE => {
-                // EnXc_SetupSerenadeAction: (DEBUG_FEATURES) gone once the Iron Boots are owned; an
-                // adult without the Serenade, else gone.
-                let iron_boots = play.save.check_owned_equip(EQUIP_TYPE_BOOTS, EQUIP_INV_BOOTS_IRON);
-                if !(!iron_boots && !play.save.get_event_chk_inf(EVENTCHKINF_52) && play.save.adult) {
-                    actor.kill();
-                }
-                Some("EnXc_SetupSerenadeAction: the Serenade, the Ice Cavern (Phase 16)")
-            }
             SHEIK_TYPE_0 => Some("EnXc_DoNothing: the songs' scripts on their cutscene layers (Phases 14 to 16)"),
             _ => Some("En_Oa2 arg_data is wrong (EnXc_DoNothing)"),
         };
@@ -463,7 +495,12 @@ impl EnXc {
             eyes,
             movement_queued: false,
             logged: false,
-            logged_flame: false,
+            logged_colossus: false,
+            flame_actor: None,
+            flame_spawned: false,
+            flame_cue: 1,
+            dive_cue: 1,
+            dive_sfx_pos: Vec3::ZERO,
         };
         this.actor.shape_init(0.0, oot_game::shadow::ShadowDraw::Circle, 30.0);
         this.collider.update(&this.actor);
@@ -471,7 +508,11 @@ impl EnXc {
             SHEIK_TYPE_1 => this.func_80b3ebf0(),
             // The beta Serenade's or the Prelude's.
             SHEIK_TYPE_2 => this.func_80b3ee64(),
+            // func_80B3F3C8.
+            SHEIK_TYPE_3 => this.action = SHEIK_ACTION_45,
+            SHEIK_TYPE_SERENADE => this.setup_serenade_action(play),
             SHEIK_TYPE_MINUET => this.func_80b3ca38(play),
+            SHEIK_TYPE_BOLERO => this.func_80b3cb58(play),
             _ => this.init_temple_of_time(play),
         }
         Box::new(this)
@@ -660,6 +701,15 @@ impl EnXc {
         }
     }
 
+    /// `func_80B3CB58` (type 7's init): an adult without the Bolero waits; else she's gone.
+    fn func_80b3cb58(&mut self, play: &PlayState) {
+        if !play.save.get_event_chk_inf(EVENTCHKINF_51) && play.save.adult {
+            self.action = SHEIK_ACTION_INIT;
+        } else {
+            self.actor.kill();
+        }
+    }
+
     /// `EnXc_MinuetCS`: type 6, Link past z -2225 and no cutscene: the Minuet's script
     /// (`gMeadowMinuetCs`), `EVENTCHKINF_50` and the song (`Item_Give(ITEM_SONG_MINUET)`). True
     /// then, and always for the other types.
@@ -677,24 +727,31 @@ impl EnXc {
         false
     }
 
-    /// `EnXc_BoleroCS`: true for any type but 7 (Death Mountain Crater's, a placeholder: never
-    /// here).
-    fn bolero_cs(&self) -> bool {
-        if TYPE.get(self.actor.params) == SHEIK_TYPE_BOLERO {
-            // not ported: type 7's trigger box (gDeathMountainCraterBoleroCs, EVENTCHKINF_51,
-            // ITEM_SONG_BOLERO: Phase 15).
-            return false;
+    /// `EnXc_BoleroCS`: type 7, Link inside the box and no cutscene: the Bolero's script
+    /// (`gDeathMountainCraterBoleroCs`), `EVENTCHKINF_51` and the song
+    /// (`Item_Give(ITEM_SONG_BOLERO)`). True then, and always for the other types.
+    fn bolero_cs(&self, play: &mut PlayState) -> bool {
+        if TYPE.get(self.actor.params) != SHEIK_TYPE_BOLERO {
+            return true;
         }
-        true
+        let pos = Self::player_pos(play);
+        if pos.cmpgt(BOLERO_BOX.0).all() && pos.cmplt(BOLERO_BOX.1).all() && !play.play_in_cs_mode() {
+            play.cs_ctx.segment = play.cutscene_script("gDeathMountainCraterBoleroCs");
+            play.save.cutscene_trigger = 1;
+            play.save.set_event_chk_inf(EVENTCHKINF_51);
+            oot_game::item::item_give(&mut play.save, Some(&mut play.audio), ITEM_SONG_BOLERO);
+            return true;
+        }
+        false
     }
 
     /// `EnXc_SetColossusAppearSFX` and `EnXc_SetColossusWindSFX`: the Desert Colossus's layer 4
     /// only (the Requiem's script, Phase 18); nothing anywhere else.
     fn colossus_sfx(&mut self, play: &PlayState) {
-        if play.save.scene_layer == 4 && play.scene_id == SCENE_DESERT_COLOSSUS && !self.logged_flame {
+        if play.save.scene_layer == 4 && play.scene_id == SCENE_DESERT_COLOSSUS && !self.logged_colossus {
             // not ported: the Requiem's sounds (Phase 18).
             log::warn!("En_Xc: the Desert Colossus's sounds aren't ported");
-            self.logged_flame = true;
+            self.logged_colossus = true;
         }
     }
 
@@ -727,7 +784,7 @@ impl EnXc {
     /// `func_80B3D750`: once the song's script has started (`EnXc_MinuetCS`, `EnXc_BoleroCS`),
     /// waiting for her cue.
     fn func_80b3d750(&mut self, play: &mut PlayState) {
-        if self.minuet_cs(play) && self.bolero_cs() {
+        if self.minuet_cs(play) && self.bolero_cs(play) {
             self.action = SHEIK_ACTION_WAIT;
         }
     }
@@ -883,14 +940,46 @@ impl EnXc {
         let _ = play.actor_spawn(ACTOR_EN_ARROW, at, [0xFA0, self.actor.shape_rot.y, 0], ARROW_CS_NUT);
     }
 
-    /// `EnXc_InitFlame`: in Death Mountain Crater only, the Bolero's flame (`En_Light` 5) kept on
-    /// channel 0's cue, and Sheik gone with it on cue 1. Not ported (type 7's, Phase 15): logged.
-    fn init_flame(&mut self, play: &PlayState) {
-        if play.scene_id == SCENE_DEATH_MOUNTAIN_CRATER && Self::get_cue(play, 0).is_some() && !self.logged_flame {
-            // not ported: EnXc_SpawnFlame, _SetupFlamePos, _DestroyFlame (the Bolero, Phase 15).
-            log::warn!("En_Xc: the Bolero's flame (EnXc_InitFlame) isn't ported");
-            self.logged_flame = true;
+    /// `EnXc_SpawnFlame`: the Bolero's flame (`En_Light` 5) at the cue's start, once.
+    fn spawn_flame(&mut self, play: &mut PlayState, at: Vec3) {
+        if !self.flame_spawned {
+            self.flame_actor = play.actor_spawn(ACTOR_EN_LIGHT, at, [0; 3], BOLERO_FLAME).ok();
+            self.flame_spawned = true;
         }
+    }
+
+    /// `EnXc_SetupFlamePos`: the flame at the cue's start.
+    fn setup_flame_pos(&self, play: &mut PlayState, at: Vec3) {
+        if let Some(flame) = self.flame_actor.and_then(|h| play.actors.actor_mut(h)) {
+            flame.world_pos = at;
+        }
+    }
+
+    /// `EnXc_DestroyFlame`: the flame gone, and Sheik.
+    fn destroy_flame(&mut self, play: &mut PlayState) {
+        if let Some(flame) = self.flame_actor.take().and_then(|h| play.actors.actor_mut(h)) {
+            flame.kill();
+        }
+        self.actor.kill();
+    }
+
+    /// `EnXc_InitFlame`: in Death Mountain Crater only, the Bolero's flame kept on channel 0's
+    /// cue: spawned as the cue changes to any but 1, gone (and Sheik with it) as it's 1 again.
+    fn init_flame(&mut self, play: &mut PlayState) {
+        if play.scene_id != SCENE_DEATH_MOUNTAIN_CRATER {
+            return;
+        }
+        let Some(cue) = Self::get_cue(play, 0) else { return };
+        let at = Vec3::new(cue.start_pos.x as f32, cue.start_pos.y as f32, cue.start_pos.z as f32);
+        if self.flame_cue != cue.action {
+            if cue.action != 1 {
+                self.spawn_flame(play, at);
+            } else {
+                self.destroy_flame(play);
+            }
+            self.flame_cue = cue.action;
+        }
+        self.setup_flame_pos(play, at);
     }
 
     /// `EnXc_CalcXZAccel`: still before 9 frames, then `kREG(2) * 0.01 + 1.2`; moved.
@@ -1193,20 +1282,87 @@ impl EnXc {
         self.action = SHEIK_ACTION_SERENADE;
     }
 
-    /// `EnXc_SerenadeCS`: true at once for any type but 8 (the Ice Cavern's, which waits for the
-    /// Iron Boots taken: a placeholder, never here).
-    fn serenade_cs(&self) -> bool {
-        if TYPE.get(self.actor.params) == SHEIK_TYPE_SERENADE {
-            // not ported: type 8's boots check (gIceCavernSerenadeCs, EVENTCHKINF_52,
-            // ITEM_SONG_SERENADE: Phase 16).
-            return false;
+    /// `EnXc_SetupSerenadeAction` (type 8's init): (`DEBUG_FEATURES`) gone once the Iron Boots are
+    /// owned; an adult without the Serenade waits, else gone.
+    fn setup_serenade_action(&mut self, play: &PlayState) {
+        let iron_boots = play.save.check_owned_equip(EQUIP_TYPE_BOOTS, EQUIP_INV_BOOTS_IRON);
+        if !iron_boots && !play.save.get_event_chk_inf(EVENTCHKINF_52) && play.save.adult {
+            self.action = SHEIK_ACTION_SERENADE;
+        } else {
+            self.actor.kill();
         }
-        true
+    }
+
+    /// `EnXc_SerenadeCS`: type 8, once the Iron Boots are had, Link let go and no cutscene: the
+    /// Serenade's script (`gIceCavernSerenadeCs`), `EVENTCHKINF_52` and the song. True then, and at
+    /// once for the other types.
+    fn serenade_cs(&self, play: &mut PlayState) -> bool {
+        if TYPE.get(self.actor.params) != SHEIK_TYPE_SERENADE {
+            return true;
+        }
+        let state1 = play.player.and_then(|h| play.actors.get(h)).and_then(|p| p.as_player()).map_or(0, |p| p.state_flags1());
+        if play.save.check_owned_equip(EQUIP_TYPE_BOOTS, EQUIP_INV_BOOTS_IRON)
+            && !play.save.get_event_chk_inf(EVENTCHKINF_52)
+            && state1 & crate::player::STATE1_29 == 0
+            && !play.play_in_cs_mode()
+        {
+            play.cs_ctx.segment = play.cutscene_script("gIceCavernSerenadeCs");
+            play.save.cutscene_trigger = 1;
+            play.save.set_event_chk_inf(EVENTCHKINF_52);
+            oot_game::item::item_give(&mut play.save, Some(&mut play.audio), ITEM_SONG_SERENADE);
+            return true;
+        }
+        false
+    }
+
+    // Type 3, Lake Hylia after the Water Temple.
+
+    /// `func_80B3C620`: along the cue, from its start to its end.
+    fn func_80b3c620(&mut self, play: &PlayState, channel: usize) {
+        if let Some(cue) = Self::get_cue(play, channel) {
+            let lerp = oot_game::env::lerp_weight_accel_decel(cue.end_frame, cue.start_frame, play.cs_ctx.frames, 0, 0);
+            let (start, end) = (cue.start_pos.as_vec3(), cue.end_pos.as_vec3());
+            self.actor.world_pos = ((end - start) * lerp) + start;
+        }
+    }
+
+    /// `func_80B3F534`: the blue warp's arrival, on the script's frame 310.
+    fn func_80b3f534(play: &mut PlayState) {
+        if play.cs_ctx.frames == 310 {
+            let _ = play.actor_spawn(crate::boss_goma::ACTOR_DOOR_WARP1, Vec3::new(-1044.0, -1243.0, 7458.0), [0; 3], crate::door_warp1::WARP_DESTINATION);
+        }
+    }
+
+    /// `func_80B3F59C`: channel 0's cues, once each: 2 her leap (`func_80B3F3D8`), 3 the dive
+    /// (`EnXc_LakeHyliaDive`: rings, a splash and its sound at the cue's start).
+    fn func_80b3f59c(&mut self, play: &mut PlayState) {
+        let Some(cue) = Self::get_cue(play, 0) else { return };
+        if cue.action == self.dive_cue {
+            return;
+        }
+        match cue.action {
+            2 => play.audio.play_sfx_centered2(NA_SE_PL_SKIP),
+            3 => {
+                let at = cue.start_pos.as_vec3();
+                play.with_ss(|ss| {
+                    ss.g_ripple_spawn(at, 100, 500, 0);
+                    ss.g_ripple_spawn(at, 100, 500, 10);
+                    ss.g_ripple_spawn(at, 100, 500, 20);
+                    ss.g_splash_spawn(at, None, None, 1, 0);
+                });
+                self.dive_sfx_pos = oot_game::target::project_pos(play.view_proj, at).0;
+                if let Some(h) = play.cur_actor {
+                    play.audio.play_sfx_at_pos(SfxPos::ActorVec(h, 0), NA_SE_EV_DIVE_INTO_WATER);
+                }
+            }
+            _ => {}
+        }
+        self.dive_cue = cue.action;
     }
 
     /// `func_80B3EE74`: on to the Prelude's actions.
-    fn func_80b3ee74(&mut self) {
-        if self.serenade_cs() {
+    fn func_80b3ee74(&mut self, play: &mut PlayState) {
+        if self.serenade_cs(play) {
             self.action = SHEIK_ACTION_30;
         }
     }
@@ -1363,6 +1519,8 @@ impl ActorImpl for EnXc {
             SHEIK_ACTION_REVERSE_HALT => self.halt_and_wait_to_throw_nut(play),
             SHEIK_ACTION_THROW_NUT => self.throw_nut(play),
             SHEIK_ACTION_DELETE => self.delete(play),
+            // EnXc_Fade.
+            SHEIK_ACTION_FADE => self.init_flame(play),
             // EnXc_ActionFunc20.
             SHEIK_ACTION_20 => self.func_80b3ec00(),
             // EnXc_ActionFunc21.
@@ -1386,7 +1544,7 @@ impl ActorImpl for EnXc {
             // EnXc_ActionFunc24 .. 28: nothing.
             SHEIK_ACTION_24..=SHEIK_ACTION_28 => {}
             // EnXc_Serenade.
-            SHEIK_ACTION_SERENADE => self.func_80b3ee74(),
+            SHEIK_ACTION_SERENADE => self.func_80b3ee74(play),
             // EnXc_ActionFunc30 .. 44: type 2's, the Prelude's script.
             SHEIK_ACTION_30 => {
                 // EnXc_ActionFunc21, func_80B3EEA4.
@@ -1465,6 +1623,74 @@ impl ActorImpl for EnXc {
             }
             // EnXc_ActionFunc44: nothing.
             SHEIK_ACTION_44 => {}
+            // EnXc_ActionFunc45 .. 52: type 3's.
+            SHEIK_ACTION_45 => {
+                self.func_80b3ec00();
+                self.check_and_set_action(SHEIK_ACTION_45, SHEIK_ACTION_46);
+            }
+            SHEIK_ACTION_46 => {
+                self.func_80b3ec0c(play);
+                self.check_and_set_action(SHEIK_ACTION_46, SHEIK_ACTION_47);
+            }
+            SHEIK_ACTION_47 => {
+                Self::func_80b3f534(play);
+                self.update_skel_anime();
+                self.bg_check(play);
+                self.func_80b3c588(play, 4);
+                // func_80B3F668.
+                if Self::check_for_cue(play, 4, 4) {
+                    self.change_animation(self.anims.walking.clone(), ANIMMODE_LOOP, -12.0, true);
+                    self.action = SHEIK_ACTION_48;
+                    self.actor.world_rot.y = self.actor.world_rot.y.wrapping_add(i16::MIN);
+                    self.timer = 0.0;
+                }
+            }
+            SHEIK_ACTION_48 => {
+                self.calc_xz_accel();
+                self.update_skel_anime();
+                self.bg_check(play);
+                self.set_eye_pattern(play);
+                self.set_walking_sfx(play);
+                self.func_80b3ecd8();
+                self.check_and_set_action(SHEIK_ACTION_48, SHEIK_ACTION_49);
+            }
+            SHEIK_ACTION_49 => {
+                self.func_80b3d710();
+                self.update_skel_anime();
+                self.bg_check(play);
+                self.set_eye_pattern(play);
+                self.set_walking_sfx(play);
+                // EnXc_SetupKneelAction.
+                if Self::check_for_cue(play, 16, 4) {
+                    self.change_animation(self.anims.kneeling.clone(), ANIMMODE_LOOP, 0.0, false);
+                    self.action = SHEIK_ACTION_KNEEL;
+                }
+            }
+            // EnXc_Kneel.
+            SHEIK_ACTION_KNEEL => {
+                self.update_skel_anime();
+                self.bg_check(play);
+                self.func_80b3f59c(play);
+                self.func_80b3c588(play, 4);
+                // func_80B3F754.
+                if Self::check_for_cue(play, 22, 4) {
+                    self.change_animation(self.anims.dive.clone(), ANIMMODE_LOOP, 0.0, false);
+                    self.action = SHEIK_ACTION_51;
+                    self.func_80b3c588(play, 4);
+                }
+            }
+            SHEIK_ACTION_51 => {
+                self.update_skel_anime();
+                self.bg_check(play);
+                self.func_80b3f59c(play);
+                self.func_80b3c620(play, 4);
+                // func_80B3F7BC.
+                if Self::check_for_cue(play, 9, 4) {
+                    self.action = SHEIK_ACTION_52;
+                    self.draw_mode = SHEIK_DRAW_NOTHING;
+                }
+            }
+            SHEIK_ACTION_52 => self.func_80b3f59c(play),
             // EnXc_BlockingPedestalAction.
             SHEIK_ACTION_BLOCK_PEDESTAL => {
                 self.bg_check(play);
@@ -1557,6 +1783,11 @@ impl ActorImpl for EnXc {
             bones,
             params: DrawParams { texture_images: vec![SourceImage { source: SEG_EYE, image: eye }], ..Default::default() },
         });
+    }
+
+    /// `EnXc_PlayDiveSFX`'s point.
+    fn sfx_pos(&self, _i: u8) -> Vec3 {
+        self.dive_sfx_pos
     }
 
     /// `EnXc_Destroy`: `Collider_DestroyCylinder`.

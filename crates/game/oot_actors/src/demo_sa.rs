@@ -206,7 +206,7 @@ pub fn bake_name(eye: i16, mouth: i16, xlu: bool, ocarina: bool) -> String {
 
 /// `gActorSetupXluDL` (`z_actor.c`): `gsDPSetRenderMode(G_RM_FOG_SHADE_A, G_RM_AA_ZB_XLU_SURF2 |
 /// Z_UPD)`, `gsDPSetAlphaCompare(G_AC_THRESHOLD)`.
-fn actor_setup_xlu_dl() -> Vec<(u32, u32)> {
+pub(crate) fn actor_setup_xlu_dl() -> Vec<(u32, u32)> {
     let mut d = Dl::default();
     d.0.push((0xE200_001C, 0xC810_49F8));
     d.othermode_l(0, 2, 1);

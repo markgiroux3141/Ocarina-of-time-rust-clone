@@ -942,6 +942,31 @@ preset `forest-bow`.
 Tree Sprout, all whole; the runs `forest-boss` and `forest-medallion`. The exit is met headless.
 **Phase 15 starts from the preset `forest-medallion`.**
 
+## Phase 15: The Fire Temple (GAME-15)
+
+**Goal:** from `forest-medallion`, the Goron Tunic from Link the Goron, Sheik's Bolero of Fire in
+the crater, and the Fire Temple: the caged Gorons, the Flare Dancers, the Megaton Hammer, Volvagia.
+Exit: the Fire Medallion. See [GAME-15](GAME-15-the-fire-temple.md).
+
+**Built whole** (2026-12-25, ADR 0103; the hand test owed, [HAND-TESTS-OWED](HAND-TESTS-OWED.md)):
+`En_Go2`'s adult half, `En_Xc` type 7, the crater's smoke and eruption, the fourteen `Bg_Hidan_*`,
+the Flare Dancer, the Torch Slug, the false door, the flying tile, the hammer with its shock, Link's
+slide down a slippery slope, Volvagia, Darunia's medallion; seven runs from debug starts. The exit is
+met headless. **Phase 16 starts from the preset `fire-medallion`.**
+
+## Phase 16: The Ice Cavern and the Water Temple (GAME-16)
+
+**Goal:** from `fire-medallion`, Zora's Domain frozen, blue fire and the Iron Boots out of the Ice
+Cavern, Sheik's Serenade of Water, King Zora thawed, and the Water Temple: Ruto, the water's three
+levels, Dark Link and the Longshot, Morpha. Exit: the Water Medallion. See
+[GAME-16](GAME-16-the-ice-cavern-and-the-water-temple.md).
+
+**Built whole** (2026-12-25, ADR 0104; the hand test owed, [HAND-TESTS-OWED](HAND-TESTS-OWED.md)): the
+`Bg_Ice_*` and `Bg_Mizu_*`, blue fire, the Iron and Hover Boots, ice underfoot, the Freezard, the
+Shell Blade, the Spike, the flying pot, the scythe, King Zora's thaw, Ruto as an adult, Dark Link,
+Morpha, the lake filling; six runs from debug starts. The exit is met headless. **Phase 17 starts from
+the preset `water-medallion`.**
+
 ## The title screen and the file select (GAME-14)
 
 Taken out of Phase 20 ahead of its turn (2026-12-25), see

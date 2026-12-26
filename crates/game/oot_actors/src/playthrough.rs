@@ -819,6 +819,18 @@ pub enum Step {
     MinuetWarpOut,
     /// At the meadow's warp pad (`ENTR_SACRED_FOREST_MEADOW_2`), the warp-in over.
     MinuetWarped,
+    /// Sheik's `gDeathMountainCraterBoleroCs` running (`EnXc_BoleroCS`: `EVENTCHKINF_51`).
+    BoleroLesson,
+    /// The Bolero of Fire played back in the lesson.
+    BoleroPlayed,
+    /// The Bolero of Fire learned, the script over and Link free.
+    BoleroLearned,
+    /// The Bolero of Fire played (the warp's song).
+    BoleroWarpPlayed,
+    /// "Warp?" yes: warping.
+    BoleroWarpOut,
+    /// On the crater's warp pad, free.
+    BoleroWarped,
     /// Down on the ledge before the temple's door.
     OnTheLedge,
     /// In the Forest Temple (`ENTR_FOREST_TEMPLE_0`), settled.
@@ -854,6 +866,50 @@ pub enum Step {
     Sprout,
     /// Free in the forest again after it.
     AfterForestTemple,
+    /// The crater's exit into the Fire Temple taken.
+    FireTempleEntered,
+    /// Darunia's `0x3039` read (`En_Du`, `INFTABLE_11A` as he leaves), Link free.
+    DaruniaGone,
+    /// The hammer in hand.
+    HammerOut,
+    /// The totem's three pieces knocked away (`Bg_Hidan_Dalm`'s switch flags), Link free.
+    TotemDown,
+    /// Volvagia's intro begun: the platform falling (`Bg_Vb_Sima`).
+    VolvagiaIntro,
+    /// Its script over, the main camera back (`EVENTCHKINF_BEGAN_VOLVAGIA_BATTLE`).
+    VolvagiaFight,
+    /// Kakariko's `gKakarikoVillagePostFireTempleCs`: Death Mountain's cloud gone.
+    AfterVolvagia,
+    /// Free in the crater after the Fire Medallion.
+    AfterFireTemple,
+    /// The Iron Boots out of the Ice Cavern's chest.
+    IronBootsTaken,
+    /// Sheik's `gIceCavernSerenadeCs` begun.
+    SerenadeLesson,
+    /// The Serenade of Water played back in the lesson.
+    SerenadePlayed,
+    /// The Serenade of Water learned, the script over and Link free.
+    SerenadeLearned,
+    /// The Serenade of Water played (the warp's song).
+    SerenadeWarpPlayed,
+    /// "Warp?" yes: warping.
+    SerenadeWarpOut,
+    /// On Lake Hylia's warp pad, free.
+    SerenadeWarped,
+    /// Ruto met in the Water Temple, gone up, Link free.
+    AdultRutoMet,
+    /// Zelda's Lullaby at the first floor's triforce.
+    LullabyAtTheTriforce,
+    /// The Water Temple's water at its first floor.
+    WaterDown,
+    /// Morpha's intro begun.
+    MorphaIntro,
+    /// It's over, the main camera back.
+    MorphaFight,
+    /// Lake Hylia's script: its water comes back.
+    LakeRestored,
+    /// Free at the lake after the Water Medallion.
+    AfterWaterTemple,
 }
 
 impl Step {
@@ -1188,6 +1244,34 @@ impl Step {
             Step::MinuetWarpPlayed => "minuet_warp_played",
             Step::MinuetWarpOut => "minuet_warp_out",
             Step::MinuetWarped => "minuet_warped",
+            Step::BoleroLesson => "bolero_lesson",
+            Step::FireTempleEntered => "fire_temple_entered",
+            Step::DaruniaGone => "darunia_gone",
+            Step::HammerOut => "hammer_out",
+            Step::TotemDown => "totem_down",
+            Step::VolvagiaIntro => "volvagia_intro",
+            Step::VolvagiaFight => "volvagia_fight",
+            Step::AfterVolvagia => "after_volvagia",
+            Step::AfterFireTemple => "after_fire_temple",
+            Step::IronBootsTaken => "iron_boots_taken",
+            Step::SerenadeLesson => "serenade_lesson",
+            Step::SerenadePlayed => "serenade_played",
+            Step::SerenadeLearned => "serenade_learned",
+            Step::SerenadeWarpPlayed => "serenade_warp_played",
+            Step::SerenadeWarpOut => "serenade_warp_out",
+            Step::SerenadeWarped => "serenade_warped",
+            Step::AdultRutoMet => "adult_ruto_met",
+            Step::LullabyAtTheTriforce => "lullaby_at_the_triforce",
+            Step::WaterDown => "water_down",
+            Step::MorphaIntro => "morpha_intro",
+            Step::MorphaFight => "morpha_fight",
+            Step::LakeRestored => "lake_restored",
+            Step::AfterWaterTemple => "after_water_temple",
+            Step::BoleroPlayed => "bolero_played",
+            Step::BoleroLearned => "bolero_learned",
+            Step::BoleroWarpPlayed => "bolero_warp_played",
+            Step::BoleroWarpOut => "bolero_warp_out",
+            Step::BoleroWarped => "bolero_warped",
             Step::OnTheLedge => "on_the_ledge",
             Step::ForestTempleEntered => "forest_temple_entered",
             Step::LiftBoarded => "lift_boarded",
@@ -1667,6 +1751,46 @@ pub enum Route {
     /// His room after him (`forest-boss-beaten`): the heart container, the adult's blue warp, the
     /// Chamber of the Sages and Saria's Forest Medallion, the Deku Tree Sprout, free again.
     ForestMedallion,
+    /// A debug start on the crater's bridge (`forest-medallion`): onto it,
+    /// Sheik's `gDeathMountainCraterBoleroCs` (`EVENTCHKINF_51`), the Bolero of Fire played back,
+    /// the script over.
+    Bolero,
+    /// The Bolero of Fire played in Hyrule Field (`fire-temple`): the warp to the crater's pad
+    /// (`ENTR_DEATH_MOUNTAIN_CRATER_4`).
+    BoleroWarp,
+    /// The crater's pit (`fire-temple`, `ENTR_DEATH_MOUNTAIN_CRATER_2`), into the Fire Temple.
+    FireTemple,
+    /// A debug start in the Fire Temple's room 2 (`fire-temple`): Darunia before the boss's door,
+    /// his words, and off through it.
+    FireDarunia,
+    /// A debug start beside room 0's totem (`fire-hammer`): the hammer out, and its three pieces
+    /// knocked away.
+    FireHammer,
+    /// Volvagia's room (`fire-hammer`): onto the platform's edge, his intro. Ends as the fight
+    /// begins (the hand test's).
+    FireBoss,
+    /// His room after him (`fire-boss-beaten`): the heart container, the adult's blue warp,
+    /// Kakariko's view of the mountain, the Chamber of the Sages and Darunia's Fire Medallion, the
+    /// crater, free again.
+    FireMedallion,
+    /// A debug start in the Ice Cavern's room 7 (`ice-cavern`), its White Wolfos beaten: the Iron
+    /// Boots' chest, Sheik's `gIceCavernSerenadeCs`, the Serenade played back, learned.
+    Serenade,
+    /// The Serenade of Water played in Hyrule Field (`water-temple`): the warp to the lake's pad
+    /// (`ENTR_LAKE_HYLIA_8`).
+    SerenadeWarp,
+    /// A debug start on the Water Temple's bottom (`water-temple`, room 17), by Ruto: her words, and
+    /// up she swims.
+    WaterRuto,
+    /// A debug start at room 17's triforce (`water-temple`): Zelda's Lullaby, and the water down to
+    /// the first floor.
+    WaterLevel,
+    /// A debug start on a platform of Morpha's room (`water-longshot`): her intro. Ends as the fight
+    /// begins (the hand test's).
+    WaterBoss,
+    /// Her room after her (`water-boss-beaten`): the heart container, the adult's blue warp, the
+    /// Chamber of the Sages and Ruto's Water Medallion, Lake Hylia filling, free again there.
+    WaterMedallion,
 }
 
 /// `Route::Meadow`'s tasks. The Lost Woods' rooms are clearings about 400 across on a grid of
@@ -3843,7 +3967,15 @@ impl Route {
             Route::ForestLift | Route::ForestBow | Route::ForestTwist | Route::ForestWell | Route::ForestBasement => "ENTR_FOREST_TEMPLE_0",
             Route::ForestBoss | Route::ForestMedallion => "ENTR_FOREST_TEMPLE_BOSS_0",
             // The field outside Kakariko's gate, as PreludeWarp.
-            Route::MinuetWarp => "ENTR_HYRULE_FIELD_7",
+            Route::MinuetWarp | Route::BoleroWarp => "ENTR_HYRULE_FIELD_7",
+            Route::Bolero => "ENTR_DEATH_MOUNTAIN_CRATER_0",
+            Route::FireTemple => "ENTR_DEATH_MOUNTAIN_CRATER_2",
+            Route::FireDarunia | Route::FireHammer => "ENTR_FIRE_TEMPLE_0",
+            Route::FireBoss | Route::FireMedallion => "ENTR_FIRE_TEMPLE_BOSS_0",
+            Route::Serenade => "ENTR_ICE_CAVERN_0",
+            Route::SerenadeWarp => "ENTR_HYRULE_FIELD_7",
+            Route::WaterRuto | Route::WaterLevel => "ENTR_WATER_TEMPLE_0",
+            Route::WaterBoss | Route::WaterMedallion => "ENTR_WATER_TEMPLE_BOSS_0",
             // Spawn 0, room 1: Link falls in from room 15.
             Route::Barinade | Route::Sapphire => "ENTR_JABU_JABU_BOSS_0",
             // Spawn 0, by the drawbridge (the market's way out); the debug starts move Link.
@@ -3931,6 +4063,14 @@ impl Route {
             Route::MinuetWarp | Route::ForestTemple | Route::ForestLift | Route::ForestBow => Some("minuet"),
             Route::ForestTwist | Route::ForestWell | Route::ForestBasement | Route::ForestBoss => Some("forest-bow"),
             Route::ForestMedallion => Some("forest-boss-beaten"),
+            Route::Bolero => Some("forest-medallion"),
+            Route::BoleroWarp | Route::FireTemple | Route::FireDarunia => Some("fire-temple"),
+            Route::FireHammer | Route::FireBoss => Some("fire-hammer"),
+            Route::FireMedallion => Some("fire-boss-beaten"),
+            Route::Serenade => Some("ice-cavern"),
+            Route::SerenadeWarp | Route::WaterRuto | Route::WaterLevel => Some("water-temple"),
+            Route::WaterBoss => Some("water-longshot"),
+            Route::WaterMedallion => Some("water-boss-beaten"),
             Route::SwordAgain => Some("child-again"),
             Route::Barinade => Some("jabu-barinade"),
             Route::Sapphire => Some("barinade-beaten"),
@@ -4027,6 +4167,13 @@ impl Route {
             Route::Hookshot => Some((BY_THE_POST, 0x4000)),
             Route::Minuet => Some((MEADOW_RAMP_TOP, i16::MIN)),
             Route::ForestTemple => Some((BELOW_THE_BRANCH, i16::MIN)),
+            Route::Bolero => Some((CRATER_BRIDGE, CRATER_BRIDGE_YAW)),
+            Route::FireDarunia => Some((EAST_OF_DARUNIA, -0x4000)),
+            Route::FireHammer => Some((BY_THE_TOTEM, -0x4000)),
+            Route::Serenade => Some((BY_THE_BOOTS, 0)),
+            Route::WaterRuto => Some((BY_RUTO, i16::MIN)),
+            Route::WaterLevel => Some((BY_THE_TRIFORCE, 0)),
+            Route::WaterBoss => Some((MORPHA_PLATFORM, 0)),
             Route::ForestLift => Some((SOUTH_OF_THE_LIFT, i16::MIN)),
             Route::ForestBow => Some((NORTH_OF_THE_BOW, 0)),
             Route::ForestTwist => Some((BELOW_THE_EYE, i16::MIN)),
@@ -4040,6 +4187,8 @@ impl Route {
     pub fn start_switches(self) -> &'static [i32] {
         match self {
             Route::Stick => &[STICK_TORCH_FLAG],
+            // Ruto met: she'd start as he stands over her.
+            Route::WaterLevel => &[RUTO_FLAG],
             // Room 11's clear comes with its timer's flag 0x01 (the golden torch), as on a save
             // that beat it: Obj_Roomtimer 0x07FF is an enemy until its first update, so a room
             // marked cleared never spawns it to set the flag.
@@ -4090,6 +4239,8 @@ impl Route {
             Route::ForestTwist => &[11],
             Route::ForestWell => &[7],
             Route::ForestLift | Route::ForestBasement => &[17],
+            // The White Wolfos: its clear also brings the Iron Boots' chest (ROOM_CLEAR_BIG).
+            Route::Serenade => &[7],
             _ => &[],
         }
     }
@@ -4115,6 +4266,9 @@ impl Route {
             Route::ForestTwist => Some(11),
             Route::ForestWell => Some(7),
             Route::ForestBasement => Some(17),
+            Route::FireDarunia => Some(2),
+            Route::Serenade => Some(7),
+            Route::WaterRuto | Route::WaterLevel => Some(17),
             Route::MasterSwordPull | Route::TempleExit | Route::SwordBack => Some(0),
             _ => None,
         }
@@ -4314,6 +4468,19 @@ impl Route {
             Route::ForestBasement => "forest-basement",
             Route::ForestBoss => "forest-boss",
             Route::ForestMedallion => "forest-medallion",
+            Route::Bolero => "bolero",
+            Route::BoleroWarp => "bolero-warp",
+            Route::FireTemple => "fire-temple",
+            Route::FireDarunia => "fire-darunia",
+            Route::FireHammer => "fire-hammer",
+            Route::FireBoss => "fire-boss",
+            Route::FireMedallion => "fire-medallion",
+            Route::Serenade => "serenade",
+            Route::SerenadeWarp => "serenade-warp",
+            Route::WaterRuto => "water-ruto",
+            Route::WaterLevel => "water-level",
+            Route::WaterBoss => "water-boss",
+            Route::WaterMedallion => "water-medallion",
         }
     }
 
@@ -4396,11 +4563,13 @@ impl Route {
             Route::Hookshot => 1500,
             Route::DampeRace => 2000,
             Route::LostWoodsAdult => 6000,
-            Route::Minuet => 4000,
-            Route::MinuetWarp => 3000,
+            Route::Minuet | Route::Bolero | Route::Serenade => 4000,
+            Route::MinuetWarp | Route::BoleroWarp | Route::SerenadeWarp => 3000,
             Route::ForestTemple | Route::ForestLift | Route::ForestBow | Route::ForestTwist | Route::ForestWell | Route::ForestBasement => 2000,
-            Route::ForestBoss => 1500,
-            Route::ForestMedallion => 8000,
+            Route::ForestBoss | Route::FireTemple | Route::FireDarunia | Route::FireHammer => 1500,
+            Route::FireBoss | Route::WaterBoss | Route::WaterRuto => 3000,
+            Route::WaterLevel => 2000,
+            Route::ForestMedallion | Route::FireMedallion | Route::WaterMedallion => 8000,
             Route::IngoRace => 8000,
             _ => Playthrough::MAX_FRAMES,
         }
@@ -4409,12 +4578,12 @@ impl Route {
     /// Whether it needs the audio side running (the ocarina's routes: `AudioOcarina_Update` runs in
     /// `Audio_Update`, which a scene's audio spec holds until the audio side has loaded it).
     pub fn needs_audio(self) -> bool {
-        matches!(self, Route::Ocarina | Route::Zelda | Route::ZeldaTalk | Route::Graveyard | Route::Meadow | Route::LostWoods | Route::Ranch | Route::Darunia | Route::GreatFairy | Route::TimeBlocks | Route::ZorasRiver | Route::OcarinaOfTime | Route::Frogs | Route::Bonooru | Route::DoorOfTime | Route::Prelude | Route::PreludeWarp | Route::RideEpona | Route::FieldRide | Route::IngoRental | Route::IngoRace | Route::MalonCourse | Route::MalonSong | Route::BigPoe | Route::LostWoodsAdult | Route::Minuet | Route::MinuetWarp)
+        matches!(self, Route::Ocarina | Route::Zelda | Route::ZeldaTalk | Route::Graveyard | Route::Meadow | Route::LostWoods | Route::Ranch | Route::Darunia | Route::GreatFairy | Route::TimeBlocks | Route::ZorasRiver | Route::OcarinaOfTime | Route::Frogs | Route::Bonooru | Route::DoorOfTime | Route::Prelude | Route::PreludeWarp | Route::RideEpona | Route::FieldRide | Route::IngoRental | Route::IngoRace | Route::MalonCourse | Route::MalonSong | Route::BigPoe | Route::LostWoodsAdult | Route::Minuet | Route::MinuetWarp | Route::Bolero | Route::BoleroWarp | Route::Serenade | Route::SerenadeWarp | Route::WaterLevel)
     }
 
     /// The route a sandbox script names.
     pub fn from_script(name: &str) -> Option<Route> {
-        [Route::DekuTree, Route::SwordChest, Route::MidoShop, Route::NewSaveDekuTree, Route::NewFileDekuTree, Route::DekuBaba, Route::Combat, Route::Scrub, Route::Shutter, Route::Stick, Route::Push, Route::Slingshot, Route::Pause, Route::DungeonMap, Route::GameOver, Route::Save, Route::Gohma, Route::BlueWarp, Route::BossRoom, Route::Emerald, Route::Creation, Route::Farewell, Route::Dusk, Route::Field, Route::FieldNight, Route::Market, Route::Castle, Route::CastleCaught, Route::Ocarina, Route::Zelda, Route::ZeldaTalk, Route::Kakariko, Route::Graveyard, Route::Meadow, Route::LostWoods, Route::Ranch, Route::Bombs, Route::Darunia, Route::Boulder, Route::BombBag, Route::Gravestone, Route::Pillar, Route::Skull, Route::KingDodongo, Route::Ruby, Route::FairyWall, Route::GreatFairy, Route::SummitOwl, Route::FallingStairs, Route::SilverRupees, Route::ShieldChest, Route::TimeBlocks, Route::Bottle, Route::ZorasRiver, Route::KingZora, Route::JabuFish, Route::JabuCow, Route::JabuElevator, Route::JabuBoomerang, Route::JabuDoor14, Route::JabuRuto, Route::JabuWeb, Route::JabuCrystal, Route::Barinade, Route::Sapphire, Route::Escape, Route::OcarinaOfTime, Route::JabuSwitch, Route::JabuOcto, Route::Frogs, Route::Bonooru, Route::MasterSwordPull, Route::MasterSwordBack, Route::DoorOfTime, Route::FirstPull, Route::Awakening, Route::TempleExit, Route::Ruins, Route::Prelude, Route::SwordBack, Route::SwordAgain, Route::PreludeWarp, Route::RideEpona, Route::FieldRide, Route::IngoRental, Route::IngoRace, Route::IngoLost, Route::IngoWon, Route::EponaWon, Route::MalonCourse, Route::MalonRecord, Route::MalonSong, Route::BigPoe, Route::Hookshot, Route::DampeRace, Route::LostWoodsAdult, Route::Minuet, Route::MinuetWarp, Route::ForestTemple, Route::ForestLift, Route::ForestBow, Route::ForestTwist, Route::ForestWell, Route::ForestBasement, Route::ForestBoss, Route::ForestMedallion].into_iter().find(|r| r.script() == name)
+        [Route::DekuTree, Route::SwordChest, Route::MidoShop, Route::NewSaveDekuTree, Route::NewFileDekuTree, Route::DekuBaba, Route::Combat, Route::Scrub, Route::Shutter, Route::Stick, Route::Push, Route::Slingshot, Route::Pause, Route::DungeonMap, Route::GameOver, Route::Save, Route::Gohma, Route::BlueWarp, Route::BossRoom, Route::Emerald, Route::Creation, Route::Farewell, Route::Dusk, Route::Field, Route::FieldNight, Route::Market, Route::Castle, Route::CastleCaught, Route::Ocarina, Route::Zelda, Route::ZeldaTalk, Route::Kakariko, Route::Graveyard, Route::Meadow, Route::LostWoods, Route::Ranch, Route::Bombs, Route::Darunia, Route::Boulder, Route::BombBag, Route::Gravestone, Route::Pillar, Route::Skull, Route::KingDodongo, Route::Ruby, Route::FairyWall, Route::GreatFairy, Route::SummitOwl, Route::FallingStairs, Route::SilverRupees, Route::ShieldChest, Route::TimeBlocks, Route::Bottle, Route::ZorasRiver, Route::KingZora, Route::JabuFish, Route::JabuCow, Route::JabuElevator, Route::JabuBoomerang, Route::JabuDoor14, Route::JabuRuto, Route::JabuWeb, Route::JabuCrystal, Route::Barinade, Route::Sapphire, Route::Escape, Route::OcarinaOfTime, Route::JabuSwitch, Route::JabuOcto, Route::Frogs, Route::Bonooru, Route::MasterSwordPull, Route::MasterSwordBack, Route::DoorOfTime, Route::FirstPull, Route::Awakening, Route::TempleExit, Route::Ruins, Route::Prelude, Route::SwordBack, Route::SwordAgain, Route::PreludeWarp, Route::RideEpona, Route::FieldRide, Route::IngoRental, Route::IngoRace, Route::IngoLost, Route::IngoWon, Route::EponaWon, Route::MalonCourse, Route::MalonRecord, Route::MalonSong, Route::BigPoe, Route::Hookshot, Route::DampeRace, Route::LostWoodsAdult, Route::Minuet, Route::MinuetWarp, Route::ForestTemple, Route::ForestLift, Route::ForestBow, Route::ForestTwist, Route::ForestWell, Route::ForestBasement, Route::ForestBoss, Route::ForestMedallion, Route::Bolero, Route::BoleroWarp, Route::FireTemple, Route::FireDarunia, Route::FireHammer, Route::FireBoss, Route::FireMedallion, Route::Serenade, Route::SerenadeWarp, Route::WaterRuto, Route::WaterLevel, Route::WaterBoss, Route::WaterMedallion].into_iter().find(|r| r.script() == name)
     }
 }
 
@@ -4685,6 +4854,11 @@ enum Task {
     WaitDoorShut(usize, Step),
     /// Idle until the main camera is the active one again (the attention cameras over).
     WaitCameras,
+    /// This C button (0 C-Left) until the Megaton Hammer is in hand and the change is over.
+    TakeHammer(usize, Step),
+    /// The hammer in hand: up to within 60 of the point (its rebound throws him back) and its C
+    /// button (0 C-Left) for a blow, each time Link stands, until the condition holds and he's free.
+    Hammer(usize, Vec3, fn(&PlayState) -> bool, Step),
     /// C-Left until a Deku Stick is in hand and the change is over.
     TakeStick(Step),
     /// At the torch whose home is here, slowly, until the stick in hand catches fire.
@@ -5013,6 +5187,145 @@ fn minuet_warp_tasks() -> Vec<Task> {
             |w| w.scene_id == SCENE_SACRED_FOREST_MEADOW && w.save.entrance_index == ENTR_SACRED_FOREST_MEADOW_2 && cs_over(w) && w.transition.trigger == TRANS_TRIGGER_OFF && w.transition.mode == TRANS_MODE_OFF,
             Step::MinuetWarped,
         ),
+        Task::Settle(None),
+    ]
+}
+
+/// `Route::Bolero`'s debug start: the crater's west ledge at the bridge's end, short of `EnXc_BoleroCS`'s box
+/// (x -784 to -584, z -446 to -246), facing the temple's island (+x).
+const CRATER_BRIDGE: Vec3 = Vec3::new(-900.0, 587.0, -346.0);
+const CRATER_BRIDGE_YAW: i16 = 0x4000;
+
+/// `Route::Bolero`'s tasks, as `minuet_tasks`: into the box, the lesson, the song played back, the
+/// script's end with Link free.
+fn bolero_tasks() -> Vec<Task> {
+    vec![
+        Task::Settle(None),
+        Task::Walk(vec![Vec3::new(-700.0, 548.0, -346.0)]),
+        Task::Texts(|w| w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE && w.save.get_event_chk_inf(crate::en_xc::EVENTCHKINF_51), Step::BoleroLesson),
+        Task::Playback(oot_game::audio::ocarina::OCARINA_SONG_BOLERO, false, Step::BoleroPlayed),
+        Task::Texts(|w| w.save.check_quest_item(oot_game::item::QUEST_SONG_MINUET + 1) && cs_over(w) && w.player().cs_mode == 0, Step::BoleroLearned),
+        Task::Settle(None),
+    ]
+}
+
+/// `Route::BoleroWarp`'s tasks, as `minuet_warp_tasks`: to `ENTR_DEATH_MOUNTAIN_CRATER_4`.
+fn bolero_warp_tasks() -> Vec<Task> {
+    /// `SCENE_DEATH_MOUNTAIN_CRATER` (`scene_table.h`), `ENTR_DEATH_MOUNTAIN_CRATER_4`
+    /// (`entrance_table.h`).
+    const SCENE_DEATH_MOUNTAIN_CRATER: u16 = 0x61;
+    const ENTR_DEATH_MOUNTAIN_CRATER_4: u16 = 0x4F6;
+    vec![
+        Task::Settle(None),
+        Task::OcarinaHeard(2, oot_game::audio::ocarina::OCARINA_SONG_BOLERO, Step::BoleroWarpPlayed),
+        Task::TalkThrough(vec![0], Step::BoleroWarpOut),
+        Task::Texts(
+            |w| w.scene_id == SCENE_DEATH_MOUNTAIN_CRATER && w.save.entrance_index == ENTR_DEATH_MOUNTAIN_CRATER_4 && cs_over(w) && w.transition.trigger == TRANS_TRIGGER_OFF && w.transition.mode == TRANS_MODE_OFF,
+            Step::BoleroWarped,
+        ),
+        Task::Settle(None),
+    ]
+}
+
+/// `Route::FireDarunia`'s debug start: room 2's bridge, east of Darunia (-1423, 200, 0).
+const EAST_OF_DARUNIA: Vec3 = Vec3::new(-700.0, 200.0, 0.0);
+/// Room 0's totem (`Bg_Hidan_Dalm`, three on one another), and `Route::FireHammer`'s debug start
+/// east of it: only its sides (x ±30.5) take the hammer's hit.
+const TOTEM: Vec3 = Vec3::new(280.0, 0.0, 190.0);
+const BY_THE_TOTEM: Vec3 = Vec3::new(360.0, 0.0, 190.0);
+
+/// `Route::FireBoss`' tasks: off the way in onto the platform's middle edge (`BossFd_Intro`: z
+/// within 80 of 0, x within 60 of 340), and the intro to its end.
+fn fire_boss_tasks() -> Vec<Task> {
+    use crate::bg_vb_sima::BgVbSima;
+    vec![
+        Task::Settle(None),
+        Task::WalkUntil(vec![Vec3::new(700.0, 100.0, 0.0), Vec3::new(340.0, 100.0, 0.0)], |w| w.active_cam_id != oot_game::camera::CAM_ID_MAIN, Step::VolvagiaIntro),
+        Task::Texts(
+            |w| w.save.get_event_chk_inf(crate::boss_fd::EVENTCHKINF_BEGAN_VOLVAGIA_BATTLE) && w.active_cam_id == oot_game::camera::CAM_ID_MAIN && w.actors.all().into_iter().all(|h| w.actors.downcast::<BgVbSima>(h).is_none_or(|s| !s.actor.killed)),
+            Step::VolvagiaFight,
+        ),
+    ]
+}
+
+/// `Route::FireMedallion`'s tasks: `forest_medallion_tasks`' with Kakariko's script before the
+/// Chamber's and the crater after it.
+fn fire_medallion_tasks() -> Vec<Task> {
+    /// `SCENE_KAKARIKO_VILLAGE`, `SCENE_DEATH_MOUNTAIN_CRATER` (`scene_table.h`).
+    const SCENE_KAKARIKO_VILLAGE: u16 = 0x52;
+    const SCENE_DEATH_MOUNTAIN_CRATER: u16 = 0x61;
+    vec![
+        Task::Settle(None),
+        // Over the two gaps: the stepping stone, the floor.
+        Task::Walk(vec![Vec3::new(660.0, 100.0, 0.0), Vec3::new(380.0, 100.0, 0.0)]),
+        Task::TakeHeart(Step::HeartTaken),
+        Task::IntoWarp(Step::WarpEntered),
+        Task::WarpOut(Step::WarpedOut),
+        Task::Texts(|w| w.scene_id == SCENE_KAKARIKO_VILLAGE && w.save.scene_layer == 7 && w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE, Step::AfterVolvagia),
+        Task::Texts(|w| w.scene_id == SCENE_CHAMBER_OF_THE_SAGES && w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE, Step::Chamber),
+        Task::Texts(|w| w.scene_id == SCENE_DEATH_MOUNTAIN_CRATER && w.save.scene_layer < 4 && cs_over(w) && !w.player_in_cs_mode(), Step::AfterFireTemple),
+        Task::Settle(None),
+    ]
+}
+
+/// `Route::Serenade`'s debug start: before the Iron Boots' chest (-1005, 280, 1068), which faces 47
+/// degrees (yaw 8556).
+const BY_THE_BOOTS: Vec3 = Vec3::new(-960.0, 282.0, 1000.0);
+const BOOTS_CHEST: Vec3 = Vec3::new(-1005.0, 280.0, 1068.0);
+
+/// `Route::Serenade`'s tasks, as `bolero_tasks` with the chest before them.
+fn serenade_tasks() -> Vec<Task> {
+    vec![
+        Task::Settle(None),
+        Task::OpenChest(BOOTS_CHEST, Some(Step::IronBootsTaken)),
+        Task::Texts(|w| w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE && w.save.get_event_chk_inf(crate::en_xc::EVENTCHKINF_52), Step::SerenadeLesson),
+        Task::Playback(oot_game::audio::ocarina::OCARINA_SONG_SERENADE, false, Step::SerenadePlayed),
+        Task::Texts(|w| w.save.check_quest_item(oot_game::item::QUEST_SONG_MINUET + 2) && cs_over(w) && w.player().cs_mode == 0, Step::SerenadeLearned),
+        Task::Settle(None),
+    ]
+}
+
+/// `SCENE_LAKE_HYLIA` (`scene_table.h`).
+const SCENE_LAKE_HYLIA: u16 = 0x57;
+
+/// `Route::SerenadeWarp`'s tasks, as `bolero_warp_tasks`: to `ENTR_LAKE_HYLIA_8`.
+fn serenade_warp_tasks() -> Vec<Task> {
+    const ENTR_LAKE_HYLIA_8: u16 = 0x604;
+    vec![
+        Task::Settle(None),
+        Task::OcarinaHeard(0, oot_game::audio::ocarina::OCARINA_SONG_SERENADE, Step::SerenadeWarpPlayed),
+        Task::TalkThrough(vec![0], Step::SerenadeWarpOut),
+        Task::Texts(
+            |w| w.scene_id == SCENE_LAKE_HYLIA && w.save.entrance_index == ENTR_LAKE_HYLIA_8 && cs_over(w) && w.transition.trigger == TRANS_TRIGGER_OFF && w.transition.mode == TRANS_MODE_OFF,
+            Step::SerenadeWarped,
+        ),
+        Task::Settle(None),
+    ]
+}
+
+/// `Route::WaterRuto`'s debug start: room 17's bottom, by Ruto (957, 0, 180). Her switch flag
+/// (`En_Ru2` 0x1004).
+const BY_RUTO: Vec3 = Vec3::new(957.0, 0.0, 250.0);
+const RUTO_FLAG: i32 = 0x10;
+/// `Route::WaterLevel`'s debug start: room 17's third floor, before the triforce's wall
+/// (`En_Okarina_Tag` 0x1C9C at (999, 780, 338)).
+const BY_THE_TRIFORCE: Vec3 = Vec3::new(999.0, 780.0, 300.0);
+/// `Route::WaterBoss`' debug start: one of Morpha's room's four platforms (`BossMo_IntroCs`: Link
+/// within 40 of one's middle).
+const MORPHA_PLATFORM: Vec3 = Vec3::new(180.0, 0.0, -180.0);
+
+/// `Route::WaterMedallion`'s tasks: `forest_medallion_tasks`' (off the way in and down into the
+/// drained pit, round the warp to the heart) with Lake Hylia's script after the Chamber's.
+fn water_medallion_tasks() -> Vec<Task> {
+    vec![
+        Task::Settle(None),
+        Task::Walk(vec![Vec3::new(340.0, -280.0, 0.0), Vec3::new(200.0, -280.0, 50.0), Vec3::new(60.0, -280.0, 78.0), Vec3::new(-60.0, -280.0, 78.0)]),
+        Task::TakeHeart(Step::HeartTaken),
+        Task::IntoWarp(Step::WarpEntered),
+        Task::WarpOut(Step::WarpedOut),
+        Task::Texts(|w| w.scene_id == SCENE_CHAMBER_OF_THE_SAGES && w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE, Step::Chamber),
+        Task::Texts(|w| w.scene_id == SCENE_LAKE_HYLIA && w.save.scene_layer >= 4 && w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE, Step::LakeRestored),
+        Task::Texts(|w| w.scene_id == SCENE_LAKE_HYLIA && w.save.scene_layer < 4 && cs_over(w) && !w.player_in_cs_mode(), Step::AfterWaterTemple),
         Task::Settle(None),
     ]
 }
@@ -5581,6 +5894,44 @@ impl Playthrough {
             Route::ForestBasement => forest_basement_tasks(),
             Route::ForestBoss => forest_boss_tasks(),
             Route::ForestMedallion => forest_medallion_tasks(),
+            Route::Bolero => bolero_tasks(),
+            Route::BoleroWarp => bolero_warp_tasks(),
+            Route::FireTemple => vec![Task::Settle(None), Task::Exit("ENTR_FIRE_TEMPLE_0", Some(Step::FireTempleEntered))],
+            Route::FireDarunia => vec![
+                Task::Texts(|w| w.save.get_inf_table(crate::en_du::INFTABLE_11A) && w.active_cam_id == oot_game::camera::CAM_ID_MAIN && !w.player_in_cs_mode(), Step::DaruniaGone),
+                Task::Settle(None),
+            ],
+            Route::FireHammer => vec![
+                Task::Settle(None),
+                Task::TakeHammer(1, Step::HammerOut),
+                Task::Hammer(1, TOTEM, |w| [0x06, 0x0C, 0x0D].iter().all(|&f| w.flags.get_switch(f)), Step::TotemDown),
+                Task::Settle(None),
+            ],
+            Route::FireBoss => fire_boss_tasks(),
+            Route::FireMedallion => fire_medallion_tasks(),
+            Route::Serenade => serenade_tasks(),
+            Route::SerenadeWarp => serenade_warp_tasks(),
+            // She comes to him (func_80AF2CD4: the cutscene as he's near).
+            Route::WaterRuto => vec![
+                Task::Texts(|w| w.flags.get_switch(RUTO_FLAG) && w.active_cam_id == oot_game::camera::CAM_ID_MAIN && !w.player_in_cs_mode(), Step::AdultRutoMet),
+            ],
+            Route::WaterLevel => vec![
+                Task::Settle(None),
+                Task::OcarinaHeard(0, oot_game::audio::ocarina::OCARINA_SONG_LULLABY, Step::LullabyAtTheTriforce),
+                // WATER_TEMPLE_WATER_F1_Y - 765, all the way; the camera and the text back.
+                Task::Texts(
+                    |w| {
+                        let down = w.actors.all().into_iter().filter_map(|h| w.actors.downcast::<crate::bg_mizu_water::BgMizuWater>(h)).any(|b| b.actor.world_pos.y == -15.0);
+                        down && w.active_cam_id == oot_game::camera::CAM_ID_MAIN && !w.player_in_cs_mode()
+                    },
+                    Step::WaterDown,
+                ),
+            ],
+            Route::WaterBoss => vec![
+                Task::Texts(|w| w.active_cam_id != oot_game::camera::CAM_ID_MAIN, Step::MorphaIntro),
+                Task::Texts(|w| w.active_cam_id == oot_game::camera::CAM_ID_MAIN && !w.player_in_cs_mode(), Step::MorphaFight),
+            ],
+            Route::WaterMedallion => water_medallion_tasks(),
             Route::Barinade => barinade_tasks(),
             Route::Sapphire => sapphire_tasks(),
             Route::Escape => escape_tasks(),
@@ -6886,6 +7237,8 @@ impl Playthrough {
             Task::WaitDoorShut(index, step) => self.wait_door_shut(w, index, step),
             Task::WaitCameras => self.wait_cameras(w),
             Task::TakeStick(step) => self.take_stick(w, step),
+            Task::TakeHammer(c, step) => self.hammer(w, c, None, step),
+            Task::Hammer(c, at, until, step) => self.hammer(w, c, Some((at, until)), step),
             Task::LightStick(home, step) => self.light_stick(w, home, step),
             Task::BurnWeb(home, step) => self.burn_web(w, home, step),
             Task::GrabBlock(home, step) => self.grab_block(w, home, step),
@@ -7439,6 +7792,35 @@ impl Playthrough {
             return None;
         }
         Some(PadState::default())
+    }
+
+    /// `Task::TakeHammer` (no condition: until it's in hand) and `Task::Hammer`.
+    fn hammer(&mut self, w: &PlayState, c: usize, until: Option<(Vec3, fn(&PlayState) -> bool)>, step: Step) -> Option<PadState> {
+        const C_BUTTONS: [u16; 3] = [eng_input::pad::BTN_CLEFT, eng_input::pad::BTN_CDOWN, eng_input::pad::BTN_CRIGHT];
+        let p = w.player();
+        let in_hand = p.held_item_ap == w.data.items.ap("HAMMER") && p.upper != crate::player::UpperAction::Change;
+        let free = !w.player_in_cs_mode() && p.action == PA::StandingStill;
+        let done = match until {
+            None => in_hand,
+            Some((_, f)) => f(w) && free,
+        };
+        if done {
+            self.finish(Some(step));
+            return None;
+        }
+        self.wait += 1;
+        if self.wait > 600 {
+            self.failure = Some(format!("the hammer on C button {c}: held {}, Link {:?}", p.held_item_ap, p.action));
+            return None;
+        }
+        let taking = until.is_none() && p.held_item_id == oot_game::item::ITEM_HAMMER;
+        if let Some((at, _)) = until
+            && (free || p.action == PA::Run)
+            && (at - p.actor.world_pos).with_y(0.0).length() > 60.0
+        {
+            return Some(stick_towards(w, at, SLOW));
+        }
+        if taking || until.is_some() && !free { Some(PadState::default()) } else { Some(self.press(C_BUTTONS[c])) }
     }
 
     /// `Task::TakeStick`: C-Left (pressed every other frame) until the stick is in hand

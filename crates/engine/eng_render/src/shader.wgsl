@@ -23,7 +23,7 @@ struct Material {
     env: vec4<f32>,
     // x: prim LOD fraction, y: alpha-test threshold (0 = off), w: the static LOD fraction
     params: vec4<f32>,
-    // x: flag bits (1 lit, 2 texgen, 4 opaque-output, 8 fog), y: two-cycle, z/w: the draw's
+    // x: flag bits (1 lit, 2 texgen, 4 opaque-output, 8 fog, 32 linear texgen), y: two-cycle, z/w: the draw's
     // own fog multiplier and offset (f32 bits) when fog_color.w is 1
     flags: vec4<u32>,
     // Dynamic-segment texture scroll: slot 0 in xy, slot 1 in zw.
@@ -89,10 +89,17 @@ fn vs_main(v: VIn) -> VOut {
     }
     if ((flags & 2u) != 0u) {
         // G_TEXTURE_GEN: spherical environment mapping from the view-space normal.
-        let vn = normalize((g.view * vec4<f32>(v.normal, 0.0)).xyz);
-        let uv = vn.xy * vec2<f32>(0.5, -0.5) + vec2<f32>(0.5);
-        o.uv0 = uv;
-        o.uv1 = uv;
+        // The vertex's uv are the texture's repeats from one side to the other (the
+        // interpreter's, by gSPTexture's scale). A bone scaled to nothing leaves no normal.
+        let n = (g.view * vec4<f32>(v.normal, 0.0)).xyz;
+        let vn = n / max(length(n), 0.000001);
+        var uv = vn.xy * vec2<f32>(0.5, -0.5) + vec2<f32>(0.5);
+        if ((flags & 32u) != 0u) {
+            // G_TEXTURE_GEN_LINEAR: by the angle, not its cosine.
+            uv = asin(clamp(vn.xy, vec2<f32>(-1.0), vec2<f32>(1.0))) * vec2<f32>(0.31830989, -0.31830989) + vec2<f32>(0.5);
+        }
+        o.uv0 = uv * v.uv0 + m.uv_off.xy;
+        o.uv1 = uv * v.uv1 + m.uv_off.zw;
     } else {
         o.uv0 = v.uv0 + m.uv_off.xy;
         o.uv1 = v.uv1 + m.uv_off.zw;

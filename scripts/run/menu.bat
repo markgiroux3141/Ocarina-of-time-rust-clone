@@ -212,6 +212,12 @@ echo   198  sandbox-forest       The seven runs' traces and screenshots, into ou
 echo   199  game-title           The game from its title screen and file select (asks: or reset)
 echo   200  test-title           The title screen, its demos and the file select (cargo test)
 echo   201  sandbox-title        The title's run and demos, traces and screenshots, into out\run
+echo   202  game-fire            Death Mountain as an adult, the Fire Temple (asks: or city, bolero, dancer, ..., boss)
+echo   203  test-fire            The Fire Temple's runs, set pieces, enemies and Volvagia, the hammer (cargo test)
+echo   204  sandbox-fire         The seven runs' traces and screenshots, into out\run
+echo   205  game-water           The Ice Cavern and the Water Temple (asks: or domain, king, cavern, ..., darklink, boss)
+echo   206  test-water           The cavern's and temple's runs, set pieces and enemies, Dark Link, Morpha (cargo test)
+echo   207  sandbox-water        The six runs' traces and screenshots, into out\run
 echo.
 echo     0  quit (or an empty line)
 echo.
@@ -423,6 +429,12 @@ if "%pick%"=="198" set "script=sandbox-forest"
 if "%pick%"=="199" goto title
 if "%pick%"=="200" set "script=test-title"
 if "%pick%"=="201" set "script=sandbox-title"
+if "%pick%"=="202" goto fire
+if "%pick%"=="203" set "script=test-fire"
+if "%pick%"=="204" set "script=sandbox-fire"
+if "%pick%"=="205" goto water16
+if "%pick%"=="206" set "script=test-water"
+if "%pick%"=="207" set "script=sandbox-water"
 if not defined script goto menu
 echo.
 call "%~dp0%script%.bat"
@@ -502,6 +514,25 @@ echo ice, ceiling, basement, floormaster, flames, joelle, beth, amy, meg, boss o
 set /p "which="
 call "%~dp0game-forest.bat" %which%
 echo game-forest finished (exit code %errorlevel%).
+pause
+goto menu
+
+:fire
+set "where="
+echo Where: empty, city, biggoron, bolero, crater, darunia, lava, dancer, slugs, tiles, boulders, wall,
+set /p "where=maze, doors, pillar, steps, dancer2, totem, boss, beaten: "
+call "%~dp0game-fire.bat" %where%
+echo game-fire finished (exit code %errorlevel%).
+pause
+goto menu
+
+:water16
+set "where="
+echo Where: empty (the temple's door), domain, king, fountain, cavern, freezards, scythe, block, map, boots,
+echo lake, ruto, triforce, platforms, dragons, darklink, river, whirl, boulders, blocks, jets, ramp,
+set /p "where=boss or beaten: "
+call "%~dp0game-water.bat" %where%
+echo game-water finished (exit code %errorlevel%).
 pause
 goto menu
 

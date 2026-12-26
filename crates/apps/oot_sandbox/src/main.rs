@@ -100,7 +100,8 @@ struct Cli {
     /// start in room 4: a Mad Scrub's nut bounced back, the scrub caught and killed); with
     /// --preset deku-tree-slingshot-owned `pause` (GAME-05 5b's run: the pause menu, the slingshot
     /// onto C-Right, the map page, closed), and with any items `pause-pages` (the menu opened, its
-    /// pages turned right four times, closed).
+    /// pages turned right four times, closed). Or `pad:` and steps typed in, each its held
+    /// buttons and its frames (`pad:n10,u28,zd4,a1`): u d l r the stick, z a b, s for R, n nothing.
     #[arg(long, default_value = "run-roll")]
     script: String,
     /// Headless: one screenshot after the script, from the chase camera.
@@ -372,6 +373,31 @@ fn script(name: &str) -> Result<(Vec<PadState>, Option<(Vec3, i16)>)> {
             }
             s.push(press(eng_input::pad::BTN_START));
             s.extend(rep(stick(0, 0), 20));
+            start = None;
+        }
+        // `pad:u40,n5,zd12`: each step its held letters and its frames. u d l r the stick's ways,
+        // z a b s (R) the buttons, n nothing.
+        _ if name.starts_with("pad:") => {
+            for step in name[4..].split(',') {
+                let digits = step.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+                let held = &step[..step.len() - digits.len()];
+                let mut p = stick(0, 0);
+                for c in held.chars() {
+                    match c {
+                        'u' => p.stick_y = 80,
+                        'd' => p.stick_y = -80,
+                        'l' => p.stick_x = -80,
+                        'r' => p.stick_x = 80,
+                        'z' => p.button |= BTN_Z,
+                        'a' => p.button |= BTN_A,
+                        'b' => p.button |= eng_input::pad::BTN_B,
+                        's' => p.button |= eng_input::pad::BTN_R,
+                        'n' => {}
+                        c => panic!("--script {name}: no pad letter {c:?}"),
+                    }
+                }
+                s.extend(rep(p, digits.parse().unwrap_or_else(|_| panic!("--script {name}: {step:?} has no frame count"))));
+            }
             start = None;
         }
         // A few frames standing at the spawn (for screenshots).

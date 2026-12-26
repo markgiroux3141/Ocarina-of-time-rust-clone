@@ -131,6 +131,12 @@ pub const CHARACTERS: &[Character] = &[
     c("Moblin (club)", "En_Mb/club", Some(("object_mb", "gEnMbClubStandStillClubDownAnim")), &[], &[8, 10, 11], &[13, 15, 16]),
     c("Wallmaster", "En_Wallmas/hand", Some(("object_wallmaster", "gWallmasterWaitAnim")), &[], &[], &[]),
     c("Bubble", "En_Bb/skull", Some(("object_Bb", "object_Bb_Anim_000444")), &[], &[], &[]),
+    // GAME-15: the Fire Temple's (the colours of full health on 0x0C; the slug's, its fire lit).
+    c("Flare Dancer", "En_Fd/dancer", Some(("object_fw", "gFlareDancerChasingAnim")), &[(0x0C, Prim, [255, 255, 0, 255]), (0x0C, Env, [255, 0, 0, 255])], &[], &[]),
+    c("Flare Dancer's core", "En_Fw/core", Some(("object_fw", "gFlareDancerCoreEndRunCycleAnim")), &[], &[], &[]),
+    c("Torch Slug", "En_Bw/slug", Some(("object_bw", "gTorchSlugEyestalkWaveAnim")), &[(0x0C, Env, [255, 0, 0, 255])], &[], &[]),
+    skel("Shell Blade", "object_sb", "object_sb_Skel_002BF0", Some(("object_sb", "object_sb_Anim_002C8C")), &[], &[]),
+    c("False door", "Door_Killer/door0", None, &[], &[], &[]),
     c("Skulltula", "En_St/skel", Some(("object_st", "object_st_Anim_000304")), &[(0x08, Env, [0, 0, 0, 0])], &[], &[]),
     c("Gold Skulltula", "En_Sw/gold", Some(("object_st", "object_st_Anim_000304")), &[], &[], &[]),
     c("Queen Gohma", "Boss_Goma/skel", Some(("object_goma", "gGohmaIdleCrouchedAnim")), &[(0x0B, Env, [0, 255, 170, 255])], &[], &[])
@@ -227,6 +233,9 @@ pub const CHARACTERS: &[Character] = &[
     // GAME-10 milestone 5: child Ruto (En_Ru1), eyes open, mouth closed, standing (gRutoChildWait2Anim);
     // her arms RUTO_CHILD_LEFT_UPPER_ARM to _LEFT_HAND and the right ones.
     c("Ruto (child)", "En_Ru1/opa", Some(("object_ru1", "gRutoChildWait2Anim")), &[OPAQUE_0E], &[8, 9, 10], &[11, 12, 13]),
+    // GAME-16: Ruto grown up (En_Ru2), eyes open, standing (gAdultRutoIdleAnim); her arms from the
+    // upper arm to the hand, the wings between left out.
+    c("Ruto (adult)", "En_Ru2/opa_eye0", Some(("object_ru2", "gAdultRutoIdleAnim")), &[OPAQUE_0E], &[10, 13, 14], &[15, 18, 19]),
     // GAME-10 milestone 6: Barinade (Boss_Va) and his parts, each skeleton whole at its first
     // animation's first frame.
     skel("Barinade", "object_bv", "gBarinadeBodySkel", Some(("object_bv", "gBarinadeBodyAnim")), &[], &[]),
@@ -235,6 +244,8 @@ pub const CHARACTERS: &[Character] = &[
     skel("Barinade (Zapper)", "object_bv", "gBarinadeZapperSkel", Some(("object_bv", "gBarinadeZapperIdleAnim")), &[], &[]),
     skel("Barinade (Stump)", "object_bv", "gBarinadeStumpSkel", Some(("object_bv", "gBarinadeStumpAnim")), &[], &[]),
     skel("Bari", "object_bv", "gBarinadeBariSkel", Some(("object_bv", "gBarinadeBariAnim")), &[], &[]),
+    // GAME-15: Volvagia out of a hole (Boss_Fd2), idle; the limbs his draw leaves out included.
+    skel("Volvagia", "object_fd2", "gHoleVolvagiaSkel", Some(("object_fd2", "gHoleVolvagiaIdleAnim")), &[], &[]),
     // GAME-10 milestone 8: the Bari (En_Vali), its skeleton whole (nucleus, core and hood limbs
     // included) idling.
     skel("Bari (Jellyfish)", "object_vali", "gBariSkel", Some(("object_vali", "gBariIdleAnim")), &[], &[]),

@@ -166,6 +166,24 @@ fn a_slash_cuts_a_piece_off_a_sign() {
     assert_eq!((p.part_flags | flags) & 0x3FF, 0x3FF, "together they're the whole sign");
     assert_eq!(p.actor.gravity, -1.0);
     assert_eq!(mark, (4, 255));
+    // The piece comes to rest (within ENKANBAN_AIR's 70 frames); a hammer's shock within 100 throws
+    // it up again: velocity.y 2 (four parts or more) or 3, plus (100 - distance) * 0.05, airTimer 70.
+    frames(&mut w, 120);
+    let at = w.actors.downcast::<EnKanban>(ph).unwrap().actor.world_pos;
+    w.place_player(at + Vec3::new(0.0, 0.0, -150.0), 0);
+    frames(&mut w, 2);
+    w.actors.unk_02 = 4;
+    frames(&mut w, 1);
+    assert_eq!(w.actors.downcast::<EnKanban>(ph).unwrap().air_timer, 0, "150 away: nothing");
+    w.place_player(at + Vec3::new(0.0, 0.0, -50.0), 0);
+    frames(&mut w, 5);
+    w.actors.unk_02 = 4;
+    frames(&mut w, 1);
+    let p = w.actors.downcast::<EnKanban>(ph).unwrap();
+    let dist = p.actor.xyz_dist_to_player_sq.sqrt();
+    let base = if p.part_count >= 4 { 2.0 } else { 3.0 };
+    assert_eq!((p.air_timer, p.actor.gravity), (70, -1.0));
+    assert!((p.actor.velocity.y - (base + (100.0 - dist) * 0.05)).abs() < 1e-3, "{} at {dist}", p.actor.velocity.y);
     // Walking 500 away puts the sign back (partFlags 0xFFFF) and the pieces go.
     w.place_player(Vec3::new(49.0, -80.0, 367.0), 0);
     frames(&mut w, 3);

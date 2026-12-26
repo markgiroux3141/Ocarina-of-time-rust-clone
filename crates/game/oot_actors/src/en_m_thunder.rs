@@ -121,8 +121,8 @@ const S_SPIN_CHARGE_SCALE: [f32; 8] = [0.1, 0.15, 0.2, 0.25, 0.3, 0.25, 0.2, 0.1
 ///
 /// @bug (game), kept: the hammer's `swordType` (4) and the Deku Stick's (3) are past both
 /// arrays: the spin's reads `sJumpAttackDmgFlags[swordType - 3]` (the array after it), the jump's
-/// the data after that, assumed here to be `sSfxIds` (`NA_SE_IT_ROLLING_CUT_LV2`'s and `_LV1`'s
-/// halves as one word; an open question: the overlay's data order isn't checked).
+/// the data after that, `sSfxIds` (`NA_SE_IT_ROLLING_CUT_LV2`'s and `_LV1`'s halves as one word;
+/// the ROM's overlay has them in that order, checked).
 fn spin_dmg_flags(sword_type: u8, spin: bool) -> u32 {
     let i = sword_type as usize;
     match (spin, i) {

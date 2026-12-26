@@ -653,7 +653,7 @@ impl Program {
     }
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum Cmd {
     Raw(u32, u32),
     CallSym(String),
@@ -757,11 +757,13 @@ pub struct State {
     pub scene_layer: i64,
     /// `gSaveContext.save.dayTime` / `skyboxTime`.
     pub day_time: u16,
+    /// `play->roomCtx.drawParams`.
+    pub room_draw_params: [i16; 2],
 }
 
 impl Default for State {
     fn default() -> Self {
-        State { gameplay_frames: 0, child: true, night: false, scene_layer: 0, day_time: 0x8000 }
+        State { gameplay_frames: 0, child: true, night: false, scene_layer: 0, day_time: 0x8000, room_draw_params: [0; 2] }
     }
 }
 
@@ -902,6 +904,8 @@ impl Machine<'_> {
             "gSaveContext.sceneLayer" => st.scene_layer as f64,
             "play.gameplayFrames" => st.gameplay_frames as f64,
             "gSaveContext.save.dayTime" | "gSaveContext.skyboxTime" => st.day_time as f64,
+            "play.roomCtx.drawParams[0]" => st.room_draw_params[0] as f64,
+            "play.roomCtx.drawParams[1]" => st.room_draw_params[1] as f64,
             "M_PI" => std::f64::consts::PI,
             _ => return None,
         })

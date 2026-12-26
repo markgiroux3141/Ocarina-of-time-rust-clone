@@ -688,8 +688,8 @@ impl ActorImpl for EnArrow {
         if self.actor.killed {
             return;
         }
-        // MREG(95), as Player_SetBootData leaves it for Link's age (the Kokiri boots' rows).
-        let mreg95 = play.data.regs[if play.save.adult { 0 } else { 1 }].mreg(95) as f32;
+        // MREG(95), as Player_SetBootData leaves it (130, but 80 in the iron boots in water).
+        let mreg95 = play.player.and_then(|h| play.actors.get(h)).and_then(|p| p.as_player()).map_or(130, |p| p.boot_reg("MREG(95)")) as f32;
         self.lod = if self.actor.projected_pos.z < mreg95 { 0 } else { 1 };
         self.drawn_frames = play.gameplay_frames;
         let m = self.draw_mtx();

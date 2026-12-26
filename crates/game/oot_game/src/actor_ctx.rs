@@ -205,6 +205,11 @@ pub trait PlayerIface {
     fn unk_89e(&self) -> u16 {
         0
     }
+    /// A register as `Player_SetBootData` left it (`"REG(45)"`, `R_RUN_SPEED_LIMIT`).
+    fn boot_reg(&self, name: &str) -> i16;
+    /// `Player_SetBootData` for a room just loaded (`Room_ProcessRoomRequest`): `room_type` its
+    /// `behaviorType1`.
+    fn set_boot_data(&mut self, _data: &crate::data::GameData, _room_type: u8) {}
     /// `currentBoots` (`PLAYER_BOOTS_*`).
     fn current_boots(&self) -> u8 {
         0

@@ -56,7 +56,8 @@ pub fn flatten<'a>(draws: impl IntoIterator<Item = (&'a DrawCmd, &'a DrawList)>,
                     Some(v) => {
                         m.prim_lod_frac = m.prim_lod_frac(v);
                         (m.env, m.prim) = m.colors(v);
-                        m.uv_offsets(v)
+                        // a generated coordinate's uv are its repeats, not a place
+                        if m.texgen { [glam::Vec2::ZERO; 2] } else { m.uv_offsets(v) }
                     }
                     None => [glam::Vec2::ZERO; 2],
                 };

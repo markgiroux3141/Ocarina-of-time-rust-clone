@@ -717,6 +717,19 @@ fn textures_bmori1(st: &DrawConfigState) -> Vec<SegmentTexture> {
     vec![SegmentTexture { segment: 0x08, xlu: true, file: "Bmori1_scene", symbol: FOREST_TEMPLE_ENTRANCE_TEXTURES[st.night as usize] }]
 }
 
+/// `sWaterTempleEntranceTextures`, `sIceCavernEntranceTextures` (by `nightFlag`).
+const WATER_TEMPLE_ENTRANCE_TEXTURES: [&str; 2] = ["gWaterTempleDayEntranceTex", "gWaterTempleNightEntranceTex"];
+const ICE_CAVERN_ENTRANCE_TEXTURES: [&str; 2] = ["gIceCavernDayEntranceTex", "gIceCavernNightEntranceTex"];
+
+/// `Scene_DrawConfigWaterTemple`'s segment 6 (XLU; Master Quest's is 8) and
+/// `Scene_DrawConfigIceCavern`'s segment 8 (XLU): the way in, the light through it by `nightFlag`.
+fn textures_mizusin(st: &DrawConfigState) -> Vec<SegmentTexture> {
+    vec![SegmentTexture { segment: 0x06, xlu: true, file: "MIZUsin_scene", symbol: WATER_TEMPLE_ENTRANCE_TEXTURES[st.night as usize] }]
+}
+fn textures_ice_doukutu(st: &DrawConfigState) -> Vec<SegmentTexture> {
+    vec![SegmentTexture { segment: 0x08, xlu: true, file: "ice_doukutu_scene", symbol: ICE_CAVERN_ENTRANCE_TEXTURES[st.night as usize] }]
+}
+
 type TexturesFn = fn(&DrawConfigState) -> Vec<SegmentTexture>;
 
 /// The ported draw configs that point segments at textures by state.
@@ -729,6 +742,8 @@ const TEXTURES: &[(&str, TexturesFn)] = &[
     ("SDC_DODONGOS_CAVERN", textures_ddan),
     ("SDC_ZORAS_DOMAIN", textures_spot07),
     ("SDC_FOREST_TEMPLE", textures_bmori1),
+    ("SDC_WATER_TEMPLE", textures_mizusin),
+    ("SDC_ICE_CAVERN", textures_ice_doukutu),
 ];
 
 /// The textures the draw config `sdc` points segments at this frame (empty for the others).
@@ -745,6 +760,79 @@ fn draw_config_bmori1(st: &mut DrawConfigState, b: &mut Buffers) {
     b.opa.insert(0x0A, scroll);
     // gDPSetEnvColor(POLY_OPA_DISP / POLY_XLU_DISP, 128, 128, 128, 128): straight into the
     // buffers, so already in the meshes.
+}
+
+/// The segment standing for the colours a config sets straight in a buffer (outside any
+/// display list it binds), where they change every frame: the import marks those as the draw's.
+pub const PRE_SEGMENT: u8 = 0xF;
+
+/// `Scene_DrawConfigFireTemple`: the lava's scrolls on segments 8 and 9 (OPA).
+fn draw_config_hidan(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    b.opa.insert(0x08, gfx_two_tex_scroll(G_TX_RENDERTILE, 0, 127 - f % 128, 32, 32, 1, 127 - f % 128, 0, 32, 32));
+    let (f3, f6) = (f.wrapping_mul(3) % 128, f.wrapping_mul(6) % 128);
+    b.opa.insert(0x09, gfx_two_tex_scroll(G_TX_RENDERTILE, f3, 127 - f6, 32, 32, 1, f6, 127 - f3, 32, 32));
+    // gDPSetEnvColor(POLY_OPA_DISP / POLY_XLU_DISP, 128, 128, 128, 64): straight into the buffers,
+    // so already in the meshes.
+}
+
+/// `Scene_DrawConfigDeathMountainCrater`: the lava's scroll on segment 8 (OPA), and the OPA
+/// buffer's own env colour, its red and green swaying (`coss(gameplayFrames * 1500)`).
+fn draw_config_spot17(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    b.opa.insert(0x08, gfx_two_tex_scroll(G_TX_RENDERTILE, 0, f % 128, 32, 32, 1, 0, f % 128, 32, 32));
+    let sway = (eng_math::coss(f.wrapping_mul(1500) as u16) >> 8) as i8;
+    let sway = ((sway >> 1) as i32 + 192) as u32 & 0xFF;
+    b.opa.insert(PRE_SEGMENT, vec![g_dp_pipe_sync(), g_dp_set_env_color(sway, sway, 255, 128)]);
+    // gDPSetEnvColor(POLY_XLU_DISP, 128, 128, 128, 128): already in the meshes.
+}
+
+/// `Scene_DrawConfigWaterTemple`: the wet walls' scrolls on segments 8 to 0xB (OPA), their alphas by
+/// how far `Bg_Mizu_Water` has the water between its floors (`drawParams[1]`: the level, 0 to 3 up
+/// from the bottom, in its high byte, how far between in its low); the water's on 0xC and 0xD (XLU).
+fn draw_config_mizusin(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    let p = st.room_draw_params[1] as i32;
+    let (level, part) = ((p >> 8) & 0xFF, p & 0xFF);
+    let wall = |x: u32, a: i32| gfx_two_tex_scroll_env_color(G_TX_RENDERTILE, x, 0, 32, 32, 1, 0, 0, 32, 32, 0, 0, 0, a as u32);
+    // Under the water 160, above it 255, `part` at it.
+    let at = |n: i32| match level.cmp(&n) {
+        std::cmp::Ordering::Equal => part,
+        std::cmp::Ordering::Less => 255,
+        std::cmp::Ordering::Greater => 160,
+    };
+    b.opa.insert(0x08, wall(f, at(1)));
+    b.opa.insert(0x09, wall(f, at(2)));
+    if level != 0 {
+        b.opa.insert(0x0A, wall(f, 160));
+        b.opa.insert(0x0B, wall(f.wrapping_mul(3), 180));
+    } else {
+        let t = part as f32 / 200.0;
+        b.opa.insert(0x0A, wall(f % 128, 160 + (t * 95.0) as i32));
+        b.opa.insert(0x0B, wall(f.wrapping_mul(3), 185 + (t * 70.0) as i32));
+    }
+    b.xlu.insert(0x0C, gfx_two_tex_scroll_env_color(G_TX_RENDERTILE, f, f, 32, 32, 1, 0, 127u32.wrapping_sub(f), 32, 32, 0, 0, 0, 128));
+    let f4 = f.wrapping_mul(4);
+    b.xlu.insert(0x0D, gfx_two_tex_scroll_env_color(G_TX_RENDERTILE, f4, 0, 32, 32, 1, f4, 0, 32, 32, 0, 0, 0, 128));
+}
+
+/// `Scene_DrawConfigIceCavern`: the ice's scroll on segments 9 (OPA) and 0xA (XLU).
+fn draw_config_ice_doukutu(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    let scroll = gfx_two_tex_scroll(G_TX_RENDERTILE, 127 - f % 128, f % 128, 32, 32, 1, f % 128, f % 128, 32, 32);
+    b.opa.insert(0x09, scroll.clone());
+    b.xlu.insert(0x0A, scroll);
+    // gDPSetEnvColor(POLY_OPA_DISP / POLY_XLU_DISP, 128, 128, 128, 128): straight into the
+    // buffers, so already in the meshes.
+}
+
+/// `Scene_DrawConfigWaterTempleBoss`: Morpha's room's scroll on segment 8 (OPA), and the OPA
+/// buffer's own env alpha, `roomCtx.drawParams[0]`, which `Boss_Mo` sets (0xA0) and brings up as
+/// the water drains.
+fn draw_config_water_temple_boss(st: &mut DrawConfigState, b: &mut Buffers) {
+    b.opa.insert(0x08, gfx_two_tex_scroll(G_TX_RENDERTILE, st.gameplay_frames, 0, 32, 32, 1, 0, 0, 32, 32));
+    b.opa.insert(PRE_SEGMENT, vec![g_dp_pipe_sync(), g_dp_set_env_color(128, 128, 128, st.room_draw_params[0] as u8 as u32)]);
+    // gDPSetEnvColor(POLY_XLU_DISP, 128, 128, 128, 145): already in the meshes.
 }
 
 type DrawConfigFn = fn(&mut DrawConfigState, &mut Buffers);
@@ -781,6 +869,11 @@ const PORTED: &[(&str, DrawConfigFn)] = &[
     ("SDC_ZORAS_FOUNTAIN", draw_config_spot08),
     ("SDC_JABU_JABU", draw_config_jabu_jabu),
     ("SDC_FOREST_TEMPLE", draw_config_bmori1),
+    ("SDC_FIRE_TEMPLE", draw_config_hidan),
+    ("SDC_WATER_TEMPLE", draw_config_mizusin),
+    ("SDC_ICE_CAVERN", draw_config_ice_doukutu),
+    ("SDC_DEATH_MOUNTAIN_CRATER", draw_config_spot17),
+    ("SDC_WATER_TEMPLE_BOSS", draw_config_water_temple_boss),
 ];
 
 /// Whether the draw config `sdc` (an `SDC_*` name) is ported.

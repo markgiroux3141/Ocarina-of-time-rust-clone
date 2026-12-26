@@ -869,6 +869,11 @@ impl PlayState {
         let keep = if other != self.room_ctx.cur.num { vec![other] } else { Vec::new() };
         self.room_ram.keep_only(&keep);
         self.execute_room_commands();
+        // Player_SetBootData(play, GET_PLAYER(play)).
+        let (data, room_type) = (self.data.clone(), self.room_ctx.cur.behavior_type1);
+        if let Some(p) = self.player.and_then(|h| self.actors.get_mut(h)).and_then(|p| p.as_player_mut()) {
+            p.set_boot_data(&data, room_type);
+        }
         self.spawn_transition_actors();
         true
     }

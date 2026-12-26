@@ -29,12 +29,11 @@
 //! path's last point at once.
 //!
 //! **The adult's** (the Phase 16 part): his init spawns the ice he's frozen in (`Bg_Ice_Shelter`
-//! 0x04FF as his child, before `INFTABLE_138`), which isn't ported: an adult's King Zora is a
-//! placeholder from his init on (as `En_Go2`'s adult Gorons, ADR 0073). His adult functions are
-//! ported all the same (`EnKz_GetTextIdAdult`: the prescription asked for, 0x4012 or 0x401F with
-//! the Zora Tunic, `INFTABLE_139`, 0x4045 after the Serenade; the prescription's 0x4014 and its
-//! choice, `EnKz_SetupGetItem`'s Eyeball Frog or Zora Tunic, `EnKz_StartTimer`'s 180-second sub
-//! timer; the update's `INFTABLE_138`), for when the ice is: they're not reached now.
+//! 0x04FF as his child, before `INFTABLE_138`), which holds his update back until blue fire
+//! melts it (it's his parent then); his first update sets the flag. Then he gives the Zora Tunic
+//! (`EnKz_GetTextIdAdult`: 0x4012, or 0x401F with the tunic, `INFTABLE_139`, 0x4045 after the
+//! Serenade), and for the prescription the Eyeball Frog (0x4014 and its choice,
+//! `EnKz_SetupGetItem`, `EnKz_StartTimer`'s 180-second sub timer).
 //!
 //! Drawn as `EnKz_Draw` does: `Gfx_SetupDL_37Opa`, the eyes on segment 8 (`sEyeSegments`: open,
 //! half, closed; he blinks every 30 to 60 frames, `EnKz_UpdateEyes`), `gKzSkel` with his cloak and
@@ -42,14 +41,14 @@
 //! (docs/adr/0012-actor-bakes.md); the focus 2600 along his head (`EnKz_PostLimbDraw`, limb 11). No
 //! shadow (`ActorShape_Init`'s none).
 //!
-//! The whole overlay is ported but the adult's ice (`Bg_Ice_Shelter`, Phase 16): a placeholder.
+//! The whole overlay is ported.
 //! The gc-eu-mq-dbg build's (`OOT_VERSION >= PAL_1_0`) branches throughout: the talk's yaw check
 //! in `EnKz_UpdateTalking`, `TEXT_STATE_DONE`'s cases, `isTrading`, `EnKz_StartTimer`'s text check.
 //!
 //! Params: `path` bits 8 to 15 (the scene path he slides along: the Domain's 0x0100, path 1; 0xFF
 //! none: no slide and no moved position); bits 0 to 7 unused (0 in the data).
 //! Flags: reads and sets EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA (0x33: the letter shown, moved aside);
-//! the adult's (a placeholder now): reads and sets INFTABLE_138 (his ice spawned once) and
+//! the adult's: reads and sets INFTABLE_138 (his ice spawned once) and
 //! INFTABLE_139 (0x4012's prescription talk had), clears EVENTINF_MARATHON_ACTIVE (the frog's
 //! timer).
 
@@ -109,7 +108,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     fields: &[PATH, UNUSED],
     flags: &[
         FlagUse::new(event_chk_inf!(EVENTCHKINF_GAVE_LETTER_TO_KING_ZORA)).reads().sets().note("Ruto's letter shown: he moves aside (and stays aside)"),
-        FlagUse::new(inf_table!(INFTABLE_138)).reads().sets().note("an adult has seen him: his ice isn't spawned again (an adult's King Zora is a placeholder now)"),
+        FlagUse::new(inf_table!(INFTABLE_138)).reads().sets().note("an adult has seen him: his ice isn't spawned again"),
         FlagUse::new(inf_table!(INFTABLE_139)).reads().sets().note("an adult has read 0x4012 (the prescription asked for)"),
         FlagUse::new(event_inf!(EVENTINF_MARATHON_ACTIVE)).clears().note("the Eyeball Frog given: the frog's timer isn't the marathon's"),
     ],
@@ -126,11 +125,11 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(0x401C).cond("Link a child, after Ruto's letter").note("go on to Lord Jabu-Jabu"),
         TextLine::new(0x401A).cond("Link a child, before Ruto's letter (asks for it); an adult after 0x4012, before the Serenade").note("Ruto is missing"),
         TextLine::new(0x401B).cond("Link a child, Ruto's letter shown").note("a message in a bottle: he moves aside"),
-        TextLine::new(0x401F).cond("only for an adult (a placeholder now), with the Zora Tunic").note("frozen, before 0x4012"),
-        TextLine::new(0x4012).cond("only for an adult (a placeholder now)").note("frozen: the ice; asks for the prescription"),
-        TextLine::new(0x4045).cond("only for an adult (a placeholder now), after 0x4012, with the Serenade").note("frozen"),
-        TextLine::new(0x4014).cond("only for an adult (a placeholder now), the prescription shown").note("the Eyeball Frog offered: a choice"),
-        TextLine::new(0x4016).cond("only for an adult (a placeholder now), 0x4014's \"no\"").note("the frog refused"),
+        TextLine::new(0x401F).cond("only for an adult, with the Zora Tunic").note("frozen, before 0x4012"),
+        TextLine::new(0x4012).cond("only for an adult").note("thawed: gives the Zora Tunic; asks for the prescription"),
+        TextLine::new(0x4045).cond("only for an adult, after 0x4012, with the Serenade").note("frozen"),
+        TextLine::new(0x4014).cond("only for an adult, the prescription shown").note("the Eyeball Frog offered: a choice"),
+        TextLine::new(0x4016).cond("only for an adult, 0x4014's \"no\"").note("the frog refused"),
     ],
 };
 
@@ -155,7 +154,7 @@ pub const PLAYER_CSACTION_8: u8 = 8;
 const ATTENTION_RANGE_3: u8 = 3;
 /// `FIDGET_AMPLITUDE` (`actor.h`: 200.0f).
 const FIDGET_AMPLITUDE: f32 = 200.0;
-/// `ACTOR_BG_ICE_SHELTER` (`actor_table.h`: 0x00EF), the adult's ice (not ported).
+/// `ACTOR_BG_ICE_SHELTER` (`actor_table.h`: 0x00EF), the adult's ice.
 const ACTOR_BG_ICE_SHELTER: i16 = 0x00EF;
 
 /// `NpcTalkState` (`actor.h`).
@@ -401,16 +400,13 @@ impl EnKz {
 
         if play.save.adult {
             if !play.save.get_inf_table(INFTABLE_138) {
-                // Actor_SpawnAsChild(.., ACTOR_BG_ICE_SHELTER, world.pos, 0, 0, 0, 0x04FF).
-                log::info!(
-                    "En_Kz: an adult's King Zora (his ice, Bg_Ice_Shelter {ACTOR_BG_ICE_SHELTER:#06x} params 0x04FF, and the prescription's trade; Phase 16) isn't ported: a placeholder"
-                );
-            } else {
-                log::info!("En_Kz: an adult's King Zora (the prescription's trade; Phase 16) isn't ported: a placeholder");
+                let pos = this.actor.world_pos;
+                let _ = play.actor_spawn_as_child(&mut this.actor, ACTOR_BG_ICE_SHELTER, pos, [0, 0, 0], 0x04FF);
             }
-            return oot_game::spawn::Placeholder::init(this.actor, play);
+            this.action = Action::Wait;
+        } else {
+            this.action = Action::PreMweepWait;
         }
-        this.action = Action::PreMweepWait;
         Box::new(this)
     }
 

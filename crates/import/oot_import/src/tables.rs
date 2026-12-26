@@ -15,7 +15,7 @@ use eng_math::Tables;
 use glam::Vec3;
 use oot_game::actor_table::{ACTOROVL_ALLOC_ABSOLUTE, ACTOROVL_ALLOC_NORMAL, ACTOROVL_ALLOC_PERSISTENT, ActorInfo, ActorInitInfo, ActorTable};
 use oot_game::camera::{CamModeData, CamSettingData, CameraData, OnePointCsFull, OnePointData};
-use oot_game::data::{AgeProperties, Anim, AnimId, AttackAnim, BOOTS_KOKIRI, BOOTS_KOKIRI_CHILD, CsModeEntry, GameData, ItemTables, Regs};
+use oot_game::data::{AgeProperties, Anim, AnimId, AttackAnim, BOOTS_IRON, BOOTS_IRON_UNDERWATER, BOOTS_MAX, CsModeEntry, GameData, ItemTables, Regs};
 use oot_game::env::{EnvTables, TimeBasedLightEntry, TimeBasedSkyboxEntry, clock_time};
 use oot_game::footik::{FootIkData, Rig};
 use oot_game::player_lib::Age;
@@ -131,7 +131,8 @@ fn reg_names(decomp: &Path) -> Result<HashMap<String, String>> {
 
 /// Reads `XREG(n) = <int or bootRegs[k]>;` assignments (first occurrence wins) from
 /// `Player_SetBootData`, a register named by `regs.h` as its `XREG(n)`, and resolves them
-/// against a `sBootData` row.
+/// against a `sBootData` row; the iron boots' rows take the second assignment of a register
+/// (`REG(27)`, `REG(48)`, in the `PLAYER_BOOTS_IRON` branch).
 fn boot_regs(lib: &str, names: &HashMap<String, String>, boot_data: &[Vec<i16>], row: usize) -> Result<Regs> {
     let body = function_body(lib, "Player_SetBootData")?;
     let mut values = std::collections::BTreeMap::new();
@@ -151,7 +152,11 @@ fn boot_regs(lib: &str, names: &HashMap<String, String>, boot_data: &[Vec<i16>],
         } else {
             continue;
         };
-        values.entry(lhs.to_string()).or_insert(v);
+        if row == BOOTS_IRON || row == BOOTS_IRON_UNDERWATER {
+            values.insert(lhs.to_string(), v);
+        } else {
+            values.entry(lhs.to_string()).or_insert(v);
+        }
     }
     Ok(Regs { values })
 }
@@ -173,7 +178,9 @@ impl LoadGameData for GameData {
             .map(|row| row.flatten().iter().map(|s| Init::Atom(s.clone()).as_int().map(|v| v as i16).context("sBootData")).collect())
             .collect::<Result<_>>()?;
         let names = reg_names(decomp)?;
-        let regs = [boot_regs(&lib, &names, &boot_data, BOOTS_KOKIRI)?, boot_regs(&lib, &names, &boot_data, BOOTS_KOKIRI_CHILD)?];
+        anyhow::ensure!(boot_data.len() == BOOTS_MAX, "sBootData has {} rows", boot_data.len());
+        let regs: Vec<Regs> = (0..BOOTS_MAX).map(|row| boot_regs(&lib, &names, &boot_data, row)).collect::<Result<_>>()?;
+        let regs: [Regs; BOOTS_MAX] = regs.try_into().unwrap();
 
         let mut anims = Vec::new();
         let mut anim_symbols = Vec::new();

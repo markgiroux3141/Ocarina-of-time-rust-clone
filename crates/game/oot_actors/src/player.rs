@@ -232,6 +232,8 @@ pub enum PlayRequest {
     /// `func_8002F9EC`'s `play->roomCtx.drawParams[0] = 1` (Jabu-Jabu's draw config quickens its
     /// pulse).
     RoomDrawParam0,
+    /// `func_80842A28`'s `play->actorCtx.unk_02 = 4`: the hammer's shock wave.
+    HammerShock,
     /// `Player_RequestQuake(play, speed, y, duration)`: a decaying quake (type 3) on the main
     /// camera (`crate::quake`).
     Quake { speed: i32, y: i32, duration: i32 },
@@ -465,6 +467,16 @@ fn ice_scroll(gameplay_frames: u32) -> Vec<(u32, u32)> {
     oot_game::scene_table::gfx_two_tex_scroll(0, 0, y1, 32, 32, 1, 0, y2, 32, 32)
 }
 
+/// `gHoverBootsCircleDL` under the hover boots (`Player_DrawGameplay`): segment 8 its scroll,
+/// `SEG_HOVER_COLOR` a colour list of the bake's for the prim's alpha and the env.
+const HOVER_BAKE: &str = "Player/hover_circle";
+const SEG_HOVER_SCROLL: u8 = 8;
+const SEG_HOVER_COLOR: u8 = 9;
+fn hover_scroll(gameplay_frames: u32) -> Vec<(u32, u32)> {
+    let y2 = gameplay_frames.wrapping_mul((-15i32) as u32) % 128;
+    oot_game::scene_table::gfx_two_tex_scroll(0, 0, 0, 16, 32, 1, 0, y2, 16, 32)
+}
+
 /// The child's Goron's Bracelet (`Player_DrawImpl`: `gLinkChildGoronBraceletDL` after the
 /// skeleton, its `gSPMatrix` of segment 0x0D's limb matrices putting it on the left forearm).
 const BRACELET_BAKE: &str = "Player/bracelet";
@@ -513,6 +525,17 @@ pub fn bakes() -> Vec<oot_game::pack::MeshBake> {
         body: BakeBody::DLists(vec![boy(&format!("gLinkAdultLeft{kind}BootDL")), boy(&format!("gLinkAdultRight{kind}BootDL"))]),
     });
     gauntlets.chain(boots).chain(vec![
+        MeshBake {
+            name: HOVER_BAKE.into(),
+            object: "gameplay_keep".into(),
+            segments: vec![
+                (SEG_HOVER_SCROLL, BakeSegment::Dynamic(hover_scroll(0))),
+                // gDPSetPrimColor(0x80, 0x80, 255, 255, 255, alpha), gDPSetEnvColor(120, 90, 30, 128).
+                (SEG_HOVER_COLOR, BakeSegment::Dynamic(vec![(0xFA00_8080, 0xFFFF_FFFF), (0xFB00_0000, 0x785A_1E80), (0xDF00_0000, 0)])),
+            ],
+            prelude: vec![SEG_HOVER_COLOR],
+            body: BakeBody::DLists(vec![("gameplay_keep".into(), "gHoverBootsCircleDL".into())]),
+        },
         MeshBake {
             name: ICE_BAKE.into(),
             object: "gameplay_keep".into(),
@@ -610,7 +633,7 @@ const SURFACE_MATERIAL_DIRT_SOFT: u16 = 11;
 const SURFACE_MATERIAL_WATER_SHALLOW: u16 = 4;
 const SURFACE_MATERIAL_WATER_DEEP: u16 = 5;
 /// `PLAYER_BOOTS_IRON` (`player.h`).
-const PLAYER_BOOTS_IRON: u8 = 1;
+pub const PLAYER_BOOTS_IRON: u8 = 1;
 /// `PLAYER_BOOTS_HOVER` (`player.h`).
 const PLAYER_BOOTS_HOVER: u8 = 2;
 use oot_game::audio::sfx::*;
@@ -619,10 +642,16 @@ use oot_game::audio::sfx::*;
 const FLOOR_PROPERTY_5: u32 = 5;
 const FLOOR_PROPERTY_12: u32 = 12;
 const FLOOR_TYPE_4: u32 = 4;
+/// `FLOOR_TYPE_5`: ice.
+const FLOOR_TYPE_5: u32 = 5;
 const FLOOR_TYPE_10: u32 = 10;
 const FLOOR_TYPE_11: u32 = 11;
 const FLOOR_TYPE_12: u32 = 12;
+/// `FLOOR_EFFECT_1` (`z64bgcheck.h`): slippery.
+const FLOOR_EFFECT_1: u32 = 1;
 const FLOOR_EFFECT_2: u32 = 2;
+/// `NA_SE_PL_SLIP_LEVEL` (`playerbank_table.h`: 0x8D0).
+const NA_SE_PL_SLIP_LEVEL: u16 = 0x8D0;
 /// `ENTR_RETURN_GREAT_FAIRYS_FOUNTAIN_SPELLS`, `ENTR_RETURN_GROTTO` (`scene.h`).
 const ENTR_RETURN_GREAT_FAIRYS_FOUNTAIN_SPELLS: u16 = 0x7FF9;
 const ENTR_RETURN_GROTTO: u16 = 0x7FFF;
@@ -689,6 +718,9 @@ pub mod group {
     /// `PLAYER_ANIMGROUP_pull_start`, `_pulling`, `_pull_end` (`player.h`).
     pub const PULL_START: usize = 0x23;
     pub const PULLING: usize = 0x24;
+    /// `PLAYER_ANIMGROUP_down_slope_slip_end`, `_up_slope_slip_end` (`player.h`).
+    pub const DOWN_SLOPE_SLIP_END: usize = 0x2A;
+    pub const UP_SLOPE_SLIP_END: usize = 0x2B;
     pub const PULL_END: usize = 0x25;
     pub const WALK: usize = 1;
     /// `PLAYER_ANIMGROUP_carryB`, `_throw`, `_put` (`player.h`: 0x0D, 0x1D, 0x1E).
@@ -740,6 +772,8 @@ pub enum Action {
     Turn,
     /// `Player_Action_Roll`: rolling.
     Roll,
+    /// `Player_Action_SlideOnSlope`: sliding down a slope too steep to stand on (`FLOOR_EFFECT_1`).
+    SlideOnSlope,
     /// `Player_Action_8084411C`: in the air (jumping or falling).
     Midair,
     /// `Player_Action_80844AF4`: a jump slash, in the air and landing.
@@ -908,6 +942,8 @@ const D_80854870: [(u16, i16); 2] = [(NA_SE_PL_SLIP, 0x1000 | 3), (NA_SE_PL_SLIP
 const D_80854878: [(u16, i16); 2] = [(NA_SE_PL_SLIP, 0x1000 | 4), (NA_SE_PL_SLIP, -(0x1000 | 24))];
 /// `D_80854880`: where the pull looks for the floor behind Link: 26 up, 40 back.
 const D_80854880: Vec3 = Vec3::new(0.0, 26.0, -40.0);
+/// `D_80854A40`: where the hammer's blow looks for the floor ahead of Link: 40 up, 45 on.
+const D_80854A40: Vec3 = Vec3::new(0.0, 40.0, 45.0);
 /// `D_80854528`: each exchange item's get-item (`GI_*`, `item.h`), by `EXCH_ITEM_*` less one.
 const D_80854528: [i16; 29] = [
     0x0B, // GI_ZELDAS_LETTER
@@ -1033,6 +1069,7 @@ impl Action {
             Action::Run => "Player_Action_80842180",
             Action::Turn => "Player_Action_TurnInPlace",
             Action::Roll => "Player_Action_Roll",
+            Action::SlideOnSlope => "Player_Action_SlideOnSlope",
             Action::Midair => "Player_Action_8084411C",
             Action::JumpSlash => "Player_Action_80844AF4",
             Action::BlueWarpArrive => "Player_Action_BlueWarpArrive",
@@ -1185,6 +1222,8 @@ pub struct Env<'a> {
     pub room_behavior_type1: u8,
     /// Player's own handle (`&this->actor`; Player is out of `actors` while it updates).
     pub me: Option<ActorHandle>,
+    /// `GET_PLAYER(play)` (Dark Link's lock-on; for Player himself, `me`).
+    pub link: Option<ActorHandle>,
     /// `Camera_GetCamDirYaw(GET_ACTIVE_CAM(play))`, as the last camera update left it.
     pub cam_dir_yaw: i16,
     /// `sGetItemTable` (`table/items`; empty without the pack).
@@ -1238,6 +1277,7 @@ impl<'a> Env<'a> {
             msg_state: play.message_state(),
             room_behavior_type1: play.room_ctx.cur.behavior_type1,
             me: play.player,
+            link: play.player,
             cam_dir_yaw: play.cam_dir_yaw(),
             items: assets.as_ref().map(|a| &a.items).unwrap_or(&NO_ITEMS),
             audio: &audio_tables,
@@ -1398,6 +1438,8 @@ pub struct Player {
     pub current_shield: u8,
     pub current_tunic: u8,
     pub current_boots: u8,
+    /// `prevBoots`: `currentBoots` as the last update left it.
+    pub prev_boots: u8,
     /// `floorSfxOffset`: the floor's footstep sound (`SurfaceType_GetSfxOffset`, an offset from
     /// `NA_SE_PL_WALK_GROUND`), and `prevFloorSfxOffset`, the last frame's.
     pub floor_sfx_offset: u16,
@@ -1608,11 +1650,18 @@ fn abs16(v: i16) -> i32 {
     (v as i32).abs()
 }
 
+/// `func_800355E4` (`z_actor.c`): Link's hit on `collider` is the hammer brought down in front of
+/// him (`PLAYER_MWA_HAMMER_FORWARD`): what it hits is flattened.
+pub fn func_800355e4(play: &PlayState, collider: &cc::ColliderBase) -> bool {
+    let Some(p) = play.player.and_then(|h| play.actors.downcast::<Player>(h)) else { return false };
+    collider.ac_flags & cc::AC_TYPE_PLAYER != 0 && p.melee_weapon_state != 0 && p.melee_weapon_animation == play.data.items.mwa("HAMMER_FORWARD")
+}
+
 impl Player {
     /// `Player_Init` / `Player_InitCommon` for a plain spawn standing at `pos`.
     pub fn new(data: &GameData, adult: bool, pos: Vec3, yaw: i16) -> Player {
         let age = data.ages[if adult { 0 } else { 1 }];
-        let regs = data.regs[if adult { 0 } else { 1 }].clone();
+        let regs = data.boot_regs(0, adult, false, false);
         let model_anim_type = 0;
         let skel = SkelAnime::new_link(data, data.player_anim(group::WAIT, model_anim_type), BASE_TRANSL);
         let mut actor = Actor::new(pos, yaw);
@@ -1707,6 +1756,7 @@ impl Player {
             current_shield: if adult { 2 } else { 1 },
             current_tunic: 0,
             current_boots: 0,
+            prev_boots: 0,
             floor_sfx_offset: 0,
             prev_floor_sfx_offset: 0,
             current_sword_item_id: if adult { oot_game::item::ITEM_SWORD_MASTER } else { oot_game::item::ITEM_SWORD_KOKIRI },
@@ -1813,7 +1863,9 @@ impl Player {
         let mut p = Player::new(&data, adult, base.world_pos, base.shape_rot.y);
         // Player_InitCommon: the sword's trail.
         p.melee_weapon_effect_index = play.effect_add(oot_game::effect::EffectInit::Blure(oot_game::effect::blure::EffectBlureInit::Two(D_8085470C)));
+        p.room_type_view = play.room_ctx.cur.behavior_type1;
         p.set_equipment_data(&data, &play.save);
+        p.prev_boots = p.current_boots;
         let flags = p.actor.flags;
         p.actor = Actor { flags, gravity: p.actor.gravity, ..base };
         // Player_InitCommon's ActorShape_Init again (the spawn's actor replaced the one `new` set up).
@@ -1878,8 +1930,7 @@ impl Player {
 
     /// `Player_SetEquipmentData`: the shield, tunic and boots worn, and B's item, from the save;
     /// then the model group again for the item in hand (`Player_SetModelGroup`, which takes the
-    /// shield into account). (`Player_SetBootData`: the Kokiri boots' registers are Player's
-    /// already.)
+    /// shield into account), and the boots' registers (`Player_SetBootData`).
     pub fn set_equipment_data(&mut self, data: &GameData, save: &oot_game::save::SaveContext) {
         use oot_game::item::{EQUIP_TYPE_BOOTS, EQUIP_TYPE_SHIELD, EQUIP_TYPE_TUNIC};
         // csMode 0x56 (a cutscene's equipment) never comes up.
@@ -1889,6 +1940,13 @@ impl Player {
         self.current_sword_item_id = save.b_btn_item();
         let g = self.action_to_model_group(data, self.held_item_ap);
         self.player_set_model_group(data, g);
+        self.set_boot_data(data);
+    }
+
+    /// `Player_SetBootData`: the registers for the boots worn, the age, being in water and the
+    /// room's type (`GameData::boot_regs`).
+    fn set_boot_data(&mut self, data: &GameData) {
+        self.regs = data.boot_regs(self.current_boots, self.adult, self.state1 & STATE1_27 != 0, self.room_type_view == ROOM_TYPE_INDOORS);
     }
 
     /// `sStartModeFuncs[initMode]`.
@@ -1995,14 +2053,14 @@ impl Player {
         if let Some(y) = col.water_surface_all_hack(self.actor.world_pos.x, self.actor.world_pos.y, self.actor.world_pos.z, col.water_room)
             && y - self.actor.world_pos.y >= self.age.unk_24
         {
-            // Swimming in (Player_Action_8084D7C4) for 20 frames at 2; Player_SetBootData: the
-            // Kokiri boots keep their data in water.
+            // Swimming in (Player_Action_8084D7C4) for 20 frames at 2.
             self.setup_action(data, Action::SwimIn, 0);
             let a = data.anim("link_swimer_swim");
             self.anim_change_loop_slow_morph(data, a);
             self.state1 |= STATE1_27 | STATE1_29;
             self.action_var2 = 20;
             self.linear_velocity = 2.0;
+            self.set_boot_data(data);
             return false;
         }
         let yaw = self.actor.shape_rot.y;
@@ -2040,6 +2098,12 @@ impl Player {
 
     fn anim(&self, data: &GameData, g: usize) -> AnimId {
         data.player_anim(g, self.model_anim_type)
+    }
+
+    /// `this->actor.category == ACTORCAT_PLAYER`: Link, not Dark Link (`crate::en_torch2`, who runs on
+    /// the same functions).
+    pub fn is_link(&self) -> bool {
+        self.actor.category == ACTORCAT_PLAYER
     }
 
     pub fn grounded(&self) -> bool {
@@ -2103,6 +2167,23 @@ impl Player {
             self.update_body_burn(env);
         }
 
+        // Other boots than last frame's: the iron boots put on in water sink him, taken off he
+        // swims again.
+        if self.current_boots != self.prev_boots {
+            if self.current_boots == PLAYER_BOOTS_IRON {
+                if self.state1 & STATE1_27 != 0 {
+                    self.func_80832340();
+                    if self.age.unk_2C < self.actor.y_dist_to_water {
+                        self.state2 |= STATE2_10;
+                    }
+                }
+            } else if self.state1 & STATE1_27 != 0 && (self.prev_boots == PLAYER_BOOTS_IRON || self.grounded()) {
+                self.func_8083D36C(env);
+                self.state2 &= !STATE2_10;
+            }
+            self.prev_boots = self.current_boots;
+        }
+
         // On a horse z_horse.c spawned under Link at the scene's start (Actor_MountHorse), not yet
         // riding it: riding (link_uma_wait_1 at its end).
         if self.actor.parent.is_none() && self.state1 & STATE1_23 != 0 {
@@ -2137,9 +2218,34 @@ impl Player {
         }
 
         if self.skel.move_flags & 0x80 == 0 {
-            // Not on ice and no hover boots: speed and direction come straight from Player.
-            self.actor.speed_xz = self.linear_velocity;
-            self.actor.world_rot.y = self.current_yaw;
+            if (self.grounded() && self.s.floor_type == FLOOR_TYPE_5 && self.current_boots != PLAYER_BOOTS_IRON)
+                || (self.current_boots == PLAYER_BOOTS_HOVER && self.state1 & (STATE1_27 | STATE1_29) == 0)
+            {
+                // On ice (not in the iron boots), or in the hover boots: the actor's speed and
+                // heading follow Player's slowly, sliding to a stop before turning back.
+                let mut speed_target = self.linear_velocity;
+                let mut yaw_target = self.current_yaw;
+                let yaw_diff = self.actor.world_rot.y.wrapping_sub(yaw_target);
+                if abs16(yaw_diff) > 0x6000 && self.actor.speed_xz != 0.0 {
+                    speed_target = 0.0;
+                    yaw_target = yaw_target.wrapping_add(i16::MIN);
+                }
+                if step_to_f(&mut self.actor.speed_xz, speed_target, 0.35) && speed_target == 0.0 {
+                    self.actor.world_rot.y = self.current_yaw;
+                }
+                if self.linear_velocity != 0.0 {
+                    let step = (((self.linear_velocity.abs() * 700.0) - (self.actor.speed_xz.abs() * 100.0)) as i32).clamp(0, 1350);
+                    scaled_step_to_s(&mut self.actor.world_rot.y, yaw_target, step as i16);
+                }
+                if self.linear_velocity == 0.0 && self.actor.speed_xz != 0.0 {
+                    // NA_SE_PL_SLIP_LEVEL - SFX_FLAG.
+                    self.sfx(PlayerSfx::F4138(NA_SE_PL_SLIP_LEVEL - 0x800, self.actor.speed_xz));
+                }
+            } else {
+                // Speed and direction come straight from Player.
+                self.actor.speed_xz = self.linear_velocity;
+                self.actor.world_rot.y = self.current_yaw;
+            }
             self.actor.update_velocity();
             // Not in a cutscene mode, on a ledge, a wall or a ladder, climbing up a ledge, or
             // warping out by Farore's Wind (Player_Action_808507F4, not ported).
@@ -2225,7 +2331,7 @@ impl Player {
 
         // A script running: its cue's mode (6) or held still (0x31), unless riding, grabbed or
         // under water.
-        if env.cs_state != oot_game::cutscene::CS_STATE_IDLE && self.cs_mode != 6 && self.state1 & STATE1_23 == 0 && self.state2 & STATE2_7 == 0 {
+        if self.is_link() && env.cs_state != oot_game::cutscene::CS_STATE_IDLE && self.cs_mode != 6 && self.state1 & STATE1_23 == 0 && self.state2 & STATE2_7 == 0 {
             if env.cs_link_action.is_some_and(|l| s_cue_to_cs_action_map(l.action) != 0) {
                 self.set_cs_action_with_halted_actors(6);
                 self.zero_speed_xz();
@@ -2266,7 +2372,7 @@ impl Player {
             self.run_action(env);
         }
 
-        self.cam_request = self.update_cam_and_seq_modes();
+        self.cam_request = if self.is_link() { self.update_cam_and_seq_modes() } else { None };
         if self.skel.move_flags & 8 != 0 {
             let s = if self.skel.move_flags & 4 != 0 { 1.0 } else { self.age.translation_scale };
             self.skel.request_move_actor(s);
@@ -2403,6 +2509,7 @@ impl Player {
             Action::Run => self.action_80842180(env),
             Action::Turn => self.action_turn_in_place(env),
             Action::Roll => self.action_roll(env),
+            Action::SlideOnSlope => self.action_slide_on_slope(env),
             Action::Midair => self.action_8084411c(env),
             Action::JumpSlash => self.action_80844af4(env),
             Action::BlueWarpArrive => self.action_blue_warp_arrive(env),
@@ -2745,10 +2852,7 @@ impl Player {
                     self.floor_pitch_alt = atan2_s(1.0, (-(n.x * c) - (n.z * s)) * inv_ny);
                     let (s, c) = (sin_s(self.actor.shape_rot.y), cos_s(self.actor.shape_rot.y));
                     self.s.facing_slope = atan2_s(1.0, (-(n.x * s) - (n.z * c)) * inv_ny);
-                    // Player_HandleSlopes: slippery slopes (FLOOR_EFFECT_1) are not in the course.
-                    if col.floor_effect(fp) == 1 {
-                        self.note("slippery slope (Player_HandleSlopes) not modelled");
-                    }
+                    self.handle_slopes(env, fp);
                 }
             }
         } else {
@@ -2815,10 +2919,20 @@ impl Player {
 
     /// `Player_UpdateHoverBoots`: hover boots bookkeeping; returns true when airborne.
     fn update_hover_boots(&mut self) -> bool {
-        // Kokiri boots: the timer never counts.
-        self.hover_boots_timer = 0;
+        if self.current_boots == PLAYER_BOOTS_HOVER && self.hover_boots_timer != 0 {
+            self.hover_boots_timer -= 1;
+        } else {
+            self.hover_boots_timer = 0;
+        }
+        let can_hover_on_ground = self.current_boots == PLAYER_BOOTS_HOVER
+            && (self.actor.y_dist_to_water >= 0.0 || (2..=3).contains(&self.s.floor_type) || func_8083816C(self.s.floor_type));
+        if can_hover_on_ground && self.grounded() && self.hover_boots_timer != 0 {
+            self.actor.bg_check_flags &= !BGCHECKFLAG_GROUND;
+        }
         if self.grounded() {
-            self.hover_boots_timer = 19;
+            if !can_hover_on_ground {
+                self.hover_boots_timer = 19;
+            }
             return false;
         }
         self.s.floor_type = 0;
@@ -3055,8 +3169,8 @@ impl Player {
         let data = env.data;
         let swimming = self.state1 & STATE1_27 != 0;
         if self.state1 & STATE1_11 == 0 && self.ledge_climb_type >= 2 && (!swimming || self.age.unk_14 > self.wall_height) {
-            if swimming {
-                // func_808332B8: swimming with Kokiri boots.
+            if self.func_808332B8() {
+                // (The C also tests currentBoots here, which func_808332B8 has ruled out.)
                 if self.actor.y_dist_to_water < 50.0 {
                     if self.ledge_climb_type < 2 || self.wall_height > self.age.unk_10 {
                         return false;
@@ -3081,7 +3195,7 @@ impl Player {
                     let sp24 = self.wall_distance + 0.5;
                     self.state1 |= STATE1_14;
                     let k = self.age.translation_scale;
-                    if swimming {
+                    if self.func_808332B8() {
                         anim = data.anim("link_swimer_swim_15step_up");
                         sp34 -= 60.0 * k;
                         self.state1 &= !STATE1_27;
@@ -4179,8 +4293,9 @@ impl Player {
                 self.linear_velocity = arg3;
                 self.actor.velocity.y = arg4;
                 *sp2c = Some(if abs16(arg5) > 0x4000 { data.anim("link_normal_front_downA") } else { data.anim("link_normal_back_downA") });
-                // (NA_SE_VO_BL_DOWN for a dead non-Player: Link is the Player.)
-                self.play_voice_sfx(NA_SE_VO_LI_FALL_L);
+                // Dark Link dying has a cry of his own.
+                let dead = !self.is_link() && self.actor.col_chk_info.health == 0;
+                self.play_voice_sfx(if dead { NA_SE_VO_BL_DOWN } else { NA_SE_VO_LI_FALL_L });
             }
             self.hover_boots_timer = 0;
             self.actor.bg_check_flags &= !BGCHECKFLAG_GROUND;
@@ -4667,8 +4782,7 @@ impl Player {
         if self.wall_height < 79.0 {
             return false;
         }
-        // Kokiri boots.
-        if !(self.state1 & STATE1_27 == 0 || self.actor.y_dist_to_water < self.age.unk_2C) {
+        if !(self.state1 & STATE1_27 == 0 || self.current_boots == PLAYER_BOOTS_IRON || self.actor.y_dist_to_water < self.age.unk_2C) {
             return false;
         }
         let Some(wall) = self.actor.wall_poly else { return false };
@@ -5417,6 +5531,15 @@ impl Player {
         self.func_80842cf0(env);
     }
 
+    /// `func_80842A28`: the hammer strikes: the quake (27767, 7 high, 20 frames),
+    /// `actorCtx.unk_02` 4 (what enemies and rusted switches near read as its shock wave),
+    /// `NA_SE_IT_HAMMER_HIT`. (Player_RequestRumble: the rumble isn't ported.)
+    fn func_80842a28(&mut self) {
+        self.play_requests.push(PlayRequest::Quake { speed: 27767, y: 7, duration: 20 });
+        self.play_requests.push(PlayRequest::HammerShock);
+        self.play_sfx(NA_SE_IT_HAMMER_HIT);
+    }
+
     /// `func_80842A88`: one Deku Stick less, and what's left of it put away.
     fn func_80842a88(&mut self, env: &Env) {
         self.change_ammo(env, oot_game::item::ITEM_DEKU_STICK, -1);
@@ -5479,7 +5602,7 @@ impl Player {
     /// rebounds (`func_80842D20`) with the hit's freeze; from frame 2, the sword's tip 10 beyond
     /// the blade meeting a wall (`BgCheck_EntityLineTest1`) strikes sparks (wood's, or the shield
     /// particles with a soft or hard wall's sound) and pushes Link back at 14 (unless he's going
-    /// backwards). A hit on an actor freezes play a frame (not a sign's), and an electric
+    /// backwards); the hammer's shakes the ground (`func_80842A28`) and rebounds. A hit on an actor freezes play a frame (not a sign's), and an electric
     /// backlash shocks Link (half a heart). True when the swing was cut short.
     fn func_80842df4(&mut self, env: &Env) -> bool {
         let data = env.data;
@@ -5503,7 +5626,13 @@ impl Player {
                         && env.col.floor_type(poly) != FLOOR_TYPE_6
                         && !self.func_8002f9ec(env, poly, sp5c)
                     {
-                        // (The hammer's quake: not held.)
+                        // The hammer: the hit's freeze, its shock, the rebound.
+                        if self.held_item_ap == data.items.ap("HAMMER") {
+                            self.play_requests.push(PlayRequest::FreezeFlash);
+                            self.func_80842a28();
+                            self.func_80842d20(env);
+                            return true;
+                        }
                         if self.linear_velocity >= 0.0 {
                             let material = env.col.sfx_type(poly) as u16;
                             if material == SURFACE_MATERIAL_WOOD {
@@ -5803,6 +5932,81 @@ impl Player {
         false
     }
 
+    /// `Player_GetSlopeDirection`: the floor's normal, and the way down it.
+    fn get_slope_direction(env: &Env, floor: PolyId) -> (Vec3, i16) {
+        let n = env.col.poly_normal(floor);
+        (n, atan2_s(n.z, n.x))
+    }
+
+    /// `Player_HandleSlopes`: on a slippery slope (`FLOOR_EFFECT_1`), going along it or up it Link
+    /// is slowed (pushed down it); going down it, he slides.
+    fn handle_slopes(&mut self, env: &Env, floor: PolyId) -> bool {
+        if !self.in_blocking_cs_mode(env) && self.action != Action::SlideOnSlope && env.col.floor_effect(floor) == FLOOR_EFFECT_1 {
+            // The way Link moves against the way down the slope.
+            let player_vel_yaw = atan2_s(self.actor.velocity.z, self.actor.velocity.x);
+            let (normal, downward_slope_yaw) = Self::get_slope_direction(env, floor);
+            let vel_yaw_to_downward_slope = downward_slope_yaw.wrapping_sub(player_vel_yaw);
+            if (vel_yaw_to_downward_slope as i32).abs() > 0x3E80 {
+                // 87.9 degrees: along it or up it.
+                let speed = (1.0 - normal.y) * 40.0;
+                let step = (speed * speed * 0.015).max(1.2);
+                self.pushed_yaw = downward_slope_yaw;
+                step_to_f(&mut self.pushed_speed, speed, step);
+            } else {
+                self.setup_action(env.data, Action::SlideOnSlope, 0);
+                self.func_80832564(env.data);
+                if self.s.facing_slope >= 0 {
+                    self.action_var1 = 1;
+                }
+                let a = env.data.anim(if self.action_var1 != 0 { "link_normal_up_slope_slip" } else { "link_normal_down_slope_slip" });
+                self.skel.change(env.data, a, 1.0, 0.0, 0.0, ANIMMODE_LOOP, -6.0);
+                let v = self.actor.velocity;
+                self.linear_velocity = (v.x * v.x + v.z * v.z).sqrt();
+                self.current_yaw = player_vel_yaw;
+                return true;
+            }
+        }
+        false
+    }
+
+    /// `Player_Action_SlideOnSlope`: sliding, the way he faces kept to the slope's (or its opposite),
+    /// faster the steeper it is, dust and a hiss as he goes; off the slippery floor he slows to a stop
+    /// and gets his balance back.
+    fn action_slide_on_slope(&mut self, env: &Env) {
+        let data = env.data;
+        self.state2 |= STATE2_5 | STATE2_6;
+        self.skel.update(data);
+        self.func_8084269c(env);
+        // NA_SE_PL_SLIP_LEVEL - SFX_FLAG.
+        self.sfx(PlayerSfx::F4138(NA_SE_PL_SLIP_LEVEL - 0x800, self.actor.speed_xz));
+        if self.action_handler_13(env) {
+            return;
+        }
+        let Some(floor) = self.actor.floor_poly else {
+            self.func_80837B9C(data);
+            return;
+        };
+        let (normal, mut downward_slope_yaw) = Self::get_slope_direction(env, floor);
+        let facing_up_slope = self.action_var1 != 0;
+        let shape_yaw_target = if facing_up_slope { downward_slope_yaw.wrapping_add(i16::MIN) } else { downward_slope_yaw };
+        if self.linear_velocity < 0.0 {
+            downward_slope_yaw = downward_slope_yaw.wrapping_add(i16::MIN);
+        }
+        let mut speed_target = ((1.0 - normal.y) * 40.0).clamp(0.0, 10.0);
+        let incr = (speed_target * speed_target * 0.015).max(1.0);
+        let mut decr = normal.y * 0.01;
+        if env.col.floor_effect(floor) != FLOOR_EFFECT_1 {
+            speed_target = 0.0;
+            decr = normal.y * 10.0;
+        }
+        if asym_step_to_f(&mut self.linear_velocity, speed_target, incr, decr) && speed_target == 0.0 {
+            let a = self.anim(data, if facing_up_slope { group::UP_SLOPE_SLIP_END } else { group::DOWN_SLOPE_SLIP_END });
+            self.func_8083A098(data, a);
+        }
+        smooth_step_to_s(&mut self.current_yaw, downward_slope_yaw, 10, 4000, 800);
+        scaled_step_to_s(&mut self.actor.shape_rot.y, shape_yaw_target, 2000);
+    }
+
     /// `Player_SetupRoll`: start a roll.
     fn setup_roll(&mut self, data: &GameData) {
         self.setup_action(data, Action::Roll, 0);
@@ -5885,7 +6089,7 @@ impl Player {
         self.func_80853080(data);
     }
 
-    fn func_80853080(&mut self, data: &GameData) {
+    pub(crate) fn func_80853080(&mut self, data: &GameData) {
         self.setup_action(data, Action::StandingStill, 1);
         let a = self.anim(data, group::WAIT);
         self.anim_change_once_morph(data, a);
@@ -6162,7 +6366,7 @@ impl Player {
         let prev = self.actor.shape_rot.y;
         if self.state2 & (STATE2_5 | STATE2_6) == 0 {
             if let Some(t) = self.focus_actor.and_then(|t| env.target(t))
-                && env.target.reticle_locked
+                && (env.target.reticle_locked || !self.is_link())
             {
                 let y = oot_game::target::yaw_to(self.actor.world_pos, t.focus_pos);
                 scaled_step_to_s(&mut self.actor.shape_rot.y, y, 4000);
@@ -6286,8 +6490,10 @@ impl Player {
     /// `func_8084029C`: advance the walk phase `unk_868` (29-frame cycle).
     fn func_8084029C(&mut self, arg1: f32) {
         let arg1 = (arg1 * UPDATE_SCALE).clamp(-7.25, 7.25);
-        // (The hover boots' NA_SE_PL_HOBBERBOOTS_LV: they aren't ported.)
-        if Self::func_8084021C(self.unk_868, arg1, 29.0, 10.0) || Self::func_8084021C(self.unk_868, arg1, 29.0, 24.0) {
+        if self.current_boots == PLAYER_BOOTS_HOVER && !self.grounded() && self.hover_boots_timer != 0 {
+            // NA_SE_PL_HOBBERBOOTS_LV - SFX_FLAG (Actor_PlaySfx_Flagged2).
+            self.actor.play_sfx_flagged2(0x8C9 - 0x800);
+        } else if Self::func_8084021C(self.unk_868, arg1, 29.0, 10.0) || Self::func_8084021C(self.unk_868, arg1, 29.0, 24.0) {
             let v = self.linear_velocity;
             self.play_stepping_sfx(v);
             if self.linear_velocity > 4.0 {
@@ -6304,7 +6510,13 @@ impl Player {
 
     /// `func_80833438`: which run animation (damage, iron boots, normal).
     fn func_80833438(&self, data: &GameData) -> AnimId {
-        if self.unk_890 != 0 { self.anim(data, group::DAMAGE_RUN) } else { self.anim(data, group::RUN) }
+        if self.unk_890 != 0 {
+            self.anim(data, group::DAMAGE_RUN)
+        } else if self.state1 & (STATE1_27 | STATE1_29) == 0 && self.current_boots == PLAYER_BOOTS_IRON {
+            self.anim(data, group::HEAVY_RUN)
+        } else {
+            self.anim(data, group::RUN)
+        }
     }
 
     /// `func_80841CC4`: walk animation, blended towards climbing up/down on slopes.
@@ -6773,13 +6985,14 @@ impl Player {
         if cond || self.z_target_active_timer != 0 || self.state1 & (STATE1_12 | STATE1_25) != 0 {
             if !cond {
                 if self.state1 & STATE1_25 == 0 && self.input.press.held(BTN_Z) {
-                    // usingHoldTargeting (Dark Link's too: he isn't ported).
-                    let hold = env.hold_targeting;
+                    // usingHoldTargeting; Dark Link's always, and he only ever locks on to Link.
+                    let hold = env.hold_targeting || !self.is_link();
+                    let next = if self.is_link() { env.target.arrow_pointed } else { env.link };
                     self.state1 |= STATE1_15;
-                    match env.target.arrow_pointed.filter(|&t| env.target(t).is_some_and(|a| a.flags & ACTOR_FLAG_LOCK_ON_DISABLED == 0)) {
+                    match next.filter(|&t| env.target(t).is_some_and(|a| a.flags & ACTOR_FLAG_LOCK_ON_DISABLED == 0)) {
                         Some(t) => {
                             let mut to = Some(t);
-                            if to == self.focus_actor {
+                            if to == self.focus_actor && self.is_link() {
                                 to = env.target.arrow_hover_actor;
                             }
                             if to != self.focus_actor {
@@ -6803,7 +7016,8 @@ impl Player {
                 }
                 if let Some(t) = self.focus_actor {
                     // The actor that locked Link on to itself isn't let go by its distance.
-                    if Some(t) != self.auto_lock_on_actor
+                    if self.is_link()
+                        && Some(t) != self.auto_lock_on_actor
                         && env.target(t).is_none_or(|a| oot_game::target::lost(&env.data.target_ranges, a, true, self.actor.shape_rot.y, sp1c))
                     {
                         self.release_lock_on();
@@ -7444,8 +7658,16 @@ impl Player {
             let sp2c = self.stick_dir();
             if sp2c <= 0 {
                 if self.is_z_targeting() {
-                    // (this->actor.category is ACTORCAT_PLAYER.)
-                    if Self::melee_weapon(self.held_item_ap) != 0 && self.can_update_items(env.data) {
+                    if !self.is_link() {
+                        // Dark Link: straight up (REG(69)), or a roll with the stick forward.
+                        if sp2c < 0 {
+                            let a = env.data.anim("link_normal_jump");
+                            let vy = self.regs.reg(69) as f32 / 100.0;
+                            self.func_80838940(env.data, Some(a), vy, NA_SE_VO_LI_SWORD_N);
+                        } else {
+                            self.setup_roll(env.data);
+                        }
+                    } else if Self::melee_weapon(self.held_item_ap) != 0 && self.can_update_items(env.data) {
                         let start = env.data.items.mwa("JUMPSLASH_START");
                         self.func_8083BA90(env.data, start, 5.0, 5.0);
                     } else {
@@ -8668,7 +8890,7 @@ impl Player {
     }
 
     /// `Player_SetModelGroup`: the model group decides the animation type.
-    fn player_set_model_group(&mut self, data: &GameData, mg: usize) {
+    pub(crate) fn player_set_model_group(&mut self, data: &GameData, mg: usize) {
         self.model_group = mg;
         self.models_group = None;
         self.right_hand_ff = false;
@@ -8792,7 +9014,7 @@ impl Player {
 
     /// `func_8083BB20`.
     fn func_8083BB20(&self) -> bool {
-        self.state1 & STATE1_22 == 0 && Self::melee_weapon(self.held_item_ap) != 0 && self.s.use_held_item
+        self.state1 & STATE1_22 == 0 && Self::melee_weapon(self.held_item_ap) != 0 && (self.s.use_held_item || (!self.is_link() && self.input.press.held(eng_input::pad::BTN_B)))
     }
 
     /// `Player_CanSpinAttack`: the stick spun a quarter-turn each of the last 3 frames (a quick spin);
@@ -9290,7 +9512,7 @@ impl Player {
         self.state2 |= STATE2_5;
         if !self.func_80842df4(env) {
             self.func_8084285C(env, 0.0, a.active_start, a.active_end);
-            if self.state2 & STATE2_30 != 0 && self.skel.on_frame(0.0) {
+            if self.state2 & STATE2_30 != 0 && self.held_item_ap != data.items.ap("HAMMER") && self.skel.on_frame(0.0) {
                 self.linear_velocity = 15.0;
                 self.state2 &= !STATE2_30;
             }
@@ -9299,15 +9521,41 @@ impl Player {
             }
             step_to_f(&mut self.linear_velocity, 0.0, 5.0);
             self.func_8083C50C();
-            if self.skel.update(data) && !self.action_handler_7(env) {
-                let mf = self.skel.move_flags;
-                let end = if self.state1 & STATE1_4 != 0 { a.end_locked } else { a.end };
-                self.func_80832318();
-                self.skel.move_flags = 0;
-                self.func_8083A098(data, end);
-                self.skel.move_flags = mf;
-                self.state3 |= STATE3_3;
+            if self.skel.update(data) {
+                if !self.action_handler_7(env) {
+                    let mf = self.skel.move_flags;
+                    let end = if self.state1 & STATE1_4 != 0 { a.end_locked } else { a.end };
+                    self.func_80832318();
+                    self.skel.move_flags = 0;
+                    self.func_8083A098(data, end);
+                    self.skel.move_flags = mf;
+                    self.state3 |= STATE3_3;
+                }
+            } else if self.held_item_ap == data.items.ap("HAMMER") {
+                self.hammer_down(env);
             }
+        }
+    }
+
+    /// `Player_Action_808502D0`'s hammer: brought down in front (`PLAYER_MWA_HAMMER_FORWARD`) or
+    /// from a jump (`_JUMPSLASH_FINISH`), Link looks at the floor 45 ahead, and on the blow's frame
+    /// (7, a jump's 2), that floor within 40 of his feet, it shakes the ground (`func_80842A28`)
+    /// with a white shock wave there.
+    fn hammer_down(&mut self, env: &Env) {
+        let (forward, finish) = (env.data.items.mwa("HAMMER_FORWARD"), env.data.items.mwa("JUMPSLASH_FINISH"));
+        let mwa = self.melee_weapon_animation;
+        if mwa != forward && mwa != finish {
+            return;
+        }
+        // func_8083973C: the point D_80854A40 from him, the floor under it.
+        let mut shockwave_pos = self.get_relative_position(self.actor.world_pos, D_80854A40);
+        shockwave_pos.y = env.col.entity_raycast_down(shockwave_pos).0;
+        let sp2c = self.actor.world_pos.y - shockwave_pos.y;
+        scaled_step_to_s(&mut self.actor.focus_rot.x, atan2_s(45.0, sp2c), 800);
+        self.func_80836AB8_arg(true);
+        if (mwa == forward && self.skel.on_frame(7.0) || mwa == finish && self.skel.on_frame(2.0)) && sp2c > -40.0 && sp2c < 40.0 {
+            self.func_80842a28();
+            env.io.borrow_mut().ss().blast_spawn_white_shockwave(shockwave_pos, Vec3::ZERO, Vec3::ZERO);
         }
     }
 
@@ -9329,15 +9577,13 @@ impl Player {
         if a == Action::ClimbLedge || a == Action::ClimbUp {
             return;
         }
-        let swim_actions = matches!(a, Action::Swim | Action::SwimMove | Action::SwimTarget | Action::Dive | Action::Surface | Action::SwimIn);
+        let swim_actions = matches!(a, Action::SwimDamaged | Action::DyingInWater | Action::Swim | Action::SwimMove | Action::SwimTarget | Action::Dive | Action::Surface | Action::SwimIn);
         if self.age.unk_2C < self.actor.y_dist_to_water {
-            // Kokiri boots: the iron boots' Player_Action_8084E30C and Player_Action_8084E368 (an
-            // adult's) aren't ported.
-            if self.state1 & STATE1_27 == 0 || !swim_actions {
+            if self.state1 & STATE1_27 == 0 || !(self.current_boots == PLAYER_BOOTS_IRON && self.grounded()) && !swim_actions {
                 self.func_8083D36C(env);
             }
         } else if self.state1 & STATE1_27 != 0 && self.actor.y_dist_to_water < self.age.unk_24 {
-            if self.skel.move_flags == 0 {
+            if self.skel.move_flags == 0 && self.current_boots != PLAYER_BOOTS_IRON {
                 let y = self.actor.shape_rot.y;
                 self.setup_turn_in_place(env.data, y);
             }
@@ -9368,18 +9614,21 @@ impl Player {
     /// `func_8083D36C`: start swimming.
     fn func_8083D36C(&mut self, env: &Env) {
         let data = env.data;
-        self.func_80832564(data);
-        if self.state2 & STATE2_10 != 0 {
-            self.state2 &= !STATE2_10;
-            self.func_8083D12C(env, false);
-            self.action_var1 = 1;
-        } else if self.action == Action::DiveJump {
-            self.setup_action(data, Action::Dive, 0);
-            self.func_8083D330(data);
-        } else {
-            self.setup_action(data, Action::Swim, 1);
-            let a = if self.grounded() { data.anim("link_swimer_wait2swim_wait") } else { data.anim("link_swimer_land2swim_wait") };
-            self.anim_change_once_morph(data, a);
+        let iron = self.current_boots == PLAYER_BOOTS_IRON;
+        if !iron || !self.grounded() {
+            self.func_80832564(data);
+            if !iron && self.state2 & STATE2_10 != 0 {
+                self.state2 &= !STATE2_10;
+                self.func_8083D12C(env, false);
+                self.action_var1 = 1;
+            } else if self.action == Action::DiveJump {
+                self.setup_action(data, Action::Dive, 0);
+                self.func_8083D330(data);
+            } else {
+                self.setup_action(data, Action::Swim, 1);
+                let a = if self.grounded() { data.anim("link_swimer_wait2swim_wait") } else { data.anim("link_swimer_land2swim_wait") };
+                self.anim_change_once_morph(data, a);
+            }
         }
         if self.state1 & STATE1_27 == 0 || self.actor.y_dist_to_water < self.age.unk_2C {
             let vy = self.actor.velocity.y;
@@ -9393,7 +9642,8 @@ impl Player {
         self.state1 |= STATE1_27;
         self.state2 |= STATE2_10;
         self.state1 &= !(STATE1_18 | STATE1_19);
-        // Player_SetBootData: Kokiri boots keep their data in water.
+        self.unk_854 = 0.0;
+        self.set_boot_data(data);
     }
 
     /// `func_8083D0A8`: out of the water, with a splash's sound if there's one.
@@ -9404,6 +9654,7 @@ impl Player {
         if self.func_8083CFA8(env, vy, 500) {
             self.play_sfx(NA_SE_EV_JUMP_OUT_WATER);
         }
+        self.set_boot_data(env.data);
     }
 
     /// `func_80832340`.
@@ -9414,7 +9665,7 @@ impl Player {
     /// `func_8083D12C`: dive on A from the surface (`input`), or surface when rising close to it.
     fn func_8083D12C(&mut self, env: &Env, input: bool) -> bool {
         let data = env.data;
-        if self.state1 & STATE1_10 == 0 && self.state2 & STATE2_10 == 0 && (!input || (self.input.press.held(BTN_A) && abs16(self.unk_6C2) < 12000)) {
+        if self.state1 & STATE1_10 == 0 && self.state2 & STATE2_10 == 0 && (!input || (self.input.press.held(BTN_A) && abs16(self.unk_6C2) < 12000 && self.current_boots != PLAYER_BOOTS_IRON)) {
             self.setup_action(data, Action::Dive, 0);
             let a = data.anim("link_swimer_swim_deep_start");
             self.skel.play_once(data, a);
@@ -9449,7 +9700,8 @@ impl Player {
     }
 
     /// `func_8084B000`: buoyancy. Floats up to `unk_28` below the surface; sinks slowly when
-    /// deeper than 100 (and flags `PLAYER_STATE2_10`).
+    /// deeper than 100 (and flags `PLAYER_STATE2_10`). The iron boots pull him down instead,
+    /// unless he already sinks faster than 3 a frame or is dead.
     fn func_8084B000(&mut self) {
         let mut phi_f14 = -5.0f32;
         let mut phi_f16 = self.age.unk_28;
@@ -9461,9 +9713,13 @@ impl Player {
             phi_f16 = if self.actor.velocity.y <= 0.0 { 0.0 } else { self.actor.velocity.y * 0.5 };
             phi_f18 = -0.1 - phi_f16;
         } else {
-            phi_f14 = 2.0;
-            phi_f16 = if self.actor.velocity.y >= 0.0 { 0.0 } else { self.actor.velocity.y * -0.3 };
-            phi_f18 = phi_f16 + 0.1;
+            if self.state1 & STATE1_7 == 0 && self.current_boots == PLAYER_BOOTS_IRON && self.actor.velocity.y >= -3.0 {
+                phi_f18 = -0.2;
+            } else {
+                phi_f14 = 2.0;
+                phi_f16 = if self.actor.velocity.y >= 0.0 { 0.0 } else { self.actor.velocity.y * -0.3 };
+                phi_f18 = phi_f16 + 0.1;
+            }
             if self.actor.y_dist_to_water > 100.0 {
                 self.state2 |= STATE2_10;
             }
@@ -9551,7 +9807,18 @@ impl Player {
             if self.unk_6AD != 1 {
                 self.unk_6AD = 0;
             }
-            let (_, sp34, sp32) = self.get_movement_speed_and_yaw(env, 0.0);
+            let (sp34, sp32);
+            if self.current_boots == PLAYER_BOOTS_IRON {
+                // Sinking: no stroke, and onto the bottom he lands.
+                (sp34, sp32) = (0.0, self.actor.shape_rot.y);
+                if self.grounded() {
+                    let a = self.anim(data, group::SHORT_LANDING);
+                    self.func_8083A098(data, a);
+                    self.play_landing_sfx();
+                }
+            } else {
+                (_, sp34, sp32) = self.get_movement_speed_and_yaw(env, 0.0);
+            }
             if sp34 != 0.0 {
                 let t = self.actor.shape_rot.y.wrapping_sub(sp32);
                 if abs16(t) > 0x6000 && !step_to_f(&mut self.linear_velocity, 0.0, 1.0) {
@@ -9578,7 +9845,7 @@ impl Player {
         if !self.try_action_handler_list(env, Self::S_ACTION_HANDLER_LIST11, true) && !self.func_8083D12C(env, true) {
             let (_, sp34, sp32) = self.get_movement_speed_and_yaw(env, 0.0);
             let t = self.actor.shape_rot.y.wrapping_sub(sp32);
-            if sp34 == 0.0 || abs16(t) > 0x6000 {
+            if sp34 == 0.0 || abs16(t) > 0x6000 || self.current_boots == PLAYER_BOOTS_IRON {
                 self.func_80838F18(data);
             } else if self.is_z_targeting_with_hostile_update(env) {
                 self.func_8084D5CC(data);
@@ -9706,14 +9973,18 @@ impl Player {
     /// `Player_Action_8084DC48`: diving: the dive start, holding A to go deeper (to
     /// `D_80854784` below the surface by the scale: 120, 240, 360), picking up what's offered on
     /// the way (`Player_ActionHandler_2`: an item from the bottom, held up as he surfaces), then
-    /// pitching back up and rising (with no input while carrying). The iron boots' branch is an
-    /// adult's (not ported).
+    /// pitching back up and rising (with no input while carrying). In the iron boots he treads
+    /// (`func_80838F18`) and sinks.
     fn action_8084dc48(&mut self, env: &Env) {
         let data = env.data;
         self.state2 |= STATE2_5;
         self.actor.gravity = 0.0;
         self.update_upper_body(env);
         if self.action_handler_13(env) {
+            return;
+        }
+        if self.current_boots == PLAYER_BOOTS_IRON {
+            self.func_80838F18(data);
             return;
         }
         if self.action_var1 == 0 {
@@ -9789,6 +10060,9 @@ impl Player {
     /// `Player_HandleExitsAndVoids`: the floor's exit (or a void floor) starts the scene transition and the
     /// walk out; otherwise the fall-into-the-void check.
     fn handle_exits_and_voids(&mut self, env: &Env, poly: Option<PolyId>) -> bool {
+        if !self.is_link() {
+            return false;
+        }
         let col = env.col;
         let mut io = env.io.borrow_mut();
         let mut exit_index = 0;
@@ -9909,7 +10183,7 @@ impl Player {
 
     /// `func_808332B8`: swimming without iron boots.
     fn func_808332B8(&self) -> bool {
-        self.state1 & STATE1_27 != 0
+        self.state1 & STATE1_27 != 0 && self.current_boots != PLAYER_BOOTS_IRON
     }
 
     /// `func_80838F5C`: start falling into the void (`Player_Action_8084F88C`).
@@ -10025,7 +10299,10 @@ impl Player {
     ///
     /// Nothing carried, or Ruto (`ACTOR_EN_RU1`): Link opens doors with her in his arms.
     ///
-    /// Not ported: `Door_Killer` and `Player_Action_TryOpeningDoor` (a cutscene's door walk).
+    /// A false door (`Door_Killer`, `PLAYER_DOORTYPE_FAKE`) is opened as one with a handle, but nothing
+    /// is behind it: no exit, no door camera, no room.
+    ///
+    /// Not ported: `Player_Action_TryOpeningDoor` (a cutscene's door walk).
     fn action_handler_1(&mut self, env: &Env) -> bool {
         if self.door_type == PLAYER_DOORTYPE_NONE {
             return false;
@@ -10092,7 +10369,8 @@ impl Player {
             self.open_door_with_handle(env, dh, &mut door_direction, sp78, sp74, entry);
         }
         let side = if door_direction > 0 { 0 } else { 1 };
-        if door_category == oot_game::actor_ctx::ACTORCAT_DOOR
+        if self.door_type != PLAYER_DOORTYPE_FAKE
+            && door_category == oot_game::actor_ctx::ACTORCAT_DOOR
             && let Some(t) = entry
         {
             let front_room = t.sides[side].0;
@@ -10104,7 +10382,7 @@ impl Player {
         true
     }
 
-    /// `Player_ActionHandler_1`'s door with a handle (`En_Door`; `Door_Killer` isn't ported):
+    /// `Player_ActionHandler_1`'s door with a handle (`En_Door`, or the false `Door_Killer`):
     /// Link lines up 22 in front and plays the opening for his side and age.
     fn open_door_with_handle(&mut self, env: &Env, dh: ActorHandle, door_direction_out: &mut i32, sp78: f32, sp74: f32, entry: Option<oot_game::scene::TransitionActorEntry>) {
         let Some(door) = env.actors.actor(dh) else { return };
@@ -10146,7 +10424,11 @@ impl Player {
             door_direction = -door_direction;
         }
         self.play_requests.push(PlayRequest::OpenDoor { door: dh, open_anim });
-        // Not a Door_Killer: an EnDoor.
+        // A Door_Killer: nothing behind it (its params aren't an EnDoor's).
+        if self.door_type == PLAYER_DOORTYPE_FAKE {
+            *door_direction_out = door_direction;
+            return;
+        }
         self.state1 |= STATE1_29;
         // (Actor_DisableLens: there's no lens.)
         let side = if door_direction > 0 { 0 } else { 1 };
@@ -11890,8 +12172,8 @@ impl Player {
                 if obtainable == ITEM_NONE || scene == SCENE_BOMBCHU_BOWLING_ALLEY {
                     // Player_DetachHeldActor (no held actor or explosive), func_8083AE40 (the item's
                     // object: every get-item model is baked).
-                    // PLAYER_STATE2_10 is underwater (Kokiri boots, not iron).
-                    if self.state2 & STATE2_10 == 0 {
+                    // PLAYER_STATE2_10 is underwater.
+                    if self.state2 & STATE2_10 == 0 || self.current_boots == PLAYER_BOOTS_IRON {
                         self.setup_wait_for_put_away(env.data, env, A74::GetItem);
                         self.skel.play_once_set_speed(env.data, env.data.anim("link_demo_get_itemB"), 2.0 / 3.0);
                         self.set_turn_around_camera(9);
@@ -12436,7 +12718,7 @@ impl Player {
     /// never runs, so its exception doesn't apply.
     fn update_interface(&mut self, env: &Env) {
         use oot_game::interface::*;
-        if env.msg_state != oot_game::message::TEXT_STATE_NONE {
+        if env.msg_state != oot_game::message::TEXT_STATE_NONE || !self.is_link() {
             return;
         }
         let sp20 = self.control_stick_directions[self.control_stick_data_index as usize];
@@ -13164,6 +13446,11 @@ mod rs {
     /// `switches`: the hookshot's reticle drawn; `values`: its point (x, y, z).
     pub const RETICLE_ON: usize = 17;
     pub const RETICLE: usize = 10;
+    /// `switches`: his reflection drawn (`PLAYER_STATE2_26`); `values`: `floorHeight`.
+    pub const REFLECTION: usize = 18;
+    pub const FLOOR_HEIGHT: usize = 13;
+    /// `switches`: the hover boots' circle under him (`hoverBootsTimer` plus 1), 0 for none.
+    pub const HOVER_CIRCLE: usize = 19;
 }
 
 impl LookRotations {
@@ -13259,7 +13546,7 @@ pub fn play_grab_player(play: &mut PlayState) -> bool {
     let held = p.func_80852f38(&data, trigger_start);
     let requests = std::mem::take(&mut p.play_requests);
     for r in requests {
-        apply_play_request(play, r);
+        apply_play_request(play, Some(h), r);
     }
     held
 }
@@ -13368,74 +13655,21 @@ impl Player {
             false
         }
     }
-}
 
-impl ActorImpl for Player {
-    fn name(&self) -> &'static str {
-        PROFILE.name
-    }
-    fn base(&self) -> &Actor {
-        &self.actor
-    }
-    fn base_mut(&mut self) -> &mut Actor {
-        &mut self.actor
-    }
-
-    /// `Player_Destroy`: the sword's trail deleted (the colliders have nothing to free;
-    /// `Magic_Reset` is for a spell cast (`unk_6AD` 4: the spells aren't ported, #85)), and
-    /// `linkAge = linkAgeOnLoad` (`z_player.c:12362`): a new age from a cutscene destination
-    /// becomes the save's as the scene ends.
-    fn destroy(&mut self, play: &mut PlayState) {
-        play.effect_delete(self.melee_weapon_effect_index);
-        play.save.adult = play.link_age_on_load == oot_game::save::LINK_AGE_ADULT;
-    }
-
-    /// `Player_Update` (`Player_DoNothing`, which does nothing, for start mode 0).
-    fn update(&mut self, play: &mut PlayState) {
-        if self.inert {
-            return;
-        }
-        // Player_Update: a dog following Link (gSaveContext.dogParams, bit 15 set by Player_Init)
-        // spawned 30 behind him, if the scene has the dog's object.
-        if play.save.dog_params < 0 {
-            /// `OBJECT_DOG` (`object_table.h`: 0x016B).
-            const OBJECT_DOG: i16 = 0x016B;
-            // schema: the dog's object, for a dog following Link from another scene: the dog's need
-            if play.object_ctx.get_index(OBJECT_DOG).is_none() {
-                play.save.dog_params = 0;
-            } else {
-                play.save.dog_params &= 0x7FFF;
-                let pos = self.get_relative_position(self.actor.world_pos, Vec3::new(0.0, 0.0, -30.0));
-                let dog_params = play.save.dog_params;
-                match play.actor_spawn(crate::en_dog::ACTOR_EN_DOG, pos, [0, self.actor.shape_rot.y, 0], dog_params | 0x8000u16 as i16) {
-                    Ok(h) => {
-                        if let Some(a) = play.actors.actor_mut(h) {
-                            a.room = 0;
-                        }
-                    }
-                    Err(e) => log::debug!("the following dog: {e:?}"),
-                }
-            }
-        }
+    /// `Player_UpdateCommon(this, play, input)` with what it asks of the play state: `Player_Update`'s,
+    /// and Dark Link's (`play->playerUpdate`).
+    pub(crate) fn player_update_common(&mut self, play: &mut PlayState, input: Input) {
+        // The handle of the Player updating (Dark Link's his own).
+        let me = if self.is_link() { play.player } else { play.cur_actor };
         let io = RefCell::new(play.take_io());
         let assets = play.assets.clone();
         let audio_tables = play.audio.tables.clone();
-        let env = Env::of(play, &io, &assets, &audio_tables);
-        // Player_Update: no input while talking or in a cutscene's hold (PLAYER_STATE1_5,
-        // _29), and no A, B or C-Up for textboxBtnCooldownTimer frames after a talk.
-        let mut input = play.input;
-        if self.state1 & ((1 << 5) | STATE1_29) != 0 {
-            input = Input::default();
-        } else if self.textbox_btn_cooldown_timer != 0 {
-            let mask = !(BTN_A | eng_input::pad::BTN_B | eng_input::pad::BTN_CUP);
-            input.cur.button &= mask;
-            input.press.button &= mask;
-        }
+        let env = Env { me, ..Env::of(play, &io, &assets, &audio_tables) };
         Player::update(self, &env, input);
         play.put_io(io.into_inner());
         // The requests run where the C's calls are, inside Player's update, with Player in place
         // for the camera (PlayState::player_out_of_arena).
-        play.player_out_of_arena = play.player.and_then(|h| Some((play.player_view_of_impl(self)?, play.cam_actor_of(h, &self.actor))));
+        play.player_out_of_arena = play.player.filter(|_| self.is_link()).and_then(|h| Some((play.player_view_of_impl(self)?, play.cam_actor_of(h, &self.actor))));
         for r in std::mem::take(&mut self.play_requests) {
             if let PlayRequest::SpawnHeldArrow { pos, yaw, params } = r {
                 // Actor_SpawnAsChild: Player (the updating actor) its parent, it his child.
@@ -13500,7 +13734,7 @@ impl ActorImpl for Player {
                 }
                 continue;
             }
-            apply_play_request(play, r);
+            apply_play_request(play, me, r);
         }
         play.player_out_of_arena = None;
         // Player_UpdateCamAndSeqModes' requests, in its order: Camera_SetViewParam, then
@@ -13526,6 +13760,67 @@ impl ActorImpl for Player {
             }
         }
         self.update_colliders(play);
+    }
+}
+
+impl ActorImpl for Player {
+    fn name(&self) -> &'static str {
+        PROFILE.name
+    }
+    fn base(&self) -> &Actor {
+        &self.actor
+    }
+    fn base_mut(&mut self) -> &mut Actor {
+        &mut self.actor
+    }
+
+    /// `Player_Destroy`: the sword's trail deleted (the colliders have nothing to free;
+    /// `Magic_Reset` is for a spell cast (`unk_6AD` 4: the spells aren't ported, #85)), and
+    /// `linkAge = linkAgeOnLoad` (`z_player.c:12362`): a new age from a cutscene destination
+    /// becomes the save's as the scene ends.
+    fn destroy(&mut self, play: &mut PlayState) {
+        play.effect_delete(self.melee_weapon_effect_index);
+        play.save.adult = play.link_age_on_load == oot_game::save::LINK_AGE_ADULT;
+    }
+
+    /// `Player_Update` (`Player_DoNothing`, which does nothing, for start mode 0).
+    fn update(&mut self, play: &mut PlayState) {
+        if self.inert {
+            return;
+        }
+        // Player_Update: a dog following Link (gSaveContext.dogParams, bit 15 set by Player_Init)
+        // spawned 30 behind him, if the scene has the dog's object.
+        if play.save.dog_params < 0 {
+            /// `OBJECT_DOG` (`object_table.h`: 0x016B).
+            const OBJECT_DOG: i16 = 0x016B;
+            // schema: the dog's object, for a dog following Link from another scene: the dog's need
+            if play.object_ctx.get_index(OBJECT_DOG).is_none() {
+                play.save.dog_params = 0;
+            } else {
+                play.save.dog_params &= 0x7FFF;
+                let pos = self.get_relative_position(self.actor.world_pos, Vec3::new(0.0, 0.0, -30.0));
+                let dog_params = play.save.dog_params;
+                match play.actor_spawn(crate::en_dog::ACTOR_EN_DOG, pos, [0, self.actor.shape_rot.y, 0], dog_params | 0x8000u16 as i16) {
+                    Ok(h) => {
+                        if let Some(a) = play.actors.actor_mut(h) {
+                            a.room = 0;
+                        }
+                    }
+                    Err(e) => log::debug!("the following dog: {e:?}"),
+                }
+            }
+        }
+        // Player_Update: no input while talking or in a cutscene's hold (PLAYER_STATE1_5,
+        // _29), and no A, B or C-Up for textboxBtnCooldownTimer frames after a talk.
+        let mut input = play.input;
+        if self.state1 & ((1 << 5) | STATE1_29) != 0 {
+            input = Input::default();
+        } else if self.textbox_btn_cooldown_timer != 0 {
+            let mask = !(BTN_A | eng_input::pad::BTN_B | eng_input::pad::BTN_CUP);
+            input.cur.button &= mask;
+            input.press.button &= mask;
+        }
+        self.player_update_common(play, input);
     }
 
     fn animation_update(&mut self) {
@@ -13605,7 +13900,8 @@ impl ActorImpl for Player {
         angles[rs::ROOT_PITCH] = look.root_pitch;
         // Matrix_RotateZYX(0, play->gameplayFrames * 1000, 0) (Player_DrawGetItemImpl).
         angles[rs::GET_ITEM_SPIN] = (self.gameplay_frames as i32).wrapping_mul(1000) as i16;
-        let mut values = vec![0.0f32; 13];
+        let mut values = vec![0.0f32; 14];
+        values[rs::FLOOR_HEIGHT] = self.actor.floor_height;
         if let Some(p) = self.hookshot_reticle {
             values[rs::RETICLE..rs::RETICLE + 3].copy_from_slice(&[p.x, p.y, p.z]);
         }
@@ -13617,7 +13913,11 @@ impl ActorImpl for Player {
         values[rs::Y_OFFSET] = self.actor.shape_y_offset;
         let r = self.get_item_ref_pos();
         values[rs::GET_ITEM_POS..rs::GET_ITEM_POS + 3].copy_from_slice(&[r.x, r.y, r.z]);
-        let mut switches = vec![0u32; 18];
+        let mut switches = vec![0u32; 20];
+        switches[rs::REFLECTION] = (self.state2 & STATE2_26 != 0) as u32;
+        if self.current_boots == PLAYER_BOOTS_HOVER && !self.grounded() && self.state1 & STATE1_23 == 0 && (1..19).contains(&self.hover_boots_timer) {
+            switches[rs::HOVER_CIRCLE] = self.hover_boots_timer as u32 + 1;
+        }
         switches[rs::RETICLE_ON] = self.hookshot_reticle.is_some() as u32;
         switches[rs::BOOMERANG_THROWN] = (self.state1 & STATE1_25 != 0) as u32;
         switches[rs::LEFT_HAND] = LeftHandDLists::switch(self.left_hand_dlists);
@@ -13779,6 +14079,23 @@ impl ActorImpl for Player {
             });
             let boots = st.switches[rs::BOOTS];
             let boots_bake = (self.adult && tail && (PLAYER_BOOTS_IRON as u32..=PLAYER_BOOTS_HOVER as u32).contains(&boots)).then(|| BOOT_BAKES[(boots - PLAYER_BOOTS_IRON as u32) as usize]);
+            // PLAYER_STATE2_26: first his reflection, upside down below the floor, wobbling, the
+            // front faces culled in place of the back ones (gCullFrontDList).
+            let mirror = (st.switches.get(rs::REFLECTION).copied().unwrap_or(0) != 0).then(|| {
+                let sp78 = eng_math::binang_to_rad(play.gameplay_frames.wrapping_mul(600) as u16 as i16);
+                let sp74 = eng_math::binang_to_rad(play.gameplay_frames.wrapping_mul(1000) as u16 as i16);
+                let floor = st.values[rs::FLOOR_HEIGHT];
+                // Matrix_SetTranslateRotateYXZ and Matrix_Scale with scale.y negated.
+                Mat4::from_translation(Vec3::new(st.pos.x, floor + (floor - st.pos.y) - st.values[rs::Y_OFFSET] * st.scale.y, st.pos.z))
+                    * Mat4::from_rotation_y(eng_math::binang_to_rad(st.rot[1]))
+                    * Mat4::from_scale(Vec3::new(st.scale.x, -st.scale.y, st.scale.z))
+                    * Mat4::from_rotation_x(sp78)
+                    * Mat4::from_rotation_y(sp74)
+                    * Mat4::from_scale(Vec3::new(1.1, 0.95, 1.05))
+                    * Mat4::from_rotation_y(-sp74)
+                    * Mat4::from_rotation_x(-sp78)
+            });
+            let first_opa = out.opa.len();
             let tail_bones = (bracelet || gauntlets.is_some() || boots_bake.is_some()).then(|| bones.clone());
             // sTunicColors[tunic] (Player_DrawImpl's env colour, SEG_TUNIC).
             // @bug (game): with no tunic worn currentTunic is -1, read before the array; the port
@@ -13803,6 +14120,33 @@ impl ActorImpl for Player {
                     out.opa.push(DrawCmd { mesh, transform: root, bones, params: eng_gfx::DrawParams { fog, ..Default::default() } });
                 }
             }
+            if let Some(m) = mirror {
+                // Before him; the hit flash's fog is set only for the second draw.
+                let reflected: Vec<DrawCmd> = out.opa[first_opa..]
+                    .iter()
+                    .map(|c| DrawCmd { transform: m, params: eng_gfx::DrawParams { cull_front: true, ..c.params.clone() }, ..c.clone() })
+                    .collect();
+                out.opa.splice(first_opa..first_opa, reflected);
+            }
+        }
+        // Player_DrawGameplay's end: the hover boots' circle under his feet, fading in as the timer
+        // runs from 18 and out over its last 9 frames.
+        let hover = st.switches.get(rs::HOVER_CIRCLE).copied().unwrap_or(0);
+        if hover != 0 {
+            let timer = hover as i32 - 1;
+            let alpha = if timer >= 15 {
+                ((19 - timer) as f32 * 51.0) as i32
+            } else {
+                let sp5c = timer.min(9);
+                let a = (-sp5c * 4) + 36;
+                let a = ((eng_math::cos_s((a * a) as i16) * 100.0 + 100.0) as i32 as f32 + 55.0) as i32;
+                (a as f32 * (sp5c as f32 * (1.0 / 9.0))) as i32
+            };
+            let mut sv = eng_gfx::SegmentValues::default();
+            sv.read(SEG_HOVER_SCROLL, &hover_scroll(play.gameplay_frames));
+            sv.prim[SEG_HOVER_COLOR as usize] = Some([255, 255, 255, alpha as u8]);
+            let m = Mat4::from_translation(st.pos + Vec3::Y * 2.0) * Mat4::from_scale(Vec3::splat(4.0));
+            out.xlu.push(DrawCmd { mesh: MeshKey::named(oot_game::pack::keys::bake(HOVER_BAKE)), transform: m, bones: Vec::new(), params: eng_gfx::DrawParams { segments: Some(sv), ..Default::default() } });
         }
         // Frozen (PLAYER_STATE2_14): the ice, at Actor_Draw's matrix scaled by
         // (actionVar1 >> 1) * 22, in the XLU list.
@@ -14026,6 +14370,13 @@ impl PlayerIface for Player {
     fn unk_89e(&self) -> u16 {
         self.floor_sfx_offset
     }
+    fn boot_reg(&self, name: &str) -> i16 {
+        self.regs.get(name)
+    }
+    fn set_boot_data(&mut self, data: &GameData, room_type: u8) {
+        self.room_type_view = room_type;
+        Player::set_boot_data(self, data);
+    }
     fn current_boots(&self) -> u8 {
         self.current_boots
     }
@@ -14052,8 +14403,8 @@ impl PlayerIface for Player {
     }
 }
 
-/// Applies a `PlayRequest` (see there), after Player's update.
-fn apply_play_request(play: &mut PlayState, r: PlayRequest) {
+/// Applies a `PlayRequest` (see there), after the update of `me` (Player, or Dark Link).
+fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequest) {
     let d = play.data.clone();
     match r {
         PlayRequest::CamSetting(s) => {
@@ -14075,7 +14426,6 @@ fn apply_play_request(play: &mut PlayState, r: PlayRequest) {
         PlayRequest::StartOcarina(a) => play.message_start_ocarina(a),
         PlayRequest::CamViewTarget(t) => play.game_camera.set_target(t),
         PlayRequest::HorseChild { horse, mounted } => {
-            let me = play.player;
             if let Some(a) = play.actors.actor_mut(horse) {
                 a.child = if mounted { me } else { None };
             }
@@ -14100,6 +14450,9 @@ fn apply_play_request(play: &mut PlayState, r: PlayRequest) {
         PlayRequest::RoomChangeDone => play.room_change_done(),
         PlayRequest::OpenDoor { door, open_anim } => {
             if let Some(dr) = play.actors.downcast_mut::<crate::en_door::EnDoor>(door) {
+                dr.open_anim = open_anim;
+                dr.player_is_opening = true;
+            } else if let Some(dr) = play.actors.downcast_mut::<crate::door_killer::DoorKiller>(door) {
                 dr.open_anim = open_anim;
                 dr.player_is_opening = true;
             }
@@ -14132,7 +14485,6 @@ fn apply_play_request(play: &mut PlayState, r: PlayRequest) {
         PlayRequest::StartTextbox { text_id, actor } => play.start_textbox(text_id, actor),
         PlayRequest::DoAction(action) => play.interface_ctx.set_do_action(action),
         PlayRequest::SetParent(h) => {
-            let me = play.player;
             if let Some(a) = play.actors.actor_mut(h) {
                 a.parent = me;
             }
@@ -14235,6 +14587,7 @@ fn apply_play_request(play: &mut PlayState, r: PlayRequest) {
                 s.draw.room_draw_params[0] = 1;
             }
         }
+        PlayRequest::HammerShock => play.actors.unk_02 = 4,
         PlayRequest::Blood { kind, pos } => play.collision_check_hit_fx(vec![cc::HitFx::Blood(kind, pos)]),
         PlayRequest::Quake { speed, y, duration } => {
             // Player_RequestQuake: the s32s passed on as the setters' s16s.
@@ -14259,7 +14612,6 @@ fn apply_play_request(play: &mut PlayState, r: PlayRequest) {
             }
         }
         PlayRequest::Lift { actor, bg_check_clear } => {
-            let me = play.player;
             if let Some(a) = play.actors.actor_mut(actor) {
                 a.parent = me;
                 a.bg_check_flags &= !bg_check_clear;
@@ -14303,7 +14655,7 @@ fn apply_play_request(play: &mut PlayState, r: PlayRequest) {
         },
         PlayRequest::Sfx(s) => {
             use oot_game::audio::sfx::SfxPos;
-            let Some(me) = play.player else { return };
+            let Some(me) = me else { return };
             let pos = SfxPos::Actor(me);
             let a = &mut play.audio;
             match s {

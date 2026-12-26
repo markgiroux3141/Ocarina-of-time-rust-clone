@@ -11,10 +11,9 @@
 //! `sEffectScales`), two rings of dust (`func_80033480`)), `NA_SE_EV_WALL_BROKEN`, its switch flag
 //! set, gone. Placed with no yaw, it's turned at random; in a cutscene it's seen 1000 further.
 //!
-//! The hammer is an adult's (Phase 15), so a child meets them as walls: solid, and neither his
-//! sword nor a bomb breaks them. Goron City's are room 0's five, params 0x2A to 0x2C, 0x2F, 0x30
-//! (temporary switch flags), in front of the silver rocks. The whole overlay is ported (the hammer
-//! isn't: a test injects its hit).
+//! The hammer is an adult's, so a child meets them as walls: solid, and neither his sword nor a
+//! bomb breaks them. Goron City's are room 0's five, params 0x2A to 0x2C, 0x2F, 0x30
+//! (temporary switch flags), in front of the silver rocks. The whole overlay is ported.
 //!
 //! Params: `switchFlag` bits 0 to 5 (`PARAMS_GET_U(params, 0, 6)`: set when it breaks; set at
 //! init, it's gone; Goron City's are the room's temporary flags 0x2A to 0x30, the crater's

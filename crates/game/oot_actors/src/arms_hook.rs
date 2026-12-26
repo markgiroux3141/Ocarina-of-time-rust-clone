@@ -155,6 +155,23 @@ fn player_mut(play: &mut PlayState) -> Option<&mut Player> {
     play.player.and_then(|h| play.actors.downcast_mut::<Player>(h))
 }
 
+/// `Actor_SwapHookshotAttachment` (`z_actor.c`): what the hookshot holds changes from `src` (the actor
+/// calling, out of the arena in its own update) to `dest`, at `dest`'s own place (a Flare Dancer's
+/// core pulled out of it).
+pub fn actor_swap_hookshot_attachment(play: &mut PlayState, src: &mut Actor, dest: ActorHandle) {
+    // (The C's hookshot is there for certain: `src` was attached to it.)
+    if let Some(hook) = play.actors.find(ACTOR_ARMS_HOOK, ACTORCAT_ITEMACTION)
+        && let Some(hook) = play.actors.downcast_mut::<ArmsHook>(hook)
+    {
+        hook.attached_actor = Some(dest);
+        hook.attach_point_offset = Vec3::ZERO;
+    }
+    if let Some(d) = play.actors.actor_mut(dest) {
+        d.flags |= ACTOR_FLAG_HOOKSHOT_ATTACHED;
+    }
+    src.flags &= !ACTOR_FLAG_HOOKSHOT_ATTACHED;
+}
+
 impl ArmsHook {
     /// `ArmsHook_Init`: the quad; waiting; `unk_1E8` where it is.
     pub fn init(actor: Actor, _play: &mut PlayState) -> Box<dyn ActorImpl> {

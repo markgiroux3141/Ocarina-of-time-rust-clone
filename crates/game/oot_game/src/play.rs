@@ -518,7 +518,7 @@ impl PlayState {
     /// An empty play state over `col`. Spawn Player (and the rest) with the content crate,
     /// then call `reset_blending`.
     pub fn new(data: Arc<GameData>, rules: Arc<PlayerRules>, col: CollisionContext, spawn: (Vec3, i16), adult: bool) -> PlayState {
-        let pv = PlayerView { pos: spawn.0, shape_yaw: spawn.1, shape_pitch: 0, world_yaw: spawn.1, adult, run_speed_limit: data.regs[if adult { 0 } else { 1 }].reg(45), gravity: 0.0, climbing: false, state1: 0, state2: 0, iron_boots: false, focus_pos: Vec3::ZERO, focus_rot: [0; 3], ride: None };
+        let pv = PlayerView { pos: spawn.0, shape_yaw: spawn.1, shape_pitch: 0, world_yaw: spawn.1, adult, run_speed_limit: data.boot_regs(0, adult, false, false).reg(45), gravity: 0.0, climbing: false, state1: 0, state2: 0, iron_boots: false, focus_pos: Vec3::ZERO, focus_rot: [0; 3], ride: None };
         let game_camera = GameCamera::new(&data.camera, &pv);
         let view = crate::camera::CamView::new(game_camera.eye, game_camera.at, game_camera.fov);
         PlayState {
@@ -659,7 +659,7 @@ impl PlayState {
             shape_pitch: a.shape_rot.x,
             world_yaw: a.world_rot.y,
             adult,
-            run_speed_limit: self.data.regs[if adult { 0 } else { 1 }].reg(45),
+            run_speed_limit: pi.boot_reg("REG(45)"),
             gravity: a.gravity,
             climbing: pi.state_flags1() & PLAYER_STATE1_21 != 0,
             state1: pi.state_flags1(),

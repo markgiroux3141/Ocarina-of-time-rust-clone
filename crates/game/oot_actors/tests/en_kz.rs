@@ -129,11 +129,24 @@ fn king_zora_s_init_by_the_story_and_age() {
 }
 
 #[test]
-fn an_adult_s_king_zora_is_a_placeholder() {
+fn an_adult_s_king_zora_is_frozen() {
+    use oot_actors::bg_ice_shelter::{ACTOR_BG_ICE_SHELTER, BgIceShelter};
     let Some(a) = assets() else { return };
-    // LINK_IS_ADULT: his ice (Bg_Ice_Shelter 0x04FF, Phase 16) isn't ported: no En_Kz of his own.
+    // EnKz_Init, LINK_IS_ADULT: Bg_Ice_Shelter 0x04FF (King Zora's ice, its switch 0x3F) as his
+    // child where he is, EnKz_Wait.
     let w = domain_top(&a, true, |_| {});
-    assert!(king(&w).is_none());
+    let h = king(&w).expect("King Zora");
+    let k = kz(&w);
+    assert_eq!(k.action, Action::Wait);
+    let at = k.actor.world_pos;
+    let ice = k.actor.child.expect("his ice");
+    let i = &w.actors.downcast::<BgIceShelter>(ice).unwrap().actor;
+    assert_eq!((i.id, i.params, i.home_pos, i.parent), (ACTOR_BG_ICE_SHELTER, 0x04FF, at, Some(h)));
+    // The ice holds his update back (freezeTimer): not met yet.
+    assert!(!w.save.get_inf_table(INFTABLE_138));
+    // INFTABLE_138 (an adult has met him): no more ice.
+    let w = domain_top(&a, true, |s| s.set_inf_table(INFTABLE_138));
+    assert_eq!((kz(&w).action, kz(&w).actor.child), (Action::Wait, None));
 }
 
 #[test]

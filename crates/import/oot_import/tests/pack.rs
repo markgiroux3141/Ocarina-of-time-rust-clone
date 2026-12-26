@@ -124,7 +124,7 @@ fn ported_draw_configs_match_the_c_interpreter() {
     let Some(c) = ctx() else { return };
     // One scene per ported draw config.
     // The guards' courtyard's config reads the scene: its day and night scenes both.
-    let scenes: [(&str, &str); 33] = [
+    let scenes: [(&str, &str); 39] = [
         ("SDC_KOKIRI_FOREST", "spot04_scene"),
         ("SDC_HYRULE_FIELD", "spot00_scene"),
         ("SDC_DEKU_TREE", "ydan_scene"),
@@ -159,6 +159,12 @@ fn ported_draw_configs_match_the_c_interpreter() {
         ("SDC_JABU_JABU", "bdan_scene"),
         ("SDC_JABU_JABU", "bdan_boss_scene"),
         ("SDC_FOREST_TEMPLE", "Bmori1_scene"),
+        ("SDC_FIRE_TEMPLE", "HIDAN_scene"),
+        ("SDC_FIRE_TEMPLE", "FIRE_bs_scene"),
+        ("SDC_DEATH_MOUNTAIN_CRATER", "spot17_scene"),
+        ("SDC_WATER_TEMPLE", "MIZUsin_scene"),
+        ("SDC_ICE_CAVERN", "ice_doukutu_scene"),
+        ("SDC_WATER_TEMPLE_BOSS", "MIZUsin_bs_scene"),
     ];
     assert!(scene_table::ported().all(|sdc| scenes.iter().any(|(s, _)| *s == sdc)), "a ported draw config without a scene here");
     for (sdc, file) in scenes {
@@ -167,7 +173,11 @@ fn ported_draw_configs_match_the_c_interpreter() {
         let scene_id = c.pack.scene(file).unwrap().id;
         let sd = SceneDraw::load(&c.p, &c.tables, file, 0).unwrap();
         let mut compared = 0;
-        for st in draw_config_states() {
+        for mut st in draw_config_states() {
+            // Morpha's room fades by roomCtx.drawParams[0], which her Init sets to 0xA0.
+            if sdc == "SDC_WATER_TEMPLE_BOSS" {
+                st.room_draw_params[0] = 0xA0;
+            }
             for f in [0u32, 1, 2, 5, 40, 127, 128, 129, 300, 1000, 4095, 70000] {
                 let mut port = DrawConfigState { gameplay_frames: f, scene_id, ..st.clone() };
                 let got = scene_table::segment_values(sdc, &mut port).unwrap();
@@ -183,7 +193,7 @@ fn ported_draw_configs_match_the_c_interpreter() {
                 let mut want = sd.segment_values(
                     &c.p,
                     &c.tables,
-                    &State { gameplay_frames: f_c, child: st.child, night: st.night, scene_layer: st.scene_layer as i64, day_time: st.day_time },
+                    &State { gameplay_frames: f_c, child: st.child, night: st.night, scene_layer: st.scene_layer as i64, day_time: st.day_time, room_draw_params: st.room_draw_params },
                 );
                 // Scene_DrawConfigHyruleField after 18:30 runs Math_StepToS(&roomCtx.drawParams[0], 255, 5)
                 // before using it as the prim alpha. The interpreter doesn't run function calls
@@ -205,7 +215,7 @@ fn ported_draw_configs_match_the_c_interpreter() {
                 // the guard house's views, Talon's house's entrance): the interpreter's symbol for
                 // each.
                 if ["SDC_KAKARIKO_VILLAGE", "SDC_MARKET_GUARD_HOUSE", "SDC_LON_LON_RANCH", "SDC_LON_LON_BUILDINGS", "SDC_GORON_CITY", "SDC_DODONGOS_CAVERN", "SDC_ZORAS_DOMAIN", "SDC_FOREST_TEMPLE"].contains(&sdc) {
-                    let s = State { gameplay_frames: f, child: st.child, night: st.night, scene_layer: st.scene_layer as i64, day_time: st.day_time };
+                    let s = State { gameplay_frames: f, child: st.child, night: st.night, scene_layer: st.scene_layer as i64, day_time: st.day_time, room_draw_params: st.room_draw_params };
                     let cfg = sd.run_draw_config(&c.tables, &s);
                     let mut want_ptrs = Vec::new();
                     for (buf, xlu) in [(&cfg.opa, false), (&cfg.xlu, true)] {
@@ -253,7 +263,7 @@ fn room_meshes_match_the_rom_path() {
             let night = layer == 1 || layer == 3;
             let t = clock_time(if night { 19 } else { 10 }, 0) as u16;
             let (day, _, _) = scene_times(t, sd.rooms.first().and_then(|r| r.time));
-            let spike_state = State { gameplay_frames: 0, child: layer < 2, night, scene_layer: layer as i64, day_time: day };
+            let spike_state = State { gameplay_frames: 0, child: layer < 2, night, scene_layer: layer as i64, day_time: day, ..Default::default() };
             let mut notes = BTreeSet::new();
             let spike = sd.build(&c.p, &c.tables, &spike_state, &mut notes);
             for m in &spike {

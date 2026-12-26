@@ -104,8 +104,8 @@ pub const FLAME_PARAMS: [FlameParams; 16] = [
 /// candle (`gUnusedCandleDL`).
 pub const FIRE_BAKE: &str = "En_Light/fire";
 pub const CANDLE_BAKE: &str = "En_Light/candle";
-const SEG_SCROLL: u8 = 0x08;
-const SEG_COLORS: u8 = 0x0C;
+pub const SEG_SCROLL: u8 = 0x08;
+pub const SEG_COLORS: u8 = 0x0C;
 const SEG_KEEP: u8 = 0x05;
 
 /// The fire's colours: `gDPSetPrimColor(0x80, 0x80, prim)`, `gDPSetEnvColor(env, 0)`.
@@ -119,8 +119,8 @@ fn fire_colors(f: &FlameParams) -> Vec<(u32, u32)> {
 const CANDLE_COLORS: [(u32, u32); 3] = [(0xFA00_C0C0, 0xFFC8_0000), (0xFB00_0000, 0xFF00_0000), (0xDF00_0000, 0)];
 
 /// The fire's scroll: `Gfx_TwoTexScroll(.., G_TX_RENDERTILE, 0, 0, 32, 64, 1, 0, (timer * -20) & 511, 32, 128)`.
-fn fire_scroll(timer: u8) -> Vec<(u32, u32)> {
-    gfx_two_tex_scroll(0, 0, 0, 32, 64, 1, 0, (timer as i32 * -20) as u32 & 511, 32, 128)
+pub fn fire_scroll(timer: u32) -> Vec<(u32, u32)> {
+    gfx_two_tex_scroll(0, 0, 0, 32, 64, 1, 0, timer.wrapping_mul(20).wrapping_neg() & 511, 32, 128)
 }
 
 /// The candle's: `Gfx_TwoTexScroll(.., G_TX_RENDERTILE, 0, 0, 16, 32, 1, (timer * 2) & 63, (timer * -6) & 127, 16, 32)`.
@@ -267,7 +267,7 @@ impl ActorImpl for EnLight {
         let f = FLAME_PARAMS[FLAME.get(self.actor.params) as usize];
         let mut sv = SegmentValues::default();
         let bake = if CANDLE.get(self.actor.params) == 0 {
-            sv.read(SEG_SCROLL, &fire_scroll(timer));
+            sv.read(SEG_SCROLL, &fire_scroll(timer as u32));
             sv.read(SEG_COLORS, &fire_colors(&f));
             FIRE_BAKE
         } else {

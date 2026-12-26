@@ -160,6 +160,17 @@ pub fn bakes() -> Vec<MeshBake> {
     }]
 }
 
+/// The block's draw, `Obj_Warp2block`'s too: `rs.switches` whether it's drawn, and its colour.
+pub(crate) fn draw_block(rs: &RenderState, out: &mut DrawOut) {
+    if rs.switches.first() != Some(&1) {
+        return;
+    }
+    let [r, g, b] = PRIM_COLORS[rs.switches.get(1).copied().unwrap_or(0) as usize & 7];
+    let mut sv = SegmentValues::default();
+    sv.prim[SEG_PRIM as usize] = Some([r, g, b, 255]);
+    out.opa.push(DrawCmd { mesh: MeshKey::named(keys::bake(&bake_name())), transform: actor_draw_matrix(rs), bones: Vec::new(), params: DrawParams { segments: Some(sv), ..Default::default() } });
+}
+
 /// `actionFunc`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -546,13 +557,7 @@ impl ActorImpl for ObjTimeblock {
     /// `ObjTimeblock_Draw`: while shown, `Gfx_SetupDL_25Opa`, `gDPSetPrimColor(0, 0,
     /// sPrimColors[home.rot.z & 7], 255)`, `gSongOfTimeBlockDL`.
     fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
-        if rs.switches.first() != Some(&1) {
-            return;
-        }
-        let [r, g, b] = PRIM_COLORS[rs.switches.get(1).copied().unwrap_or(0) as usize & 7];
-        let mut sv = SegmentValues::default();
-        sv.prim[SEG_PRIM as usize] = Some([r, g, b, 255]);
-        out.opa.push(DrawCmd { mesh: MeshKey::named(keys::bake(&bake_name())), transform: actor_draw_matrix(rs), bones: Vec::new(), params: DrawParams { segments: Some(sv), ..Default::default() } });
+        draw_block(rs, out);
     }
 
     fn as_any(&self) -> &dyn std::any::Any {

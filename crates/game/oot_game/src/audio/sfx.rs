@@ -1459,6 +1459,8 @@ pub const NA_SE_IT_SHIELD_BOUND: u16 = 0x1806;
 pub const NA_SE_IT_SHIELD_REFLECT_SW: u16 = 0x1808;
 pub const NA_SE_IT_SWORD_STRIKE: u16 = 0x1811;
 pub const NA_SE_IT_HAMMER_SWING: u16 = 0x1812;
+/// `NA_SE_IT_HAMMER_HIT` (`itembank_table.h`: 0x180A).
+pub const NA_SE_IT_HAMMER_HIT: u16 = 0x180A;
 pub const NA_SE_IT_SWORD_SWING_HARD: u16 = 0x1818;
 pub const NA_SE_IT_SWORD_CHARGE: u16 = 0x1822;
 pub const NA_SE_IT_SWORD_STRIKE_HARD: u16 = 0x1824;
@@ -1699,6 +1701,8 @@ pub const NA_SE_VO_LI_DAMAGE_S: u16 = 0x6805;
 pub const NA_SE_VO_LI_FREEZE: u16 = 0x6806;
 pub const NA_SE_VO_LI_FALL_S: u16 = 0x6807;
 pub const NA_SE_VO_LI_FALL_L: u16 = 0x6808;
+/// Dark Link's last cry.
+pub const NA_SE_VO_BL_DOWN: u16 = 0x681D;
 pub const NA_SE_VO_LI_BREATH_DRINK: u16 = 0x680A;
 /// `voicebank_table.h`: 0x6810.
 pub const NA_SE_VO_LI_DRINK: u16 = 0x6810;
@@ -1957,6 +1961,7 @@ pub const NAMED_SFX: &[(&str, u16)] = &[
     ("NA_SE_VO_LI_FREEZE", NA_SE_VO_LI_FREEZE),
     ("NA_SE_VO_LI_FALL_S", NA_SE_VO_LI_FALL_S),
     ("NA_SE_VO_LI_FALL_L", NA_SE_VO_LI_FALL_L),
+    ("NA_SE_VO_BL_DOWN", NA_SE_VO_BL_DOWN),
     ("NA_SE_VO_LI_BREATH_DRINK", NA_SE_VO_LI_BREATH_DRINK),
     ("NA_SE_VO_LI_DRINK", NA_SE_VO_LI_DRINK),
     ("NA_SE_IT_SCOOP_UP_WATER", NA_SE_IT_SCOOP_UP_WATER),

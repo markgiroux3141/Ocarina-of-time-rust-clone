@@ -5,7 +5,7 @@ use std::cell::Cell;
 use std::collections::HashMap;
 
 use eng_gfx::texture::WrapMode;
-use eng_gfx::{BlendMode, DrawList, Material, NO_BONE, SegmentValues, TextureSlot};
+use eng_gfx::{BlendMode, CullMode, DrawList, Material, NO_BONE, SegmentValues, TextureSlot};
 use glam::{Mat3, Mat4, Vec3};
 
 use crate::Renderer;
@@ -203,6 +203,17 @@ impl Renderer {
                 wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&s1) },
             ],
         })
+    }
+
+    /// Makes the materials that cull back faces cull front ones (`DrawParams::cull_front`), or back
+    /// ones again.
+    pub fn set_cull_front(&mut self, device: &wgpu::Device, model: &mut GpuModel, front: bool) {
+        for (_, _, mat, _, key) in &mut model.draws {
+            if model.materials[*mat as usize].cull == CullMode::Back {
+                key.cull = if front { CullMode::Front } else { CullMode::Back };
+                self.pipeline(device, *key);
+            }
+        }
     }
 
     /// Gives the model a draw's own texels: `image` in texture slot 0 (`eng_gfx::DrawParams::image`)

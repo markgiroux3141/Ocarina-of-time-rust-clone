@@ -21,7 +21,7 @@ use glam::Vec3;
 
 use crate::actor_ctx::{ACTORCAT_DOOR, ActorHandle};
 use crate::camera::{
-    CAM_ID_MAIN, CAM_ID_NONE, CAM_ID_SUB_FIRST, CAM_MODE_FOLLOW_BOOMERANG, CAM_MODE_NORMAL, CAM_SET_CS_ATTENTION, CAM_SET_PIVOT_VERTICAL, CAM_STAT_ACTIVE, CAM_STAT_UNK3, CAM_STAT_WAIT, CamActor, CamRequest, KeyFramesRef,
+    CAM_ID_MAIN, CAM_ID_NONE, CAM_ID_SUB_FIRST, CAM_MODE_FOLLOW_BOOMERANG, CAM_MODE_NORMAL, CAM_SET_CS_ATTENTION, CAM_SET_FIRE_STAIRCASE, CAM_SET_PIVOT_VERTICAL, CAM_STAT_ACTIVE, CAM_STAT_UNK3, CAM_STAT_WAIT, CamActor, CamRequest, KeyFramesRef,
     OnePointCsFull, OnePointData, VecSphGeo, cam_binang_to_deg, camera_xz_angle, diff_to_sph_geo, sph_geo_add, sph_geo_to_vec3,
 };
 use crate::cutscene::CutsceneCameraPoint;
@@ -546,7 +546,7 @@ impl PlayState {
     /// generic ones Player, `z_play.c` and the cameras start (1000, 1010, 1020, 1030, 1100, 3010,
     /// 3020, 3040, 3140, 4500, 4510, 5000, 5010, 5110, 5120, 9500, 9601, 9602, 9703, 9704, 9705, 9806, 9908;
     /// Phase 10's 3050, 3060, 3065, 3380, 4180, 4210, 4220, 4221, 8603, 8604; Phase 11's 4100, 4110, 3100, 2260, 2270 and 2280; the Forest Temple's 3150 to 3240, 3260,
-    /// 3261 and 6010). The
+    /// 3261 and 6010; the Fire Temple's 3290 and 3310 to 3360, Death Mountain's 4190 and 4200; the Water Temple's 3120 and 3130). The
     /// others are logged as the C logs an unknown number (the camera keeps `Camera_Init`'s
     /// `CAM_SET_FREE0`).
     pub fn onepoint_cutscene_set_info(&mut self, sub: i16, cs_id: i16, actor: Option<CamActor>, timer: i16) -> i32 {
@@ -628,6 +628,29 @@ impl PlayState {
             9500 => {
                 set_cs_info(self, "D_80120A54", 3);
                 self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            3120 => {
+                // The Water Temple's water going to a level (Bg_Mizu_Water): D_80121954's row by the
+                // timer (-101 the third floor's, -102 the second's, -103 the first's), 100 frames,
+                // Player held (PLAYER_CSACTION_8).
+                let t = self.onepoint.table("D_80121954");
+                if let Some(c) = self.camera_mut(sub) {
+                    c.cs_info.key_frames = Some(KeyFramesRef { table: t, start: (-(timer as i32 + 101)).max(0) as usize * 2 });
+                    c.cs_info.key_frame_cnt = 2;
+                    c.timer = 100;
+                    c.state_flags |= 1 << 1; // CAM_STATE_CHECK_WATER
+                }
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            3130 => {
+                // Ruto in the Water Temple (En_Ru2), Player held, through the water.
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                set_cs_info(self, "D_80121A44", 12);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+                if let Some(c) = self.camera_mut(sub) {
+                    c.state_flags |= 1 << 1; // CAM_STATE_CHECK_WATER
+                }
             }
             4510 => {
                 let Some(a) = actor.map(|a| a.world_pos) else { return 0 };
@@ -1263,6 +1286,94 @@ impl PlayState {
                     c.fov = 45.0;
                 }
                 self.player_set_cs_action(player, 8);
+            }
+            3290 | 3340 => {
+                // The Fire Temple's big flame walls (Bg_Hidan_Fwbig): 3290, the one that chases Link,
+                // over his shoulder, turned the way it goes; 3340, the one a switch puts out, on it,
+                // with the actors held (PLAYER_CSACTION_8). Four keyframes, the first the view as it
+                // is, a jolt of the fov.
+                let name = if cs_id == 3290 { "D_80121F1C" } else { "D_80121FBC" };
+                let t = self.onepoint.table(name);
+                let k = self.onepoint.kf(t, 0);
+                k.at_target_init = view.at;
+                k.eye_target_init = view.eye;
+                k.fov_target_init = view.fov;
+                if cs_id == 3290 {
+                    let Some(yaw) = actor.map(|a| a.focus_rot[1]) else { return 0 };
+                    if let Some(h) = player {
+                        if let Some(a) = self.actors.actor_mut(h) {
+                            a.shape_rot.y = yaw;
+                            a.world_rot.y = yaw;
+                        }
+                        if let Some(pi) = self.actors.get_mut(h).and_then(|p| p.as_player_mut()) {
+                            pi.set_yaw(yaw);
+                        }
+                    }
+                }
+                set_cs_info(self, name, 4);
+                if cs_id == 3340 {
+                    self.player_set_cs_action_with_halted_actors(None, 8);
+                }
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+                let i = self.quake_request(sub, crate::quake::QUAKE_TYPE_3);
+                self.quake_set_speed(i, 12000);
+                self.quake_set_perturbations(i, 0, 0, 1000, 0);
+                self.quake_set_duration(i, 5);
+            }
+            3310 => {
+                // The Fire Temple's stairs driven down (Bg_Hidan_Hamstep): Camera_Special4 from where
+                // the main camera is, trembling all through, the actors held (PLAYER_CSACTION_8).
+                self.camera_change_setting(sub, CAM_SET_FIRE_STAIRCASE);
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                self.copy_camera(sub, CAM_ID_MAIN);
+                let i = self.quake_request(sub, crate::quake::QUAKE_TYPE_1);
+                self.quake_set_speed(i, 32000);
+                self.quake_set_perturbations(i, 2, 0, 0, 0);
+                self.quake_set_duration(i, timer);
+            }
+            3330 | 3360 => {
+                // Darunia at the boss's door (En_Du): seven keyframes; a wall of fire put out by its
+                // switch (Bg_Hidan_Curtain, 3360): three. Player held (PLAYER_CSACTION_8).
+                let (name, n) = if cs_id == 3330 { ("D_8012219C", 7) } else { ("D_8012205C", 3) };
+                set_cs_info(self, name, n);
+                self.player_set_cs_action(player, 8);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            3350 => {
+                // A chest's ring of fire put out (Bg_Hidan_Curtain, the Fire Temple's in rooms 8 and 13):
+                // five keyframes, the first the view as it is, the second and third mirrored for the
+                // one at x > 0, the actors held
+                // (PLAYER_CSACTION_8). @bug (game): the table is a static, so each time there mirrors
+                // it again.
+                let Some(x) = actor.map(|a| a.world_pos.x) else { return 0 };
+                let t = self.onepoint.table("D_801220D4");
+                let k = self.onepoint.kf(t, 0);
+                k.at_target_init = view.at;
+                k.eye_target_init = view.eye;
+                k.fov_target_init = view.fov;
+                if x > 0.0 {
+                    let k = self.onepoint.kf(t, 2);
+                    k.roll_target_init = -k.roll_target_init;
+                    let k = self.onepoint.kf(t, 1);
+                    k.roll_target_init = -k.roll_target_init;
+                    k.at_target_init.x = -k.at_target_init.x;
+                    k.at_target_init.y = 50.0;
+                    k.eye_target_init.y = 80.0;
+                    k.eye_target_init.x = -k.eye_target_init.x;
+                }
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                set_cs_info(self, "D_801220D4", 5);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            4190 | 4200 => {
+                // Biggoron (En_Go2): 4190 eight keyframes, his eye drops; 4200 three, woken. Player held (PLAYER_CSACTION_8), the main camera back to its normal mode.
+                let (name, n) = if cs_id == 4190 { ("D_80122A5C", 8) } else { ("D_80122B9C", 3) };
+                set_cs_info(self, name, n);
+                self.player_set_cs_action(player, 8);
+                let d = self.data.clone();
+                self.game_camera.change_mode(&d.camera, CAM_MODE_NORMAL);
+                self.camera_sfx();
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
             }
             _ => log::warn!("onepointdemo camera: demo number not found !! ({cs_id}): not ported"),
         }

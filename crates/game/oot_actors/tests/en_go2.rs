@@ -79,17 +79,6 @@ fn live_types(w: &PlayState) -> Vec<i16> {
     v
 }
 
-/// The live placeholders standing in for `En_Go2`, by their types.
-fn placeholder_types(w: &PlayState) -> Vec<i16> {
-    w.actors
-        .all()
-        .into_iter()
-        .filter_map(|h| w.actors.get(h))
-        .filter(|a| a.name() == "Placeholder" && a.base().id == en_go2::ACTOR_EN_GO2 && !a.base().killed)
-        .map(|a| en_go2::TYPE.get(a.base().params))
-        .collect()
-}
-
 fn go(w: &PlayState, h: ActorHandle) -> &EnGo2 {
     w.actors.downcast::<EnGo2>(h).expect("En_Go2")
 }
@@ -211,14 +200,13 @@ fn every_placed_child_goron_lives() {
 fn the_city_s_gorons_die_for_an_adult_without_the_fire_medallion() {
     let Some(a) = assets() else { return };
     // spot18 layer 2 (an adult by day): types 0xA, 0xB, 1 (0x1C01, Link the Goron: path 0, rot.z
-    // 10), 9, 8, 7. Without the Fire Medallion types 7 to 0xB are killed; Link the Goron is the
-    // placeholder (Phase 15).
+    // 10), 9, 8, 7. Without the Fire Medallion types 7 to 0xB are killed; Link the Goron rolls
+    // (tests/en_go2_adult.rs).
     let w = city(&a, true, |_| {});
-    assert_eq!(live_types(&w), Vec::<i16>::new());
-    assert_eq!(placeholder_types(&w), [1]);
+    assert_eq!(live_types(&w), [1]);
     // With it they live (and say 0x3043).
     let w = city(&a, true, |s| s.inventory.quest_items |= 1 << QUEST_MEDALLION_FIRE);
-    assert_eq!(live_types(&w), [7, 8, 9, 0xA, 0xB]);
+    assert_eq!(live_types(&w), [1, 7, 8, 9, 0xA, 0xB]);
 }
 
 #[test]

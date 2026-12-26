@@ -34,6 +34,8 @@ struct Instance {
     image: Option<eng_gfx::DrawImage>,
     /// The textures it was last given by source (`DrawParams::texture_images`).
     texture_images: Vec<eng_gfx::SourceImage>,
+    /// Whether it culls front faces in place of back ones (`DrawParams::cull_front`).
+    cull_front: bool,
 }
 
 /// Uploaded meshes by key, with their per-frame instances.
@@ -75,7 +77,7 @@ impl MeshCache {
                 self.missing.insert(cmd.mesh.clone(), ());
                 return false;
             };
-            list.push(Instance { model: r.upload(device, queue, &d), posed: None, lights: Vec::new(), fog: None, vertex_colors: None, image: None, texture_images: Vec::new() });
+            list.push(Instance { model: r.upload(device, queue, &d), posed: None, lights: Vec::new(), fog: None, vertex_colors: None, image: None, texture_images: Vec::new(), cull_front: false });
         }
         let inst = &mut list[n];
         if inst.posed.as_ref().is_none_or(|(t, b)| *t != cmd.transform || *b != cmd.bones) {
@@ -90,6 +92,10 @@ impl MeshCache {
             r.set_images(device, queue, &mut inst.model, cmd.params.image.as_ref(), &cmd.params.texture_images);
             inst.image = cmd.params.image.clone();
             inst.texture_images = cmd.params.texture_images.clone();
+        }
+        if inst.cull_front != cmd.params.cull_front {
+            r.set_cull_front(device, &mut inst.model, cmd.params.cull_front);
+            inst.cull_front = cmd.params.cull_front;
         }
         let lights_changed = inst.lights != cmd.params.lights;
         let fog_changed = inst.fog != cmd.params.fog;

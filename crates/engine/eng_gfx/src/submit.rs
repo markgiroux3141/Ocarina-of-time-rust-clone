@@ -57,6 +57,9 @@ pub struct DrawParams {
     /// game writes in its object's RAM (Queen Gohma's, erased pixel by pixel as she dies). Each
     /// must be its texture's size; the mesh's wrap and filter stay.
     pub texture_images: Vec<SourceImage>,
+    /// The materials that cull back faces cull front faces instead: a draw mirrored by its
+    /// transform, whose list culls the other side for it (Link's reflection, `gCullFrontDList`).
+    pub cull_front: bool,
 }
 
 /// One texture of a mesh replaced for a draw (`DrawParams::texture_images`): the address it was

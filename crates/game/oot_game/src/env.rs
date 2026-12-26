@@ -72,6 +72,43 @@ pub fn lerp_weight(max: u16, min: u16, val: u16) -> f32 {
     1.0
 }
 
+/// `Environment_LerpWeightAccelDecel(endFrame, startFrame, curFrame, accelDuration, decelDuration)`:
+/// 0 to 1 from the start frame to the end's, speeding up over the first `accel` frames and slowing
+/// over the last `decel`.
+pub fn lerp_weight_accel_decel(end: u16, start: u16, cur: u16, accel: u16, decel: u16) -> f32 {
+    if cur <= start {
+        return 0.0;
+    }
+    if cur >= end {
+        return 1.0;
+    }
+    let total = end as f32 - start as f32;
+    let elapsed = cur as f32 - start as f32;
+    let (accel, decel) = (accel as f32, decel as f32);
+    if start >= end || accel + decel > total {
+        return 0.0;
+    }
+    let temp = 1.0 / ((total * 2.0) - accel - decel);
+    let mut ret = 0.0;
+    if accel != 0.0 {
+        if elapsed <= accel {
+            return temp * elapsed * elapsed / accel;
+        }
+        ret = temp * accel;
+    }
+    if elapsed <= total - decel {
+        return ret + 2.0 * temp * (elapsed - accel);
+    }
+    ret += 2.0 * temp * (total - accel - decel);
+    if decel != 0.0 {
+        ret += temp * decel;
+        if elapsed < total {
+            ret -= temp * (total - elapsed) * (total - elapsed) / decel;
+        }
+    }
+    ret
+}
+
 /// `LERP` into a `u8` (the C assigns the float result to a `u8`, truncating).
 fn lerp_u8(x: u8, y: u8, scale: f32) -> u8 {
     ((y as f32 - x as f32) * scale + x as f32) as u8

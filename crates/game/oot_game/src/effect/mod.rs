@@ -1018,7 +1018,7 @@ pub(crate) fn billboard_mtx(pos: Vec3, billboard: Mat4, scale: Vec3) -> Mat4 {
 
 /// An identity `Mtx` (s15.16, the integer halves first), for a list's `gSPMatrix` of a segment
 /// the draw multiplies in itself (the billboard on segment 1).
-pub(crate) fn identity_mtx() -> Vec<u8> {
+pub fn identity_mtx() -> Vec<u8> {
     let mut b = vec![0u8; 64];
     for i in 0..4 {
         b[(i * 4 + i) * 2 + 1] = 1;

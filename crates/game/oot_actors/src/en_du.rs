@@ -31,7 +31,7 @@
 //! `func_809FEC14` .. `func_809FECE4`), 0x301F with it, his dance's end (`ENDU_ANIM_14`, then 1).
 //!
 //! **The Fire Temple, an adult** (`func_809FE638` .. `func_809FE798`): once Link is free
-//! (`PLAYER_STATE1_29` clear) one-point cutscene 3330 (99 frames; not ported: logged), Link turned
+//! (`PLAYER_STATE1_29` clear) one-point cutscene 3330 (99 frames, at the boss door), Link turned
 //! to face him, the fanfare `NA_BGM_APPEAR`; 50 frames on 0x3039; read, the camera's finished flag
 //! and 90 frames of the door: `NA_SE_EV_CHAIN_KEY_UNLOCK_B` (80 left), `NA_SE_EV_SLIDE_DOOR_OPEN`
 //! (60), `_CLOSE` (15), `NA_SE_EV_STONE_BOUND` (5), 10 a frame along -x while 61 or more are left;
@@ -47,8 +47,7 @@
 //! (`EnDu_OverrideLimbDraw`), the focus 1000 below the head (`EnDu_PostLimbDraw`). The circle
 //! shadow (30) is the shape's (`ActorShape_Init`'s, drawn by `Actor_Draw`).
 //!
-//! The whole overlay is ported; one-point cutscene 3330 logs (`OnePointCutscene_Init`, not
-//! ported).
+//! The whole overlay is ported.
 //!
 //! Params: `params` whole unused (0xFFFF in the data: where he is and what he does is the scene's,
 //! the age's and the story's).

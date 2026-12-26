@@ -16,7 +16,13 @@ use std::collections::{BTreeMap, HashMap};
 
 /// `PLAYER_BOOTS_*` rows of `sBootData`.
 pub const BOOTS_KOKIRI: usize = 0;
+pub const BOOTS_IRON: usize = 1;
+pub const BOOTS_HOVER: usize = 2;
+pub const BOOTS_INDOOR: usize = 3;
+pub const BOOTS_IRON_UNDERWATER: usize = 4;
 pub const BOOTS_KOKIRI_CHILD: usize = 5;
+/// `PLAYER_BOOTS_MAX`.
+pub const BOOTS_MAX: usize = 6;
 
 /// The `REG`-group debug registers Player reads, as set by `Player_SetBootData`.
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -219,7 +225,9 @@ impl Anim {
 /// `anim_symbols`); `set_anims` puts them back.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GameData {
-    pub regs: [Regs; 2],
+    /// The registers `Player_SetBootData` leaves with each row of `sBootData` (`BOOTS_*`):
+    /// `boot_regs` picks it.
+    pub regs: [Regs; BOOTS_MAX],
     pub ages: [AgeProperties; 2],
     #[serde(skip)]
     pub anims: Vec<Anim>,
@@ -268,6 +276,24 @@ pub struct CsModeEntry {
 }
 
 impl GameData {
+    /// `Player_SetBootData`'s choice of `sBootData`'s row: the boots', a child's own for the Kokiri
+    /// boots, and the iron boots' other row in water (`PLAYER_STATE1_27`); in an indoors room
+    /// `R_RUN_SPEED_LIMIT` is 500 whatever the boots.
+    pub fn boot_regs(&self, boots: u8, adult: bool, in_water: bool, indoors: bool) -> Regs {
+        let row = match boots as usize {
+            BOOTS_KOKIRI if !adult => BOOTS_KOKIRI_CHILD,
+            BOOTS_IRON if in_water => BOOTS_IRON_UNDERWATER,
+            // @bug (game): with no boots worn currentBoots is -1, read before the array; the port
+            // takes the Kokiri boots'.
+            b if b >= BOOTS_MAX => if adult { BOOTS_KOKIRI } else { BOOTS_KOKIRI_CHILD },
+            b => b,
+        };
+        let mut regs = self.regs[row].clone();
+        if indoors {
+            regs.values.insert("REG(45)".into(), 500);
+        }
+        regs
+    }
     /// Installs Link's animations (in `anim_symbols` order) and indexes them by short name.
     pub fn set_anims(&mut self, anims: Vec<Anim>) {
         self.by_name = anims.iter().enumerate().map(|(i, a)| (a.name.clone(), i)).collect();

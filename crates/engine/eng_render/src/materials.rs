@@ -49,6 +49,9 @@ pub(crate) fn material_uniform_with(m: &Material, dynamic: Option<&SegmentValues
     }
     if m.texgen {
         flags |= 2;
+        if m.geometry_mode & eng_gfx::G_TEXTURE_GEN_LINEAR != 0 {
+            flags |= 32;
+        }
     }
     if m.blend != BlendMode::Translucent {
         flags |= 4;

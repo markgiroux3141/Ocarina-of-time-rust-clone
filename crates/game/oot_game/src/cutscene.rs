@@ -1217,7 +1217,7 @@ impl PlayState {
     }
 
     /// `Player_SetEquipmentData(play, player)`.
-    pub(crate) fn player_set_equipment_data(&mut self) {
+    pub fn player_set_equipment_data(&mut self) {
         let (data, save) = (self.data.clone(), self.save.clone());
         if let Some(p) = self.player.and_then(|h| self.actors.get_mut(h)).and_then(|p| p.as_player_mut()) {
             p.set_equipment_data(&data, &save);

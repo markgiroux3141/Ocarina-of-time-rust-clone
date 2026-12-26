@@ -627,8 +627,8 @@ fn fire_temple(a: &Arc<GameAssets>, setup: impl FnOnce(&mut SaveContext)) -> Pla
 fn the_fire_temple_meeting_opens_the_way_and_he_leaves() {
     let Some(a) = assets() else { return };
     let mut w = fire_temple(&a, |_| {});
-    // The first update with Link free (PLAYER_STATE1_29 clear): OnePointCutscene_Init(3330) (not
-    // ported: logged), Link turned to world.rot.y + 0x7FFF (0x4000 + 0x7FFF), the fanfare, 50
+    // The first update with Link free (PLAYER_STATE1_29 clear): OnePointCutscene_Init(3330),
+    // Link turned to world.rot.y + 0x7FFF (0x4000 + 0x7FFF), the fanfare, 50
     // frames (func_809FE6CC).
     until(&mut w, 30, "the meeting", |w| darunia(w).is_some_and(|(_, d)| d.action == Action::Func809FE6CC));
     let home_x = du(&w).actor.home_pos.x;
