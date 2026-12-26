@@ -992,6 +992,10 @@ impl PlayState {
     /// Command 0x3E8, `CutsceneCmd_Destination`: on its frame (or A, B or Start after frame
     /// 20 outside normal play, or Start after frame 20 anywhere, off the Deku Tree's debug
     /// file), the script ends and its destination's transition starts.
+    ///
+    /// The Start anywhere is this debug ROM's (`DEBUG_FEATURES`), kept for the debug starts; not on
+    /// the title screen and its demos, where it would skip Epona's ride on the first press: there the
+    /// retail game's conditions alone stand, and Start brings the logo up (`En_Mag`).
     fn cutscene_command_terminator(&mut self, d: &[u8], o: usize) {
         let (base, start) = (be_u16(d, o), be_u16(d, o + 2));
         let frames = self.cs_ctx.frames;
@@ -1016,7 +1020,7 @@ impl PlayState {
             );
             temp = true;
         }
-        if !(frames == start || temp || (frames > 20 && press.held(BTN_START) && self.save.file_num != 0xFEDC)) {
+        if !(frames == start || temp || (frames > 20 && press.held(BTN_START) && self.save.file_num != 0xFEDC && self.save.game_mode == GAMEMODE_NORMAL)) {
             return;
         }
         self.cs_ctx.state = CS_STATE_RUN_UNSTOPPABLE;

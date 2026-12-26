@@ -13,13 +13,22 @@ use std::collections::HashMap;
 use glam::Vec3;
 
 use crate::actor::{Actor, Rot};
-use crate::actor_ctx::{ACTOR_PLAYER, ACTORCAT_ENEMY, ActorHandle, ActorImpl};
+use crate::actor_ctx::{ACTOR_PLAYER, ACTORCAT_ENEMY, ACTORCAT_MAX, ActorHandle, ActorImpl};
 use crate::play::{DrawOut, PlayState, RenderState, ViewInfo};
 use crate::scene::{ActorEntry, TRANSITION_ACTOR_PARAMS_INDEX_SHIFT};
 
 /// A ported actor's init: builds it from the base `Actor` that `Actor_Spawn` and `Actor_Init`
 /// set up (id, category, flags, params, room, home and world position and rotation).
 pub type ActorCtor = fn(Actor, &mut PlayState) -> Box<dyn ActorImpl>;
+
+/// The link an actor's init asked for to itself, made once it has a handle.
+#[derive(Clone, Copy)]
+pub(crate) enum InitLink {
+    /// The other's `parent`.
+    Parent,
+    /// The other's `child`.
+    Child,
+}
 
 /// The ported actors' constructors, by `ACTOR_*` id (`gActorOverlayTable`'s code).
 #[derive(Default, Clone)]
@@ -162,9 +171,13 @@ impl PlayState {
             return self.spawn(Box::new(Uninit { actor: a, ctor })).ok_or(SpawnFailure::TooMany);
         }
         self.init_children.push(Vec::new());
+        let heads: [Option<ActorHandle>; ACTORCAT_MAX] = std::array::from_fn(|c| self.actors.category(c).first().copied());
         let actor = ctor(a, self);
         let children = self.init_children.pop().unwrap_or_default();
+        let category = actor.base().category.min(ACTORCAT_MAX - 1);
         let h = self.spawn(actor).ok_or(SpawnFailure::TooMany)?;
+        // Actor_AddToCategory comes before Actor_Init: what the init spawned is ahead of it.
+        self.actors.move_before(h, category, heads[category]);
         self.link_init_children(h, children);
         Ok(h)
     }
@@ -188,10 +201,13 @@ impl PlayState {
     }
 
     /// `spawnedActor->parent = parent` for the children an init spawned as its own.
-    fn link_init_children(&mut self, parent: ActorHandle, children: Vec<ActorHandle>) {
-        for c in children {
+    fn link_init_children(&mut self, parent: ActorHandle, children: Vec<(ActorHandle, InitLink)>) {
+        for (c, link) in children {
             if let Some(a) = self.actors.actor_mut(c) {
-                a.parent = Some(parent);
+                match link {
+                    InitLink::Parent => a.parent = Some(parent),
+                    InitLink::Child => a.child = Some(parent),
+                }
             }
         }
     }
@@ -205,7 +221,7 @@ impl PlayState {
         // From the parent's init the parent isn't in the actor context yet: linked once it is.
         let in_init = match self.init_children.last_mut() {
             Some(v) => {
-                v.push(h);
+                v.push((h, InitLink::Parent));
                 true
             }
             None => false,
@@ -226,7 +242,15 @@ impl PlayState {
     /// it once it's spawned, as the children it spawns are. Outside an init, nothing.
     pub fn adopt_from_init(&mut self, h: ActorHandle) {
         if let Some(v) = self.init_children.last_mut() {
-            v.push(h);
+            v.push((h, InitLink::Parent));
+        }
+    }
+
+    /// `actor->child = this` from `this`'s init (`En_Floormas`' ring of three), linked as
+    /// `adopt_from_init` does.
+    pub fn adopt_as_child_from_init(&mut self, h: ActorHandle) {
+        if let Some(v) = self.init_children.last_mut() {
+            v.push((h, InitLink::Child));
         }
     }
 
@@ -412,6 +436,15 @@ impl SceneFlags {
         match room {
             0..=0x1F => self.clear |= 1 << room,
             0x20..=0x3F => self.temp_clear |= 1 << (room - 0x20),
+            _ => {}
+        }
+    }
+
+    /// `Flags_UnsetClear`.
+    pub fn unset_clear(&mut self, room: i8) {
+        match room {
+            0..=0x1F => self.clear &= !(1 << room),
+            0x20..=0x3F => self.temp_clear &= !(1 << (room - 0x20)),
             _ => {}
         }
     }

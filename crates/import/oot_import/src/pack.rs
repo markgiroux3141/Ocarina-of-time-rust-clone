@@ -254,6 +254,7 @@ fn import_tables(p: &Project, w: &PackWriter, tally: &mut Tally) -> Result<Playe
     w.put(keys::INTERFACE, &crate::tables::load_interface(decomp, &st).context("the interface tables")?)?;
     w.put(keys::ITEMS, &crate::tables::load_items(decomp).context("the item tables")?)?;
     w.put(keys::MAP, &crate::map::load(decomp, p.version, &p.rom).context("the map tables")?)?;
+    w.put(keys::FILE_SELECT, &crate::file_select::load(&p.rom).context("the file select's tables")?)?;
     import_cutscenes(p, &st, w, tally).context("the cutscenes")?;
     w.put(keys::ELF_MESSAGES, &crate::elf_message::load(decomp, &p.rom).context("the C-Up texts")?)?;
     Ok(rules)

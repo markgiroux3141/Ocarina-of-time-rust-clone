@@ -190,3 +190,19 @@ fn target_out_of_leash_range_is_lost() {
     }
     panic!("never lost the target");
 }
+
+#[test]
+fn with_hold_targeting_z_let_go_lets_the_target_go() {
+    // zTargetSetting (the file select's options): 0 "Switch", 1 "Hold". usingHoldTargeting sets no
+    // PLAYER_STATE2_LOCK_ON_WITH_SWITCH, so zTargetActiveTimer runs down once Z is let go: from 15
+    // at the lock-on to 5 while it's held, then to 0.
+    for (setting, kept) in [(0, true), (1, false)] {
+        let Some(mut w) = target_world(150.0) else { return };
+        w.save.z_target_setting = setting;
+        run(&mut w, &repeat(stick(0, 0), 2));
+        run(&mut w, &repeat(z(stick(0, 0)), 20));
+        assert!(w.player().focus_actor.is_some(), "locked on ({setting})");
+        run(&mut w, &repeat(stick(0, 0), 20));
+        assert_eq!(w.player().focus_actor.is_some(), kept, "zTargetSetting {setting}");
+    }
+}

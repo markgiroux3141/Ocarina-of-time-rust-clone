@@ -53,8 +53,7 @@
 //! `ActorShadow_DrawFeet`, drawn by `Actor_Draw`); `func_8002EBCC`'s
 //! highlight (segment 7, the sword's shine) is its tile at a fixed place, the renderer's texgen. `D_80B4A2F8` (segment 8, a
 //! `gSPTexture` with `IREG(0)`, `IREG(1)`) is called by none of the object's lists. Not ported:
-//! the bombchu (`En_Bom_Chu`, the Dinolfos's check of one) and the hookshot
-//! (`Actor_GetProjectileActor` sees arrows and seeds only).
+//! the bombchu (`En_Bom_Chu`, the Dinolfos's check of one).
 //!
 //! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Dodongo's
 //! Cavern: room 3's 0x0500, 0x0501, 0x0600, 0x0601.

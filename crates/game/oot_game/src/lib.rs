@@ -32,6 +32,7 @@ pub mod env_draw;
 pub mod file_select;
 pub mod footik;
 pub mod game_over;
+pub mod game_state;
 pub mod get_item;
 pub mod gbi;
 pub mod horse;

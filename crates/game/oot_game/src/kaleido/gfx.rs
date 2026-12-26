@@ -89,7 +89,7 @@ impl Cc {
         }
     }
 
-    fn lerp(self) -> [u32; 8] {
+    pub(crate) fn lerp(self) -> [u32; 8] {
         match self {
             Cc::ModulateIa => [cc_ab::TEXEL0, cc_ab::ZERO, cc_c::SHADE, cc_d::ZERO, ac::TEXEL0, ac::ZERO, ac::SHADE, ac::ZERO],
             Cc::ModulateIaPrim => [cc_ab::TEXEL0, cc_ab::ZERO, cc_c::PRIMITIVE, cc_d::ZERO, ac::TEXEL0, ac::ZERO, ac::PRIMITIVE, ac::ZERO],
@@ -149,6 +149,16 @@ pub enum KTex {
     /// `sContinuePromptTexs[LANGUAGE_ENG]`: `gContinuePlayingENGTex` (`icon_item_gameover_static`,
     /// IA8 152x16).
     ContinuePlaying,
+    /// A texture of the file select's (`title_static`), by its symbol
+    /// (`crate::file_select::draw::TITLE_TEXS`).
+    Title(&'static str),
+    /// The glyph of a filename code (`sFontOrdering`'s: `nes_font_static`, I4 16x16, clamped): 0 to 9
+    /// the digits, 0x0A the capitals, 0x24 the small letters, 0x3E the space, 0x3F the dash, 0x40 the
+    /// full stop.
+    Glyph(u8),
+    /// The file select's hearts (`parameter_static`, IA8 16x16): `gHeartFullTex`,
+    /// `gDefenseHeartFullTex`.
+    Heart(u8),
 }
 
 impl KTex {
@@ -175,6 +185,9 @@ impl KTex {
             KTex::RoomMap => "room_map".into(),
             KTex::PromptCursor => "prompt_cursor".into(),
             KTex::ContinuePlaying => "continue_playing".into(),
+            KTex::Title(s) => format!("title/{s}"),
+            KTex::Glyph(c) => format!("glyph/{c:02x}"),
+            KTex::Heart(i) => format!("heart/{i}"),
         }
     }
 
@@ -215,6 +228,20 @@ impl KTex {
             KTex::RoomMap => (TexSrc::File { file: "map_48x85_static".into(), offset: 0 }, Load::new(G_IM_FMT_I, G_IM_SIZ_4B, 48, 85, G_TX_WRAP)),
             KTex::PromptCursor => (sym("icon_item_static", "gPausePromptCursorTex"), Load::new(G_IM_FMT_I, G_IM_SIZ_4B, 48, 48, G_TX_WRAP)),
             KTex::ContinuePlaying => (sym("icon_item_gameover_static", "gContinuePlayingENGTex"), ia8(152, 16)),
+            KTex::Title(s) => (sym("title_static", s), crate::file_select::draw::title_tex_load(s)),
+            KTex::Glyph(c) => {
+                let ch = match c {
+                    0..=9 => b'0' + c,
+                    0x0A..=0x23 => b'A' + (c - 0x0A),
+                    0x24..=0x3D => b'a' + (c - 0x24),
+                    0x3F => b'-',
+                    0x40 => b'.',
+                    _ => b' ',
+                };
+                let offset = (ch - b' ') as u32 * crate::message::FONT_CHAR_TEX_SIZE;
+                (TexSrc::File { file: "nes_font_static".into(), offset }, Load::new(G_IM_FMT_I, G_IM_SIZ_4B, 16, 16, G_TX_CLAMP))
+            }
+            KTex::Heart(i) => (sym("parameter_static", ["gHeartFullTex", "gDefenseHeartFullTex"][i as usize]), ia8(16, 16)),
         }
     }
 
@@ -473,7 +500,7 @@ pub fn game_over_bakes() -> Vec<MeshBake> {
             let sprite =
                 SpriteBake { name: game_over_bake_name(part), tex: sym(symbol), load: Load::new(G_IM_FMT_IA, G_IM_SIZ_8B, 64, 32, cm), setup: game_over_setup(), prim: true, env: true, quad: Quad::Rect { s: 64, t: 32 } };
             let mask = Load { maskt: 5, ..Load::new(G_IM_FMT_IA, G_IM_SIZ_8B, 64, 32, G_TX_WRAP) };
-            sprite.mesh_bake_tile1(Some(&Tile1 { tex: sym("gGameOverMaskTex"), load: mask, tmem: 0x100, prim_lod_frac: 80 }))
+            sprite.mesh_bake_tile1(Some(&Tile1 { tex: sym("gGameOverMaskTex"), load: mask, tmem: 0x100, prim_lod_frac: 80, shift: [0, 0] }))
         })
         .collect()
 }
@@ -556,9 +583,10 @@ pub fn bakes() -> Vec<SpriteBake> {
     bake_list().into_iter().map(|(t, c)| sprite_bake(t, c)).collect()
 }
 
-/// The menu's mesh records: its sprite bakes, and the game over's message's.
+/// The menu's mesh records: its sprite bakes, the game over's message's, and the file select's,
+/// which draws the same way.
 pub fn mesh_bakes() -> Vec<MeshBake> {
-    bakes().iter().map(|b| b.mesh_bake()).chain(game_over_bakes()).collect()
+    bakes().iter().map(|b| b.mesh_bake()).chain(game_over_bakes()).chain(crate::file_select::draw::mesh_bakes()).collect()
 }
 
 /// The bake for a texture under a combiner: its load as the C's, the unit quad. The room maps

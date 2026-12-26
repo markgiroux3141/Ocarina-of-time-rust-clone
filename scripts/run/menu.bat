@@ -65,7 +65,7 @@ echo   149  test-cavern-rooms    GAME-09's rest of the cavern: the stairs, silve
 echo   152  test-water           GAME-10's water and bottles: the dive, currents, the underwater view, bottles, fish, bugs, the run
 echo.
 echo   Play (a window; close it to come back)
-echo     6  game                 Kokiri Forest
+echo     6  game                 The title screen, on your save file
 echo     7  game-links-house     From Link's bed, the Deku Tree's mouth open
 echo     8  game-deku-tree-open  At the Deku Tree, his mouth open
 echo     9  game-deku-tree-dead  At the Deku Tree after Gohma
@@ -206,6 +206,12 @@ echo   192  sandbox-hookshot     The two runs' traces and screenshots, into out\
 echo   193  game-minuet          The Lost Woods, the meadow and the Minuet (asks: or meadow, club, top, warp, rupees)
 echo   194  test-minuet          The Mido, Minuet, warp and temple runs, En_Mb, En_Xc, Obj_Mure3 (cargo test)
 echo   195  sandbox-minuet       The four runs' traces and screenshots, into out\run
+echo   196  game-forest          Inside the Forest Temple (asks: or stalfos, ..., flames, joelle, amy, meg, boss, beaten)
+echo   197  test-forest          The temple's runs, set pieces, enemies, Poe sisters and boss, the bow (cargo test)
+echo   198  sandbox-forest       The seven runs' traces and screenshots, into out\run
+echo   199  game-title           The game from its title screen and file select (asks: or reset)
+echo   200  test-title           The title screen, its demos and the file select (cargo test)
+echo   201  sandbox-title        The title's run and demos, traces and screenshots, into out\run
 echo.
 echo     0  quit (or an empty line)
 echo.
@@ -411,6 +417,12 @@ if "%pick%"=="192" set "script=sandbox-hookshot"
 if "%pick%"=="193" goto minuet
 if "%pick%"=="194" set "script=test-minuet"
 if "%pick%"=="195" set "script=sandbox-minuet"
+if "%pick%"=="196" goto forest
+if "%pick%"=="197" set "script=test-forest"
+if "%pick%"=="198" set "script=sandbox-forest"
+if "%pick%"=="199" goto title
+if "%pick%"=="200" set "script=test-title"
+if "%pick%"=="201" set "script=sandbox-title"
 if not defined script goto menu
 echo.
 call "%~dp0%script%.bat"
@@ -472,6 +484,24 @@ set "which="
 set /p "which=Which (empty: Dampe's race; post or eyes): "
 call "%~dp0game-hookshot.bat" %which%
 echo game-hookshot finished (exit code %errorlevel%).
+pause
+goto menu
+
+:title
+set "which="
+set /p "which=Which (empty: your save file; reset: empty files of their own): "
+call "%~dp0game-title.bat" %which%
+echo game-title finished (exit code %errorlevel%).
+pause
+goto menu
+
+:forest
+set "which="
+echo Which: empty (the temple's door), stalfos, upper, bow, lift, blocks, eye, hall, straight, well,
+echo ice, ceiling, basement, floormaster, flames, joelle, beth, amy, meg, boss or beaten:
+set /p "which="
+call "%~dp0game-forest.bat" %which%
+echo game-forest finished (exit code %errorlevel%).
 pause
 goto menu
 

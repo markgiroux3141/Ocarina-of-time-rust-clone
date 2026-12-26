@@ -14,10 +14,10 @@ review).
 |---|---|---|
 | 1 | The hookshot and Dampé's race | done (2026-10-27) |
 | 2 | The Lost Woods, the meadow and the Minuet | done (2026-10-29) |
-| 3 | The temple's front and the bow | |
-| 4 | The courtyards and the twisted corridors | |
-| 5 | The Poe sisters | |
-| 6 | Phantom Ganon and the Forest Medallion (the exit) | |
+| 3 | The temple's front and the bow | built (2026-12-25), the hand test owed |
+| 4 | The courtyards and the twisted corridors | built (2026-12-25), the hand test owed |
+| 5 | The Poe sisters | built (2026-12-25), the hand test owed |
+| 6 | Phantom Ganon and the Forest Medallion (the exit) | built (2026-12-25), the hand test owed |
 
 ## The survey
 
@@ -490,3 +490,213 @@ the C buttons, I C-Up, Enter Start.
    pad.
 6. **`rupees`** (Kokiri Forest's spawn 11, `hookshot`): the ring of rupees hanging over the
    bean's spot north-west of where Link starts; hookshot them in.
+
+## Milestones 3 and 4: Inside the Forest Temple, to the boss key
+
+**Status:** built 2026-12-25, the hand test owed ([HAND-TESTS-OWED](HAND-TESTS-OWED.md)). Built together: they share one object, one
+scene draw and the same rooms.
+
+**The answer** (the original's temple; its rooms' numbers in brackets):
+- **The Stalfos** (6): two rise from the ground as Link comes near. Both beaten, the key's chest;
+  Link up on the ledge over the room meets one more, the ceiling falls to be the upper floor, and a
+  pair drops on it, each getting up again as long as the other stands. Then the bow's chest.
+- **The lift** (2, 17) carries Link down to the basement and back. It sinks into the lobby's floor
+  when the Poe sisters steal the flames (milestone 5) and rises once the four torches burn.
+- **The courtyards** (7, 8) and the **well** (9): the east balcony's floor switch drains the water.
+- **The block tower** (11): two blocks pushed onto their marks, Blue Bubbles on the ledges, and an
+  eye switch at the top. **Shot, the corridor beyond (19) turns straight**, seen from inside it for
+  80 frames; with it straight the boss key's chest is on the floor instead of the wall.
+- **The other side** (14, 20): the eye is frozen; an arrow through the torch's flame melts the ice
+  and the second corridor turns.
+- **The falling ceiling** (15): it crushes Link unless he's under one of its holes.
+- **The Wallmasters** (19, 20) and **the Floormaster** (18).
+- **The basement** (17): the ring of walls turns an eighth at a push; behind it floor switches open
+  its gates, the boss door's the last.
+
+ADR 0100. Scripts: `scripts\run\game-forest.bat` (menu 196: its 13 starts below),
+`test-forest.bat` (197), `sandbox-forest.bat` (198).
+
+### What was built
+
+- **The set pieces**, whole: `bg_mori_bigst.rs`, `_elevator`, `_hashigo` (placed nowhere: for the
+  editor), `_hashira4`, `_hineri`, `_idomizu`, `_kaitenkabe`, `_rakkatenjo`, with `bg_mori.rs` for
+  what they share; `obj_blockstop.rs`, `obj_ice_poly.rs`.
+- **The enemies**, whole: `en_test.rs`; `en_bb.rs` (blue, green, big green, red with its flames,
+  white with its streak); `en_wallmas.rs`; `en_floormas.rs`. `En_Part`'s pieces for them. Bakes,
+  `ootx` characters and the editor's rows for each.
+- **The scene:** `SDC_FOREST_TEMPLE`; one-points 3150 to 3240, 3260, 3261, 5120 and 6010;
+  `CAM_SET_FOREST_BIRDS_EYE`.
+- **The preset `forest-bow`**: `minuet` with the bow, room 6 cleared and its flags.
+- **The runs** (`forest_runs.rs`), each from a debug start: `forest-lift`, `forest-bow`,
+  `forest-twist`, `forest-well`, `forest-basement`.
+- **The sandbox's `--switch` and `--clear`**, as the game's.
+
+### Results
+
+- The runs (frames):
+  - `forest-lift`: aboard 77, in the basement 207;
+  - `forest-bow`: the bow 456;
+  - `forest-twist`: the bow drawn 50, the eye shot 64, the corridor straight 184;
+  - `forest-well`: the switch 72, the well drained 225;
+  - `forest-basement`: the walls turned 236, the switch 425, the gate open 468.
+- Tests: `forest_objects` 13, `forest_runs` 5, `bow` 4, `en_test` 17, `en_bb` 12, `en_floormas` 11,
+  `en_wallmas` 10.
+- Goldens: all 421 of the last whole record the same (with the blue warp's, the sages' and the
+  Sprout's changes for milestone 6 in as well). 17 new cases (23 hashes): 444 hashes, 324 cases.
+
+### Corrections and findings
+
+- **The survey was Master Quest's:** in the original the bow's room is 6 and the blocks' tower 11
+  has two marks; the well's switch is a floor switch on the east balcony.
+- **A debug start's switches come before its room** (and after it again): an actor that reads its
+  switch at init saw it clear (`game-forest.bat straight`).
+- **`@bug (game)`s kept:** a Wallmaster killed drops its item twice; the white Bubble's streak keeps
+  its slot until the scene ends; the Stalfos' right foot is taken from its ankle, and at a facing of exactly 0x6000 it
+  picks nothing.
+- **`Bg_Mori_Hineri`** reads a second flag at init and does nothing with the answer, and checks for
+  a camera setting nothing sets.
+
+### Known gaps
+
+- The invisible Stalfos and Floormasters (the Shadow and Spirit Temples') aren't drawn: the Lens of
+  Truth, Phase 17 (BACKLOG #60). No rumble (#60).
+- The lobby's flames, the paintings and Amy's blocks: milestone 5.
+
+### How to check
+
+```
+scripts\run\test-forest.bat
+cargo test --release --workspace
+cargo test -p layering
+python scripts\golden.py check --bin-dir target\game26\release
+scripts\run\sandbox-forest.bat
+```
+
+### By hand
+
+`scripts\run\game-forest.bat` (menu 196). WASD the stick (Shift walks), Space A, E B, Q Z, R R, J
+C-Left (the hookshot), K C-Down (the bow, in the `forest-bow` starts), L C-Right (the ocarina), I
+C-Up, Enter Start.
+
+1. **Empty** (the temple's door): the Wolfos, the first hall's Skulltula, the lobby.
+2. **`stalfos`**: the two Stalfos: Z to lock on, R the shield; the music, their blocks and jump
+   slashes, how they fall apart. The key's chest after.
+3. **`upper`** (the floor over them): one Stalfos; beaten, the ceiling comes down; then the pair:
+   one beaten alone puts itself together again.
+4. **`bow`**: the bow's chest. Then the bow with K: arrows, on foot and in first person.
+5. **`lift`**: step on, ride down, step off and on again to ride up.
+6. **`blocks`** (the tower's foot): the two blocks to their marks (a chime each), the ladders, the
+   Blue Bubbles (the shield puts out their flame, then the sword).
+7. **`eye`** (its top): an arrow in the eye over the door: the corridor turning, from inside it.
+8. **`hall`** (the corridor still twisted): it rolls as Link walks in. Wait on the spot: the shadow
+   grows, step aside, fight the Wallmaster; or let it take you (back to the temple's door).
+9. **`straight`** (the corridor straight): the boss key's chest at the end.
+10. **`well`**: the floor switch: the water goes down; climb down into the well.
+11. **`ice`**: aim at the eye through the torch's flame: the arrow lights, the ice melts; a second
+    arrow for the eye. Touching the ice freezes Link.
+12. **`ceiling`**: walk under it and stand in a hole; the camera from above.
+13. **`basement`**: push the walls round to each alcove, the floor switches, the gates.
+14. **`floormaster`**: it runs, rises and flies; cut down it's three; let one cling to Link; leave
+    them and they grow together.
+
+## Milestones 5 and 6: The Poe sisters, Phantom Ganon and the Forest Medallion (the exit)
+
+**Status:** built 2026-12-25; the hand test owed ([HAND-TESTS-OWED](HAND-TESTS-OWED.md)).
+
+**The answer:**
+- **The lobby** (2): as Link comes in the four flames open into the Poe sisters, who carry them
+  off; the lift sinks (switch 0x1B) and the room dims.
+- **Joelle and Beth** (12, 13): each stair has three paintings and a Poe in one of them. She leaves
+  when Link comes within 150 or aims at her from near, so she's shot from a distance. An arrow burns
+  her painting; the last one lets her out.
+- **Amy** (16): an arrow in her painting drops five blocks. Link has 60 seconds to push four of them
+  into her picture; out of time they rise, turn a quarter and fall again, with 10 seconds more.
+- **Meg** (2): the other three beaten, she cries where the lift stood. She and three fakes ring
+  Link; the real one spins on her axis.
+- Each beaten sister's flame goes back to her torch. With Meg's the lift rises, down to the
+  basement and the boss's door.
+- **Phantom Ganon** (`moribossroom`): to the middle of the room, then back towards the way in, and
+  his intro starts. On horseback he comes out of one of six paintings, with a false one in another:
+  arrows or the hookshot as he crosses. Then on foot in the air: his energy balls go back to him by
+  the sword (or a bottle), he bats them, and the one he misses stuns him for the sword.
+- **After him** the heart container, the adult's blue warp and its crystal, the Chamber of the
+  Sages (Saria, the Forest Medallion), and Kokiri Forest with the Deku Tree Sprout.
+
+ADR 0102. Scripts: `game-forest.bat` (menu 196: seven more starts below), `test-forest.bat` (197),
+`sandbox-forest.bat` (198).
+
+### What was built
+
+- **`En_Po_Sisters`, `Bg_Po_Event`, `Bg_Po_Syokudai`** whole; one-points 3140 to 3190;
+  `prim_lod_frac` as a draw value (the torches' and the title's flames).
+- **`Boss_Ganondrof`, `En_fHG`, `En_Fhg_Fire`** whole, his body eaten away at the death texel by
+  texel as the C writes it, `Effect_Ss_Fhg_Flash`, the custom lens flare (the Temple of Time's
+  window has it too on layer 5), his title card.
+- **`Door_Warp1`'s adult warp, `Demo_Sa` and `Obj_Dekujr`** whole (built with milestones 3 and 4).
+- **An actor's init now puts what it spawns ahead of it** in its category's list, as
+  `Actor_AddToCategory` before `Actor_Init` does.
+- **The presets** `forest-boss-beaten` and `forest-medallion`; **the runs** `forest-boss` (his intro,
+  to the first frame of the fight) and `forest-medallion` (the heart to the Sprout).
+
+### Results
+
+- `forest-boss`: the intro on 317, over 982. `forest-medallion`: the heart 640, into the warp 731,
+  the Chamber 938, the Sprout 2,446, free again 5,155. Its texts: 0xC6, 0x106A, 0x108F, 0x1090,
+  0x3E, 0x106B, 0x1062 to 0x1066.
+- Tests: `po_sisters` 19, `boss_ganondrof` 15, `forest_medallion` 8, `forest_runs` 7.
+- Goldens: 11 new cases; 4 earlier ones changed, each explained in `golden/README.md`.
+
+### Corrections and findings
+
+- **The first medallion was given and then lost its scene** (found by the `forest-medallion` run):
+  the warp chose its way out twice. The C stops the second choice by setting `nextCutsceneIndex` to
+  `CS_INDEX_NONE`, which is 0; the port had 0xFFEF (`NEXT_CS_INDEX_NONE`), so a frame later, the
+  medallion's flag set, Link was sent to the meadow. The child's warps had the same constant.
+- **The buttons' status in a cutscene:** `Interface_Update` leaves `func_80083108` out of cutscene
+  layers. The port ran it always, which cleared the flag a skipped demo leaves for the title's logo
+  and showed the buttons in the Sapphire's scene.
+- **`@bug (game)`s kept:** `En_Fhg_Fire`'s profile has id 0 (the Player's); the body's decay
+  runs one texel past each mask; the charge waits for a timer that never comes, so its spear isn't
+  heard; the horse's fog is red in all three channels after a painting; the heart container is 200
+  south after the fight and 200 east when the room is entered again.
+
+### Known gaps
+
+- No rumble (BACKLOG #60). The decay's writes over the face's own textures aren't made: the face is
+  drawn in the intro alone.
+
+### How to check
+
+```
+scripts\run\test-forest.bat
+cargo test --release --workspace
+cargo test -p layering
+python scripts\golden.py check --bin-dir target\game26\release
+scripts\run\sandbox-forest.bat
+```
+
+### By hand
+
+`scripts\run\game-forest.bat` (menu 196), the keys as in milestones 3 and 4.
+
+1. **`flames`**: the lobby's intro: the four sisters, their laugh, the lift sinking.
+2. **`joelle`**, **`beth`**: the paintings from a distance with the bow (K); walk near one and she
+   leaves it, laughing. All three burnt, the fight: she spins at Link (hard then), falls back,
+   vanishes when targeted for long, flees when hurt. Her flame to the lobby's torch.
+3. **`amy`**: her painting with an arrow, the blocks fall. The picture in 60 seconds; or let the
+   time run out once.
+4. **`meg`**: walk to her in the middle of the lobby. The ring of four: which is real, the fakes'
+   laugh; beaten, the flame, the chime, the lift rising.
+5. **`boss`**: to the middle, then back towards the way in: the intro (his own face, then the mask).
+   The paintings: which one he comes from; an arrow, the hookshot. In the air: the volley with the
+   sword, a spin attack and an empty bottle; the hookshot on him while he's stunned; his charge once
+   he's nearly beaten. Is the white-out when the lightning bursts near the camera as strong in the
+   real game? The hoofs, the laughs, the warps by ear. His death and his words.
+6. **`beaten`**: the heart, the blue warp and its crystal, Saria in the Chamber, the medallion, the
+   Sprout. Then talk to the Sprout again.
+
+## Phase 14's end (the exit review, 2026-12-25)
+
+- **Exit met, headless:** the Forest Medallion (`forest-medallion`), Link free in Kokiri Forest.
+- **Owed:** the hand tests of milestones 3 to 6.
+- **Phase 15** (the Fire Temple) starts from the preset `forest-medallion`.

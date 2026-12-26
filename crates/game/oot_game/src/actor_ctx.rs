@@ -318,6 +318,15 @@ pub trait ActorImpl: Any {
     fn effect_fire_pos(&self, _i: usize, _vec3s: bool) -> Vec3 {
         Vec3::ZERO
     }
+    /// What `Effect_Ss_Fhg_Flash`'s `FHGFLASH_SHOCK_PG` reads of its `actor`:
+    /// `Boss_Ganondrof`'s `bodyPartsPos[i]`.
+    fn effect_shock_pos(&self, _i: usize) -> Vec3 {
+        Vec3::ZERO
+    }
+    /// The actor's own `Vec3f` `i` a sound plays at (`SfxPos::ActorVec`).
+    fn sfx_pos(&self, _i: u8) -> Vec3 {
+        Vec3::ZERO
+    }
     /// What `Effect_Ss_Solder_Srch_Ball` writes through its `actor` field, a pointer to the
     /// spawner's `linkDetected` (`En_Heishi1`'s): sets it. Nothing for any other actor.
     fn solder_srch_ball_detect(&mut self) {}
@@ -452,6 +461,16 @@ impl ActorContext {
             l.retain(|&x| x != h);
         }
         self.lists[category.min(ACTORCAT_MAX - 1)].insert(0, h);
+    }
+
+    /// `h` in its category's list right before `next` (that list's head before `h`'s init ran, or
+    /// `None` where it was empty): an actor is in the list before its init (`Actor_Spawn`), so those
+    /// its init spawned are ahead of it and update first.
+    pub fn move_before(&mut self, h: ActorHandle, category: usize, next: Option<ActorHandle>) {
+        let l = &mut self.lists[category];
+        l.retain(|&x| x != h);
+        let at = next.map_or(l.len(), |n| l.iter().position(|&x| x == n).unwrap_or(0));
+        l.insert(at, h);
     }
 
     /// The handle the next `insert` gives: what an actor that spawns one in the middle of its

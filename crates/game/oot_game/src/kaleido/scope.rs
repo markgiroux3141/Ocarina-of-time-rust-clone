@@ -1895,9 +1895,9 @@ impl PlayState {
                         // (Object_ReloadAll and func_800418D0: the menu borrowed no object or
                         // collision space.)
                         if self.pause_ctx.prompt_choice != 0 {
-                            // play->state.running = false into TitleSetup_Init: the title screen
-                            // isn't ported.
-                            log::info!("game over: \"No\" goes back to the title screen, which isn't ported: continuing");
+                            // play->state.running = false.
+                            self.next_state = Some(crate::game_state::NextGameState::TitleSetup);
+                            return;
                         }
                         self.trigger_respawn();
                         self.save.respawn_flag = -2;

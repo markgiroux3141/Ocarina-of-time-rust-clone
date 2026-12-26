@@ -33,7 +33,7 @@ use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matri
 
 /// `ACTOR_OBJ_HSBLOCK` (`actor_table.h`: 0x012D).
 pub const ACTOR_OBJ_HSBLOCK: i16 = 0x012D;
-/// `ACTOR_OBJ_ICE_POLY` (`actor_table.h`: 0x011E): not ported.
+/// `ACTOR_OBJ_ICE_POLY` (`actor_table.h`: 0x011E).
 pub const ACTOR_OBJ_ICE_POLY: i16 = 0x011E;
 pub const OBJECT: &str = "object_d_hsblock";
 /// `OBJECT_D_HSBLOCK` (`object_table.h`: 0x011C).
@@ -179,7 +179,6 @@ impl ObjHsblock {
         if ICE.get(self.actor.params) != 0 {
             let r = self.actor.world_rot;
             let pos = self.actor.world_pos;
-            log::debug!("Obj_Hsblock: Obj_Ice_Poly isn't ported (a placeholder)");
             let _ = play.actor_spawn_as_child(&mut self.actor, ACTOR_OBJ_ICE_POLY, pos, [r.x, r.y, r.z], 1);
         }
     }

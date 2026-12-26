@@ -20,9 +20,9 @@
 use glam::Vec3;
 
 use crate::actor_ctx::{ACTORCAT_DOOR, ActorHandle};
-use crate::camera::{CAM_SET_PIVOT_VERTICAL, 
-    CAM_ID_MAIN, CAM_ID_NONE, CAM_ID_SUB_FIRST, CAM_MODE_FOLLOW_BOOMERANG, CAM_MODE_NORMAL, CAM_SET_CS_ATTENTION, CAM_STAT_ACTIVE, CAM_STAT_UNK3, CAM_STAT_WAIT, CamActor, CamRequest, KeyFramesRef,
-    OnePointCsFull, OnePointData, VecSphGeo, cam_binang_to_deg, diff_to_sph_geo, sph_geo_add, sph_geo_to_vec3,
+use crate::camera::{
+    CAM_ID_MAIN, CAM_ID_NONE, CAM_ID_SUB_FIRST, CAM_MODE_FOLLOW_BOOMERANG, CAM_MODE_NORMAL, CAM_SET_CS_ATTENTION, CAM_SET_PIVOT_VERTICAL, CAM_STAT_ACTIVE, CAM_STAT_UNK3, CAM_STAT_WAIT, CamActor, CamRequest, KeyFramesRef,
+    OnePointCsFull, OnePointData, VecSphGeo, cam_binang_to_deg, camera_xz_angle, diff_to_sph_geo, sph_geo_add, sph_geo_to_vec3,
 };
 use crate::cutscene::CutsceneCameraPoint;
 use crate::play::PlayState;
@@ -30,6 +30,7 @@ use crate::play::PlayState;
 // CAM_SET_* (camera.h) the one-point cutscenes use (the pack's test checks them against
 // the enum).
 pub const CAM_SET_FREE2: i16 = 0x22;
+pub const CAM_SET_FOREST_DEFEAT_POE: i16 = 0x33;
 pub const CAM_SET_CS_3: i16 = 0x2A;
 pub const CAM_SET_CS_C: i16 = 0x3C;
 pub const CAM_SET_TURN_AROUND: i16 = crate::camera::CAM_SET_TURN_AROUND;
@@ -214,7 +215,8 @@ impl PlayState {
         }
     }
 
-    fn cam_child(&self, id: i16) -> i16 {
+    /// `play->cameraPtrs[id]->childCamId`.
+    pub fn cam_child(&self, id: i16) -> i16 {
         self.camera(id).map(|c| c.child_cam_id).unwrap_or(CAM_ID_MAIN)
     }
     fn cam_parent(&self, id: i16) -> i16 {
@@ -542,8 +544,9 @@ impl PlayState {
     ///
     /// Ported: the cutscenes of the scenes played so far and Phase 6's Deku Tree, and the
     /// generic ones Player, `z_play.c` and the cameras start (1000, 1010, 1020, 1030, 1100, 3010,
-    /// 3020, 3040, 3140, 4500, 4510, 5000, 5010, 5110, 5120, 9500, 9601, 9602, 9703, 9705, 9806, 9908;
-    /// Phase 10's 3050, 3060, 3065, 3380, 4180, 4210, 4220, 4221, 8603, 8604; Phase 11's 4100, 4110, 3100, 2260, 2270 and 2280). The
+    /// 3020, 3040, 3140, 4500, 4510, 5000, 5010, 5110, 5120, 9500, 9601, 9602, 9703, 9704, 9705, 9806, 9908;
+    /// Phase 10's 3050, 3060, 3065, 3380, 4180, 4210, 4220, 4221, 8603, 8604; Phase 11's 4100, 4110, 3100, 2260, 2270 and 2280; the Forest Temple's 3150 to 3240, 3260,
+    /// 3261 and 6010). The
     /// others are logged as the C logs an unknown number (the camera keeps `Camera_Init`'s
     /// `CAM_SET_FREE0`).
     pub fn onepoint_cutscene_set_info(&mut self, sub: i16, cs_id: i16, actor: Option<CamActor>, timer: i16) -> i32 {
@@ -738,6 +741,18 @@ impl PlayState {
                     k.eye_target_init.y = 52.0;
                 }
                 set_cs_info(self, "D_80123894", 3);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            9704 => {
+                // Door_Warp1's adult warp: from the view to 78 up and 200 in front of it.
+                let t = self.onepoint.table("D_8012390C");
+                {
+                    let k = self.onepoint.kf(t, 0);
+                    k.at_target_init = view.at;
+                    k.eye_target_init = view.eye;
+                    k.fov_target_init = view.fov;
+                }
+                set_cs_info(self, "D_8012390C", 2);
                 self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
             }
             9705 => {
@@ -1097,6 +1112,157 @@ impl PlayState {
                 set_cs_info(self, "D_8012269C", 3);
                 self.player_set_cs_action(player, 8);
                 self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            3150 => {
+                // The Forest Temple's painting blocks about to fall (Bg_Po_Event's
+                // BlockWait, 45 frames before): a fixed shot, Player held (PLAYER_CSACTION_8).
+                self.camera_change_setting(sub, CAM_SET_FREE2);
+                self.camera_set_at_eye(sub, Vec3::new(1890.0, 886.0, -1432.0), Vec3::new(1729.0, 995.0, -1405.0));
+                if let Some(c) = self.camera_mut(sub) {
+                    c.roll = 0x50;
+                    c.fov = 55.0;
+                }
+                self.player_set_cs_action(player, 8);
+            }
+            3160 => {
+                // A Poe's painting (Bg_Po_Event): 150 in front of it, Player held
+                // (PLAYER_CSACTION_8).
+                let Some((pos, yaw)) = actor.map(|a| (a.world_pos, a.world_rot[1])) else { return 0 };
+                let sp_b4 = sph_geo_add(pos, VecSphGeo { r: 150.0, yaw, pitch: 0 });
+                self.camera_change_setting(sub, CAM_SET_FREE2);
+                self.camera_set_at_eye(sub, pos, sp_b4);
+                if let Some(c) = self.camera_mut(sub) {
+                    c.roll = 0;
+                    c.fov = 55.0;
+                }
+                self.player_set_cs_action(player, 8);
+            }
+            3170 => {
+                // The Poe sister of the blocks coming out (Bg_Po_Event): 250 from her on Link's side,
+                // 0x7D0 round, the main camera put there too, Player held (PLAYER_CSACTION_1).
+                let Some(a) = actor else { return 0 };
+                let Some(p) = self.player_view().map(|p| p.pos) else { return 0 };
+                let sp_c0 = a.world_pos + Vec3::Y * 50.0;
+                let yaw = camera_xz_angle(sp_c0, p).wrapping_sub(0x7D0);
+                let sp_b4 = sph_geo_add(sp_c0, VecSphGeo { r: 250.0, yaw, pitch: -0x5DC });
+                self.camera_change_setting(sub, CAM_SET_FREE2);
+                self.camera_set_at_eye(sub, sp_c0, sp_b4);
+                self.copy_camera(CAM_ID_MAIN, sub);
+                if let Some(c) = self.camera_mut(sub) {
+                    c.roll = -1;
+                    c.fov = 55.0;
+                }
+                self.player_set_cs_action(Some(a.handle), 1);
+            }
+            3180 => {
+                // A Poe sister appearing (En_Po_Sisters' func_80AD9DF0): 300 in front of her from above, Player held
+                // (PLAYER_CSACTION_1).
+                let Some(a) = actor else { return 0 };
+                let sp_c0 = a.world_pos + Vec3::Y * 120.0;
+                let sp_b4 = sph_geo_add(sp_c0, VecSphGeo { r: 300.0, yaw: a.shape_rot[1], pitch: -0xAF0 });
+                self.camera_change_setting(sub, CAM_SET_FREE2);
+                self.camera_set_at_eye(sub, sp_c0, sp_b4);
+                if let Some(c) = self.camera_mut(sub) {
+                    c.roll = 0;
+                    c.fov = 60.0;
+                }
+                self.player_set_cs_action(Some(a.handle), 1);
+            }
+            3190 => {
+                // A Poe sister beaten (En_Po_Sisters): CAM_SET_FOREST_DEFEAT_POE, the main camera
+                // back to normal, Player held (PLAYER_CSACTION_12).
+                self.camera_change_setting(sub, CAM_SET_FOREST_DEFEAT_POE);
+                let d = self.data.clone();
+                self.game_camera.change_mode(&d.camera, CAM_MODE_NORMAL);
+                self.camera_sfx();
+                self.player_set_cs_action(actor.map(|a| a.handle), 12);
+            }
+            3220 => {
+                // The Forest Temple's falling ceiling (Bg_Mori_Bigst): the camera 400 from its
+                // focus on Link's side, 0x3E8 round, at Link's height + 60, on
+                // CAM_SET_PIVOT_VERTICAL (Camera_Special0 follows it down), Link turned to it and
+                // held (PLAYER_CSACTION_8) with the actors.
+                let Some(sp_c0) = actor.map(|a| a.focus_pos) else { return 0 };
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_PIVOT_VERTICAL);
+                let Some(p) = self.player_view().map(|p| p.pos) else { return 0 };
+                let mut sp_d0 = diff_to_sph_geo(sp_c0, p);
+                sp_d0.yaw = sp_d0.yaw.wrapping_add(0x3E8);
+                sp_d0.r = 400.0;
+                let mut sp_b4 = sph_geo_add(sp_c0, sp_d0);
+                sp_b4.y = p.y + 60.0;
+                self.camera_set_at_eye(sub, sp_c0, sp_b4);
+                if let Some(c) = self.camera_mut(sub) {
+                    c.roll = 0;
+                    c.fov = 75.0;
+                }
+                let yaw = sp_d0.yaw.wrapping_add(0x7FFF);
+                if let Some(h) = player {
+                    if let Some(a) = self.actors.actor_mut(h) {
+                        a.shape_rot.y = yaw;
+                        a.world_rot.y = yaw;
+                    }
+                    if let Some(pi) = self.actors.get_mut(h).and_then(|p| p.as_player_mut()) {
+                        pi.set_yaw(yaw);
+                    }
+                }
+                self.player_set_cs_action_with_halted_actors(None, 8);
+            }
+            3230 => {
+                // The Forest Temple's lobby elevator rising (Bg_Mori_Elevator): a fixed shot down
+                // on it, Player held (PLAYER_CSACTION_8), the main camera put 120 behind Link's
+                // head (from the elevator), a quake on the sub camera.
+                self.camera_change_setting(sub, CAM_SET_FREE2);
+                self.camera_set_at_eye(sub, Vec3::new(120.0, 265.0, -1570.0), Vec3::new(80.0, 445.0, -1425.0));
+                if let Some(c) = self.camera_mut(sub) {
+                    c.roll = 0x1E;
+                    c.fov = 75.0;
+                }
+                self.player_set_cs_action(player, 8);
+                let Some(a) = actor.map(|a| a.world_pos) else { return 0 };
+                let Some(focus) = self.player_view().map(|p| p.focus_pos) else { return 0 };
+                let sp_c0 = focus + Vec3::Y * 70.0;
+                let mut sp_d0 = diff_to_sph_geo(a, focus);
+                sp_d0.pitch = 0x5DC;
+                sp_d0.r = 120.0;
+                self.camera_set_at_eye(CAM_ID_MAIN, sp_c0, sph_geo_add(sp_c0, sp_d0));
+                let i = self.quake_request(sub, crate::quake::QUAKE_TYPE_3);
+                self.quake_set_speed(i, 22000);
+                self.quake_set_perturbations(i, 1, 0, 0, 0);
+                self.quake_set_duration(i, 90);
+            }
+            3240 => {
+                // The Forest Temple's well water moving (Bg_Mori_Idomizu): three keyframes, the
+                // last for the timer less 5, Player held (PLAYER_CSACTION_8) with the actors.
+                let t = self.onepoint.table("D_80121D3C");
+                self.onepoint.kf(t, 2).timer_init = timer - 5;
+                set_cs_info(self, "D_80121D3C", 3);
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            3260 | 3261 => {
+                // A corridor of the Forest Temple twisting or untwisting (Bg_Mori_Hineri): two
+                // keyframes down the corridor (3260), and back (3261), the second for the timer
+                // less 5 (10), Player held (PLAYER_CSACTION_8) with the actors.
+                let (name, less) = if cs_id == 3260 { ("D_80122CB4", 5) } else { ("D_80122D04", 10) };
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                let t = self.onepoint.table(name);
+                self.onepoint.kf(t, 1).timer_init = timer - less;
+                set_cs_info(self, name, 2);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            6010 => {
+                // A Forest Temple gate rising (Bg_Mori_Hashira4 type 1): 300 behind it, Player held
+                // (PLAYER_CSACTION_8).
+                let Some((pos, yaw)) = actor.map(|a| (a.world_pos, a.world_rot[1])) else { return 0 };
+                let sp_c0 = pos + Vec3::Y * 70.0;
+                let sp_b4 = sph_geo_add(sp_c0, VecSphGeo { r: 300.0, yaw: yaw.wrapping_add(0x7FFF), pitch: 0 });
+                self.camera_change_setting(sub, CAM_SET_FREE2);
+                self.camera_set_at_eye(sub, sp_c0, sp_b4);
+                if let Some(c) = self.camera_mut(sub) {
+                    c.roll = 0;
+                    c.fov = 45.0;
+                }
+                self.player_set_cs_action(player, 8);
             }
             _ => log::warn!("onepointdemo camera: demo number not found !! ({cs_id}): not ported"),
         }

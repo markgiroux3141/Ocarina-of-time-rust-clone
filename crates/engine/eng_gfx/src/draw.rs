@@ -127,6 +127,9 @@ pub struct SegmentValues {
     pub tiles: [[Option<(u16, u16)>; 8]; 16],
     pub env: [Option<[u8; 4]>; 16],
     pub prim: [Option<[u8; 4]>; 16],
+    /// `gDPSetPrimColor`'s LOD fraction, where a draw changes it from its material's own (the
+    /// title logo's flames). `read` leaves it alone.
+    pub prim_lod_frac: [Option<u8>; 16],
 }
 
 impl SegmentValues {
@@ -165,6 +168,10 @@ impl Material {
         let env = self.env_dyn.and_then(|s| v.env[s as usize & 0xF]).unwrap_or(self.env);
         let prim = self.prim_dyn.and_then(|s| v.prim[s as usize & 0xF]).unwrap_or(self.prim);
         (env, prim)
+    }
+    /// The prim colour's LOD fraction under this frame's segment values.
+    pub fn prim_lod_frac(&self, v: &SegmentValues) -> u8 {
+        self.prim_dyn.and_then(|s| v.prim_lod_frac[s as usize & 0xF]).unwrap_or(self.prim_lod_frac)
     }
     pub fn is_dynamic(&self) -> bool {
         self.uv_dyn.iter().any(|d| d.is_some()) || self.env_dyn.is_some() || self.prim_dyn.is_some()

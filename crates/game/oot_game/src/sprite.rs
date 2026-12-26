@@ -89,6 +89,8 @@ pub struct Tile1 {
     pub tmem: u32,
     /// `gDPSetPrimColor`'s LOD fraction, with the dynamic prim colour (`PRIM_LOD_FRAC`).
     pub prim_lod_frac: u8,
+    /// `gDPLoadMultiBlock`'s `shifts` and `shiftt`.
+    pub shift: [u32; 2],
 }
 
 // The bake's segments.
@@ -133,7 +135,7 @@ impl SpriteBake {
         if let Some(t) = tile1 {
             let (tex1, offset1) = tex_segment(&t.tex);
             let m = t.load;
-            d.load_multi_block(seg(SEG_TEX1 as u32, offset1), t.tmem, 1, m.fmt, m.siz, m.width, m.height, 0, m.cms, m.cmt, m.masks, m.maskt, 0, 0);
+            d.load_multi_block(seg(SEG_TEX1 as u32, offset1), t.tmem, 1, m.fmt, m.siz, m.width, m.height, 0, m.cms, m.cmt, m.masks, m.maskt, t.shift[0], t.shift[1]);
             d.display_list(seg(SEG_TILE as u32, 0));
             // gDPSetTileSize(1, 0, 0, (width - 1) << 2, (height - 1) << 2): the first frame's.
             let mut tile = Dl::default();

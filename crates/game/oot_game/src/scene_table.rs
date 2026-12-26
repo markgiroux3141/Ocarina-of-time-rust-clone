@@ -56,8 +56,8 @@ pub struct DrawConfigState {
     pub scene_id: u16,
     /// Out: the Temple of Time's config on layer 5 turned the custom lens flare on
     /// (`gCustomLensFlareOn`, `gCustomLensFlarePos`, `gLensFlareScale`,
-    /// `gLensFlareColorIntensity`, `gLensFlareGlareStrength`). Nothing draws it yet
-    /// (`Environment_DrawCustomLensFlare` isn't ported, `crate::env_draw`).
+    /// `gLensFlareColorIntensity`, `gLensFlareGlareStrength`), taken by the play state
+    /// (`EnvStatics::custom_lens_flare`).
     pub custom_lens_flare: Option<CustomLensFlare>,
     /// `play->roomCtx.curRoom.num`.
     pub cur_room: i8,
@@ -708,6 +708,15 @@ fn textures_ddan(st: &DrawConfigState) -> Vec<SegmentTexture> {
     ]
 }
 
+/// `sForestTempleEntranceTextures` (by `nightFlag`).
+const FOREST_TEMPLE_ENTRANCE_TEXTURES: [&str; 2] = ["gForestTempleDayEntranceTex", "gForestTempleNightEntranceTex"];
+
+/// `Scene_DrawConfigForestTemple`'s segment 8 (XLU): the temple's entrance, the light through it
+/// by `nightFlag`.
+fn textures_bmori1(st: &DrawConfigState) -> Vec<SegmentTexture> {
+    vec![SegmentTexture { segment: 0x08, xlu: true, file: "Bmori1_scene", symbol: FOREST_TEMPLE_ENTRANCE_TEXTURES[st.night as usize] }]
+}
+
 type TexturesFn = fn(&DrawConfigState) -> Vec<SegmentTexture>;
 
 /// The ported draw configs that point segments at textures by state.
@@ -719,11 +728,23 @@ const TEXTURES: &[(&str, TexturesFn)] = &[
     ("SDC_GORON_CITY", textures_spot18),
     ("SDC_DODONGOS_CAVERN", textures_ddan),
     ("SDC_ZORAS_DOMAIN", textures_spot07),
+    ("SDC_FOREST_TEMPLE", textures_bmori1),
 ];
 
 /// The textures the draw config `sdc` points segments at this frame (empty for the others).
 pub fn segment_textures(sdc: &str, st: &DrawConfigState) -> Vec<SegmentTexture> {
     TEXTURES.iter().find(|(n, _)| *n == sdc).map(|(_, f)| f(st)).unwrap_or_default()
+}
+
+/// `Scene_DrawConfigForestTemple` (the Forest Temple): the water's scroll on segments 9 (XLU) and
+/// 0xA (OPA).
+fn draw_config_bmori1(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    let scroll = gfx_two_tex_scroll(G_TX_RENDERTILE, 127 - f % 128, f % 128, 32, 32, 1, f % 128, f % 128, 32, 32);
+    b.xlu.insert(0x09, scroll.clone());
+    b.opa.insert(0x0A, scroll);
+    // gDPSetEnvColor(POLY_OPA_DISP / POLY_XLU_DISP, 128, 128, 128, 128): straight into the
+    // buffers, so already in the meshes.
 }
 
 type DrawConfigFn = fn(&mut DrawConfigState, &mut Buffers);
@@ -759,6 +780,7 @@ const PORTED: &[(&str, DrawConfigFn)] = &[
     ("SDC_ZORAS_RIVER", draw_config_spot03),
     ("SDC_ZORAS_FOUNTAIN", draw_config_spot08),
     ("SDC_JABU_JABU", draw_config_jabu_jabu),
+    ("SDC_FOREST_TEMPLE", draw_config_bmori1),
 ];
 
 /// Whether the draw config `sdc` (an `SDC_*` name) is ported.

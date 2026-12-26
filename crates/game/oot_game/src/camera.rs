@@ -212,6 +212,7 @@ const PORTED: &[&str] = &[
     "CAM_FUNC_UNIQ9",
     "CAM_FUNC_DEMO9",
     "CAM_FUNC_DEMO5",
+    "CAM_FUNC_DEMO6",
     "CAM_FUNC_JUMP1",
     "CAM_FUNC_JUMP2",
     "CAM_FUNC_JUMP3",
@@ -1007,7 +1008,7 @@ fn binang_lerpimpinv(v0: i16, v1: i16, t: i16) -> i16 {
 }
 
 /// `Camera_XZAngle(to, from)`.
-fn camera_xz_angle(to: Vec3, from: Vec3) -> i16 {
+pub(crate) fn camera_xz_angle(to: Vec3, from: Vec3) -> i16 {
     cam_deg_to_binang(rad_to_deg(f_atan2f(from.x - to.x, from.z - to.z)))
 }
 
@@ -1236,6 +1237,13 @@ struct Demo9 {
     eye_update: Vec3,
     at_update: Vec3,
     roll: f32,
+}
+
+/// `Demo6ReadWriteData`.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+struct Demo6 {
+    anim_timer: i16,
+    at_target: Vec3,
 }
 
 /// What the camera functions read of an actor (`camera->target`, `camera->player`).
@@ -1621,6 +1629,7 @@ pub struct GameCamera {
     demo1: Demo1,
     uniq9: Uniq9,
     demo9: Demo9,
+    demo6: Demo6,
     jump1_ro: Jump1Ro,
     jump1_rw: Jump1Rw,
     jump2_ro: Jump2Ro,
@@ -1772,6 +1781,7 @@ impl GameCamera {
             demo1: Demo1::default(),
             uniq9: Uniq9::default(),
             demo9: Demo9::default(),
+            demo6: Demo6::default(),
             jump1_ro: Jump1Ro::default(),
             jump1_rw: Jump1Rw::default(),
             jump2_ro: Jump2Ro::default(),
@@ -2784,6 +2794,46 @@ impl GameCamera {
         self.unique9(d, f, op, letterbox);
     }
 
+    /// `Camera_Demo6` (`CAM_SET_FOREST_DEFEAT_POE`): a Poe sister beaten: 200 from her a little
+    /// round from Link, looking at her; past 55 frames Link is let go (`PLAYER_CSACTION_8`) and it
+    /// turns after her flame, past 70 its fov closes in, past 90 it's done. The C reads its
+    /// `interfaceField` and never uses it: the letterbox stays as the last camera had it. She's gone
+    /// before it's done (about its 87th frame): the target is read at its start and at 55 only.
+    fn demo6(&mut self, f: &CamFrame) {
+        if self.anim_state == 0 {
+            let Some(t) = f.target else { return };
+            self.demo6.anim_timer = 0;
+            self.fov = 60.0;
+            self.at = Vec3::new(t.world_pos.x, t.world_pos.y + 20.0, t.world_pos.z);
+            // mainCam->playerPosRot.pos.
+            let yaw = camera_xz_angle(t.world_pos, f.main_player_pos_rot.0).wrapping_add(0x7D0);
+            self.eye_next = sph_geo_add(self.at, VecSphGeo { r: 200.0, pitch: -0x3E8, yaw });
+            self.eye = self.eye_next;
+            self.anim_state = 1;
+            self.view_cut = true;
+        }
+        // stateTimers: 55, 70, 90, each state falling through to the next.
+        if self.anim_state == 1 && self.demo6.anim_timer > 55 {
+            self.requests.push(CamRequest::PlayerCsMode { actor: f.player_actor, mode: 8, door: true });
+            self.demo6.at_target = f.target.map_or(self.at, |t| Vec3::new(t.world_pos.x, t.world_pos.y - 20.0, t.world_pos.z));
+            self.anim_state = 2;
+        }
+        if self.anim_state == 2 {
+            lerp_ceil_vec3(self.demo6.at_target, &mut self.at, 0.1, 0.1, 8.0);
+            if self.demo6.anim_timer > 70 {
+                self.anim_state = 3;
+            }
+        }
+        if self.anim_state == 3 {
+            self.fov = lerp_ceil_f(50.0, self.fov, 0.2, 0.01);
+            if self.demo6.anim_timer > 90 {
+                self.timer = 0;
+                return;
+            }
+        }
+        self.demo6.anim_timer += 1;
+    }
+
     /// `Camera_LERPClampDist`: the distance eased into `[min, max]`, `rUpdateRateInv` eased
     /// towards `OREG(6)` outside it and 1 inside.
     fn lerp_clamp_dist(&mut self, d: &CameraData, dist: f32, min: f32, max: f32) -> f32 {
@@ -3754,6 +3804,7 @@ impl GameCamera {
                 Some("CAM_FUNC_UNIQ9") => self.unique9(d, f, op, letterbox),
                 Some("CAM_FUNC_DEMO9") => self.demo9(d, f, op),
                 Some("CAM_FUNC_DEMO5") => self.demo5(d, f, op, rand, letterbox),
+                Some("CAM_FUNC_DEMO6") => self.demo6(f),
                 Some("CAM_FUNC_JUMP1") => self.jump1(d, col, p),
                 Some("CAM_FUNC_JUMP2") => self.jump2(d, col, p),
                 Some("CAM_FUNC_JUMP3") => self.jump3(d, col, p),

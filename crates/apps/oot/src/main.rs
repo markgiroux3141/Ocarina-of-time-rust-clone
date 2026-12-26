@@ -1,7 +1,9 @@
-//! The game. Enters a scene from the asset pack by `Play_Init` with the ported game logic:
-//! every actor placed (ported, or a placeholder for the rest; P shows them), rooms loaded and
-//! changed as Link moves, exits leading to other scenes. Starts as child Link in Kokiri Forest
-//! (the entrance to spawn 0), at 10:00 like a new save.
+//! The game. Without options it starts as the console does: the title screen, the file select on
+//! the save file (`oot_game::pack::save_path`), then the file. With options it enters a scene from
+//! the asset pack by `Play_Init` instead (a debug start): every actor placed (ported, or a
+//! placeholder for the rest; P shows them), rooms loaded and changed as Link moves, exits leading
+//! to other scenes; as child Link in Kokiri Forest (the entrance to spawn 0), at 10:00 like a new
+//! save, unless they say otherwise.
 //!
 //! `oot import` builds the pack from your ROM (with the decomp's help), into the per-user data
 //! folder. The first launch does it by itself if there's no pack yet. For the test course,
@@ -19,9 +21,13 @@ struct Cli {
     #[command(subcommand)]
     cmd: Option<Cmd>,
     /// Scene (e.g. spot04 = Kokiri Forest, spot00 = Hyrule Field, ydan = Deku Tree), entered by
-    /// the first entrance to its spawn --spawn.
-    #[arg(long, default_value = "spot04")]
-    scene: String,
+    /// the first entrance to its spawn --spawn. Any of the options that say where or how to start
+    /// (this one, --entrance, --file, --preset ...) skips the title screen.
+    #[arg(long)]
+    scene: Option<String>,
+    /// The title screen, as with no options (e.g. with --sram).
+    #[arg(long)]
+    title: bool,
     /// Spawn point (index into the scene's spawn list).
     #[arg(long, default_value_t = 0)]
     spawn: usize,
@@ -178,8 +184,30 @@ fn main() -> Result<()> {
         print!("{}", oot_import::pack::summary(&report, &path));
         return Ok(());
     }
+    let debug_start = cli.scene.is_some()
+        || cli.spawn != 0
+        || cli.entrance.is_some()
+        || cli.time != "10:00"
+        || cli.adult
+        || cli.room.is_some()
+        || !cli.at.is_empty()
+        || !cli.switch.is_empty()
+        || !cli.clear.is_empty()
+        || cli.cutscene.is_some()
+        || cli.target != 0.0
+        || cli.preset.is_some()
+        || cli.new_file
+        || cli.file.is_some()
+        || cli.music.is_some()
+        || cli.level.is_some();
+    anyhow::ensure!(!(cli.title && debug_start), "--title starts the game as the console does: none of the options that say where to start");
+    let title = !debug_start;
+    // --file 1 is this debug ROM's map select's when an entrance or a scene is given.
+    let kokiri = (cli.file.is_none()).then(|| "spot04".to_string());
     let opts = Options {
-        scene: Some(cli.scene),
+        title,
+        save_file: title,
+        scene: cli.scene.or(kokiri),
         spawn: cli.spawn,
         time: cli.time,
         child: !cli.adult,

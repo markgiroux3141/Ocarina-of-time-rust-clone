@@ -25,7 +25,7 @@ use crate::player_lib::{Age, LinkFaces, LinkVariant, PlayerRules};
 use crate::scene::{RoomData, SceneData, SceneTable};
 
 /// Bumped whenever a record type or the set of records changes.
-pub const FORMAT_VERSION: u32 = 38;
+pub const FORMAT_VERSION: u32 = 39;
 /// The importer that writes game packs, and the version of its output.
 pub const IMPORTER: &str = "oot_import";
 pub const IMPORTER_VERSION: u32 = 1;
@@ -68,6 +68,8 @@ pub mod keys {
     /// `map::MapTables`: `gMapDataTable`, `gMapMarkDataTable`, `gPauseMapMarkDataTable` and
     /// `map_48x85_static`.
     pub const MAP: &str = "table/map";
+    /// `file_select::FileSelectTables`: `ovl_file_choose`'s vertices and keyboard.
+    pub const FILE_SELECT: &str = "table/file_select";
     /// `cutscene::CutsceneTables`: `sEntranceCutsceneTable` and every script's key.
     pub const CUTSCENES: &str = "table/cutscenes";
     /// `elf_message::ElfMessageTables`: Navi's C-Up texts (`sNaviQuestHintFiles`) and Saria's.
@@ -494,6 +496,10 @@ impl GamePack {
 
     pub fn map_tables(&self) -> Result<crate::map::MapTables> {
         self.assets.get(keys::MAP)
+    }
+
+    pub fn file_select_tables(&self) -> Result<crate::file_select::FileSelectTables> {
+        self.assets.get(keys::FILE_SELECT)
     }
 
     /// A scene by name: `spot04` or `spot04_scene`.

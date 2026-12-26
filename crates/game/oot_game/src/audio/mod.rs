@@ -65,6 +65,9 @@ pub const NA_BGM_HORSE_GOAL: u16 = 0x41;
 pub const NA_BGM_INGO: u16 = 0x42;
 /// `NA_BGM_FIRE_BOSS` (`sequence_table.h`'s `Sequence_107`): King Dodongo's and Volvagia's fight.
 pub const NA_BGM_FIRE_BOSS: u16 = 0x6B;
+pub const NA_BGM_FILE_SELECT: u16 = 0x57;
+/// `NA_BGM_OPENING_GANON` (`Sequence_35`): Ganondorf's theme, Phantom Ganon's intro too.
+pub const NA_BGM_OPENING_GANON: u16 = 0x23;
 pub const NA_BGM_ESCAPE: u16 = 0x62;
 pub const NA_BGM_TIMED_MINI_GAME: u16 = 0x6C;
 pub const NA_BGM_CUTSCENE_EFFECTS: u16 = 0x6D;

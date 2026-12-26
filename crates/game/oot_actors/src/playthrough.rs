@@ -823,6 +823,37 @@ pub enum Step {
     OnTheLedge,
     /// In the Forest Temple (`ENTR_FOREST_TEMPLE_0`), settled.
     ForestTempleEntered,
+    /// On the Forest Temple's lift, which sets off for the basement.
+    LiftBoarded,
+    /// The lift at the basement's floor, Link in room 17.
+    LiftDown,
+    /// The Forest Temple's bow chest read through (`ITEM_BOW`).
+    BowTaken,
+    /// The bow drawn, an arrow in hand, in first person.
+    BowDrawn,
+    /// Room 11's eye switch shot (switch flag 0x20).
+    TowerEyeShot,
+    /// The corridor shown twisting (one-points 3260 and 3261), Link's camera back.
+    CorridorStraight,
+    /// Room 7's floor switch stepped on (switch flag 0x26).
+    WellSwitch,
+    /// The courtyards' water at -282.
+    WellDrained,
+    /// The basement's walls turned an eighth, Link let go.
+    WallsTurned,
+    /// The basement's floor switch 0x12 stepped on.
+    GateSwitch,
+    /// Its gate risen and gone.
+    BasementGateOpen,
+    /// Phantom Ganon's intro begun (`EVENTCHKINF_BEGAN_PHANTOM_GANON_BATTLE`), Link between the
+    /// middle of his room and the way in.
+    PhantomGanonIntro,
+    /// The intro over, the first painting's ride on, Link free.
+    PhantomGanonFight,
+    /// The Deku Tree Sprout's script running (Kokiri Forest's layer 12).
+    Sprout,
+    /// Free in the forest again after it.
+    AfterForestTemple,
 }
 
 impl Step {
@@ -1159,6 +1190,21 @@ impl Step {
             Step::MinuetWarped => "minuet_warped",
             Step::OnTheLedge => "on_the_ledge",
             Step::ForestTempleEntered => "forest_temple_entered",
+            Step::LiftBoarded => "lift_boarded",
+            Step::LiftDown => "lift_down",
+            Step::BowTaken => "bow_taken",
+            Step::BowDrawn => "bow_drawn",
+            Step::TowerEyeShot => "tower_eye_shot",
+            Step::CorridorStraight => "corridor_straight",
+            Step::WellSwitch => "well_switch",
+            Step::WellDrained => "well_drained",
+            Step::WallsTurned => "walls_turned",
+            Step::GateSwitch => "gate_switch",
+            Step::BasementGateOpen => "basement_gate_open",
+            Step::PhantomGanonIntro => "phantom_ganon_intro",
+            Step::PhantomGanonFight => "phantom_ganon_fight",
+            Step::Sprout => "sprout",
+            Step::AfterForestTemple => "after_forest_temple",
         }
     }
 }
@@ -1600,6 +1646,27 @@ pub enum Route {
     /// the tree's branch over the ledge, down onto the ledge, along it into the Forest Temple
     /// (`ENTR_FOREST_TEMPLE_0`).
     ForestTemple,
+    /// A debug start in the Forest Temple's lobby (`minuet`): onto the lift, and down into the
+    /// basement.
+    ForestLift,
+    /// A debug start on room 6's upper floor, its Stalfos beaten (`minuet`, switch flag 0x15): the
+    /// chest on the platform, the bow.
+    ForestBow,
+    /// A debug start at the top of the block tower (`forest-bow`): an arrow into the eye switch over
+    /// the door, and the corridor beyond shown twisting straight.
+    ForestTwist,
+    /// A debug start on the east courtyard's balcony (`forest-bow`): the floor switch, the
+    /// courtyards' water drained.
+    ForestWell,
+    /// A debug start inside the basement's turning walls (`forest-bow`): pushed round an eighth,
+    /// through their gap to the north-west alcove's switch, and its gate risen.
+    ForestBasement,
+    /// Into Phantom Ganon's room (`forest-bow`): to its middle and back towards the way in, his
+    /// intro. Ends as the fight begins (the hand test's).
+    ForestBoss,
+    /// His room after him (`forest-boss-beaten`): the heart container, the adult's blue warp, the
+    /// Chamber of the Sages and Saria's Forest Medallion, the Deku Tree Sprout, free again.
+    ForestMedallion,
 }
 
 /// `Route::Meadow`'s tasks. The Lost Woods' rooms are clearings about 400 across on a grid of
@@ -2138,14 +2205,15 @@ fn jabu_elevator_timer(w: &PlayState) -> Option<i16> {
     w.actors.all().into_iter().find_map(|h| w.actors.downcast::<BgBdanObjects>(h).filter(|o| o.action == Action::ElevatorOscillate).map(|o| o.timer))
 }
 
-/// The C button the slingshot is on (C-Right, where the Deku Tree's runs put it, if it's on none).
+/// The C button the slingshot (the bow, the hookshot) is on (C-Right, where the Deku Tree's runs put it, if it's on none).
 fn slingshot_button(w: &PlayState) -> u16 {
     use eng_input::pad::{BTN_CDOWN, BTN_CLEFT, BTN_CRIGHT};
     use oot_game::item::{ITEM_BOW, ITEM_HOOKSHOT, ITEM_LONGSHOT, ITEM_SLINGSHOT};
     let c = &w.save.equips.button_items[1..4];
-    // The slingshot's, else the hookshot's (or longshot's), else the bow's.
+    // The slingshot's, else the bow's, else the hookshot's (or longshot's): no run with both on a
+    // C button draws the hookshot.
     let on = |item: u8| c.iter().position(|&i| i == item);
-    match on(ITEM_SLINGSHOT).or_else(|| on(ITEM_HOOKSHOT)).or_else(|| on(ITEM_LONGSHOT)).or_else(|| on(ITEM_BOW)) {
+    match on(ITEM_SLINGSHOT).or_else(|| on(ITEM_BOW)).or_else(|| on(ITEM_HOOKSHOT)).or_else(|| on(ITEM_LONGSHOT)) {
         Some(0) => BTN_CLEFT,
         Some(1) => BTN_CDOWN,
         _ => BTN_CRIGHT,
@@ -3771,6 +3839,9 @@ impl Route {
             Route::LostWoodsAdult => "ENTR_LOST_WOODS_0",
             // The meadow from the Lost Woods (spawn 0); the debug starts move Link up to its top.
             Route::Minuet | Route::ForestTemple => "ENTR_SACRED_FOREST_MEADOW_0",
+            // The Forest Temple's door (spawn 0); the debug starts change room.
+            Route::ForestLift | Route::ForestBow | Route::ForestTwist | Route::ForestWell | Route::ForestBasement => "ENTR_FOREST_TEMPLE_0",
+            Route::ForestBoss | Route::ForestMedallion => "ENTR_FOREST_TEMPLE_BOSS_0",
             // The field outside Kakariko's gate, as PreludeWarp.
             Route::MinuetWarp => "ENTR_HYRULE_FIELD_7",
             // Spawn 0, room 1: Link falls in from room 15.
@@ -3857,7 +3928,9 @@ impl Route {
             Route::Hookshot => Some("hookshot"),
             Route::DampeRace => Some("epona-won"),
             Route::LostWoodsAdult | Route::Minuet => Some("hookshot"),
-            Route::MinuetWarp | Route::ForestTemple => Some("minuet"),
+            Route::MinuetWarp | Route::ForestTemple | Route::ForestLift | Route::ForestBow => Some("minuet"),
+            Route::ForestTwist | Route::ForestWell | Route::ForestBasement | Route::ForestBoss => Some("forest-bow"),
+            Route::ForestMedallion => Some("forest-boss-beaten"),
             Route::SwordAgain => Some("child-again"),
             Route::Barinade => Some("jabu-barinade"),
             Route::Sapphire => Some("barinade-beaten"),
@@ -3954,6 +4027,11 @@ impl Route {
             Route::Hookshot => Some((BY_THE_POST, 0x4000)),
             Route::Minuet => Some((MEADOW_RAMP_TOP, i16::MIN)),
             Route::ForestTemple => Some((BELOW_THE_BRANCH, i16::MIN)),
+            Route::ForestLift => Some((SOUTH_OF_THE_LIFT, i16::MIN)),
+            Route::ForestBow => Some((NORTH_OF_THE_BOW, 0)),
+            Route::ForestTwist => Some((BELOW_THE_EYE, i16::MIN)),
+            Route::ForestWell => Some((COURTYARD_BALCONY, i16::MIN)),
+            Route::ForestBasement => Some((INSIDE_THE_WALLS, 0)),
             _ => None,
         }
     }
@@ -3969,6 +4047,12 @@ impl Route {
             // The green tentacle's flag (room 10's `En_Ba` 0x0C01, the hand test's fight): room
             // 3's green barrier (`En_Bx` 0x0C81) in front of the ledge's way to door 21 gone.
             Route::JabuOcto => &[0x0C],
+            // The Stalfos' platform down (Bg_Mori_Bigst 0x1500), the bow's chest there (En_Box
+            // 0xB08C, rot.z 0x15): their fights are the hand test's.
+            Route::ForestBow => &[0x15],
+            // The four Poe sisters beaten (Bg_Po_Syokudai's flags): with none, their intro plays
+            // and sinks the lift; their fights are the hand test's.
+            Route::ForestLift => &[0x1C, 0x1D, 0x1E, 0x1F],
             _ => &[],
         }
     }
@@ -4000,6 +4084,12 @@ impl Route {
             Route::JabuCrystal => &[1, 5],
             // Room 3's Biri and Shabom (room 6 isn't: its clear sinks Big Octo's platform).
             Route::JabuSwitch | Route::JabuOcto => &[3],
+            // The Stalfos; the block tower's Bubbles; the balcony's Skullwalltula and Deku Baba;
+            // the basement's Skulltula.
+            Route::ForestBow => &[6],
+            Route::ForestTwist => &[11],
+            Route::ForestWell => &[7],
+            Route::ForestLift | Route::ForestBasement => &[17],
             _ => &[],
         }
     }
@@ -4020,6 +4110,11 @@ impl Route {
             Route::JabuWeb => Some(11),
             Route::JabuCrystal => Some(1),
             Route::JabuSwitch | Route::JabuOcto => Some(3),
+            Route::ForestLift => Some(2),
+            Route::ForestBow => Some(6),
+            Route::ForestTwist => Some(11),
+            Route::ForestWell => Some(7),
+            Route::ForestBasement => Some(17),
             Route::MasterSwordPull | Route::TempleExit | Route::SwordBack => Some(0),
             _ => None,
         }
@@ -4212,6 +4307,13 @@ impl Route {
             Route::Minuet => "minuet",
             Route::MinuetWarp => "minuet-warp",
             Route::ForestTemple => "forest-temple",
+            Route::ForestLift => "forest-lift",
+            Route::ForestBow => "forest-bow",
+            Route::ForestTwist => "forest-twist",
+            Route::ForestWell => "forest-well",
+            Route::ForestBasement => "forest-basement",
+            Route::ForestBoss => "forest-boss",
+            Route::ForestMedallion => "forest-medallion",
         }
     }
 
@@ -4296,7 +4398,9 @@ impl Route {
             Route::LostWoodsAdult => 6000,
             Route::Minuet => 4000,
             Route::MinuetWarp => 3000,
-            Route::ForestTemple => 2000,
+            Route::ForestTemple | Route::ForestLift | Route::ForestBow | Route::ForestTwist | Route::ForestWell | Route::ForestBasement => 2000,
+            Route::ForestBoss => 1500,
+            Route::ForestMedallion => 8000,
             Route::IngoRace => 8000,
             _ => Playthrough::MAX_FRAMES,
         }
@@ -4310,7 +4414,7 @@ impl Route {
 
     /// The route a sandbox script names.
     pub fn from_script(name: &str) -> Option<Route> {
-        [Route::DekuTree, Route::SwordChest, Route::MidoShop, Route::NewSaveDekuTree, Route::NewFileDekuTree, Route::DekuBaba, Route::Combat, Route::Scrub, Route::Shutter, Route::Stick, Route::Push, Route::Slingshot, Route::Pause, Route::DungeonMap, Route::GameOver, Route::Save, Route::Gohma, Route::BlueWarp, Route::BossRoom, Route::Emerald, Route::Creation, Route::Farewell, Route::Dusk, Route::Field, Route::FieldNight, Route::Market, Route::Castle, Route::CastleCaught, Route::Ocarina, Route::Zelda, Route::ZeldaTalk, Route::Kakariko, Route::Graveyard, Route::Meadow, Route::LostWoods, Route::Ranch, Route::Bombs, Route::Darunia, Route::Boulder, Route::BombBag, Route::Gravestone, Route::Pillar, Route::Skull, Route::KingDodongo, Route::Ruby, Route::FairyWall, Route::GreatFairy, Route::SummitOwl, Route::FallingStairs, Route::SilverRupees, Route::ShieldChest, Route::TimeBlocks, Route::Bottle, Route::ZorasRiver, Route::KingZora, Route::JabuFish, Route::JabuCow, Route::JabuElevator, Route::JabuBoomerang, Route::JabuDoor14, Route::JabuRuto, Route::JabuWeb, Route::JabuCrystal, Route::Barinade, Route::Sapphire, Route::Escape, Route::OcarinaOfTime, Route::JabuSwitch, Route::JabuOcto, Route::Frogs, Route::Bonooru, Route::MasterSwordPull, Route::MasterSwordBack, Route::DoorOfTime, Route::FirstPull, Route::Awakening, Route::TempleExit, Route::Ruins, Route::Prelude, Route::SwordBack, Route::SwordAgain, Route::PreludeWarp, Route::RideEpona, Route::FieldRide, Route::IngoRental, Route::IngoRace, Route::IngoLost, Route::IngoWon, Route::EponaWon, Route::MalonCourse, Route::MalonRecord, Route::MalonSong, Route::BigPoe, Route::Hookshot, Route::DampeRace, Route::LostWoodsAdult, Route::Minuet, Route::MinuetWarp, Route::ForestTemple].into_iter().find(|r| r.script() == name)
+        [Route::DekuTree, Route::SwordChest, Route::MidoShop, Route::NewSaveDekuTree, Route::NewFileDekuTree, Route::DekuBaba, Route::Combat, Route::Scrub, Route::Shutter, Route::Stick, Route::Push, Route::Slingshot, Route::Pause, Route::DungeonMap, Route::GameOver, Route::Save, Route::Gohma, Route::BlueWarp, Route::BossRoom, Route::Emerald, Route::Creation, Route::Farewell, Route::Dusk, Route::Field, Route::FieldNight, Route::Market, Route::Castle, Route::CastleCaught, Route::Ocarina, Route::Zelda, Route::ZeldaTalk, Route::Kakariko, Route::Graveyard, Route::Meadow, Route::LostWoods, Route::Ranch, Route::Bombs, Route::Darunia, Route::Boulder, Route::BombBag, Route::Gravestone, Route::Pillar, Route::Skull, Route::KingDodongo, Route::Ruby, Route::FairyWall, Route::GreatFairy, Route::SummitOwl, Route::FallingStairs, Route::SilverRupees, Route::ShieldChest, Route::TimeBlocks, Route::Bottle, Route::ZorasRiver, Route::KingZora, Route::JabuFish, Route::JabuCow, Route::JabuElevator, Route::JabuBoomerang, Route::JabuDoor14, Route::JabuRuto, Route::JabuWeb, Route::JabuCrystal, Route::Barinade, Route::Sapphire, Route::Escape, Route::OcarinaOfTime, Route::JabuSwitch, Route::JabuOcto, Route::Frogs, Route::Bonooru, Route::MasterSwordPull, Route::MasterSwordBack, Route::DoorOfTime, Route::FirstPull, Route::Awakening, Route::TempleExit, Route::Ruins, Route::Prelude, Route::SwordBack, Route::SwordAgain, Route::PreludeWarp, Route::RideEpona, Route::FieldRide, Route::IngoRental, Route::IngoRace, Route::IngoLost, Route::IngoWon, Route::EponaWon, Route::MalonCourse, Route::MalonRecord, Route::MalonSong, Route::BigPoe, Route::Hookshot, Route::DampeRace, Route::LostWoodsAdult, Route::Minuet, Route::MinuetWarp, Route::ForestTemple, Route::ForestLift, Route::ForestBow, Route::ForestTwist, Route::ForestWell, Route::ForestBasement, Route::ForestBoss, Route::ForestMedallion].into_iter().find(|r| r.script() == name)
     }
 }
 
@@ -4594,6 +4698,9 @@ enum Task {
     /// A held and the stick forward until this switch flag is set, holding on again if he lets
     /// go (a text that opens is read first).
     PushBlock(Vec3, i32, Step),
+    /// Hold on to the Forest Temple's turning walls (`Bg_Mori_Kaitenkabe`) at this face and push,
+    /// until they've turned an eighth and let Link go.
+    PushWalls(Vec3, Step),
     /// The slingshot's C button (C-Right if it's on none) held until the slingshot is drawn with a seed in hand in first person.
     DrawSlingshot(Step),
     /// Its C button still held, the stick steering the aim until the seed in hand points at this
@@ -4928,6 +5035,131 @@ fn forest_temple_tasks() -> Vec<Task> {
         Task::Texts(|w| w.player().action != crate::player::Action::HookshotFly, Step::HookshotLanded),
         Task::Settle(Some(Step::OnTheLedge)),
         Task::Exit("ENTR_FOREST_TEMPLE_0", Some(Step::ForestTempleEntered)),
+    ]
+}
+
+/// `Route::ForestLift`'s debug start: the lobby's floor south of the lift (its middle at (119, 233,
+/// -1566)), facing it.
+const SOUTH_OF_THE_LIFT: Vec3 = Vec3::new(119.0, 233.0, -1330.0);
+const LIFT: Vec3 = Vec3::new(119.0, 233.0, -1566.0);
+
+/// The Forest Temple's lift.
+fn lift(w: &PlayState) -> Option<&crate::bg_mori_elevator::BgMoriElevator> {
+    w.actors.all().into_iter().find_map(|h| w.actors.downcast::<crate::bg_mori_elevator::BgMoriElevator>(h))
+}
+
+/// `Route::ForestLift`'s tasks: north onto the lift, still on it down through the lobby's floor
+/// (`En_Holl` 20 changes room 2 for room 17 at y 45) to the basement's.
+fn forest_lift_tasks() -> Vec<Task> {
+    use crate::bg_mori_elevator::{Action, BASEMENT_Y, ROOM_BASEMENT};
+    vec![
+        Task::Settle(None),
+        Task::WalkUntil(vec![LIFT], |w| lift(w).is_some_and(|l| l.action == Action::Move), Step::LiftBoarded),
+        Task::Texts(|w| w.room_ctx.cur.num == ROOM_BASEMENT && lift(w).is_some_and(|l| l.action == Action::SetPosition && l.actor.world_pos.y == BASEMENT_Y), Step::LiftDown),
+        Task::Settle(None),
+    ]
+}
+
+/// `Route::ForestBow`'s debug start: room 6's upper floor behind the bow's chest (it faces +z, so it
+/// opens from the north), and the chest.
+const NORTH_OF_THE_BOW: Vec3 = Vec3::new(129.0, 827.0, -3500.0);
+const BOW_CHEST: Vec3 = Vec3::new(129.0, 836.0, -3320.0);
+
+fn forest_bow_tasks() -> Vec<Task> {
+    vec![Task::Settle(None), Task::OpenChest(BOW_CHEST, Some(Step::BowTaken)), Task::Settle(None)]
+}
+
+/// `Route::ForestTwist`'s debug start: the block tower's top (room 11, 1228) before door 25, and the
+/// eye switch over it (Obj_Switch 0x2012, flag 0x20).
+const BELOW_THE_EYE: Vec3 = Vec3::new(-1761.0, 1228.0, -1670.0);
+const TOWER_EYE: Vec3 = Vec3::new(-1760.0, 1401.0, -1794.0);
+
+fn forest_twist_tasks() -> Vec<Task> {
+    vec![
+        Task::Settle(None),
+        Task::DrawSlingshot(Step::BowDrawn),
+        Task::Shoot(TOWER_EYE, 0x20, Step::TowerEyeShot),
+        Task::LeaveFirstPerson,
+        Task::WaitCameras,
+        Task::Settle(Some(Step::CorridorStraight)),
+    ]
+}
+
+/// `Route::ForestWell`'s debug start: the east courtyard's balcony (room 7, 800) south of its floor
+/// switch (Obj_Switch 0x2610, flag 0x26).
+const COURTYARD_BALCONY: Vec3 = Vec3::new(913.0, 800.0, -3010.0);
+const WELL_SWITCH: Vec3 = Vec3::new(913.0, 800.0, -3095.0);
+
+/// Whether the courtyards' water is down at `WATER_DRAINED`.
+fn well_drained(w: &PlayState) -> bool {
+    use crate::bg_mori_idomizu::{BgMoriIdomizu, WATER_DRAINED};
+    w.actors.all().into_iter().find_map(|h| w.actors.downcast::<BgMoriIdomizu>(h)).is_some_and(|b| b.actor.world_pos.y == WATER_DRAINED)
+}
+
+fn forest_well_tasks() -> Vec<Task> {
+    vec![Task::Settle(None), Task::PressSwitch(WELL_SWITCH, 0x26, Step::WellSwitch), Task::Texts(well_drained, Step::WellDrained), Task::Settle(None)]
+}
+
+/// `Route::ForestBasement`'s debug start: inside the turning walls, north of their west block
+/// (x -275 to -125, z -1625 to -1550), facing its north face (+z). Pushed that way about their
+/// middle (119, -1566), they turn the positive way: their north gap to the north-west, before the
+/// alcove with floor switch 0x12 (Obj_Switch 0x1200, the east gate's).
+const INSIDE_THE_WALLS: Vec3 = Vec3::new(-200.0, -779.0, -1740.0);
+const WALLS_FACE: Vec3 = Vec3::new(-200.0, -779.0, -1590.0);
+const ALCOVE_SWITCH: Vec3 = Vec3::new(-346.0, -779.0, -2030.0);
+
+fn forest_basement_tasks() -> Vec<Task> {
+    vec![
+        Task::Settle(None),
+        Task::PushWalls(WALLS_FACE, Step::WallsTurned),
+        Task::Walk(vec![Vec3::new(-100.0, -779.0, -1740.0), Vec3::new(-200.0, -779.0, -1885.0)]),
+        Task::PressSwitch(ALCOVE_SWITCH, 0x12, Step::GateSwitch),
+        Task::Texts(|w| !w.actors.all().into_iter().any(|h| w.actors.downcast::<crate::bg_mori_hashira4::BgMoriHashira4>(h).is_some_and(|g| g.switch_flag == 0x12)), Step::BasementGateOpen),
+        Task::WaitCameras,
+    ]
+}
+
+/// From Phantom Ganon's door (-474, -193, -3040) up the stair round the platform's south-west, onto
+/// the platform (-33) at its south.
+fn up_to_phantom_ganon() -> Vec<Vec3> {
+    vec![
+        Vec3::new(-390.0, -193.0, -3055.0),
+        Vec3::new(-290.0, -180.0, -3045.0),
+        Vec3::new(-230.0, -130.0, -2985.0),
+        Vec3::new(-190.0, -113.0, -2925.0),
+        Vec3::new(-40.0, -36.0, -2925.0),
+        Vec3::new(14.0, -33.0, -2970.0),
+    ]
+}
+
+/// `Route::ForestBoss`' tasks: within 150 of the room's middle (`GND_BOSSROOM_CENTER_*`:
+/// `INTRO_READY`), then within 100 of 315 south of it (`INTRO_START`), and the intro to its end.
+fn forest_boss_tasks() -> Vec<Task> {
+    let center = Vec3::new(14.0, -33.0, -3315.0);
+    vec![
+        Task::Settle(None),
+        Task::Walk(up_to_phantom_ganon()),
+        Task::Walk(vec![center + Vec3::Z * 100.0]),
+        Task::WalkUntil(vec![center + Vec3::Z * 315.0], |w| w.save.get_event_chk_inf(crate::en_fhg::EVENTCHKINF_BEGAN_PHANTOM_GANON_BATTLE), Step::PhantomGanonIntro),
+        Task::Texts(|w| w.active_cam_id == oot_game::camera::CAM_ID_MAIN, Step::PhantomGanonFight),
+    ]
+}
+
+/// `Route::ForestMedallion`'s tasks: `ruby_tasks`' with the adult's warp, then the Chamber's
+/// script (terminator 100) and the Sprout's, A through their texts.
+fn forest_medallion_tasks() -> Vec<Task> {
+    /// `SCENE_KOKIRI_FOREST` (`scene_table.h`).
+    const SCENE_KOKIRI_FOREST: u16 = 0x55;
+    vec![
+        Task::Settle(None),
+        Task::Walk(up_to_phantom_ganon()),
+        Task::TakeHeart(Step::HeartTaken),
+        Task::IntoWarp(Step::WarpEntered),
+        Task::WarpOut(Step::WarpedOut),
+        Task::Texts(|w| w.scene_id == SCENE_CHAMBER_OF_THE_SAGES && w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE, Step::Chamber),
+        Task::Texts(|w| w.scene_id == SCENE_KOKIRI_FOREST && w.save.scene_layer == 12 && w.cs_ctx.state != oot_game::cutscene::CS_STATE_IDLE, Step::Sprout),
+        Task::Texts(|w| w.save.scene_layer < 4 && cs_over(w), Step::AfterForestTemple),
+        Task::Settle(None),
     ]
 }
 
@@ -5342,6 +5574,13 @@ impl Playthrough {
             Route::Minuet => minuet_tasks(),
             Route::MinuetWarp => minuet_warp_tasks(),
             Route::ForestTemple => forest_temple_tasks(),
+            Route::ForestLift => forest_lift_tasks(),
+            Route::ForestBow => forest_bow_tasks(),
+            Route::ForestTwist => forest_twist_tasks(),
+            Route::ForestWell => forest_well_tasks(),
+            Route::ForestBasement => forest_basement_tasks(),
+            Route::ForestBoss => forest_boss_tasks(),
+            Route::ForestMedallion => forest_medallion_tasks(),
             Route::Barinade => barinade_tasks(),
             Route::Sapphire => sapphire_tasks(),
             Route::Escape => escape_tasks(),
@@ -6668,6 +6907,7 @@ impl Playthrough {
                 Some(stick_towards(w, pillar.actor.world_pos, FULL))
             }
             Task::PushBlock(home, flag, step) => self.push_block(w, home, flag, step),
+            Task::PushWalls(face, step) => self.push_walls(w, face, step),
             Task::ClimbBlock(step) => self.climb_block(w, step),
             Task::DrawSlingshot(step) => self.draw_slingshot(w, step),
             Task::Shoot(target, flag, step) => self.shoot(w, target, |w| w.flags.get_switch(flag), step),
@@ -7611,20 +7851,20 @@ impl Playthrough {
 
     /// `Task::IntoWarp`.
     fn into_warp(&mut self, w: &PlayState, step: Step) -> Option<PadState> {
-        use crate::door_warp1::{Action as WA, DoorWarp1, WARP_DUNGEON_CHILD};
+        use crate::door_warp1::{Action as WA, DoorWarp1, WARP_DUNGEON_ADULT, WARP_DUNGEON_CHILD};
         let idle = PadState::default();
         self.wait += 1;
         if self.wait > 600 {
             self.failure = Some("the blue warp never took Link".into());
             return None;
         }
-        let warp = w.actors.all().into_iter().find_map(|h| w.actors.downcast::<DoorWarp1>(h).filter(|d| d.actor.params == WARP_DUNGEON_CHILD && !d.actor.killed));
+        let warp = w.actors.all().into_iter().find_map(|h| w.actors.downcast::<DoorWarp1>(h).filter(|d| matches!(d.actor.params, WARP_DUNGEON_CHILD | WARP_DUNGEON_ADULT) && !d.actor.killed));
         match warp {
-            Some(d) if d.action == WA::ChildWarpOut => {
+            Some(d) if matches!(d.action, WA::ChildWarpOut | WA::Func8099A508 | WA::AdultWarpOut) => {
                 self.finish(Some(step));
                 None
             }
-            Some(d) if d.action == WA::ChildWarpIdle => Some(stick_towards(w, d.actor.world_pos, SLOW)),
+            Some(d) if matches!(d.action, WA::ChildWarpIdle | WA::AdultWarpIdle) => Some(stick_towards(w, d.actor.world_pos, SLOW)),
             _ => Some(idle),
         }
     }
@@ -8010,6 +8250,37 @@ impl Playthrough {
             return Some(pad);
         }
         Some(self.grab_pad(w, at))
+    }
+
+    /// `Task::PushWalls`: `sub` 0 holding on and pushing until they turn, 1 until they stop, A let go
+    /// (`PLAYER_CSACTION_8` holds Link meanwhile).
+    fn push_walls(&mut self, w: &PlayState, face: Vec3, step: Step) -> Option<PadState> {
+        use crate::bg_mori_kaitenkabe::{Action, BgMoriKaitenkabe};
+        self.wait += 1;
+        let p = w.player();
+        if self.wait > 600 {
+            self.failure = Some(format!("the walls at {face} never turned (Link {:?} at {:?}, state2 {:#x})", p.action, p.actor.world_pos, p.state2));
+            return None;
+        }
+        let Some(walls) = w.actors.all().into_iter().find_map(|h| w.actors.downcast::<BgMoriKaitenkabe>(h)) else {
+            self.failure = Some("no turning walls".into());
+            return None;
+        };
+        let turning = walls.action == Action::Rotate;
+        if self.sub == 0 && !turning {
+            if Self::holding_on(w) {
+                let ahead = p.actor.world_pos + Vec3::new(eng_math::sin_s(p.actor.shape_rot.y), 0.0, eng_math::cos_s(p.actor.shape_rot.y)) * 100.0;
+                let mut pad = stick_towards(w, ahead, RUN);
+                pad.button = BTN_A;
+                return Some(pad);
+            }
+            return Some(self.grab_pad(w, face));
+        }
+        self.sub = 1;
+        if turning {
+            return Some(PadState::default());
+        }
+        self.settle(w, Some(step))
     }
 
     /// `Task::ClimbBlock`: at the block (its top's middle) until Link stands on it, settled.

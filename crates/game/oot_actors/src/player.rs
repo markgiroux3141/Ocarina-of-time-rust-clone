@@ -1195,6 +1195,8 @@ pub struct Env<'a> {
     pub cs_state: u8,
     pub cs_frames: u16,
     pub cs_link_action: Option<CsCmdActorCue>,
+    /// `gSaveContext.zTargetSetting` (the file select's options): not 0, "Hold".
+    pub hold_targeting: bool,
     pub scene_id: u16,
     /// `play->spawn`: the spawn the scene was entered at (the return entrances).
     pub cur_spawn: usize,
@@ -1242,6 +1244,8 @@ impl<'a> Env<'a> {
             cs_state: play.cs_ctx.state,
             cs_frames: play.cs_ctx.frames,
             cs_link_action: play.cs_ctx.link_action,
+            // (The save is in `io` while Player updates.)
+            hold_targeting: io.borrow().save.z_target_setting != 0,
             scene_id: play.scene_id,
             cur_spawn: play.cur_spawn,
             game_over_state: play.game_over_ctx.state,
@@ -6743,7 +6747,8 @@ impl Player {
 
     /// `Player_UpdateZTargeting`: the Z button. With the default "Switch" setting (`zTargetSetting` 0) a
     /// press locks on to `arrowPointedActor` (or the next candidate if it's already locked) and
-    /// keeps it (`PLAYER_STATE2_LOCK_ON_WITH_SWITCH`) until pressed again; with nothing to target, parallel mode.
+    /// keeps it (`PLAYER_STATE2_LOCK_ON_WITH_SWITCH`) until pressed again; with "Hold", only while Z is held.
+    /// With nothing to target, parallel mode.
     fn update_z_targeting(&mut self, env: &Env) {
         let z = self.input.cur.held(BTN_Z);
         if !z {
@@ -6768,7 +6773,8 @@ impl Player {
         if cond || self.z_target_active_timer != 0 || self.state1 & (STATE1_12 | STATE1_25) != 0 {
             if !cond {
                 if self.state1 & STATE1_25 == 0 && self.input.press.held(BTN_Z) {
-                    let hold = false;
+                    // usingHoldTargeting (Dark Link's too: he isn't ported).
+                    let hold = env.hold_targeting;
                     self.state1 |= STATE1_15;
                     match env.target.arrow_pointed.filter(|&t| env.target(t).is_some_and(|a| a.flags & ACTOR_FLAG_LOCK_ON_DISABLED == 0)) {
                         Some(t) => {

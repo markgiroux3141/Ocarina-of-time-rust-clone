@@ -140,7 +140,7 @@ const COL_MATERIALS_STAND: [u8; 3] = [COL_MATERIAL_METAL, COL_MATERIAL_WOOD, COL
 /// The stands' bakes, by type (`displayLists`: `gGoldenTorchDL`, `gTimedTorchDL`,
 /// `gWoodenTorchDL`), with `gameplay_dangeon_keep` on segment 5: the golden torch's flame guard
 /// reads a texture there (`0x0500D0A0`).
-const TORCH_BAKES: [&str; 3] = ["Obj_Syokudai/golden", "Obj_Syokudai/timed", "Obj_Syokudai/wooden"];
+pub(crate) const TORCH_BAKES: [&str; 3] = ["Obj_Syokudai/golden", "Obj_Syokudai/timed", "Obj_Syokudai/wooden"];
 const TORCH_DLS: [&str; 3] = ["gGoldenTorchDL", "gTimedTorchDL", "gWoodenTorchDL"];
 /// The flame: `Gfx_SetupDL_25Xlu`, the colours, `gEffFire1DL` under segment 8's scroll.
 const FLAME_BAKE: &str = "Obj_Syokudai/flame";

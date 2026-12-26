@@ -137,11 +137,11 @@ pub fn submit_rooms(play: &PlayState, s: &SceneState, view: Mat4, out: &mut Draw
 /// `Play_Draw`'s sky before the rooms (`Skybox_Draw` of the 128 skies: the normal sky, the
 /// cutscene map's, the overcast sunset), around the eye: unless the scene has none, or the room
 /// disables it; blended by `envCtx.skyboxBlend` (the normal sky's and the cutscene map's) or 0.
-pub fn submit_sky(play: &PlayState, s: &SceneState, eye: Vec3, out: &mut DrawLists) -> bool {
+pub fn submit_sky(play: &PlayState, eye: Vec3, out: &mut DrawLists) -> bool {
     use oot_game::skybox::{SEG_BLEND, SKYBOX_CUTSCENE_MAP, SKYBOX_NONE, SKYBOX_NORMAL_SKY, SKYBOX_UNSET_1D};
     let sky = &play.skybox_ctx;
     let disabled = play.scene.as_ref().and_then(|s| s.room(play.room_ctx.cur.num)).is_some_and(|r| r.skybox_disabled);
-    if s.all_rooms || sky.skybox_id == SKYBOX_NONE || sky.skybox_id == SKYBOX_UNSET_1D || disabled {
+    if sky.skybox_id == SKYBOX_NONE || sky.skybox_id == SKYBOX_UNSET_1D || disabled {
         return false;
     }
     let Some(name) = sky.bake_128_name() else { return false };

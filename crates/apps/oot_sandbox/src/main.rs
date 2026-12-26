@@ -54,6 +54,12 @@ struct Cli {
     /// start, the game's --room), before --at.
     #[arg(long)]
     room: Option<i8>,
+    /// With --entrance: these switch flags set (hex, comma-separated), the game's --switch.
+    #[arg(long, value_delimiter = ',')]
+    switch: Vec<String>,
+    /// With --entrance: these rooms cleared (comma-separated) before --room, the game's --clear.
+    #[arg(long, value_delimiter = ',')]
+    clear: Vec<i8>,
     /// Headless: contact sheet frame stride.
     #[arg(long, default_value_t = 2)]
     step: usize,
@@ -117,6 +123,11 @@ struct Cli {
     /// view: every room drawn and Player alone.
     #[arg(long, num_args = 0..=1, default_missing_value = "")]
     entrance: Option<String>,
+    /// The game from its start: the title screen, then the file select, on --sram (or an SRAM in
+    /// memory); with it also the `title` script: Start on the title screen, file 1 named and opened by
+    /// way of the options, a copy and an erase.
+    #[arg(long)]
+    title: bool,
     /// Draw markers where unported actors (placeholders) are (P toggles in the window).
     #[arg(long)]
     placeholders: bool,
@@ -187,8 +198,8 @@ fn options(cli: &Cli) -> Options {
         preset: cli.preset.clone(),
         new_file: cli.new_file,
         room: None,
-        switches: Vec::new(),
-        clears: Vec::new(),
+        switches: cli.switch.iter().map(|s| oot::parse_switch_flag(s).expect("--switch")).collect(),
+        clears: cli.clear.clone(),
         audio: !cli.no_audio,
         music: cli.music,
         audio_log: cli.audio_log.is_some(),
@@ -197,6 +208,8 @@ fn options(cli: &Cli) -> Options {
         file: cli.file,
         sram: cli.sram.clone(),
         cutscene: cli.cutscene.as_deref().map(|s| oot::parse_cutscene(s).expect("--cutscene")),
+        title: cli.title,
+        save_file: false,
     }
 }
 
@@ -509,7 +522,10 @@ fn script_play(a: &Assets, cli: &Cli) -> Result<PlayState> {
         let time = r.time().map(|(h, m)| format!(" --time {h:02}:{m:02}")).unwrap_or_default();
         anyhow::bail!("the {} script needs --entrance {} --child{preset}{cutscene}{time}", r.script(), r.entrance());
     }
-    let start = if cli.script == "house" || route.is_some() { None } else { script(&cli.script)?.1 };
+    if cli.script == "title" && !cli.title {
+        anyhow::bail!("the title script needs --title");
+    }
+    let start = if cli.script == "house" || cli.script == "title" || route.is_some() { None } else { script(&cli.script)?.1 };
     let mut w = new_play(a, cli.child);
     if let (Some((p, y)), None) = (start, &cli.scene) {
         w = new_play_at(a, cli.child, p, y, true);
@@ -521,6 +537,12 @@ fn script_play(a: &Assets, cli: &Cli) -> Result<PlayState> {
     {
         r.debug_start(&mut w);
     }
+    for &room in &a.start_clears {
+        w.flags.set_clear(room);
+    }
+    for &flag in &a.start_switches {
+        w.flags.set_switch(flag);
+    }
     if let Some(room) = cli.room
         && a.entrance.is_some()
         && w.room_request(room)
@@ -528,6 +550,10 @@ fn script_play(a: &Assets, cli: &Cli) -> Result<PlayState> {
         // Room_RequestNewRoom, a frame for it to load, then Room_FinishRoomChange.
         w.tick_with(oot_game::play::scripted_input(PadState::default(), PadState::default()));
         w.room_change_done();
+        // Again: the room change clears the temporary ones (0x38 and up).
+        for &flag in &a.start_switches {
+            w.flags.set_switch(flag);
+        }
     }
     if let [x, y, z, yaw] = cli.at[..] {
         if a.entrance.is_some() {
@@ -565,10 +591,11 @@ fn run_script(
     on_frame: &mut dyn FnMut(&mut PlayState, usize, &RenderFrame) -> Result<()>,
 ) -> Result<(PlayState, Vec<RenderFrame>, Vec<serde_json::Value>)> {
     let house = cli.script == "house";
+    let mut title = (cli.script == "title").then(oot_actors::title_walk::TitleWalk::default);
     // The playthroughs steer themselves (oot_actors::playthrough) and mark each step in the trace.
     let mut playthrough = oot_actors::playthrough::Route::from_script(&cli.script).map(oot_actors::playthrough::Playthrough::for_route);
-    let mut s = if house || playthrough.is_some() { Vec::new() } else { script(&cli.script)?.0 };
-    if cli.frames > 0 && !house && playthrough.is_none() {
+    let mut s = if house || title.is_some() || playthrough.is_some() { Vec::new() } else { script(&cli.script)?.0 };
+    if cli.frames > 0 && !house && title.is_none() && playthrough.is_none() {
         s.resize(cli.frames, stick(0, 0));
     }
     let mut snaps = Vec::new();
@@ -596,6 +623,14 @@ fn run_script(
                 Some(p) => p,
                 None => break,
             }
+        } else if let Some(walk) = &mut title {
+            if cli.frames > 0 && i >= cli.frames {
+                break;
+            }
+            match walk.next(&w)? {
+                Some(p) => p,
+                None => break,
+            }
         } else if house {
             if i >= 2000 {
                 anyhow::bail!("the house walk didn't finish (phase {})", walk.phase);
@@ -619,6 +654,35 @@ fn run_script(
             a.frame(&mut w, i + 1);
         }
         prev = *cur;
+        if let Some(fs) = &w.file_select {
+            // The file select (GAME-14): its modes, its cursor and what it shows.
+            trace.push(serde_json::json!({
+                "frame": i + 1,
+                "input": { "x": cur.stick_x, "y": cur.stick_y, "buttons": cur.names() },
+                "file_select": {
+                    "menu_mode": fs.menu_mode,
+                    "config_mode": fs.config_mode,
+                    "select_mode": fs.select_mode,
+                    "button": [fs.button_index, fs.confirm_button_index],
+                    "timer": fs.action_timer,
+                    "title": [fs.title_label, fs.next_title_label],
+                    "warning": fs.warning_label,
+                    "rot": fs.window_rot,
+                    "key": [fs.char_index, fs.kbd_button, fs.new_file_name_char_count],
+                    "names": fs.file_names,
+                    "file_alpha": fs.file_button_alpha,
+                    "sky": fs.zreg11,
+                    "fill": fs.screen_fill_alpha,
+                    "settings": [w.save.sound_setting, w.save.z_target_setting],
+                    "quads": fs.gfx.quads.len(),
+                    "sram_writes": w.sram.writes,
+                },
+            }));
+            let snap = w.current_frame();
+            on_frame(&mut w, i + 1, &snap)?;
+            snaps.push(snap);
+            continue;
+        }
         let targets = w.targets();
         let p = w.player();
         trace.push(serde_json::json!({
@@ -713,6 +777,9 @@ fn run_script(
         let snap = w.current_frame();
         on_frame(&mut w, i + 1, &snap)?;
         snaps.push(snap);
+    }
+    if let Some(t) = &title {
+        println!("title: {}", t.steps(&w));
     }
     if let Some(run) = &playthrough {
         if let Some(f) = &run.failure {
@@ -846,7 +913,7 @@ fn write_audio(cli: &Cli, w: &PlayState, run: &RunAudio) -> Result<()> {
             oot_game::audio::sfx::SfxPos::Source(i) => format!("source {i}"),
             oot_game::audio::sfx::SfxPos::EffectSsPos(i) => format!("effect {i} pos"),
             oot_game::audio::sfx::SfxPos::EffectSsVec(i) => format!("effect {i} vec"),
-            oot_game::audio::sfx::SfxPos::Actor(_) => {
+            oot_game::audio::sfx::SfxPos::Actor(_) | oot_game::audio::sfx::SfxPos::ActorVec(..) => {
                 let k = n.len();
                 format!("actor {}", n.entry(p).or_insert(k))
             }

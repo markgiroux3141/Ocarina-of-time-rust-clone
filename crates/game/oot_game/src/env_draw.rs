@@ -20,8 +20,9 @@
 //!
 //! The state is updated once per game frame at `Play_Draw`'s time (`environment_draw_update`),
 //! the draws made from it with the render's eye (`draw_environment`, `draw_lens_flares`).
-//! Not drawn: `Environment_DrawCustomLensFlare` (`gCustomLensFlareOn`: Ganon's tower's and the
-//! like, none ported).
+//! `Environment_DrawCustomLensFlare` draws an actor's flare the same way
+//! (`EnvStatics::custom_lens_flare`: Phantom Ganon's lightning burst), or the Temple of Time's draw
+//! config's on layer 5, at the window (`DrawConfigState::custom_lens_flare`).
 
 use eng_gfx::{DrawCmd, DrawParams, MeshKey, SegmentValues};
 use glam::{Mat4, Vec3};
@@ -265,17 +266,18 @@ impl PlayState {
 
     /// `Play_Draw`'s lens flares after `Actor_DrawAll`, once per game frame: the sun's
     /// (`Environment_DrawSunLensFlare`, unless the room disables the sun: with no rain and the
-    /// first sky config, at the sun, its colour by the time, glare 400).
+    /// first sky config, at the sun, its colour by the time, glare 400), then an actor's
+    /// (`Environment_DrawCustomLensFlare`).
     pub fn environment_draw_lens_flares_update(&mut self) {
         self.env_draw.lens_flares.clear();
         self.env_draw.glare = None;
-        if self.env_ctx.sun_moon_disabled {
-            return;
-        }
-        if self.env_ctx.precipitation[PRECIP_RAIN_CUR] == 0 && self.env_ctx.skybox_config == 0 {
+        if !self.env_ctx.sun_moon_disabled && self.env_ctx.precipitation[PRECIP_RAIN_CUR] == 0 && self.env_ctx.skybox_config == 0 {
             let pos = self.view.eye + self.env_ctx.sun_pos;
             let t = self.save.day_time.wrapping_sub(clock_time(12, 0) as u16) as i16;
             self.environment_draw_lens_flare(pos, 370, eng_math::cos_s(t) * 120.0, 400, true);
+        }
+        if let Some(f) = self.env_statics.custom_lens_flare {
+            self.environment_draw_lens_flare(Vec3::from(f.pos), f.scale, f.color_intensity, f.glare_strength, false);
         }
     }
 

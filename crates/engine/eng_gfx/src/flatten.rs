@@ -54,6 +54,7 @@ pub fn flatten<'a>(draws: impl IntoIterator<Item = (&'a DrawCmd, &'a DrawList)>,
                 let mut m = m.clone();
                 let off = match &p.segments {
                     Some(v) => {
+                        m.prim_lod_frac = m.prim_lod_frac(v);
                         (m.env, m.prim) = m.colors(v);
                         m.uv_offsets(v)
                     }

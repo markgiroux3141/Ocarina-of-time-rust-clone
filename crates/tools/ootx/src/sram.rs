@@ -75,7 +75,7 @@ pub fn run(action: Option<SramAction>, path: Option<PathBuf>) -> Result<()> {
         SramAction::List => list(&sram),
         SramAction::Verify => {
             let before = sram.bytes.clone();
-            title_and_file_select(&mut sram);
+            title_and_file_select(&mut sram, false);
             if sram.bytes == before {
                 println!("the header and every file check out");
                 Ok(())
@@ -87,7 +87,7 @@ pub fn run(action: Option<SramAction>, path: Option<PathBuf>) -> Result<()> {
         }
         SramAction::Erase { file } => {
             let i = check_file(file)?;
-            let (mut save, mut sram_ctx, mut fs) = title_and_file_select(&mut sram);
+            let (mut save, mut sram_ctx, mut fs) = title_and_file_select(&mut sram, false);
             if !slot_occupied(&sram_ctx.read_buff, i) {
                 bail!("file {file} is empty already");
             }
@@ -98,7 +98,7 @@ pub fn run(action: Option<SramAction>, path: Option<PathBuf>) -> Result<()> {
         }
         SramAction::Copy { from, to } => {
             let (i, j) = (check_file(from)?, check_file(to)?);
-            let (mut save, mut sram_ctx, mut fs) = title_and_file_select(&mut sram);
+            let (mut save, mut sram_ctx, mut fs) = title_and_file_select(&mut sram, false);
             if !slot_occupied(&sram_ctx.read_buff, i) {
                 bail!("file {from} is empty: nothing to copy");
             }

@@ -85,7 +85,7 @@ use crate::player_lib::PlayerRules;
 use crate::room::RoomContext;
 use crate::save::SaveContext;
 use crate::scene::{ActorEntry, TransitionActorEntry};
-use crate::spawn::{SceneFlags, Uninit};
+use crate::spawn::{InitLink, SceneFlags, Uninit};
 use crate::target::{TargetCtx, TargetFrame};
 use crate::transition::TRANS_MODE_OFF;
 
@@ -470,13 +470,16 @@ pub struct PlayState {
     pub time_seq_state: u8,
     /// The children each running init spawned (`Actor_SpawnAsChild`), innermost last: they get
     /// the parent's handle once it's in the actor context.
-    pub(crate) init_children: Vec<Vec<ActorHandle>>,
+    pub(crate) init_children: Vec<Vec<(ActorHandle, InitLink)>>,
     /// The ported overlays' file-scope statics that instances share (their `.bss`), by
     /// `ACTOR_*` id (`overlay_static`). A play state starts without any, as `Play_Init`'s
     /// fresh overlay loads zero theirs. (An overlay unloads, and its statics reset, when its
     /// last actor goes mid-scene: that isn't modelled.)
     pub overlay_statics: std::collections::HashMap<i16, Box<dyn std::any::Any>>,
-    pub(crate) next_play_init: bool,
+    /// The game state this one ends into, at the end of this frame (`crate::game_state`).
+    pub(crate) next_state: Option<crate::game_state::NextGameState>,
+    /// The file select, in its state (`crate::game_state`): no scene, no actors, no Player.
+    pub file_select: Option<Box<crate::file_select::FileSelectState>>,
     /// Whether a game frame has run since this state was made. `Play_Main` always runs
     /// `Play_Update` before its first `Play_Draw`, but the frontends draw at the display rate
     /// and can present a new state before its first tick.
@@ -603,7 +606,8 @@ impl PlayState {
             messages: None,
             interface_ctx: InterfaceContext::default(),
             map: Default::default(),
-            next_play_init: false,
+            next_state: None,
+            file_select: None,
             updated: false,
             pre_update_fill: Some([0, 0, 0, 255]),
             r_update_rate: crate::play_scene::R_UPDATE_RATE,
@@ -842,12 +846,19 @@ impl PlayState {
     /// One game frame with an explicit input (scripted runs and tests).
     pub fn tick_with(&mut self, input: Input) {
         self.audio.frames += 1;
+        if self.file_select.is_some() {
+            self.file_select_update(input);
+            self.prev = self.cur.take();
+            self.cur = Some(self.capture());
+            self.end_frame();
+            return;
+        }
         self.update_transition();
         self.object_ctx.update_bank();
         self.input = input;
         // Play_Update: KaleidoSetup_Update, only with no message box and no game over
         // (gameMode GAMEMODE_NORMAL), before the actors.
-        if self.msg_ctx.msg_mode == crate::message::MSGMODE_NONE && self.game_over_ctx.state == crate::game_over::GAMEOVER_INACTIVE {
+        if self.save.game_mode == crate::save::GAMEMODE_NORMAL && self.msg_ctx.msg_mode == crate::message::MSGMODE_NONE && self.game_over_ctx.state == crate::game_over::GAMEOVER_INACTIVE {
             self.kaleido_setup_update();
         }
         let is_paused = self.pause_ctx.is_paused();
@@ -986,7 +997,7 @@ impl PlayState {
             let (day_time, night) = (self.save.day_time, self.save.night_flag);
             let cur_room = self.room_ctx.cur.num;
             let mut chicken_cry = false;
-            let mut distortion = None;
+            let (mut distortion, mut flare) = (None, None);
             if let Some(s) = &mut self.scene {
                 s.draw.cur_room = cur_room;
                 s.draw.event_chk_inf_07 = tree_dead;
@@ -997,9 +1008,15 @@ impl PlayState {
                 s.run_draw_config(frames);
                 chicken_cry = std::mem::take(&mut s.draw.chicken_cry);
                 distortion = s.draw.distortion;
+                flare = s.draw.custom_lens_flare.take();
             }
             // Scene_DrawConfigJabuJabu's View_SetDistortionOrientation, _Scale and _Speed (after
             // this frame's View_StepDistortion, as Scene_Draw comes after View_Apply).
+            // (gCustomLensFlareOn stays on until Environment_Init; the C's config runs before this
+            // frame's flares, so ours start one frame later.)
+            if flare.is_some() {
+                self.env_statics.custom_lens_flare = flare;
+            }
             if let Some(d) = distortion {
                 self.view_distortion.set_orientation(glam::Vec3::from(d.orientation));
                 self.view_distortion.set_scale(glam::Vec3::from(d.scale));
@@ -1036,7 +1053,7 @@ impl PlayState {
         // menu's draw, then Message_Draw, then GameOver_FadeInLights.
         if !self.kaleido_scope_draw_update() {
             // Interface_Draw's timers (crate::timer), before Message_Draw.
-            if self.interface_ctx.initialised {
+            if self.interface_drawn() {
                 self.interface_draw_timers();
             }
             self.with_msg(|m, f| m.draw_update(f));
@@ -1051,6 +1068,12 @@ impl PlayState {
         }
         self.prev = self.cur.take();
         self.cur = Some(self.capture());
+        self.end_frame();
+    }
+
+    /// The end of a game state's frame (`GameState_Update`, `Graph_Update`): the frames counted, the
+    /// audio's update, and the next state's init if this one is done.
+    fn end_frame(&mut self) {
         self.updated = true;
         // GameState_Update: gameState->frames++.
         self.state_frames = self.state_frames.wrapping_add(1);
@@ -1058,12 +1081,12 @@ impl PlayState {
         // R_UPDATE_RATE retraces, the audio side's to run (cfb->updateRate).
         self.audio_update();
         self.audio.update_rate = self.r_update_rate;
-        if self.next_play_init {
+        if let Some(next) = self.next_state.take() {
             // GameState_Destroy: AudioMgr_StopAllSfx, Audio_Update again, then the next
-            // Play_Init.
+            // state's init (Play_Init).
             self.audio.audio_mgr_stop_all_sfx();
             self.audio_update();
-            self.reinit();
+            self.next_game_state(next);
         }
         if let Some(side) = &mut self.audio_side {
             side.hand_over(&mut self.audio);
@@ -1082,6 +1105,7 @@ impl PlayState {
             SfxPos::Source(i) => sources.get(i as usize).map(|s| s.projected_pos),
             SfxPos::EffectSsPos(i) => effects.table.get(i as usize).map(|e| e.pos),
             SfxPos::EffectSsVec(i) => effects.table.get(i as usize).map(|e| e.vec),
+            SfxPos::ActorVec(h, i) => actors.get(h).map(|a| a.sfx_pos(i)),
         });
     }
 
@@ -1405,6 +1429,12 @@ impl PlayState {
         env_hazard + 1
     }
 
+    /// Whether `Play_DrawOverlayElements` calls `Interface_Draw`: in `GAMEMODE_NORMAL` (not on the
+    /// title screen, nor in the credits).
+    fn interface_drawn(&self) -> bool {
+        self.interface_ctx.initialised && self.save.game_mode == crate::save::GAMEMODE_NORMAL
+    }
+
     /// `Interface_Update` with this frame's view of play.
     fn interface_update(&mut self) {
         let (state1, state2) = self.player.and_then(|h| self.actors.get(h)).and_then(|p| p.as_player()).map(|pi| (pi.state_flags1(), pi.state_flags2())).unwrap_or((0, 0));
@@ -1423,6 +1453,8 @@ impl PlayState {
             cs_idle: self.cs_ctx.state == crate::cutscene::CS_STATE_IDLE,
             player_in_cs_mode: self.player_in_cs_mode(),
             fill_sfx: self.save.game_mode == crate::save::GAMEMODE_NORMAL && !self.is_cutscene_layer(),
+            button_status: (!self.is_cutscene_layer() && self.save.cutscene_index < 0xFFF0)
+                || (self.scene_id == crate::horse::SCENE_LON_LON_RANCH && self.save.scene_layer == 4 && self.save.cutscene_index <= 0xFFF0),
         };
         // Player_GetEnvironmentalHazard, which Interface_Update calls (func_80083108 first, under
         // its message check, then for sEnvHazard every frame): its text opens on its first call,
@@ -1706,6 +1738,10 @@ impl PlayState {
                 a.base_mut().teleported = false;
             }
         }
+        if let Some(view) = self.file_select_view() {
+            // (A turning sky, 60 times a second: no cut.)
+            return RenderFrame { actors, view, follow: self.follow_camera, letterbox: 0.0, view_cut: false };
+        }
         let view = match self.camera_kind {
             CameraKind::Game => self.active_camera().shaken_view(),
             CameraKind::Follow => CamView::new(self.follow_camera.eye(), self.follow_camera.at, 50.0),
@@ -1780,6 +1816,10 @@ impl PlayState {
     /// `Actor_Draw` binds the light list's point lights at the actor's position
     /// (`Lights_BindAll`; none with `ACTOR_FLAG_IGNORE_POINT_LIGHTS`) for everything the actor draws.
     pub fn draw(&self, frame: &RenderFrame, view: &ViewInfo, out: &mut DrawOut) {
+        if self.file_select.is_some() {
+            self.file_select_draw(out);
+            return;
+        }
         // Play_Draw's weather before Actor_DrawAll: the bolts (before the rooms in the C) and
         // the rain.
         crate::weather::draw(&self.rain, &self.lightning_bolts, view, out);
@@ -1852,15 +1892,15 @@ impl PlayState {
             }
         }
         let hud_pause = self.hud_pause();
-        if self.interface_ctx.initialised {
+        if self.interface_drawn() {
             let mut sprites = Vec::new();
             self.interface_ctx.draw_hud_1(&self.save, &mut sprites);
             out.overlay_2d.extend(sprites.iter().map(|s| s.draw_cmd()));
         }
-        if draw_scene {
+        if draw_scene && self.save.game_mode == crate::save::GAMEMODE_NORMAL {
             crate::target::draw(&self.target_ctx, &self.actors, self.gameplay_frames, out);
         }
-        if self.interface_ctx.initialised {
+        if self.interface_drawn() {
             let mut sprites = Vec::new();
             self.interface_ctx.draw_hud_2(&self.save, &hud_pause, &mut sprites);
             // The end of Interface_Draw: the timer.

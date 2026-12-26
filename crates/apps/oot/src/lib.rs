@@ -119,6 +119,11 @@ pub struct Options {
     /// With an entrance (a debug start): the save's `cutsceneIndex` (`--cutscene 0xFFF2`), so
     /// `Play_Init` enters that cutscene layer, as this debug ROM's map select can.
     pub cutscene: Option<u16>,
+    /// The game from its start: the title screen, then the file select
+    /// (`oot_game::game_state`), on `sram`, or an SRAM in memory without one.
+    pub title: bool,
+    /// Without `sram`: play on the save file, as `file` does.
+    pub save_file: bool,
 }
 
 /// The pack to play from: `path` if given, else `$OOT_PACK`, else the default one
@@ -163,6 +168,8 @@ pub struct Assets {
     /// The game's way: the pack's tables and the ported actors, and the entrance.
     pub game: Option<Arc<GameAssets>>,
     pub entrance: Option<u16>,
+    /// With `file` 1: the entrance given, the debug ROM's map select's pick.
+    pub map_select: Option<u16>,
     pub placeholders: bool,
     /// The debug save preset, if any.
     pub preset: Option<String>,
@@ -200,6 +207,8 @@ pub struct Assets {
     /// A custom level entered by `Play_Init`: the records it's written into (layered over the
     /// game's pack), its entrance, and where its spawn is.
     pub level_game: Option<LevelGame>,
+    /// `Options::title`.
+    pub title: bool,
     /// `Options::file`, and the SRAM image's file, if the SRAM isn't in memory.
     pub file: Option<usize>,
     pub sram_path: Option<PathBuf>,
@@ -266,6 +275,7 @@ pub fn load_assets(o: &Options) -> Result<Assets> {
         scene: None,
         game: None,
         entrance: None,
+        map_select: None,
         placeholders: o.placeholders,
         preset: o.preset.clone(),
         new_file: o.new_file,
@@ -288,6 +298,7 @@ pub fn load_assets(o: &Options) -> Result<Assets> {
         platform_col: None,
         level: None,
         level_game: None,
+        title: o.title,
         file: o.file,
         sram_path: None,
         view: (o.view.len() == 6).then(|| (Vec3::new(o.view[0], o.view[1], o.view[2]), Vec3::new(o.view[3], o.view[4], o.view[5]))),
@@ -304,17 +315,21 @@ pub fn load_assets(o: &Options) -> Result<Assets> {
         anyhow::ensure!((1..=3).contains(&n), "--file {n}: the files are 1, 2 and 3");
         anyhow::ensure!(o.preset.is_none(), "--file loads a save: no --preset");
     }
-    a.sram_path = o.sram.clone().or_else(|| o.file.map(|_| oot_game::pack::save_path(&a.pack.header().source_sha1)));
+    anyhow::ensure!(!o.title || (o.file.is_none() && !o.new_file && o.preset.is_none() && o.cutscene.is_none() && o.level.is_none()), "--title is the game from its start: no --file, --new-file, --preset, --cutscene or --level");
+    a.sram_path = o.sram.clone().or_else(|| (o.file.is_some() || o.save_file).then(|| oot_game::pack::save_path(&a.pack.header().source_sha1)));
     if let Some(p) = &a.sram_path {
         println!("save file {}", p.display());
     }
     let new_file_entrance = o.new_file.then(|| "ENTR_LINKS_HOUSE_0".to_string());
-    // A file loaded enters where its save says (Sram_OpenSave): an entrance only names file 1's
-    // map select pick, and Link's house stands in when none is given.
+    // A file loaded enters where its save says (Sram_OpenSave), and Link's house stands in here. An
+    // entrance given with file 1 is this debug ROM's map select's pick
+    // (`oot_game::file_select`).
     let given = o.entrance.as_ref().filter(|s| !s.is_empty() || o.scene.is_some());
-    anyhow::ensure!(o.file != Some(1) || o.new_file || given.is_some(), "--file 1 goes through this debug ROM's map select: it needs --entrance");
     let file_entrance = o.file.map(|_| "ENTR_LINKS_HOUSE_0".to_string());
+    // The title screen's scene (TitleSetup_Init: the debug save's entrance).
+    let title_entrance = o.title.then(|| "ENTR_HYRULE_FIELD_0".to_string());
     let spec = match o.file {
+        _ if o.title => title_entrance.as_ref(),
         Some(_) => given.or(new_file_entrance.as_ref()).or(file_entrance.as_ref()),
         None => new_file_entrance.as_ref().or(o.entrance.as_ref().filter(|_| !o.new_file)),
     };
@@ -330,6 +345,7 @@ pub fn load_assets(o: &Options) -> Result<Assets> {
         println!("entrance {} ({e:#05x}): {} spawn {}", info.name, g.scenes.scenes[info.scene as usize].file, info.spawn);
         a.entrance = Some(e);
         a.place = info.name.clone();
+        a.map_select = (o.file == Some(1) && given.is_some()).then_some(e);
         a.game = Some(g);
     } else if let Some(dir) = &o.level {
         load_level(&mut a, dir, o.child)?;
@@ -354,9 +370,9 @@ pub fn load_assets(o: &Options) -> Result<Assets> {
             None => Sram::default(),
         };
         if o.new_file {
-            oot_game::file_select::new_game(&mut probe, n, a.entrance)?;
+            oot_game::file_select::new_game(&mut probe, n, a.map_select)?;
         } else {
-            oot_game::file_select::load_game(&mut probe, n, a.entrance)?;
+            oot_game::file_select::load_game(&mut probe, n, a.map_select)?;
         }
     }
     let dist = o.target;
@@ -565,7 +581,7 @@ fn start_save(a: &Assets, e: u16, child: bool) -> Result<(SaveContext, Sram)> {
         Some(p) => read_sram(p)?,
         None => Sram::default(),
     };
-    let map_select = a.entrance;
+    let map_select = a.map_select;
     let save = match a.file {
         Some(n) if a.new_file => oot_game::file_select::new_game(&mut sram, n, map_select)?,
         Some(n) => oot_game::file_select::load_game(&mut sram, n, map_select)?,
@@ -590,9 +606,31 @@ fn start_save(a: &Assets, e: u16, child: bool) -> Result<(SaveContext, Sram)> {
     Ok((save, sram))
 }
 
-/// The play state: `Play_Init` at the entrance, or Player at the spawn (or `--at`) with the
-/// course's platform and the dummy targets.
+/// The game from the console's start on `sram`: the title screen.
+pub fn title_play(a: &Assets, g: &Arc<GameAssets>, sram: Sram) -> Result<PlayState> {
+    let audio = oot_game::audio::GameAudio::boot_logged(g.audio.clone(), g.audio_tables.clone(), a.audio_log);
+    let mut w = PlayState::title_screen(g.clone(), a.data.clone(), a.rules.clone(), sram, audio)?;
+    w.debug.foot_ik = a.foot_ik;
+    w.debug.placeholders = a.placeholders;
+    Ok(w)
+}
+
+/// The play state: the title screen (`--title`), `Play_Init` at the entrance, or Player at the
+/// spawn (or `--at`) with the course's platform and the dummy targets.
 pub fn new_play(a: &Assets, child: bool) -> PlayState {
+    if let (Some(g), true) = (&a.game, a.title) {
+        let sram = match &a.sram_path {
+            Some(p) => read_sram(p),
+            None => Ok(Sram::default()),
+        };
+        match sram.and_then(|s| title_play(a, g, s)) {
+            Ok(w) => return w,
+            Err(e) => {
+                log::error!("the title screen: {e:#}");
+                eprintln!("the title screen: {e:#}");
+            }
+        }
+    }
     if let (Some(g), Some(e)) = (&a.game, a.entrance) {
         let (mut save, sram) = match start_save(a, e, child) {
             Ok(s) => s,
@@ -616,6 +654,11 @@ pub fn new_play(a: &Assets, child: bool) -> PlayState {
                 w.sram = sram;
                 for &room in &a.start_clears {
                     w.flags.set_clear(room);
+                }
+                // Before the room change for the actors that read a switch at init, and after it as well:
+                // the room change clears the temporary ones (0x38 and up).
+                for &flag in &a.start_switches {
+                    w.flags.set_switch(flag);
                 }
                 if let Some(r) = a.start_room {
                     // Room_RequestNewRoom, a frame for it to load, then Room_FinishRoomChange.
@@ -810,15 +853,22 @@ pub fn draw_frame(
     }
     let lines = if show_wire { scene.wire.clone() } else { Vec::new() };
     let (light, clear) = match &play.scene {
+        // The file select's (Gfx_SetupFrame(gfxCtx, 0, 0, 0)).
+        None if play.is_file_select() => (Lighting::default(), [0.0, 0.0, 0.0, 1.0]),
         Some(s) if s.all_rooms => (rooms::lighting(play, s), rooms::clear_color(s)),
         Some(s) => (rooms::lighting(play, s), [0.0, 0.0, 0.0, 1.0]),
         None => (Lighting::default(), CLEAR),
     };
     let mut lists = DrawLists::default();
     match play.scene.as_ref().filter(|_| !assets.show_collision) {
+        None if play.is_file_select() => {
+            rooms::submit_sky(play, cam.eye(), &mut lists);
+        }
         // Room_Draw, with the draw config's segment values for this frame.
         Some(s) => {
-            rooms::submit_sky(play, s, cam.eye(), &mut lists);
+            if !s.all_rooms {
+                rooms::submit_sky(play, cam.eye(), &mut lists);
+            }
             // Environment_DrawSunAndMoon, _DrawSkyboxFilters, the lightning's flash.
             if !s.all_rooms {
                 play.draw_environment(&ViewInfo::new(cam.eye(), cam.view()), &mut lists);
@@ -830,7 +880,7 @@ pub fn draw_frame(
     }
     // Actor_DrawAll.
     play.draw(frame, &ViewInfo::new(cam.eye(), cam.view()), &mut lists);
-    if play.scene.is_none() && !assets.collision.water_boxes.is_empty() {
+    if play.scene.is_none() && !play.is_file_select() && !assets.collision.water_boxes.is_empty() {
         lists.xlu.push(DrawCmd::new(MeshKey::named(WATER_MESH), Mat4::IDENTITY));
     }
     let mut enc = device.create_command_encoder(&Default::default());
@@ -876,6 +926,7 @@ impl App {
         let renderer = Renderer::new(&device, &queue);
         let scene = SceneGfx::new(&assets);
         let world = new_play(&assets, child);
+        let show_hud = !assets.title;
         let (pads, pad_error) = match Pads::new(PadConfig::find(&std::env::current_dir()?, "oot.toml")) {
             Ok(p) => (Some(p), None),
             Err(e) => (None, Some(format!("{e:#}"))),
@@ -915,7 +966,8 @@ impl App {
             target: ViewportTarget::default(),
             last: Instant::now(),
             show_wire: false,
-            show_hud: true,
+            // A game from the title screen starts as the game does, without the debug lines (F2).
+            show_hud,
             fps: 0.0,
             last_pad: PadState::default(),
             audio,
@@ -925,11 +977,23 @@ impl App {
         })
     }
 
-    /// F5, the console's reset: with `--file N`, file N loaded again from the save file; for a
+    /// F5, the console's reset: the title screen, for a game started there; with `--file N`, file N loaded again from the save file; for a
     /// debug start, file 2 of its SRAM in memory if it has saved there, else the same start
     /// again (docs/adr/0049-saving.md).
     fn reset(&mut self) {
         if self.world.assets.is_none() {
+            return;
+        }
+        if let (Some(g), true) = (self.assets.game.clone(), self.assets.title) {
+            let sram = std::mem::take(&mut self.world.sram);
+            let kept = sram.clone();
+            match title_play(&self.assets, &g, sram) {
+                Ok(w) => self.world = w,
+                Err(e) => {
+                    log::error!("the reset: {e:#}");
+                    self.world.sram = kept;
+                }
+            }
             return;
         }
         let child = !self.world.player().adult;
@@ -938,7 +1002,7 @@ impl App {
                 Ok(sram) => {
                     self.world.sram = sram;
                     self.sram_written = 0;
-                    self.world.console_reset(n, self.assets.entrance)
+                    self.world.console_reset(n, self.assets.map_select)
                 }
                 Err(e) => Err(e),
             },
@@ -996,7 +1060,7 @@ impl eframe::App for App {
             if i.key_pressed(egui::Key::F5) {
                 self.reset();
             }
-            if i.key_pressed(egui::Key::Backspace) {
+            if i.key_pressed(egui::Key::Backspace) && !self.world.is_file_select() {
                 if self.world.assets.is_some() {
                     // Play_TriggerVoidOut: the fade, then Play_Init at the respawn point.
                     self.world.trigger_void_out();
@@ -1009,7 +1073,8 @@ impl eframe::App for App {
             self.world.debug.placeholders = !self.world.debug.placeholders;
             self.assets.placeholders = self.world.debug.placeholders;
         }
-        if ctx.input(|i| i.key_pressed(egui::Key::Tab)) {
+        // (Not in a game from the title screen: it has Link's age from its save.)
+        if ctx.input(|i| i.key_pressed(egui::Key::Tab)) && !self.assets.title {
             let child = self.world.player().adult;
             // The scene layer depends on Link's age.
             if self.assets.scene.is_some() && self.assets.entrance.is_none() {
@@ -1101,7 +1166,7 @@ impl eframe::App for App {
             // The fills are in the frame (PlayState::draw_fills), under the HUD and messages.
             let rect = ui.add(egui::Image::new((id, avail))).rect;
 
-            if self.show_hud {
+            if self.show_hud && !self.world.is_file_select() {
                 let p = self.world.player();
                 let dev = match (&self.pads, &self.pad_error) {
                     (Some(pads), _) => pads.active_name().map(|n| format!("{n} [{}]", pads.profile().name)).unwrap_or("no pad (keyboard)".into()),

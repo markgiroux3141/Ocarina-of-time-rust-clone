@@ -455,3 +455,20 @@ fn exit_hyrule_field_from_dusk_to_night() {
     assert!(w.save.night_flag);
     assert_eq!(w.time_seq_state, TIMESEQ_DAY_BEGIN_SFX);
 }
+
+#[test]
+fn the_temple_of_times_window_flares_on_layer_5() {
+    let Some(a) = assets() else { return };
+    // Scene_DrawConfigTempleOfTime: gCustomLensFlareOn at (-20, 1220, -684), glare 200, on
+    // sceneLayer 5 (cutsceneIndex 0xFFF1); Environment_Init turns it off.
+    let mut w = world(&a, "ENTR_TEMPLE_OF_TIME_0", t(10, 0), |s| s.cutscene_index = 0xFFF1);
+    assert!(w.save.scene_layer == 5 && w.env_statics.custom_lens_flare.is_none());
+    idle(&mut w, 2);
+    let f = w.env_statics.custom_lens_flare.expect("on");
+    assert_eq!((f.pos, f.scale, f.glare_strength), ([-20.0, 1220.0, -684.0], 10, 200));
+    // Looking at it (not the sun: never hidden behind anything), it's drawn.
+    let eye = Vec3::new(0.0, 100.0, 400.0);
+    w.view = oot_game::camera::CamView::new(eye, Vec3::from(f.pos), 60.0);
+    w.environment_draw_lens_flares_update();
+    assert_eq!(w.env_draw.lens_flares.len(), 10);
+}

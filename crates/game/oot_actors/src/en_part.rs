@@ -90,8 +90,8 @@ pub fn tite_body_bake_name(blue: bool) -> String {
     format!("{}/{}", part_bake_name(OBJECT_TITE_DL_002FF0.0, OBJECT_TITE_DL_002FF0.1), if blue { "blue" } else { "red" })
 }
 
-/// The parts the ported enemies break into: the Stalchild's limbs, the Tektite's (its body twice,
-/// with the blue's and the red's textures).
+/// The parts the ported enemies break into: the Stalchild's limbs, the Bubble's, the Tektite's (its
+/// body twice, with the blue's and the red's textures), the Stalfos'.
 pub fn bakes() -> Vec<MeshBake> {
     let dl = |file: &str, sym: &str| MeshBake {
         name: part_bake_name(file, sym),
@@ -102,6 +102,8 @@ pub fn bakes() -> Vec<MeshBake> {
     };
     let mut v: Vec<MeshBake> = crate::en_skb::LIMB_DLISTS.iter().flatten().map(|sym| dl(crate::en_skb::OBJECT, sym)).collect();
     v.extend(crate::en_tite::DLISTS.iter().filter(|&&s| s != OBJECT_TITE_DL_002FF0.1).map(|sym| dl(crate::en_tite::OBJECT, sym)));
+    v.extend(crate::en_test::LIMB_DLISTS.iter().map(|(_, sym)| dl(crate::en_test::OBJECT, sym)));
+    v.extend(crate::en_bb::LIMB_DLISTS.iter().flatten().map(|sym| dl(crate::en_bb::OBJECT, sym)));
     for blue in [true, false] {
         v.push(MeshBake {
             name: tite_body_bake_name(blue),

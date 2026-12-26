@@ -336,6 +336,10 @@ pub struct IfaceFrame {
     pub player_in_cs_mode: bool,
     /// `gSaveContext.gameMode == GAMEMODE_NORMAL && !IS_CUTSCENE_LAYER`: the magic's fill is heard.
     pub fill_sfx: bool,
+    /// `Interface_Update`'s and `func_80083108`'s conditions on the scene's layer: no cutscene
+    /// layer and no `cutsceneIndex`, or Lon Lon Ranch's first cutscene (Epona's song, and the
+    /// race's end).
+    pub button_status: bool,
 }
 
 /// `Health_IsCritical` (`z_lifemeter.c`): at or under a heart (two, three, or 2.75 with more
@@ -581,7 +585,7 @@ impl InterfaceContext {
     fn func_80083108(&mut self, save: &mut SaveContext, f: &IfaceFrame) {
         use crate::item::*;
         use crate::save::INFTABLE_INDEX_1DX;
-        // cutsceneIndex < 0xFFF0; no riding, shooting gallery, fishing pond or Chamber of Sages.
+        // No riding, shooting gallery, fishing pond or Chamber of Sages.
         save.force_rising_button_alphas = 0;
         if !f.msg_none {
             return;
@@ -758,9 +762,9 @@ impl InterfaceContext {
         if !self.initialised {
             return;
         }
-        // The buttons' status, unless paused or in a game over (func_80083108 checks the
-        // message box itself). (No minigame or cutscene layer.)
-        if !f.paused && f.game_over_inactive {
+        // The buttons' status, unless paused, in a game over or in a cutscene layer (func_80083108
+        // checks the message box itself).
+        if !f.paused && f.game_over_inactive && f.button_status {
             self.func_80083108(save, f);
         }
         match save.next_hud_visibility_mode {
@@ -1520,7 +1524,7 @@ mod tests {
 
     fn frame() -> IfaceFrame {
         // SCENE_KOKIRI_FOREST.
-        IfaceFrame { scene_id: 0x55, msg_none: true, climbing: false, state2_18: false, no_transition: true, dungeon_room: false, in_cs_mode: false, paused: false, game_over_inactive: true, env_hazard: 0, cs_idle: true, player_in_cs_mode: false, fill_sfx: true }
+        IfaceFrame { scene_id: 0x55, msg_none: true, climbing: false, state2_18: false, no_transition: true, dungeon_room: false, in_cs_mode: false, paused: false, game_over_inactive: true, env_hazard: 0, cs_idle: true, player_in_cs_mode: false, fill_sfx: true, button_status: true }
     }
 
     #[test]
@@ -1632,6 +1636,19 @@ mod tests {
         c.draw_hud_1(&s, &mut out);
         let digits: Vec<&str> = out.iter().filter(|x| x.name.starts_with("hud/digit")).map(|x| x.name.as_str()).collect();
         assert_eq!(digits, ["hud/digit0", "hud/digit7"]);
+    }
+
+    #[test]
+    fn a_cutscene_layer_leaves_the_buttons_status_alone() {
+        // Interface_Update: func_80083108, which clears forceRisingButtonAlphas first, isn't called:
+        // the title screen's demos hand it to the logo (z_demo.c:629).
+        let mut s = SaveContext::debug(0, false, 0);
+        let mut c = InterfaceContext::init(&mut s, &InterfaceTables::default(), 0x55);
+        s.force_rising_button_alphas = 1;
+        c.update(&mut s, &mut GameAudio::default(), &IfaceFrame { button_status: false, ..frame() }, &mut false);
+        assert_eq!(s.force_rising_button_alphas, 1);
+        c.update(&mut s, &mut GameAudio::default(), &frame(), &mut false);
+        assert_eq!(s.force_rising_button_alphas, 0);
     }
 
     #[test]

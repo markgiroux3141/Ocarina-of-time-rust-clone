@@ -776,6 +776,10 @@ pub struct EnvStatics {
     /// `gInterruptSongOfStorms`: `En_Weather_Tag` stops a Song of Storms' rain where the
     /// place's weather takes over; `Environment_Init` clears it.
     pub interrupt_song_of_storms: bool,
+    /// `gCustomLensFlareOn` (`Some`), `gCustomLensFlarePos`, `gLensFlareScale`,
+    /// `gLensFlareColorIntensity` and `gLensFlareGlareStrength`, as an actor sets them
+    /// (`Environment_DrawCustomLensFlare`, crate::env_draw); `Environment_Init` turns it off.
+    pub custom_lens_flare: Option<crate::scene_table::CustomLensFlare>,
 }
 
 impl EnvStatics {
@@ -790,6 +794,7 @@ impl EnvStatics {
             b.state = LIGHTNING_BOLT_INACTIVE;
         }
         self.interrupt_song_of_storms = false;
+        self.custom_lens_flare = None;
     }
 
     /// `Environment_DrawLightning`'s update of the bolts (in `Play_Draw`, with its `Rand_ZeroOne`

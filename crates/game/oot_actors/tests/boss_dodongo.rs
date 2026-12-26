@@ -471,7 +471,7 @@ fn a_second_time_his_warp_goes_to_the_trail_s_spawn_5() {
     w.place_player(kd::ARENA_CENTER + Vec3::new(0.0, 20.0, 0.0), 0);
     until(&mut w, 600, |w| w.transition.trigger == oot_game::transition::TRANS_TRIGGER_START);
     assert_eq!(Some(w.transition.next_entrance_index), w.entrance_by_name("ENTR_DEATH_MOUNTAIN_TRAIL_5"));
-    assert_eq!(w.save.next_cutscene_index, 0xFFEF);
+    assert_eq!(w.save.next_cutscene_index, 0);
 }
 
 #[test]

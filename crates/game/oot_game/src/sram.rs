@@ -135,7 +135,7 @@ impl Sram {
 }
 
 /// `SramContext`: the read buffer (`Sram_Alloc`; play has none, `Sram_Init` is empty).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct SramContext {
     pub read_buff: Vec<u8>,
 }
@@ -147,22 +147,7 @@ impl SramContext {
     }
 }
 
-/// The parts of `FileSelectState` (`file_select_state.h`) `z_sram.c` reads and writes: what the
-/// file select shows of each file, and the file picked.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct FileSelectState {
-    pub n64dd_flag: u8,
-    pub deaths: [u16; 3],
-    pub file_names: [[u8; 8]; 3],
-    pub health_capacities: [u16; 3],
-    pub quest_items: [u32; 3],
-    pub n64dd_flags: [i16; 3],
-    pub defense: [i8; 3],
-    pub health: [u16; 3],
-    pub button_index: i16,
-    pub selected_file_index: i16,
-    pub copy_dest_file_index: i16,
-}
+pub use crate::file_select::FileSelectState;
 
 impl FileSelectState {
     /// The file select's fields of `slot` from the read buffer (`MemCopy` from `readBuff +
@@ -616,7 +601,7 @@ pub fn sram_write_save(save: &mut SaveContext, sram: &mut Sram) {
 
 /// `Sram_VerifyAndLoadAllSaves`: the SRAM read; each file's checksum checked, a bad one
 /// restored from its backup, a bad backup too made a new save (file 1 the debug save, with
-/// `DEBUG_FEATURES`) and written to both; then the file select's fields of the three files.
+/// `DEBUG_FEATURES`: `FileSelectState::debug_features`) and written to both; then the file select's fields of the three files.
 /// The save is left holding the last slot read, with the `dayTime` it came in with.
 pub fn sram_verify_and_load_all_saves(file_select: &mut FileSelectState, save: &mut SaveContext, sram_ctx: &mut SramContext, sram: &mut Sram) {
     sram_ctx.read_buff.fill(0);
@@ -650,8 +635,8 @@ pub fn sram_verify_and_load_all_saves(file_select: &mut FileSelectState, save: &
             save.night_flag = false;
             save.total_days = 0;
             save.bgs_day_count = 0;
-            // DEBUG_FEATURES: file 1 the debug save.
-            if slot_num == 0 {
+            // DEBUG_FEATURES: file 1 the debug save (`FileSelectState::debug_features`).
+            if slot_num == 0 && file_select.debug_features {
                 save.init_debug_save();
                 save.newf = *b"ZELDAZ";
             } else {
@@ -675,12 +660,13 @@ pub fn sram_verify_and_load_all_saves(file_select: &mut FileSelectState, save: &
     }
 }
 
-/// `Sram_InitSave`: the name entry's new file in `fileNum`'s slot: file 1 the debug save
-/// (`DEBUG_FEATURES`), the others a new save; Link's house, child, 10:00, the opening
+/// `Sram_InitSave`: the name entry's new file in `fileNum`'s slot: file 1 the debug save (with
+/// `DEBUG_FEATURES`: `FileSelectState::debug_features`), the others a new save; Link's house, child, 10:00, the opening
 /// (`CS_INDEX_1`; none for file 1); the name entered; "ZELDAZ"; the checksum; written to the
 /// slot and its backup with the whole SRAM; the file select's fields of the file.
 pub fn sram_init_save(file_select: &mut FileSelectState, save: &mut SaveContext, sram_ctx: &mut SramContext, sram: &mut Sram) {
-    if file_select.button_index != 0 {
+    let debug_save = file_select.button_index == 0 && file_select.debug_features;
+    if !debug_save {
         save.init_new_save();
     } else {
         save.init_debug_save();
@@ -689,7 +675,7 @@ pub fn sram_init_save(file_select: &mut FileSelectState, save: &mut SaveContext,
     save.adult = false;
     save.day_time = crate::env::clock_time(10, 0) as u16;
     save.cutscene_index = 0xFFF1;
-    if file_select.button_index == 0 {
+    if debug_save {
         save.cutscene_index = 0;
     }
     save.player_name = file_select.file_names[file_select.button_index as usize];
@@ -778,13 +764,8 @@ pub fn sram_init_sram(save: &mut SaveContext, sram_ctx: &mut SramContext, sram: 
         sram.write(0, &sram_ctx.read_buff);
         // "SRAM destruction!!!!!!"
     }
-    if save.language != LANGUAGE_ENG || save.sound_setting != 0 || save.z_target_setting != 0 {
-        log::warn!(
-            "Sram_InitSram: the header's language {}, sound {} and Z-targeting {}: the port plays in English, in stereo, with \"Switch\" targeting",
-            save.language,
-            save.sound_setting,
-            save.z_target_setting
-        );
+    if save.language != LANGUAGE_ENG {
+        log::warn!("Sram_InitSram: the header's language is {}: the port plays in English", save.language);
     }
 }
 

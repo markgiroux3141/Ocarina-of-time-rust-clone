@@ -244,6 +244,8 @@ pub enum SsDraw {
     FireTail,
     /// `EffectSsFhgFlash_DrawShock`.
     FhgFlashShock,
+    /// `EffectSsFhgFlash_DrawLightBall`.
+    FhgFlashLightBall,
     /// `EffectSsFcircle_Draw`.
     Fcircle,
     /// `EffectSsKFire_Draw`.
@@ -892,6 +894,12 @@ impl SsSpawn<'_> {
         self.fire_tail_spawn(Some(actor), pos, arg3, actor_velocity, 15, prim, env, if color_intensity == 1.0 { 0 } else { 1 }, body_part, 1);
     }
 
+    /// `EffectSsFhgFlash_SpawnLightBall`.
+    pub fn fhg_flash_spawn_light_ball(&mut self, pos: Vec3, velocity: Vec3, accel: Vec3, scale: i16, param: u8) {
+        let p = fhg_flash::FhgFlashInit { pos, velocity, accel, scale, param, actor: None, ty: fhg_flash::FHGFLASH_LIGHTBALL };
+        self.spawn(EFFECT_SS_FHG_FLASH, 128, SsInit::FhgFlash(p));
+    }
+
     /// `EffectSsFhgFlash_SpawnShock`.
     pub fn fhg_flash_spawn_shock(&mut self, actor: Option<ActorHandle>, pos: Vec3, scale: i16, param: u8) {
         let p = fhg_flash::FhgFlashInit { pos, velocity: Vec3::ZERO, accel: Vec3::ZERO, scale, param, actor, ty: fhg_flash::FHGFLASH_SHOCK };
@@ -1253,6 +1261,7 @@ impl PlayState {
                 SsDraw::KiraKira => kirakira::draw(e, ctx.billboard, &mut out),
                 SsDraw::FireTail => fire_tail::draw(e, &ctx, &mut out),
                 SsDraw::FhgFlashShock => fhg_flash::draw_shock(e, ctx.billboard, &mut out),
+                SsDraw::FhgFlashLightBall => fhg_flash::draw_light_ball(e, ctx.billboard, &mut out),
                 SsDraw::Fcircle => fcircle::draw(e, ctx.gameplay_frames, &mut out),
                 SsDraw::KFire => k_fire::draw(e, i, &ctx, &mut out),
                 SsDraw::Sibuki => sibuki::draw(e, ctx.billboard, &mut out),

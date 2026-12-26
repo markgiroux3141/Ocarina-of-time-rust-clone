@@ -391,7 +391,7 @@ fn actor_setup_xlu_dl() -> Vec<(u32, u32)> {
 }
 
 /// The setup for a pass: `ACTOR_SETUP_OPA_DL` (just the end) or `gActorSetupXluDL`.
-fn setup(xlu: bool) -> BakeSegment {
+pub(crate) fn setup(xlu: bool) -> BakeSegment {
     BakeSegment::Commands(if xlu { actor_setup_xlu_dl() } else { vec![(0xDF00_0000, 0)] })
 }
 
@@ -481,26 +481,26 @@ struct Anims {
 }
 
 /// `Animation_PlayLoop`.
-fn play_loop(skel: &mut SkelAnimeStd, a: &Option<Anim>) {
+pub(crate) fn play_loop(skel: &mut SkelAnimeStd, a: &Option<Anim>) {
     if let Some(a) = a.clone() {
         let last = a.last_frame();
         skel.change(a, 1.0, 0.0, last, ANIMMODE_LOOP, 0.0);
     }
 }
 /// `Animation_MorphToLoop`.
-fn morph_to_loop(skel: &mut SkelAnimeStd, a: &Option<Anim>, morph: f32) {
+pub(crate) fn morph_to_loop(skel: &mut SkelAnimeStd, a: &Option<Anim>, morph: f32) {
     if let Some(a) = a.clone() {
         skel.change(a, 1.0, 0.0, 0.0, ANIMMODE_LOOP, morph);
     }
 }
 /// `Animation_PlayOnce`.
-fn play_once(skel: &mut SkelAnimeStd, a: &Option<Anim>) {
+pub(crate) fn play_once(skel: &mut SkelAnimeStd, a: &Option<Anim>) {
     if let Some(a) = a.clone() {
         skel.play_once(a);
     }
 }
 /// `Animation_MorphToPlayOnce`.
-fn morph_to_play_once(skel: &mut SkelAnimeStd, a: &Option<Anim>, morph: f32) {
+pub(crate) fn morph_to_play_once(skel: &mut SkelAnimeStd, a: &Option<Anim>, morph: f32) {
     if let Some(a) = a.clone() {
         let last = a.last_frame();
         skel.change(a, 1.0, 0.0, last, ANIMMODE_ONCE, morph);
@@ -508,16 +508,16 @@ fn morph_to_play_once(skel: &mut SkelAnimeStd, a: &Option<Anim>, morph: f32) {
 }
 
 /// An `f32` stored to a `u8` as the console does (truncated to an `s32`, its low byte).
-fn to_u8(f: f32) -> u8 {
+pub(crate) fn to_u8(f: f32) -> u8 {
     f as i32 as u8
 }
 /// An `f32` stored to an `s16`.
-fn to_s16(f: f32) -> i16 {
+pub(crate) fn to_s16(f: f32) -> i16 {
     f as i32 as i16
 }
 
 /// `Actor_Draw`'s translation with `ACTOR_FLAG_IGNORE_QUAKE` (as `En_Poh`'s).
-fn actor_model(rs: &RenderState, flags: u32, quake: Vec3) -> Mat4 {
+pub(crate) fn actor_model(rs: &RenderState, flags: u32, quake: Vec3) -> Mat4 {
     let mut m = actor_draw_matrix(rs);
     if flags & ACTOR_FLAG_IGNORE_QUAKE != 0 {
         m.w_axis += quake.extend(0.0);

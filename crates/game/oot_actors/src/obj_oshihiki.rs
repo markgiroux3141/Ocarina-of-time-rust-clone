@@ -245,7 +245,7 @@ pub fn rotate_xz(input: Vec3, sn: f32, cs: f32) -> Vec3 {
 }
 
 /// Clears Player's `PLAYER_STATE2_4` (`player->stateFlags2 &= ~PLAYER_STATE2_4`).
-fn clear_player_state2_4(play: &mut PlayState) {
+pub(crate) fn clear_player_state2_4(play: &mut PlayState) {
     if let Some(p) = play.player.and_then(|h| play.actors.get_mut(h)).and_then(|p| p.as_player_mut()) {
         p.change_state_flags2(0, PLAYER_STATE2_4);
     }

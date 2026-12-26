@@ -35,7 +35,7 @@ PHASES = {
     11: ("Zora's River, Zora's Domain, Lake Hylia and Jabu-Jabu (GAME-10)", "done"),
     12: ("The Temple of Time and the adult world (GAME-11)", "done"),
     13: ("Epona, Ingo's races and the adult Hyrule Field (GAME-12)", "done"),
-    14: ("The Forest Temple", "in progress"),
+    14: ("The Forest Temple (GAME-13)", "built, hand test owed"),
     15: ("The Fire Temple", "planned"),
     16: ("The Ice Cavern and the Water Temple", "planned"),
     17: ("Kakariko's shadow: the Bottom of the Well and the Shadow Temple", "planned"),

@@ -129,6 +129,8 @@ pub const CHARACTERS: &[Character] = &[
     c("White Wolfos", "En_Wf/white_eye0", Some(("object_wf", "gWolfosIdleAnim")), &[], &[18, 19, 20], &[12, 13, 14]),
     c("Moblin (spear)", "En_Mb/spear", Some(("object_mb", "gEnMbSpearStandStillAnim")), &[], &[8, 10, 11], &[13, 15, 16]),
     c("Moblin (club)", "En_Mb/club", Some(("object_mb", "gEnMbClubStandStillClubDownAnim")), &[], &[8, 10, 11], &[13, 15, 16]),
+    c("Wallmaster", "En_Wallmas/hand", Some(("object_wallmaster", "gWallmasterWaitAnim")), &[], &[], &[]),
+    c("Bubble", "En_Bb/skull", Some(("object_Bb", "object_Bb_Anim_000444")), &[], &[], &[]),
     c("Skulltula", "En_St/skel", Some(("object_st", "object_st_Anim_000304")), &[(0x08, Env, [0, 0, 0, 0])], &[], &[]),
     c("Gold Skulltula", "En_Sw/gold", Some(("object_st", "object_st_Anim_000304")), &[], &[], &[]),
     c("Queen Gohma", "Boss_Goma/skel", Some(("object_goma", "gGohmaIdleCrouchedAnim")), &[(0x0B, Env, [0, 255, 170, 255])], &[], &[])
@@ -169,10 +171,18 @@ pub const CHARACTERS: &[Character] = &[
     // GAME-09 milestone 3: Dodongo's Cavern.
     c("Lizalfos", "En_Zf/lizalfos_opa", Some(("object_zf", "gZfIdleAnim")), &[OPAQUE_0E], &[], &[]),
     c("Dinolfos", "En_Zf/dinolfos_opa", Some(("object_zf", "gZfIdleAnim")), &[OPAQUE_0E], &[], &[]),
+    // GAME-13 milestone 3: the Stalfos (En_Test) on guard, its eyes at their darkest; its arms
+    // gStalfosLeftUpperArmRootLimb to ...HandRootLimb and the right ones.
+    c("Stalfos", "En_Test/skel", Some(("object_sk2", "gStalfosMiddleGuardAnim")), &[(0x0E, Env, [80, 0, 0, 255])], &[22, 23, 24], &[30, 31, 32]),
     c("Poe", "En_Poh/poe_opa", Some(("object_poh", "gPoeFloatAnim")), &[(0x0E, Env, POE_LIGHT)], &[], &[]),
     // GAME-12 milestone 4: Hyrule Field's Poes (sPoFieldInfo's envColor on 0x0A).
     c("Poe (field)", "En_Po_Field/poe_opa", Some(("object_po_field", "gPoeFieldFloatAnim")), &[(0x08, Env, POE_LIGHT), (0x0A, Env, [255, 85, 0, 255])], &[], &[]),
     c("Big Poe", "En_Po_Field/big_poe_opa", Some(("object_po_field", "gPoeFieldFloatAnim")), &[(0x08, Env, POE_LIGHT), (0x0A, Env, [160, 0, 255, 255])], &[], &[]),
+    // GAME-13 milestone 4: the Forest Temple's Poe sisters (unk_22E at rest), with limb 11 in D_80ADD7E8.
+    c("Meg", "En_Po_Sisters/meg_opa", Some(("object_po_sisters", "gPoeSistersSwayAnim")), &[(0x0B, Env, POE_LIGHT)], &[], &[]).with(&[part("En_Po_Sisters/limb11_opa", 10, &[(0x0B, Env, [80, 0, 100, 255])])]),
+    c("Joelle", "En_Po_Sisters/joelle_opa", Some(("object_po_sisters", "gPoeSistersSwayAnim")), &[(0x0B, Env, POE_LIGHT)], &[], &[]).with(&[part("En_Po_Sisters/limb11_opa", 10, &[(0x0B, Env, [80, 15, 0, 255])])]),
+    c("Beth", "En_Po_Sisters/beth_opa", Some(("object_po_sisters", "gPoeSistersSwayAnim")), &[(0x0B, Env, POE_LIGHT)], &[], &[]).with(&[part("En_Po_Sisters/limb11_opa", 10, &[(0x0B, Env, [0, 70, 50, 255])])]),
+    c("Amy", "En_Po_Sisters/amy_opa", Some(("object_po_sisters", "gPoeSistersSwayAnim")), &[(0x0B, Env, POE_LIGHT)], &[], &[]).with(&[part("En_Po_Sisters/limb11_opa", 10, &[(0x0B, Env, [70, 70, 0, 255])])]),
     c("Poe Composer (Sharp)", "En_Poh/sharp_opa", Some(("object_po_composer", "gPoeComposerFloatAnim")), &[(0x08, Env, POE_LIGHT), (0x0A, Env, [75, 20, 25, 255]), (0x0B, Env, [90, 85, 50, 255])], &[], &[]),
     c("Poe Composer (Flat)", "En_Poh/flat_opa", Some(("object_po_composer", "gPoeComposerFloatAnim")), &[(0x08, Env, POE_LIGHT), (0x0A, Env, [80, 110, 90, 255]), (0x0B, Env, [100, 90, 100, 255])], &[], &[]),
     c("Armos", "En_Am/skel", Some(("object_am", "gArmosRicochetAnim")), &[(0x0B, Env, [0, 0, 0, 0])], &[], &[]),
@@ -182,6 +192,8 @@ pub const CHARACTERS: &[Character] = &[
     // GAME-09 milestone 4: King Dodongo (Demo_Du's Darunia and Demo_Go's Gorons are En_Du's and
     // En_Go2's bakes: the rows above).
     c("King Dodongo", "Boss_Dodongo/skel", Some(("object_kingdodongo", "object_kingdodongo_Anim_00F0D8")), &[], &[], &[]),
+    // GAME-13: Phantom Ganon (Boss_Ganondrof), masked, floating; his horse is a row below.
+    c("Phantom Ganon", "Boss_Ganondrof/body", Some(("object_gnd", "gPhantomGanonNeutralAnim")), &[], &[], &[]),
     // GAME-09 milestone 6: the Great Fairy (Bg_Dy_Yoseizo), eyes open, mouth closed, sitting as in her
     // magic fountain; her arms gGreatFairyLeftUpperArmLimb to ...HandLimb and the right ones.
     c("Great Fairy", "Bg_Dy_Yoseizo/eye0_mouth0", Some(("object_dy_obj", "gGreatFairySittingAnim")), &[], &[8, 9, 10], &[11, 12, 13]),

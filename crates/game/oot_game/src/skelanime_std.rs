@@ -22,6 +22,8 @@ const ANIM_INTERP: u8 = 1;
 /// `ANIMTAPER_NONE`, `ANIMTAPER_DECEL`.
 pub const ANIMTAPER_NONE: i8 = 0;
 pub const ANIMTAPER_DECEL: i8 = -1;
+/// `ANIMTAPER_ACCEL`.
+pub const ANIMTAPER_ACCEL: i8 = 1;
 
 /// `R_UPDATE_RATE * (1.0f / 3.0f)` with `R_UPDATE_RATE` 3.
 const UPDATE_RATE: f32 = 3.0 * (1.0 / 3.0);
@@ -363,8 +365,18 @@ impl SkelAnimeStd {
     }
 }
 
+/// `SkelAnime_CopyFrameTableTrue(skelAnime, dst, src, copyFlag)`: the joints of `src` whose flag is
+/// set, over `dst`'s (`AnimTask_CopyUsingMap`'s the same).
+pub fn copy_frame_table_true(dst: &mut [[i16; 3]], src: &[[i16; 3]], copy_flag: &[bool]) {
+    for ((d, s), &copy) in dst.iter_mut().zip(src).zip(copy_flag) {
+        if copy {
+            *d = *s;
+        }
+    }
+}
+
 /// `SkelAnime_InterpFrameTable` with `dst` also the start.
-fn interp_frame_table(dst: &mut [[i16; 3]], target: &[[i16; 3]], weight: f32) {
+pub fn interp_frame_table(dst: &mut [[i16; 3]], target: &[[i16; 3]], weight: f32) {
     if weight < 1.0 {
         for (d, t) in dst.iter_mut().zip(target) {
             for k in 0..3 {

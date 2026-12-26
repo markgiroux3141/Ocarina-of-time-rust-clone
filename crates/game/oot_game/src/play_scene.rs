@@ -34,6 +34,7 @@ use eng_collision::bgcheck::CollisionContext;
 use eng_gfx::SegmentValues;
 use glam::Vec3;
 
+use crate::game_state::NextGameState;
 use crate::actor_table::ActorTable;
 use crate::env::{self, EnvLights, EnvState, EnvTables};
 use crate::object_ctx::{OBJECT_LINK_BOY, OBJECT_LINK_CHILD, ObjectContext};
@@ -81,6 +82,8 @@ pub struct GameAssets {
     pub items: crate::item::ItemTables,
     /// `gMapDataTable`, `gMapMarkDataTable` (`crate::map`).
     pub map: crate::map::MapTables,
+    /// The file select's vertices and keyboard (`crate::file_select`).
+    pub file_select: Arc<crate::file_select::FileSelectTables>,
     /// `sEntranceCutsceneTable` and the scripts' keys (docs/adr/0022-cutscenes.md).
     pub cutscenes: crate::cutscene::CutsceneTables,
     /// Navi's C-Up texts and Saria's (`z_elf_message.c`).
@@ -107,6 +110,7 @@ impl GameAssets {
             interface: pack.interface()?,
             items: pack.items()?,
             map: pack.map_tables()?,
+            file_select: Arc::new(pack.file_select_tables()?),
             cutscenes: pack.cutscene_tables()?,
             elf_messages: pack.elf_messages()?,
             audio: Arc::new(pack.audio_game_tables()?),
@@ -526,7 +530,9 @@ impl PlayState {
         play.room_ctx.request(front as i8);
 
         play.transition.trigger = TRANS_TRIGGER_END;
-        play.transition.ty = if save.next_transition_type == TRANS_NEXT_TYPE_DEFAULT {
+        play.transition.ty = if save.game_mode == crate::save::GAMEMODE_TITLE_SCREEN {
+            TRANS_TYPE_FADE_BLACK_SLOW
+        } else if save.next_transition_type == TRANS_NEXT_TYPE_DEFAULT {
             t.entrances.get(save.entrance_index as usize + base_layer).map(|e| e.end_trans_type).unwrap_or(TRANS_TYPE_FADE_BLACK)
         } else {
             let ty = save.next_transition_type;
@@ -670,32 +676,37 @@ impl PlayState {
     /// Ends this play state and runs `Play_Init` for `save.entrance_index` in its place, keeping
     /// the save, the pad, the camera choice and the debug switches.
     pub(crate) fn reinit(&mut self) {
+        self.next_game_state(NextGameState::Play);
+    }
+
+    /// Ends this state (`Play_Destroy`; the file select's `FileSelect_Destroy` does nothing) and
+    /// inits `state` in its place, as `reinit`. `ENTR_LOAD_OPENING` is the title screen's
+    /// (`Play_Init`).
+    pub(crate) fn next_game_state(&mut self, state: NextGameState) {
         let Some(assets) = self.assets.clone() else { return };
-        // Play_Destroy (z_play.c:300-303): a new age's equips, while the old age is still
-        // current (Player_Destroy makes linkAgeOnLoad the age as the actors go, below).
-        let age = if self.save.adult { crate::save::LINK_AGE_ADULT } else { crate::save::LINK_AGE_CHILD };
-        if age != self.link_age_on_load {
-            log::info!("Play_Destroy: linkAge {age} -> {}: Inventory_SwapAgeEquipment", self.link_age_on_load);
-            self.save.inventory_swap_age_equipment();
-            self.player_set_equipment_data();
+        if self.file_select.is_none() {
+            self.play_destroy();
         }
-        // Play_Destroy → Actor_CleanupContext (func_80031C3C): every actor deleted, category by
-        // category, each list from its head (Actor_Delete: its sounds stopped, its destroy run,
-        // so a destroy's flags are kept, as Bg_Relay_Objects' EVENTCHKINF_65); then
-        // Play_SaveSceneFlags.
-        for cat in 0..crate::actor_ctx::ACTORCAT_MAX {
-            while let Some(&h) = self.actors.category(cat).first() {
-                self.audio.stop_sfx_by_pos(crate::audio::sfx::SfxPos::Actor(h));
-                self.delete_actor(h);
-            }
-        }
-        self.save_scene_flags();
-        // Interface_Destroy: Map_Destroy.
-        self.map_destroy();
         let audio = std::mem::take(&mut self.audio);
         let fallback = audio.clone();
         let side = self.audio_side.take();
-        match PlayState::play_init_with(assets, self.data.clone(), self.rules.clone(), self.save.clone(), audio) {
+        let mut save = self.save.clone();
+        let state = if state == NextGameState::Play && save.entrance_index == crate::save::ENTR_LOAD_OPENING {
+            save.entrance_index = 0;
+            NextGameState::TitleSetup
+        } else {
+            state
+        };
+        let (data, rules) = (self.data.clone(), self.rules.clone());
+        let next = match state {
+            NextGameState::FileSelect => Ok(PlayState::file_select_init(assets, data, rules, save, std::mem::take(&mut self.sram), audio)),
+            NextGameState::TitleSetup => {
+                crate::game_state::title_setup(&mut save);
+                PlayState::play_init_with(assets, data, rules, save, audio)
+            }
+            NextGameState::Play => PlayState::play_init_with(assets, data, rules, save, audio),
+        };
+        match next {
             Ok(mut next) => {
                 // Until the new state's first frame runs, the screen keeps the fade-out this
                 // one finished on.
@@ -730,8 +741,10 @@ impl PlayState {
                 next.interface_ctx.timers = self.interface_ctx.timers;
                 // So are the magic meter's border statics.
                 next.interface_ctx.magic = self.interface_ctx.magic;
-                // The cartridge's SRAM outlives the game states.
-                next.sram = std::mem::take(&mut self.sram);
+                // The cartridge's SRAM outlives the game states (FileSelect_Init has it already).
+                if next.file_select.is_none() {
+                    next.sram = std::mem::take(&mut self.sram);
+                }
                 *self = next;
             }
             Err(e) => {
@@ -741,6 +754,31 @@ impl PlayState {
                 self.transition = TransitionState::default();
             }
         }
+    }
+
+    /// `Play_Destroy`, but for what a Rust value drops by itself.
+    fn play_destroy(&mut self) {
+        // Play_Destroy (z_play.c:300-303): a new age's equips, while the old age is still
+        // current (Player_Destroy makes linkAgeOnLoad the age as the actors go, below).
+        let age = if self.save.adult { crate::save::LINK_AGE_ADULT } else { crate::save::LINK_AGE_CHILD };
+        if age != self.link_age_on_load {
+            log::info!("Play_Destroy: linkAge {age} -> {}: Inventory_SwapAgeEquipment", self.link_age_on_load);
+            self.save.inventory_swap_age_equipment();
+            self.player_set_equipment_data();
+        }
+        // Play_Destroy → Actor_CleanupContext (func_80031C3C): every actor deleted, category by
+        // category, each list from its head (Actor_Delete: its sounds stopped, its destroy run,
+        // so a destroy's flags are kept, as Bg_Relay_Objects' EVENTCHKINF_65); then
+        // Play_SaveSceneFlags.
+        for cat in 0..crate::actor_ctx::ACTORCAT_MAX {
+            while let Some(&h) = self.actors.category(cat).first() {
+                self.audio.stop_sfx_by_pos(crate::audio::sfx::SfxPos::Actor(h));
+                self.delete_actor(h);
+            }
+        }
+        self.save_scene_flags();
+        // Interface_Destroy: Map_Destroy.
+        self.map_destroy();
     }
 
     /// The overworld editor's live reload of a custom level entered by `Play_Init`: its records
@@ -934,7 +972,7 @@ impl PlayState {
     /// The scene ends: `SET_NEXT_GAMESTATE(Play_Init)` with the next entrance.
     fn end_scene(&mut self) {
         self.save.entrance_index = self.transition.next_entrance_index;
-        self.next_play_init = true;
+        self.next_state = Some(NextGameState::Play);
     }
 
     /// The transition part of `Play_Update`, before the frame's actors update.
@@ -1029,7 +1067,12 @@ impl PlayState {
                 };
                 if done {
                     if self.transition.trigger != TRANS_TRIGGER_END {
-                        self.end_scene();
+                        // (The title screen's Start: En_Mag.) Only an instance's end asks.
+                        if self.save.game_mode == crate::save::GAMEMODE_FILE_SELECT {
+                            self.next_state = Some(NextGameState::FileSelect);
+                        } else {
+                            self.end_scene();
+                        }
                     } else {
                         self.transition.mode = TRANS_MODE_OFF;
                     }
@@ -1119,6 +1162,9 @@ impl PlayState {
     /// (`envCtx.fillScreen`, a cutscene's `TRANSITION_FX`), and the transition's fade and the
     /// flash over it, as one fill (two full-screen blends compose into one).
     pub fn screen_fill(&self) -> Option<[u8; 4]> {
+        if self.file_select.is_some() {
+            return self.file_select_fill();
+        }
         let tr = &self.transition;
         // A state from Play_Init that hasn't run a frame yet: its fade starts in its first
         // Play_Update, and until then the screen is still what the last state left.

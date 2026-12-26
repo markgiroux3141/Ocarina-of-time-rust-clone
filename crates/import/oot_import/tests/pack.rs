@@ -124,7 +124,7 @@ fn ported_draw_configs_match_the_c_interpreter() {
     let Some(c) = ctx() else { return };
     // One scene per ported draw config.
     // The guards' courtyard's config reads the scene: its day and night scenes both.
-    let scenes: [(&str, &str); 32] = [
+    let scenes: [(&str, &str); 33] = [
         ("SDC_KOKIRI_FOREST", "spot04_scene"),
         ("SDC_HYRULE_FIELD", "spot00_scene"),
         ("SDC_DEKU_TREE", "ydan_scene"),
@@ -158,6 +158,7 @@ fn ported_draw_configs_match_the_c_interpreter() {
         // Jabu-Jabu's config reads the scene: Jabu-Jabu's two scrolls, Barinade's room's one.
         ("SDC_JABU_JABU", "bdan_scene"),
         ("SDC_JABU_JABU", "bdan_boss_scene"),
+        ("SDC_FOREST_TEMPLE", "Bmori1_scene"),
     ];
     assert!(scene_table::ported().all(|sdc| scenes.iter().any(|(s, _)| *s == sdc)), "a ported draw config without a scene here");
     for (sdc, file) in scenes {
@@ -203,7 +204,7 @@ fn ported_draw_configs_match_the_c_interpreter() {
                 // The segments pointed at textures by state (Kakariko's and the ranch's windows,
                 // the guard house's views, Talon's house's entrance): the interpreter's symbol for
                 // each.
-                if ["SDC_KAKARIKO_VILLAGE", "SDC_MARKET_GUARD_HOUSE", "SDC_LON_LON_RANCH", "SDC_LON_LON_BUILDINGS", "SDC_GORON_CITY", "SDC_DODONGOS_CAVERN", "SDC_ZORAS_DOMAIN"].contains(&sdc) {
+                if ["SDC_KAKARIKO_VILLAGE", "SDC_MARKET_GUARD_HOUSE", "SDC_LON_LON_RANCH", "SDC_LON_LON_BUILDINGS", "SDC_GORON_CITY", "SDC_DODONGOS_CAVERN", "SDC_ZORAS_DOMAIN", "SDC_FOREST_TEMPLE"].contains(&sdc) {
                     let s = State { gameplay_frames: f, child: st.child, night: st.night, scene_layer: st.scene_layer as i64, day_time: st.day_time };
                     let cfg = sd.run_draw_config(&c.tables, &s);
                     let mut want_ptrs = Vec::new();
@@ -1002,6 +1003,21 @@ fn the_map_tables_are_the_roms() {
 /// (`PauseMapMarkData`, 0xA4 bytes: `markType` and its padding, `unk_04`, the `vtx` pointer,
 /// `vtxCount`, `count`, 12 points of `chestFlag`, padding, `x`, `y`), each `vtx` pointer at the
 /// `Vtx` array the table carries; and `map_48x85_static` as the ROM has it.
+#[test]
+fn the_file_selects_tables_are_the_overlays() {
+    let Some(c) = ctx() else { return };
+    let t = c.pack.file_select_tables().unwrap();
+    // gNameEntryVtx (z_file_nameset_data.c): "Name?" 56x16 at (-94, 72).
+    assert_eq!((t.name_entry_vtx.len(), t.options_headers_vtx.len(), t.options_settings_vtx.len()), (24, 16, 32));
+    let v = &t.name_entry_vtx;
+    assert_eq!((v[0].ob, v[3].ob, v[3].tc), ([-94, 72, 0], [-38, 56, 0], [56 * 32, 16 * 32]));
+    // The three dividers under one another, 256 wide.
+    let d = [0, 1, 2].map(|i| (t.options_divider_vtx[i][0].ob, t.options_divider_vtx[i].len()));
+    assert_eq!(d, [([-100, 28, 0], 4), ([-100, -12, 0], 4), ([-100, -52, 0], 4)]);
+    // gCharPageEng: "A" first, the space last.
+    assert_eq!((t.char_page_eng.len(), t.char_page_eng[0], t.char_page_eng[64]), (65, 0x0A, 0x3E));
+}
+
 #[test]
 fn the_pause_map_tables_are_the_roms() {
     let Some(c) = ctx() else { return };

@@ -164,7 +164,7 @@ fn a_second_time_the_warp_goes_to_the_forest_without_a_cutscene() {
     }
     // EVENTCHKINF_07 set: ENTR_KOKIRI_FOREST_11, CS_INDEX_NONE, no emerald given.
     assert_eq!(Some(w.transition.next_entrance_index), w.entrance_by_name("ENTR_KOKIRI_FOREST_11"));
-    assert_eq!(w.save.next_cutscene_index, 0xFFEF);
+    assert_eq!(w.save.next_cutscene_index, 0);
     assert!(!w.save.check_quest_item(oot_game::item::QUEST_KOKIRI_EMERALD));
 }
 

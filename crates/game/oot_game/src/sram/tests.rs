@@ -164,9 +164,10 @@ fn a_fresh_sram_verifies_as_three_empty_files() {
 
 #[test]
 fn bad_slots_and_backups_are_rebuilt_file_1_as_the_debug_save() {
+    // The debug ROM's (DEBUG_FEATURES).
     let mut sram = Sram { bytes: vec![0xFF; SRAM_SIZE], writes: 0 };
     let mut ctx = SramContext::sram_alloc();
-    let mut fs = FileSelectState::default();
+    let mut fs = FileSelectState { debug_features: true, ..Default::default() };
     let mut s = SaveContext::new(0, false, 0x4000);
     sram_verify_and_load_all_saves(&mut fs, &mut s, &mut ctx, &mut sram);
     // Each file and its backup written.
@@ -281,7 +282,7 @@ fn open_save_puts_right_what_the_c_puts_right() {
 #[test]
 fn init_save_names_a_new_file_and_writes_it_whole() {
     let mut sram = Sram::default();
-    let (mut s, mut ctx, mut fs) = file_select::title_and_file_select(&mut sram);
+    let (mut s, mut ctx, mut fs) = file_select::title_and_file_select(&mut sram, false);
     // Sram_InitSram wrote the header: the magic, stereo, Switch, English.
     assert_eq!(&sram.bytes[..12], &SRAM_DEFAULT_HEADER);
     let writes = sram.writes;
@@ -304,7 +305,8 @@ fn init_save_names_a_new_file_and_writes_it_whole() {
     assert_eq!(&sram.bytes[k..k + SAVE_SIZE], b);
     assert!(sram.bytes[o + SAVE_SIZE..o + SLOT_SIZE].iter().all(|&x| x == 0));
     assert_eq!((fs.health_capacities[2], fs.file_names[2]), (0x30, [0x0A; 8]));
-    // File 1 is the debug save, without the opening.
+    // File 1, in the debug ROM, is the debug save, without the opening.
+    fs.debug_features = true;
     fs.button_index = 0;
     s.file_num = 0;
     sram_init_save(&mut fs, &mut s, &mut ctx, &mut sram);
@@ -316,7 +318,7 @@ fn init_save_names_a_new_file_and_writes_it_whole() {
 fn erase_leaves_a_new_save_whose_checksum_fails_next_time() {
     let mut sram = Sram::default();
     file_select::new_game(&mut sram, 2, None).unwrap();
-    let (mut s, mut ctx, mut fs) = file_select::title_and_file_select(&mut sram);
+    let (mut s, mut ctx, mut fs) = file_select::title_and_file_select(&mut sram, false);
     assert!(slot_occupied(&ctx.read_buff, 1));
     fs.selected_file_index = 1;
     sram_erase_save(&mut fs, &mut s, &mut ctx, &mut sram);
@@ -326,7 +328,7 @@ fn erase_leaves_a_new_save_whose_checksum_fails_next_time() {
     assert!(!slot_occupied(&sram.bytes, 1));
     // The next boot finds both bad and makes them a new save, checksummed.
     let before = sram.writes;
-    file_select::title_and_file_select(&mut sram);
+    file_select::title_and_file_select(&mut sram, false);
     assert_eq!(sram.writes, before + 2);
     let b = &sram.bytes[o..o + SAVE_SIZE];
     assert_eq!(checksum(b), be16_at(b, CHECKSUM_OFFSET));
@@ -338,7 +340,7 @@ fn copy_puts_one_file_over_another_and_its_backup() {
     let mut s = file_select::new_game(&mut sram, 2, None).unwrap();
     s.rupees = 99;
     sram_write_save(&mut s, &mut sram);
-    let (mut t, mut ctx, mut fs) = file_select::title_and_file_select(&mut sram);
+    let (mut t, mut ctx, mut fs) = file_select::title_and_file_select(&mut sram, false);
     fs.selected_file_index = 1;
     fs.copy_dest_file_index = 2;
     sram_copy_save(&mut fs, &mut t, &mut ctx, &mut sram);
@@ -376,6 +378,16 @@ fn init_sram_checks_the_header() {
 }
 
 #[test]
+fn bad_slots_are_rebuilt_empty_without_the_debug_features() {
+    let mut sram = Sram { bytes: vec![0xFF; SRAM_SIZE], writes: 0 };
+    let mut ctx = SramContext::sram_alloc();
+    let mut s = SaveContext::new(0, false, 0x4000);
+    sram_verify_and_load_all_saves(&mut FileSelectState::default(), &mut s, &mut ctx, &mut sram);
+    assert_eq!(sram.writes, 6);
+    assert!((0..3).all(|i| !slot_occupied(&ctx.read_buff, i)));
+}
+
+#[test]
 fn a_slot_is_occupied_by_any_letter_of_zeldaz() {
     let mut b = vec![0u8; SRAM_SIZE];
     assert!(!slot_occupied(&b, 0));
@@ -390,7 +402,7 @@ fn the_stand_ins_load_and_make_files_as_the_file_select_does() {
     let mut sram = Sram::default();
     assert_eq!(file_select::load_game(&mut sram, 2, None), Err(FileError::Empty(2)));
     assert_eq!(file_select::load_game(&mut sram, 4, None), Err(FileError::NoSuchFile(4)));
-    assert_eq!(file_select::load_game(&mut sram, 1, None), Err(FileError::NeedsEntrance));
+    assert_eq!(file_select::load_game(&mut sram, 1, None), Err(FileError::Empty(1)));
     let s = file_select::new_game(&mut sram, 2, None).unwrap();
     assert_eq!(file_select::new_game(&mut sram, 2, None), Err(FileError::Occupied(2)));
     // The new file starts the opening at Link's house, as SaveContext::file_select_new does.
@@ -402,4 +414,7 @@ fn the_stand_ins_load_and_make_files_as_the_file_select_does() {
     // File 1 through the map select: the save kept, the entrance picked.
     let u = file_select::new_game(&mut sram, 1, Some(ENTR_DEKU_TREE_0)).unwrap();
     assert_eq!((u.entrance_index, u.health_capacity, u.file_num, u.respawn[RESPAWN_MODE_DOWN].entrance_index), (ENTR_DEKU_TREE_0, 0xE0, 0, ENTR_LOAD_OPENING));
+    // File 1 as the retail game's: a file like the others.
+    let v = file_select::new_game(&mut Sram::default(), 1, None).unwrap();
+    assert_eq!(v, SaveContext { file_num: 0, ..s });
 }

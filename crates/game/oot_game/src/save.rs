@@ -355,6 +355,10 @@ pub const GS_FLAGS_SHIFTS: [u32; 4] = [0, 8, 16, 24];
 
 /// `GAMEMODE_NORMAL` (`save.h`).
 pub const GAMEMODE_NORMAL: u8 = 0;
+/// `GAMEMODE_TITLE_SCREEN`: the title and its demos; `GAMEMODE_FILE_SELECT`: the next transition's
+/// end goes to the file select.
+pub const GAMEMODE_TITLE_SCREEN: u8 = 1;
+pub const GAMEMODE_FILE_SELECT: u8 = 2;
 
 /// `LANGUAGE_ENG`.
 pub const LANGUAGE_ENG: u8 = 0;
@@ -1047,6 +1051,30 @@ pub const SAVE_PRESETS: &[SavePreset] = &[
         apply: minuet,
     },
     SavePreset {
+        name: "forest-bow",
+        about: "minuet in the Forest Temple with the bow (room 6's En_Box 0xB08C, chest 0x0C), on C-Down, and what the way to it sets: the elevator sunk by the Poe sisters (0x1B), the locked doors unlocked (0x01 to 0x03), the block tower's marks (0x05, 0x07), the Stalfos beaten (0x15, room 6 cleared), the small keys' chests used (0x00, 0x03), GAME-13 milestone 3's end (a debug start)",
+        apply: forest_bow,
+    },
+    SavePreset {
+        name: "forest-boss-beaten",
+        about: "forest-bow with Phantom Ganon beaten: his room (SCENE_FOREST_TEMPLE_BOSS, room 1) cleared, so his init leaves the adult's blue warp and the heart container; the Forest Medallion not given yet, GAME-13 milestone 6's exit's debug start",
+        apply: |s| {
+            forest_bow(s);
+            s.scene_flags[0x14].clear |= 1 << 1;
+        },
+    },
+    SavePreset {
+        name: "forest-medallion",
+        about: "forest-boss-beaten with the blue warp taken (DoorWarp1_AdultWarpOut: EVENTCHKINF_48, the Forest Medallion, chamberCutsceneNum CHAMBER_CS_FOREST): entered at ENTR_CHAMBER_OF_THE_SAGES_0, Saria's gForestMedallionCs; at ENTR_KOKIRI_FOREST_0, the Deku Tree Sprout",
+        apply: |s| {
+            forest_bow(s);
+            s.scene_flags[0x14].clear |= 1 << 1;
+            s.set_event_chk_inf(0x48);
+            crate::item::item_give(s, None, crate::item::ITEM_MEDALLION_FOREST);
+            s.chamber_cutscene_num = CHAMBER_CS_FOREST;
+        },
+    },
+    SavePreset {
         name: "malon-record",
         about: "epona-won with Malon's obstacle course just ridden in 45 seconds, the first time (her thanks and the course's offer heard: INFTABLE_B8, _B9; EVENTINF_HORSES_0A, timerSeconds 45 and TIMER_STATE_UP_FREEZE, as EnHorseGameCheck_UpdateMalonRace's success leaves them; the race word as Ingo's init clears it at the ranch's gateway): entered at ENTR_LON_LON_RANCH_7, Malon at once: the record (0x208F), the cow's unlock (EVENTCHKINF_HORSE_RACE_COW_UNLOCK), the high score (HS_HORSE_RACE) 45",
         apply: malon_record,
@@ -1671,6 +1699,32 @@ fn minuet(s: &mut SaveContext) {
     s.set_event_chk_inf(0x0A);
     s.set_event_chk_inf(0x50);
     crate::item::item_give(s, None, crate::item::ITEM_SONG_MINUET);
+}
+
+/// `SCENE_FOREST_TEMPLE` (`scene_table.h`: 0x03).
+const SCENE_FOREST_TEMPLE: usize = 0x03;
+
+/// `forest-bow`'s save, a debug start: `minuet` with the Forest Temple played to the bow. The
+/// elevator's flag is the Poe sisters' (`En_Po_Sisters`' intro sets 0x1B), the locked doors' are
+/// their `Door_Shutter`s' and `En_Door`'s (14: 0x0081; 25 and 26: 0x02C2, 0x02C3), 0x05 and 0x07
+/// `Obj_Blockstop`'s, 0x15 `Bg_Mori_Bigst`'s; the chests with the keys used and the bow's.
+fn forest_bow(s: &mut SaveContext) {
+    use crate::item::{ITEM_BOW, item_give, slot};
+    minuet(s);
+    let f = &mut s.scene_flags[SCENE_FOREST_TEMPLE];
+    for flag in [0x01, 0x02, 0x03, 0x05, 0x07, 0x15, 0x1B] {
+        f.swch |= 1 << flag;
+    }
+    for chest in [0x00, 0x03, 0x0C] {
+        f.chest |= 1 << chest;
+    }
+    f.clear |= 1 << 6;
+    for room in [0, 1, 2, 4, 5, 6, 11, 12, 19] {
+        f.rooms |= 1 << room;
+    }
+    item_give(s, None, ITEM_BOW);
+    s.equips.button_items[2] = ITEM_BOW;
+    s.equips.c_button_slots[1] = slot(ITEM_BOW) as u8;
 }
 
 /// `malon-record`'s save, a debug start: `epona-won` with the obstacle course just won in 45

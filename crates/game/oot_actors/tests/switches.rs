@@ -614,14 +614,14 @@ fn the_targetable_crystal_and_the_frozen_eye() {
     assert_ne!(s.actor.flags & ACTOR_FLAG_ATTENTION_ENABLED, 0);
     assert_eq!((s.actor.target_mode, s.action), (4, Action::CrystalOff));
     // A frozen eye (OBJSWITCH_FROZEN_FLAG): ObjSwitch_SpawnIce, Obj_Ice_Poly as its child with
-    // the flag in its params (a placeholder here); ObjSwitch_EyeFrozenInit.
+    // the flag in its params (ObjIcePoly_Init keeps the type alone: 0); ObjSwitch_EyeFrozenInit.
     let params = objswitch_params(obj_switch::OBJSWITCH_TYPE_EYE, obj_switch::OBJSWITCH_SUBTYPE_ONCE, 0x33) | obj_switch::OBJSWITCH_FROZEN_FLAG;
     let h = w.actor_spawn(obj_switch::ACTOR_OBJ_SWITCH, at + Vec3::Y * 50.0, [0; 3], params).expect("spawn");
     let s = sw(&w, h);
     assert_eq!(s.action, Action::EyeInit);
     let ice = s.actor.child.expect("the ice");
     let ice = w.actors.actor(ice).unwrap();
-    assert_eq!((ice.id, ice.params, ice.parent), (obj_switch::ACTOR_OBJ_ICE_POLY, 0x3300, Some(h)));
+    assert_eq!((ice.id, ice.params, ice.parent), (obj_switch::ACTOR_OBJ_ICE_POLY, 0, Some(h)));
     // ObjSwitch_EyeInit: open (the flag isn't set).
     idle(&mut w, 1);
     assert_eq!(sw(&w, h).action, Action::EyeOpen);

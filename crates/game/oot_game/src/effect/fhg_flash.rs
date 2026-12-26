@@ -1,6 +1,8 @@
 //! `Effect_Ss_Fhg_Flash` (`ovl_Effect_Ss_Fhg_Flash/z_eff_ss_fhg_flash.c`): Phantom Ganon's
-//! light balls, and the shock's sparks (`sShockDL`, the overlay's own list): on Player while he's
-//! electrified (`Player_UpdateBodyShock`), jumping to a random body part every frame.
+//! light balls (`gPhantomEnergyBallDL`, `object_fhg`: his energy ball's trail and burst), and the
+//! shock's sparks (`sShockDL`, the overlay's own list): on Player while he's electrified
+//! (`Player_UpdateBodyShock`) or on Phantom Ganon, jumping to a random body part every frame, or
+//! left where they're spawned.
 
 use glam::{Mat4, Vec3};
 
@@ -20,6 +22,19 @@ const R_SCALE: usize = 8;
 /// `FhgFlashType`.
 pub const FHGFLASH_LIGHTBALL: u8 = 0;
 pub const FHGFLASH_SHOCK: u8 = 1;
+/// `FhgFlashLightBallParam`.
+pub const FHGFLASH_LIGHTBALL_GREEN: u8 = 0;
+pub const FHGFLASH_LIGHTBALL_LIGHTBLUE: u8 = 1;
+pub const FHGFLASH_LIGHTBALL_RED: u8 = 2;
+pub const FHGFLASH_LIGHTBALL_YELLOW: u8 = 3;
+pub const FHGFLASH_LIGHTBALL_BLUE: u8 = 4;
+pub const FHGFLASH_LIGHTBALL_PURPLE: u8 = 5;
+pub const FHGFLASH_LIGHTBALL_ORANGE: u8 = 6;
+pub const FHGFLASH_LIGHTBALL_WHITE1: u8 = 7;
+pub const FHGFLASH_LIGHTBALL_WHITE2: u8 = 8;
+/// `sLightBallColors`: its env colour.
+pub const LIGHT_BALL_COLORS: [[u8; 3]; 9] =
+    [[165, 255, 61], [0, 255, 255], [255, 40, 0], [255, 255, 0], [0, 0, 255], [255, 0, 255], [255, 150, 0], [0, 0, 0], [0, 0, 0]];
 /// `FhgFlashLightningParam`.
 pub const FHGFLASH_SHOCK_NO_ACTOR: u8 = 0;
 pub const FHGFLASH_SHOCK_PLAYER: u8 = 1;
@@ -57,9 +72,7 @@ pub fn init(s: &mut SsSpawn<'_>, this: &mut EffectSs, p: &FhgFlashInit) -> bool 
         this.life = 100;
         this.regs[R_SCALE] = p.scale;
         this.regs[R_ALPHA] = 255;
-        // EffectSsFhgFlash_DrawLightBall isn't ported (no ported actor has object_fhg).
-        log::debug!("Effect_Ss_Fhg_Flash: the light ball's draw is not ported");
-        this.draw = None;
+        this.draw = Some(SsDraw::FhgFlashLightBall);
         this.update = Some(SsUpdate::FhgFlashLightBall);
         this.gfx = Some(("object_fhg", "gPhantomEnergyBallDL"));
     } else {
@@ -113,12 +126,12 @@ pub fn update_shock(play: &mut PlayState, this: &mut EffectSs) {
             this.pos.z = part.z + play.rand.centered_float(10.0);
         }
         FHGFLASH_SHOCK_PG => {
-            // Phantom Ganon's body parts: Boss_Ganondrof isn't ported, so the parts read as the
-            // origin; the Rand calls are the C's.
-            let _ = play.rand.zero_float(23.9);
-            this.pos.x = play.rand.centered_float(15.0);
-            this.pos.y = play.rand.centered_float(20.0);
-            this.pos.z = play.rand.centered_float(15.0);
+            // Phantom Ganon's bodyPartsPos (the actor taken out of the arena, or gone: the origin).
+            let bp = play.rand.zero_float(23.9) as i16 as usize;
+            let part = this.actor.and_then(|h| play.actors.get(h)).map_or(Vec3::ZERO, |a| a.effect_shock_pos(bp));
+            this.pos.x = part.x + play.rand.centered_float(15.0);
+            this.pos.y = part.y + play.rand.centered_float(20.0);
+            this.pos.z = part.z + play.rand.centered_float(15.0);
         }
         _ => {}
     }
@@ -133,10 +146,11 @@ pub fn update_shock(play: &mut PlayState, this: &mut EffectSs) {
 
 const SHOCK_ACTOR: &str = "EffectSs/fhg_shock/actor";
 const SHOCK_FIXED: &str = "EffectSs/fhg_shock/fixed";
+const LIGHT_BALL: &str = "EffectSs/fhg_light_ball";
 
 /// `sShockDL`: on an actor after `Gfx_SetupDL_44Xlu` with `G_RM_PASS, G_RM_AA_ZB_XLU_DECAL2`,
 /// fixed after `Gfx_SetupDL_25Xlu` (the bake's start) with `G_RM_PASS, G_RM_AA_ZB_XLU_SURF2`;
-/// the colours dynamic.
+/// the colours dynamic. And the light ball's list after `Gfx_SetupDL_25Xlu`.
 pub fn bakes() -> Vec<MeshBake> {
     let mut actor = setup_dl::setup_dl_44();
     actor.render_mode(G_RM_PASS, G_RM_AA_ZB_XLU_DECAL2);
@@ -146,6 +160,13 @@ pub fn bakes() -> Vec<MeshBake> {
     fixed.render_mode(G_RM_PASS, G_RM_AA_ZB_XLU_SURF2);
     fixed.pipe_sync();
     fixed.end();
+    let light_ball = MeshBake {
+        name: LIGHT_BALL.into(),
+        object: "object_fhg".into(),
+        segments: vec![(SEG_COLOR, BakeSegment::DynamicColor { env: true, prim: true })],
+        prelude: vec![SEG_COLOR],
+        body: BakeBody::DLists(vec![("object_fhg".into(), "gPhantomEnergyBallDL".into())]),
+    };
     [(SHOCK_ACTOR, actor), (SHOCK_FIXED, fixed)]
         .into_iter()
         .map(|(name, d)| MeshBake {
@@ -155,7 +176,20 @@ pub fn bakes() -> Vec<MeshBake> {
             prelude: vec![SEG_SETUP, SEG_COLOR],
             body: BakeBody::DLists(vec![("ovl_Effect_Ss_Fhg_Flash".into(), "sShockDL".into())]),
         })
+        .chain([light_ball])
         .collect()
+}
+
+/// `EffectSsFhgFlash_DrawLightBall`: scaled `rScale / 100` on the billboard, turned about z by
+/// its spin (× 3.1416), white over `sLightBallColors[rParam]`.
+pub fn draw_light_ball(this: &EffectSs, billboard: Mat4, out: &mut EffectDraws) {
+    let r = &this.regs;
+    let scale = r[R_SCALE] as f32 / 100.0;
+    let spin = r[R_XZ_ROT] as f32 / 0x8000 as f32;
+    let c = LIGHT_BALL_COLORS[(r[R_PARAM] as usize).min(LIGHT_BALL_COLORS.len() - 1)];
+    // Matrix_ReplaceRotation(&play->billboardMtxF) after the uniform scale (as draw_shock).
+    let m = Mat4::from_translation(this.pos) * billboard * Mat4::from_scale(Vec3::splat(scale)) * Mat4::from_rotation_z(spin * 3.1416);
+    out.xlu.push(colored(LIGHT_BALL, m, SEG_COLOR, [255, 255, 255, r[R_ALPHA] as u8], [c[0], c[1], c[2], 0]));
 }
 
 /// `EffectSsFhgFlash_DrawShock`: scaled `rScale / 100`; on an actor turned about x by its spin

@@ -455,6 +455,51 @@ CASES = [
     ("minuet_warp", S, ["--entrance", "ENTR_HYRULE_FIELD_7", "--child", "--preset", "minuet", "--script", "minuet-warp", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("forest_temple", S, ["--entrance", "ENTR_SACRED_FOREST_MEADOW_0", "--child", "--preset", "minuet", "--script", "forest-temple", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("forest_temple_branch", S, ["--entrance", "ENTR_SACRED_FOREST_MEADOW_0", "--child", "--preset", "minuet", "--script", "forest-temple", "--frames", "80", "--screenshot", "{shot}"]),
+    # GAME-13 milestones 3 and 4: the lift, the bow's chest, the eye that straightens the corridor, the
+    # well, the basement; the Stalfos, a Bubble and the frozen eye.
+    ("forest_lift", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "minuet", "--script", "forest-lift", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("forest_lift_down", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "minuet", "--script", "forest-lift", "--frames", "130", "--screenshot", "{shot}"]),
+    ("forest_bow", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "minuet", "--script", "forest-bow", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("forest_bow_chest", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "minuet", "--script", "forest-bow", "--frames", "220", "--screenshot", "{shot}"]),
+    ("forest_twist", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--script", "forest-twist", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("forest_twist_turning", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--script", "forest-twist", "--frames", "90", "--screenshot", "{shot}"]),
+    ("forest_well", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--script", "forest-well", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("forest_well_drains", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--script", "forest-well", "--frames", "110", "--screenshot", "{shot}"]),
+    ("forest_basement", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--script", "forest-basement", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("forest_basement_walls", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--script", "forest-basement", "--frames", "180", "--screenshot", "{shot}"]),
+    ("forest_stalfos", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "minuet", "--room", "6", "--at=129,467,-3130,32768", "--script", "still", "--frames", "70", "--screenshot", "{shot}"]),
+    ("forest_bubble", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "minuet", "--room", "11", "--at=-1420,383,-1440,-16384", "--script", "still", "--frames", "70", "--screenshot", "{shot}"]),
+    ("forest_ice", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--room", "14", "--at=1999,1228,-1750,0", "--script", "still", "--frames", "70", "--screenshot", "{shot}"]),
+    ("forest_hall_twisted", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--room", "19", "--at=-1761,1228,-1900,32768", "--script", "still", "--frames", "70", "--screenshot", "{shot}"]),
+    ("forest_ceiling", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--room", "15", "--at=1991,403,-3420,0", "--script", "still", "--frames", "70", "--screenshot", "{shot}"]),
+    ("forest_floormaster", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--room", "18", "--at=-2040,503,-1800,-32768", "--script", "still", "--frames", "70", "--screenshot", "{shot}"]),
+    # GAME-13 milestone 5: the Poe sisters: the lobby's intro, Joelle's stair, Meg crying in the lobby
+    # and her ring of four.
+    ("forest_flames_stolen", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "minuet", "--room", "2", "--at=119,372,-1100,32768", "--script", "still", "--frames", "190", "--screenshot", "{shot}"]),
+    ("forest_flames_lift", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "minuet", "--room", "2", "--at=119,372,-1100,32768", "--script", "still", "--frames", "340", "--screenshot", "{shot}"]),
+    ("forest_paintings", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--room", "12", "--at=-1000,1088,-3384,-16384", "--script", "still", "--frames", "160", "--screenshot", "{shot}"]),
+    ("forest_meg", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--room", "2", "--switch", "0x1B", "--switch", "0x1D", "--switch", "0x1E", "--switch", "0x1F", "--at=119,372,-1100,32768", "--script", "still", "--frames", "150", "--screenshot", "{shot}"]),
+    ("forest_meg_ring", S, ["--entrance", "ENTR_FOREST_TEMPLE_0", "--child", "--preset", "forest-bow", "--room", "2", "--switch", "0x1B", "--switch", "0x1D", "--switch", "0x1E", "--switch", "0x1F", "--at=119,372,-1450,32768", "--script", "still", "--frames", "180", "--screenshot", "{shot}"]),
+    # GAME-13 milestone 6: Phantom Ganon's intro (the fight is the hand test's), and his room after him,
+    # the Chamber of the Sages and the Deku Tree Sprout.
+    ("forest_boss", S, ["--entrance", "ENTR_FOREST_TEMPLE_BOSS_0", "--child", "--preset", "forest-bow", "--script", "forest-boss", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("forest_boss_mask", S, ["--entrance", "ENTR_FOREST_TEMPLE_BOSS_0", "--child", "--preset", "forest-bow", "--script", "forest-boss", "--frames", "700", "--screenshot", "{shot}"]),
+    ("forest_medallion", S, ["--entrance", "ENTR_FOREST_TEMPLE_BOSS_0", "--child", "--preset", "forest-boss-beaten", "--script", "forest-medallion", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("forest_medallion_crystal", S, ["--entrance", "ENTR_FOREST_TEMPLE_BOSS_0", "--child", "--preset", "forest-boss-beaten", "--script", "forest-medallion", "--frames", "860", "--screenshot", "{shot}"]),
+    ("forest_medallion_given", S, ["--entrance", "ENTR_FOREST_TEMPLE_BOSS_0", "--child", "--preset", "forest-boss-beaten", "--script", "forest-medallion", "--frames", "2000", "--screenshot", "{shot}"]),
+    ("forest_sprout", S, ["--entrance", "ENTR_FOREST_TEMPLE_BOSS_0", "--child", "--preset", "forest-boss-beaten", "--script", "forest-medallion", "--frames", "3200", "--screenshot", "{shot}"]),
+    # GAME-14: the title screen and the file select: the walk from the logo into a new file, and a
+    # picture on the way at the logo, the name, the options, the copy and the erase; the title left
+    # alone to its first demo.
+    ("title", S, ["--title", "--script", "title", "--trace", "{trace}", "--screenshot", "{shot}"]),
+    ("title_logo", S, ["--title", "--script", "title", "--frames", "60", "--screenshot", "{shot}"]),
+    ("title_name", S, ["--title", "--script", "title", "--frames", "212", "--screenshot", "{shot}"]),
+    ("title_options", S, ["--title", "--script", "title", "--frames", "270", "--screenshot", "{shot}"]),
+    ("title_copy", S, ["--title", "--script", "title", "--frames", "400", "--screenshot", "{shot}"]),
+    ("title_erase", S, ["--title", "--script", "title", "--frames", "528", "--screenshot", "{shot}"]),
+    ("title_demo", S, ["--title", "--script", "still", "--frames", "1500", "--screenshot", "{shot}"]),
+    # GAME-13 milestone 6: the Chamber of the Sages after the Forest Temple, the Deku Tree Sprout.
+    ("forest_medallion_chamber", S, ["--entrance", "ENTR_CHAMBER_OF_THE_SAGES_0", "--child", "--preset", "forest-medallion", "--script", "still", "--frames", "300", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("cavern_dodongos", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--room", "5", "--at=-1960,531,-650,0", "--script", "still", "--frames", "120", "--screenshot", "{shot}"]),
     ("cavern_beamos", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "fairy-magic", "--room", "2", "--at=-1645,0,-1242,-32768", "--script", "still", "--frames", "54", "--screenshot", "{shot}"]),
     ("ranch_guays", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "lost-woods-games", "--time", "22:00", "--at=-727,0,550,0", "--script", "still", "--frames", "420", "--trace", "{trace}", "--screenshot", "{shot}"]),
@@ -588,6 +633,8 @@ def main():
         if a.mode == "record":
             sys.exit("record writes every hash: no --shard")
         i, n = map(int, a.shard.split("/"))
+        if not 0 <= i < n:
+            sys.exit(f"--shard {a.shard}: the first is 0/{n}, the last {n - 1}/{n}")
         cases = [c for g in group_cases(cases)[i::n] for c in cases if c[0] == g[0][0] or c[0] in [s[0] for s in g[1]]]
     got, errors = {}, []
 
@@ -611,6 +658,11 @@ def main():
         if errors:
             sys.exit("not recording: some cases failed")
         HASHES.parent.mkdir(parents=True, exist_ok=True)
+        if a.only:
+            # The cases not asked for keep their hashes.
+            names = {c[0] for c in cases}
+            kept = (line.split(None, 1) for line in HASHES.read_text(encoding="utf-8").splitlines())
+            got = {k: h for h, k in kept if k.split("/")[0] not in names} | got
         lines = [f"{h}  {k}" for k, h in sorted(got.items())]
         HASHES.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
         print(f"recorded {len(got)} hashes from {len(cases)} cases to {HASHES.relative_to(ROOT)}")

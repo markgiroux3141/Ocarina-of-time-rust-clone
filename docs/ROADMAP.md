@@ -272,7 +272,7 @@ the 2026-09-30 deferral: the scripted runs play the cutscenes.
 **Shortcuts the next phases have to undo:**
 - ~~A new save gives child Link the Kokiri Sword and a shield on B.~~ Undone in GAME-03 milestone 1: a new save is `Sram_InitNewSave`'s, and the presets own and wear them (ADR 0019).
 - ~~The inventory isn't kept.~~ Undone in GAME-03 milestone 1.
-- The pause menu's frame, item page and dungeon map page are ported (ADR 0047, 0048); the equipment and quest pages and the world map show only their backgrounds (their contents logged), and the equipment page's equipping is a stand-in run as the menu closes: every owned piece of a type with nothing worn goes on (ADR 0019, 0047). The debug inventory editor logs. The save prompt saves (5c, ADR 0049), but the title screen and the file select aren't ported: `--file N` stands in for the load (`--new-file` for a new file, `ootx sram` for erase and copy), a debug start saves to an SRAM in memory, and F5 stands in for the console's reset. The game over's screens are drawn (5b-2); "Continue? No" respawns instead of going to the title screen (ADR 0032).
+- The pause menu's frame, item page and dungeon map page are ported (ADR 0047, 0048); the equipment and quest pages and the world map show only their backgrounds (their contents logged), and the equipment page's equipping is a stand-in run as the menu closes: every owned piece of a type with nothing worn goes on (ADR 0019, 0047). The debug inventory editor logs. The save prompt saves (5c, ADR 0049); ~~the title screen and the file select aren't ported~~ (undone in GAME-14, ADR 0101: a debug start still saves to an SRAM in memory).
 - Unported actors are placeholders. Among them: Saria, the opening's nightmare (`En_Viewer`, the drawbridge), and every shopkeeper but the Kokiri one. (Mido and the Kokiri shopkeeper: ported in GAME-03 milestone 3. Navi and the other fairies: GAME-03 milestone 5.)
 - ~~There are no cutscenes: the importer skips all 73.~~ Undone in GAME-03 milestone 4 (ADR 0022): the 73 scene scripts and the 27 overlay ones are in the pack, and the Deku Tree's talk opens his mouth on a new save. The `deku-tree-open` preset stays for the shortcuts and GAME-02's run.
 - ~~The pack holds scene layers 0 to 3 only: no cutscene layers, so a new file doesn't start with Navi's wake-up.~~ Undone in GAME-03 milestone 5 (ADR 0023): every scene's cutscene layers are in the pack, and a new file plays the opening. The routes from Link's bed keep their start (`cutsceneIndex` 0).
@@ -930,6 +930,26 @@ type 6 (Sheik's Minuet), `Obj_Mure3`; the meadow's tree takes the hookshot (the 
 its branch, as in the original); the runs `lost-woods-adult` (Saria's Song to adult Mido),
 `minuet`, `minuet-warp` and `forest-temple`, and the preset `minuet` (milestone 3's start).
 
+**Milestones 3 and 4, inside the temple, are built** (2026-12-25, ADR 0100; the hand test owed,
+[HAND-TESTS-OWED](HAND-TESTS-OWED.md)): the ten `Bg_Mori_*` set pieces (the lift, the falling
+floor, the twisted corridors, the well, the turning walls, the checkerboard ceiling), the Stalfos,
+the Bubbles, the Wallmaster and the Floormaster, all whole; five runs from debug starts and the
+preset `forest-bow`.
+
+**Milestones 5 and 6, the Poe sisters, Phantom Ganon and the Forest Medallion, are built**
+(2026-12-25, ADR 0102; the hand test owed): `En_Po_Sisters`, `Bg_Po_Event`, `Bg_Po_Syokudai`,
+`Boss_Ganondrof`, `En_fHG`, `En_Fhg_Fire`, the adult's blue warp, Saria's Chamber scene and the Deku
+Tree Sprout, all whole; the runs `forest-boss` and `forest-medallion`. The exit is met headless.
+**Phase 15 starts from the preset `forest-medallion`.**
+
+## The title screen and the file select (GAME-14)
+
+Taken out of Phase 20 ahead of its turn (2026-12-25), see
+[GAME-14](GAME-14-the-title-screen-and-the-file-select.md) and
+[ADR 0101](adr/0101-the-title-screen-and-the-file-select.md). **Built** (the hand test owed): the
+title with its logo and demos, the three files, naming, copying, erasing, the options; the game
+starts there unless given a place or a save. Left out: the Nintendo logo and the debug map select.
+
 ## Cross-cutting debts
 
 Pick these up when a milestone touches them, or as filler:
@@ -965,7 +985,7 @@ this outline. The dungeons are the original's (ADR 0099).
 | 17 | Kakariko burning and as an adult | The Bottom of the Well (as a child); the Shadow Temple; Bongo Bongo | The Lens of Truth, hover boots, the Nocturne of Shadow | The Shadow Medallion |
 | 18 | Gerudo Valley, Gerudo's Fortress, the Haunted Wasteland, the Desert Colossus | The Gerudo Training Ground; the Spirit Temple (child and adult halves); Twinrova | The silver gauntlets, the mirror shield, the Requiem of Spirit, the carpenters freed, horseback archery | The Spirit Medallion |
 | 19 | Outside Ganon's Castle | Ganon's Castle (the six trials), the tower; Ganondorf, Ganon | The light arrows, the golden gauntlets, the collapse's escape, the ending and the credits | The credits |
-| 20 | Everywhere | | Breadth: the shops, the games (the shooting galleries, bombchu bowling, the treasure chest game, fishing, the diving game, the horse race), the Gold Skulltulas and their house, the trade sequences (the masks, Biggoron's sword), the Great Fairies' spells (magic, #49), the grottos, heart pieces, the scarecrows' songs, the pause menu in full (#50: the quest page, the world map), the minimap, the title screen and the file select | Everything optional reachable |
+| 20 | Everywhere | | Breadth: the shops, the games (the shooting galleries, bombchu bowling, the treasure chest game, fishing, the diving game, the horse race), the Gold Skulltulas and their house, the trade sequences (the masks, Biggoron's sword), the Great Fairies' spells (magic, #49), the grottos, heart pieces, the scarecrows' songs, the pause menu in full (#50: the quest page, the world map), the minimap (~~the title screen and the file select~~: GAME-14) | Everything optional reachable |
 
 **Systems that cut across the phases** (each comes with the first phase that needs it, then grows):
 - **Link's items:** bombs (10), the boomerang and bottles (11), the Master Sword and adult items (12),
@@ -977,8 +997,8 @@ this outline. The dungeons are the original's (ADR 0099).
 - **Epona** (9 as a foal, 13 ridden): `En_Horse` is one of the largest actors; its camera and
   Player's riding actions come with it.
 - **Bosses and their rooms** (Phases 10, 11 and 14 to 19, one each, two in 19): each its own milestone, as Gohma was.
-- **The pause menu and the HUD:** the equipment and quest pages, the world map, the minimap, the
-  title and file select (Phase 20, earlier where a phase needs a part).
+- **The pause menu and the HUD:** the equipment and quest pages, the world map, the minimap
+  (Phase 20, earlier where a phase needs a part); ~~the title and file select~~ (GAME-14).
 - **The scene draw configs** (BACKLOG #46 and its kind): each with the phase whose scenes use it.
 
 ## The game editor track

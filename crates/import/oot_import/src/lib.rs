@@ -14,6 +14,7 @@ pub mod curve;
 pub mod cutscene;
 pub mod drawcfg;
 pub mod elf_message;
+pub mod file_select;
 pub mod level;
 pub mod map;
 pub mod objects;
