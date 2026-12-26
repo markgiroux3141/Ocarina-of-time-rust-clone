@@ -9,7 +9,8 @@
 //! - `model`: uploaded meshes (`GpuModel`), posing and per-frame segment values.
 //! - `passes`: recording a frame (the 3D, the letterbox, the orthographic overlay).
 //! - `lists`: drawing submitted OPA/XLU lists, with the mesh cache.
-//! - `probe`: one pixel of a frame's depth read back (`eng_gfx::DrawLists::depth_probe`).
+//! - `portrait`: a picture rendered before the frame and drawn in it as a texture.
+//! - `probe`: some pixels of a frame's depth read back (`eng_gfx::DrawLists::depth_probes`).
 
 use std::collections::HashMap;
 
@@ -21,6 +22,7 @@ mod materials;
 mod model;
 mod passes;
 mod pipelines;
+mod portrait;
 mod probe;
 mod vis_mono;
 mod view;
@@ -44,6 +46,10 @@ pub struct Renderer {
     /// The pause menu's globals (its own perspective, `eng_gfx::DrawLists::pause`).
     pub(crate) pause_globals_buf: wgpu::Buffer,
     pub(crate) pause_globals_bg: wgpu::BindGroup,
+    /// The portrait's globals and target (`eng_gfx::DrawLists::portrait`).
+    pub(crate) portrait_globals_buf: wgpu::Buffer,
+    pub(crate) portrait_globals_bg: wgpu::BindGroup,
+    pub(crate) portrait: Option<portrait::PortraitTarget>,
     /// Clip-space triangles (the letterbox bars).
     pub(crate) fill_pipeline: wgpu::RenderPipeline,
     pub(crate) material_layout: wgpu::BindGroupLayout,
@@ -61,10 +67,10 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// The depth the last frame's `depth_probe` read (1 is the far plane: nothing drawn there;
+    /// The depths the last frame's `depth_probes` read, in their order (1 is the far plane: nothing drawn there;
     /// 0 for a pixel off the target), once that frame's commands are submitted. `None` when the
     /// frame asked for none.
-    pub fn read_depth_probe(&mut self, device: &wgpu::Device) -> Option<f32> {
+    pub fn read_depth_probes(&mut self, device: &wgpu::Device) -> Option<Vec<f32>> {
         self.probe.read(device)
     }
 }

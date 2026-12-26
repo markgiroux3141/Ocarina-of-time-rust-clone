@@ -10,7 +10,7 @@ mod common;
 use std::sync::Arc;
 
 use common::*;
-use eng_input::pad::{BTN_CLEFT, BTN_CRIGHT, BTN_R, BTN_START, PadState};
+use eng_input::pad::{BTN_A, BTN_CLEFT, BTN_CRIGHT, BTN_R, BTN_START, BTN_Z, PadState};
 use glam::Vec3;
 use oot_actors::PlayExt;
 use oot_actors::player::Action;
@@ -358,24 +358,467 @@ fn start_closes_the_menu_and_the_game_resumes() {
     assert_eq!(w.gameplay_frames, frames);
 }
 
+/// The menu opened and turned to the equipment page (Z from the item page), the cursor from the
+/// right arrow onto the page (the stick left).
+fn open_equipment(w: &mut PlayState) {
+    open(w);
+    press(w, BTN_Z);
+    turn(w);
+    assert_eq!((w.pause_ctx.page_index, w.pause_ctx.cursor_special_pos), (PAUSE_EQUIP, PAUSE_CURSOR_PAGE_RIGHT));
+    nudge(w, -80, 0);
+}
+
+fn turn(w: &mut PlayState) {
+    for _ in 0..20 {
+        if w.pause_ctx.main_state == PAUSE_MAIN_STATE_IDLE {
+            break;
+        }
+        idle(w, 1);
+    }
+    idle(w, 1);
+    assert_eq!(w.pause_ctx.main_state, PAUSE_MAIN_STATE_IDLE);
+}
+
+/// An adult with these pieces (`inventory.equipment`) and upgrades.
+fn adult(a: &Arc<GameAssets>, equipment: u16, upgrades: &[(usize, u32)]) -> PlayState {
+    let mut save = preset_save(a, "castle");
+    save.inventory.equipment = equipment;
+    save.inventory.upgrades = 0;
+    for &(u, v) in upgrades {
+        save.inventory_change_upgrade(u, v);
+    }
+    deku_tree_with(a, save)
+}
+
+fn equip_cursor(w: &PlayState) -> (i16, u16) {
+    let i = PAUSE_EQUIP as usize;
+    (w.pause_ctx.cursor_point[i], w.pause_ctx.cursor_item[i])
+}
+
 #[test]
-fn the_equipment_stand_in_runs_as_the_menu_resumes() {
+fn a_puts_the_kokiri_sword_on_from_the_equipment_page() {
+    use oot_game::kaleido::equipment::PausePlayer;
     let Some(a) = assets() else { return };
     // The Kokiri Sword owned but not worn (what its chest leaves).
     let e = a.scenes.entrance_index("ENTR_DEKU_TREE_0").expect("entrance");
     let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
     item_give(&mut save, None, ITEM_SWORD_KOKIRI);
     assert_eq!(save.cur_equip_value(EQUIP_TYPE_SWORD), 0);
+    save.inf_table[oot_game::save::INFTABLE_INDEX_1DX] = 1;
     let mut w = deku_tree_with(&a, save);
-    open(&mut w);
-    assert_eq!(w.save.cur_equip_value(EQUIP_TYPE_SWORD), 0, "nothing happens while the menu's open");
+    open_equipment(&mut w);
+    // From the right arrow, column by column from the top right: a new save's sword, tunic and
+    // boots are all in column 1, the sword's row first (point 1).
+    assert_eq!(equip_cursor(&w), (1, ITEM_SWORD_KOKIRI as u16));
+    // KaleidoScope_SetupPlayerPreRender as the menu opened: Link without it.
+    assert_eq!(w.pause_ctx.player_image, Some(PausePlayer { adult: false, sword: 0, shield: 0, tunic: 0, boots: 0, strength: 0, bracelet: false, knife_broken: w.save.sword_health == 0 }));
+    let f = w.audio.frames + 1;
+    press(&mut w, BTN_A);
+    assert!(sfx_on(&w, f, NA_SE_SY_DECIDE));
+    assert_eq!(w.save.cur_equip_value(EQUIP_TYPE_SWORD), EQUIP_VALUE_SWORD_KOKIRI);
+    assert_eq!((w.save.equips.button_items[0], w.save.inf_table[oot_game::save::INFTABLE_INDEX_1DX]), (ITEM_SWORD_KOKIRI, 0));
+    assert_eq!(w.player().current_sword_item_id, ITEM_NONE, "Player_SetEquipmentData runs at the menu's end");
+    // sEquipTimer 10: the picture taken again, and 10 draws to the next input.
+    assert_eq!(w.pause_ctx.player_image.unwrap().sword, 1);
+    assert_eq!(w.pause_ctx.main_state, PAUSE_MAIN_STATE_EQUIP_CHANGED);
+    idle(&mut w, 9);
+    assert_eq!(w.pause_ctx.main_state, PAUSE_MAIN_STATE_EQUIP_CHANGED);
+    idle(&mut w, 1);
+    assert_eq!(w.pause_ctx.main_state, PAUSE_MAIN_STATE_IDLE);
     press(&mut w, BTN_START);
     while w.pause_ctx.is_paused() {
         idle(&mut w, 1);
     }
-    assert_eq!(w.save.cur_equip_value(EQUIP_TYPE_SWORD), EQUIP_VALUE_SWORD_KOKIRI);
-    assert_eq!(w.save.equips.button_items[0], ITEM_SWORD_KOKIRI);
     assert_eq!(w.player().current_sword_item_id, ITEM_SWORD_KOKIRI);
+}
+
+#[test]
+fn the_equipment_pages_cursor_moves_as_the_c_moves_it() {
+    let Some(a) = assets() else { return };
+    // Swords 1 and 2, every shield, tunic and boots; a quiver, a bomb bag; no bullet bag.
+    let mut w = adult(&a, 0x7773, &[(UPG_QUIVER, 1), (UPG_BOMB_BAG, 2)]);
+    open_equipment(&mut w);
+    // Column 3 from the top: Biggoron's Sword isn't owned, the Mirror Shield is (point 7,
+    // ITEM_SWORD_KOKIRI + 5).
+    assert_eq!(equip_cursor(&w), (7, ITEM_SWORD_KOKIRI as u16 + 5));
+    nudge(&mut w, 0, 80);
+    assert_eq!(equip_cursor(&w).0, 7, "nothing above: it stays");
+    // Left along the row to the bomb bag (ITEM_QUIVER_30 + 3 + 2 - 1: the 30's), then onto the
+    // left arrow (every row's end passed).
+    let mut at = Vec::new();
+    for _ in 0..3 {
+        nudge(&mut w, -80, 0);
+        at.push(equip_cursor(&w).0);
+    }
+    assert_eq!(at, [6, 5, 4]);
+    assert_eq!(equip_cursor(&w).1, ITEM_BOMB_BAG_20 as u16 + 1);
+    // @bug (game): up from it the first row is read as the bullet bag, which he hasn't: the
+    // quiver above is out of reach.
+    nudge(&mut w, 0, 80);
+    assert_eq!(equip_cursor(&w).0, 4);
+    nudge(&mut w, -80, 0);
+    assert_eq!(w.pause_ctx.cursor_special_pos, PAUSE_CURSOR_PAGE_LEFT);
+    // From the left arrow, the same: point 4, not 0.
+    nudge(&mut w, 80, 0);
+    assert_eq!((equip_cursor(&w).0, w.pause_ctx.cursor_special_pos), (4, 0));
+    // The Kokiri Sword is a child's: a grey name, and A only complains.
+    nudge(&mut w, 80, 0);
+    nudge(&mut w, 0, 80);
+    assert_eq!((equip_cursor(&w), w.pause_ctx.name_color_set), ((1, ITEM_SWORD_KOKIRI as u16), 1));
+    let (worn, f) = (w.save.equips.clone(), w.audio.frames + 1);
+    press(&mut w, BTN_A);
+    assert!(sfx_on(&w, f, NA_SE_SY_ERROR));
+    assert_eq!((w.save.equips.equipment, w.save.equips.button_items, w.pause_ctx.main_state), (worn.equipment, worn.button_items, PAUSE_MAIN_STATE_IDLE));
+}
+
+#[test]
+fn biggorons_sword_and_the_knife_go_on_as_the_c_puts_them() {
+    let Some(a) = assets() else { return };
+    // bgsFlag: the item is ITEM_HEART_PIECE_2 while the cursor's on it, ITEM_SWORD_BIGGORON on B,
+    // and swordHealth 8.
+    let mut w = adult(&a, 0x1177, &[]);
+    (w.save.bgs_flag, w.save.sword_health) = (true, 0);
+    open_equipment(&mut w);
+    assert_eq!(equip_cursor(&w), (3, ITEM_HEART_PIECE_2 as u16));
+    press(&mut w, BTN_A);
+    assert_eq!((w.save.cur_equip_value(EQUIP_TYPE_SWORD), w.save.equips.button_items[0], w.save.sword_health), (3, ITEM_SWORD_BIGGORON, 8));
+    let link = w.pause_ctx.player_image.unwrap();
+    // KaleidoScope_DrawPlayerWork's place for it, gLinkPauseAdultBgsJointTable.
+    assert_eq!((link.place(), link.joint_table(), link.model_group()), ((Vec3::new(25.0, -228.0, 60.0), 0.056), 2, "BGS"));
+
+    // EQUIP_INV_SWORD_BROKENGIANTKNIFE (bit 3) without bgsFlag: the broken knife.
+    let mut w = adult(&a, 0x117F, &[]);
+    (w.save.bgs_flag, w.save.sword_health) = (false, 0);
+    open_equipment(&mut w);
+    assert_eq!(equip_cursor(&w), (3, ITEM_GIANTS_KNIFE as u16));
+    press(&mut w, BTN_A);
+    assert_eq!((w.save.cur_equip_value(EQUIP_TYPE_SWORD), w.save.equips.button_items[0], w.save.sword_health), (3, ITEM_GIANTS_KNIFE, 0));
+    assert!(w.pause_ctx.player_image.unwrap().knife_broken);
+
+    // Neither: the Giant's Knife whole, ITEM_SWORD_BIGGORON (KOKIRI + 2) on B.
+    let mut w = adult(&a, 0x1177, &[]);
+    (w.save.bgs_flag, w.save.sword_health) = (false, 8);
+    open_equipment(&mut w);
+    assert_eq!(equip_cursor(&w), (3, ITEM_SWORD_BIGGORON as u16));
+    press(&mut w, BTN_A);
+    assert_eq!((w.save.equips.button_items[0], w.save.sword_health), (ITEM_SWORD_BIGGORON, 8));
+}
+
+#[test]
+fn the_equipment_pages_link_is_drawn_in_what_he_wears() {
+    let Some(a) = assets() else { return };
+    let Some(pack) = pack() else { return };
+    use oot_game::kaleido::equipment::{LINK_PAUSE_JOINT_TABLES, PausePlayer};
+    // Every joint table is PLAYER_LIMB_MAX (22) vectors.
+    assert_eq!(a.kaleido.link_pause_joint_tables.iter().map(|t| t.len()).collect::<Vec<_>>(), vec![22; LINK_PAUSE_JOINT_TABLES.len()]);
+    // Each age in every sword, shield, tunic and boots, and the strengths: every mesh he's drawn
+    // with is in the pack.
+    for (name, max_sword) in [("deku-tree-slingshot", 3u16), ("castle", 3)] {
+        let mut w = deku_tree(&a, name);
+        open_equipment(&mut w);
+        assert!(w.kaleido_player_portrait().is_some(), "{name}: drawn with the page");
+        let adult = w.save.adult;
+        let mut seen = std::collections::BTreeSet::new();
+        for sword in 0..=max_sword {
+            for shield in 0..4 {
+                for (tunic, boots, strength) in [(-1, 0, 0), (0, 1, 1), (1, 2, 2), (2, 0, 3)] {
+                    for knife_broken in [false, true] {
+                        w.pause_ctx.player_image = Some(PausePlayer { adult, sword, shield, tunic, boots, strength, bracelet: strength > 0, knife_broken });
+                        for c in w.kaleido_player_portrait().unwrap().cmds {
+                            seen.insert(c.mesh.name.clone());
+                        }
+                    }
+                }
+            }
+        }
+        for key in seen {
+            assert!(pack.assets.try_get::<eng_gfx::DrawList>(&key).ok().flatten().is_some(), "{key} isn't in the pack");
+        }
+    }
+}
+
+/// Every quest item, `pieces` pieces of heart and `tokens` Gold Skulltulas.
+fn quest_save(a: &Arc<GameAssets>, pieces: u32, tokens: i16) -> SaveContext {
+    let mut save = preset_save(a, "deku-tree-slingshot");
+    save.inventory.quest_items = 0x00FF_FFFF | pieces << QUEST_HEART_PIECE_COUNT;
+    save.inventory.gs_tokens = tokens;
+    save
+}
+
+/// The menu opened and turned to the quest status page (R twice), the cursor on its left arrow.
+fn open_quest(w: &mut PlayState) {
+    open(w);
+    for _ in 0..2 {
+        press(w, BTN_R);
+        turn(w);
+    }
+    assert_eq!((w.pause_ctx.page_index, w.pause_ctx.cursor_special_pos), (PAUSE_QUEST, PAUSE_CURSOR_PAGE_LEFT));
+}
+
+fn quest_cursor(w: &PlayState) -> (i16, u16) {
+    let i = PAUSE_QUEST as usize;
+    (w.pause_ctx.cursor_point[i], w.pause_ctx.cursor_item[i])
+}
+
+/// The quads of the last draw with this texture: their top left corners, prim colours and textures.
+fn quads_of(w: &PlayState, f: impl Fn(KTex) -> bool) -> Vec<([i16; 2], [u8; 4], KTex)> {
+    let p = &w.pause_ctx;
+    p.gfx.quads.iter().filter(|q| f(q.tex)).map(|q| (q.resolve(&p.cursor_vtx)[0].ob, q.prim, q.tex)).map(|(o, c, t)| ([o[0], o[1]], c, t)).collect()
+}
+
+#[test]
+fn the_quest_pages_cursor_follows_its_links() {
+    let Some(a) = assets() else { return };
+    let mut save = quest_save(&a, 0, 7);
+    // The Gerudo card not had.
+    save.inventory.quest_items &= !(1 << 0x16);
+    let mut w = deku_tree_with(&a, save);
+    open_quest(&mut w);
+    // sCursorPointLinks: onto the Stone of Agony (0x15), then right, right, right, right, down, left.
+    nudge(&mut w, 80, 0);
+    assert_eq!(quest_cursor(&w), (0x15, ITEM_STONE_OF_AGONY as u16));
+    let mut at = Vec::new();
+    for (x, y) in [(80, 0), (80, 0), (80, 0), (80, 0), (80, 0), (0, -80), (0, -80), (0, -80), (80, 0)] {
+        nudge(&mut w, x, y);
+        at.push(quest_cursor(&w));
+    }
+    assert_eq!(
+        at,
+        [
+            // What Link hasn't, and no pieces of heart: PAUSE_ITEM_NONE.
+            (0x16, PAUSE_ITEM_NONE),
+            (0x18, PAUSE_ITEM_NONE),
+            // The Shadow, Light and Forest Medallions, down to Fire and Water, down to the ruby.
+            (4, ITEM_MEDALLION_SHADOW as u16),
+            (5, ITEM_MEDALLION_LIGHT as u16),
+            (0, ITEM_MEDALLION_FOREST as u16),
+            (1, ITEM_MEDALLION_FIRE as u16),
+            (2, ITEM_MEDALLION_WATER as u16),
+            (0x13, ITEM_KOKIRI_EMERALD as u16 + 1),
+            (0x14, ITEM_KOKIRI_EMERALD as u16 + 2),
+        ]
+    );
+    nudge(&mut w, 80, 0);
+    assert_eq!(w.pause_ctx.cursor_special_pos, PAUSE_CURSOR_PAGE_RIGHT);
+    // From the right arrow: the Forest Medallion.
+    nudge(&mut w, -80, 0);
+    assert_eq!(quest_cursor(&w), (0, ITEM_MEDALLION_FOREST as u16));
+    // Every medallion, stone and the two others had; 7 Gold Skulltulas: one digit, its shadow first,
+    // white; no piece of heart.
+    assert_eq!(quads_of(&w, |t| matches!(t, KTex::Icon24(_))).len(), 6 + 3 + 2);
+    let digits: Vec<_> = quads_of(&w, |t| matches!(t, KTex::CounterDigit(_))).into_iter().map(|(_, c, t)| (c, t)).collect();
+    assert_eq!(digits, [([0, 0, 0, 255], KTex::CounterDigit(7)), ([255, 255, 255, 255], KTex::CounterDigit(7))]);
+    assert!(quads_of(&w, |t| matches!(t, KTex::HeartPieces(_))).is_empty());
+}
+
+#[test]
+fn a_hundred_skulltulas_are_red_and_the_heart_pieces_pulse() {
+    let Some(a) = assets() else { return };
+    let mut w = deku_tree_with(&a, quest_save(&a, 3, 100));
+    open_quest(&mut w);
+    let digits: Vec<_> = quads_of(&w, |t| matches!(t, KTex::CounterDigit(_))).into_iter().skip(3).map(|(_, c, t)| (c, t)).collect();
+    let red = [200, 50, 50, 255];
+    assert_eq!(digits, [(red, KTex::CounterDigit(1)), (red, KTex::CounterDigit(0)), (red, KTex::CounterDigit(0))]);
+    // ITEM_HEART_PIECE_2 - 1 + 3: gHeartPieceIcon3Tex, sHpPrimColors' alpha between 150 and 255.
+    let mut alphas = Vec::new();
+    for _ in 0..60 {
+        idle(&mut w, 1);
+        let h = quads_of(&w, |t| matches!(t, KTex::HeartPieces(_)));
+        assert_eq!((h.len(), h[0].2, h[0].1[0]), (1, KTex::HeartPieces(2), 255));
+        alphas.push(h[0].1[3]);
+    }
+    assert_eq!((alphas.iter().min(), alphas.iter().max()), (Some(&150), Some(&255)));
+}
+
+#[test]
+fn a_song_picked_is_heard_and_played_back() {
+    use eng_input::pad::{BTN_CDOWN, BTN_CUP};
+    use oot_game::audio::ocarina::OCARINA_SONG_LULLABY;
+    let Some(a) = assets() else { return };
+    let mut w = deku_tree_with(&a, quest_save(&a, 0, 1));
+    // The ocarina runs on the audio side's task count.
+    w.audio_side = Some(Box::new(oot_game::audio::offline::OfflineAudio::new(&a.pack.audio_data().unwrap(), false)));
+    open_quest(&mut w);
+    // The Stone of Agony, down to the Gold Skulltulas, down to Zelda's Lullaby (0x0C).
+    nudge(&mut w, 80, 0);
+    nudge(&mut w, 0, -80);
+    nudge(&mut w, 0, -80);
+    assert_eq!(quest_cursor(&w), (0x0C, ITEM_SONG_MINUET as u16 + 6));
+    assert_eq!((w.pause_ctx.main_state, w.pause_ctx.ocarina_song_idx), (PAUSE_MAIN_STATE_IDLE_CURSOR_ON_SONG, OCARINA_SONG_LULLABY as i16));
+    // Its notes: C-Left (3), C-Up (4), C-Right (2), twice, at R_PAUSE_SONG_OCA_BTN_Y -46, -41, -49,
+    // 12 apart from sQuestQuadsX's -98 + 2, yellow at 200.
+    let notes = quads_of(&w, |t| matches!(t, KTex::OcarinaBtn(_)));
+    let expected: Vec<_> = [(3u8, -46), (4, -41), (2, -49), (3, -46), (4, -41), (2, -49)].iter().enumerate().map(|(i, &(b, y))| ([-96 + 12 * i as i16, y], [255, 255, 50, 200], KTex::OcarinaBtn(b))).collect();
+    assert_eq!(notes, expected);
+    // The song under the cursor 2 more left and up and 4 more right and down than its neighbours
+    // (16 - 4 wide, 24 - 4 high).
+    let p = &w.pause_ctx;
+    let songs: Vec<_> = p.gfx.quads.iter().filter(|q| q.tex == KTex::SongNote).map(|q| q.resolve(&p.cursor_vtx)).map(|v| (v[1].ob[0] - v[0].ob[0], v[0].ob[1] - v[2].ob[1])).collect();
+    assert_eq!((songs.len(), songs[6], songs[7]), (12, (18, 26), (12, 20)));
+
+    // A: 10 frames, then the song (AudioOcarina_SetPlaybackSong), its notes one by one; then Link's
+    // turn, every note grey.
+    press(&mut w, BTN_A);
+    assert_eq!(w.pause_ctx.main_state, PAUSE_MAIN_STATE_SONG_PLAYBACK_START);
+    idle(&mut w, 9);
+    assert_eq!(w.pause_ctx.main_state, PAUSE_MAIN_STATE_SONG_PLAYBACK_START);
+    idle(&mut w, 1);
+    assert_eq!(w.pause_ctx.main_state, PAUSE_MAIN_STATE_SONG_PLAYBACK);
+    let mut shown = 0;
+    for i in 0.. {
+        assert!(i < 600, "the song never ended ({shown} notes)");
+        idle(&mut w, 1);
+        if w.pause_ctx.main_state != PAUSE_MAIN_STATE_SONG_PLAYBACK {
+            break;
+        }
+        let n = quads_of(&w, |t| matches!(t, KTex::OcarinaBtn(_))).len();
+        assert!(n == shown || n == shown + 1);
+        shown = n;
+    }
+    assert_eq!(shown, 6);
+    idle(&mut w, 2);
+    assert_eq!(w.pause_ctx.main_state, PAUSE_MAIN_STATE_SONG_PROMPT);
+    let notes = quads_of(&w, |t| matches!(t, KTex::OcarinaBtn(_)));
+    assert!(notes.len() == 6 && notes.iter().all(|n| n.1 == [150, 150, 150, 150]));
+
+    // Link plays it: each note shows over the grey one; the last, NA_SE_SY_TRE_BOX_APPEAR.
+    let buttons = w.audio.ocarina.song_buttons(OCARINA_SONG_LULLABY);
+    assert_eq!(buttons.num_buttons, 6);
+    let mut chimed = false;
+    for (i, &b) in buttons.buttons_index.iter().take(6).enumerate() {
+        let button = [BTN_A, BTN_CDOWN, BTN_CRIGHT, BTN_CLEFT, BTN_CUP][b as usize];
+        let pad = PadState { button, ..Default::default() };
+        let mut prev = PadState::default();
+        for k in 0..12 {
+            prev = frame(&mut w, prev, if k < 8 { pad } else { PadState::default() });
+            chimed |= sfx_on(&w, w.audio.frames, NA_SE_SY_TRE_BOX_APPEAR);
+        }
+        assert_eq!(quads_of(&w, |t| matches!(t, KTex::OcarinaBtn(_))).len(), 6 + i + 1, "note {i}");
+    }
+    assert!(chimed);
+    assert_eq!(w.pause_ctx.main_state, PAUSE_MAIN_STATE_SONG_PROMPT_DONE);
+    // 30 frames on, idle: and with the cursor on the song, ready for A again.
+    idle(&mut w, 32);
+    assert_eq!(w.pause_ctx.main_state, PAUSE_MAIN_STATE_IDLE_CURSOR_ON_SONG);
+    // B from there: the save prompt.
+    press(&mut w, eng_input::pad::BTN_B);
+    assert_eq!(w.pause_ctx.state, PAUSE_STATE_SAVE_PROMPT);
+}
+
+/// An adult with the Claim Check.
+fn claim_check(s: &mut SaveContext) {
+    s.adult = true;
+    s.inventory.items[SLOT_TRADE_ADULT] = 0x37;
+}
+
+/// Kokiri Forest after Saria's greeting, as a child who has met the Deku Tree and has Zelda's letter
+/// (EVENTCHKINF_09, EVENTCHKINF_OBTAINED_ZELDAS_LETTER), nowhere else visited.
+fn kokiri_forest(a: &Arc<GameAssets>, f: impl FnOnce(&mut SaveContext)) -> PlayState {
+    let e = a.scenes.entrance_index("ENTR_KOKIRI_FOREST_0").expect("entrance");
+    let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
+    after_sarias_greeting(&mut save);
+    save.set_event_chk_inf(0x09);
+    save.set_event_chk_inf(0x40);
+    f(&mut save);
+    deku_tree_with(a, save)
+}
+
+#[test]
+fn the_world_map_shows_where_link_has_been() {
+    let Some(a) = assets() else { return };
+    let mut w = kokiri_forest(&a, |s| s.set_gs_flags(11, 0x0F));
+    // Scene_CommandMiscSettings: SCENE_KOKIRI_FOREST's area is WORLD_MAP_AREA_KOKIRI_FOREST (4), an
+    // outdoor scene, so visited. Player_Init leaves infTable[INFTABLE_INDEX_1AX]: not a dungeon.
+    assert_eq!((w.save.world_map_area, w.save.world_map_area_data, w.save.inf_table[0x1A]), (4, 1 << 4, 0));
+    open(&mut w);
+    // The points: the ranch, the market and the field shown (EVENTCHKINF_09, the letter), Death
+    // Mountain to go to (the letter), Kokiri Forest shown.
+    let mut points = [0u8; 20];
+    points[4..8].copy_from_slice(&[1, 1, 1, 2]);
+    points[10] = 1;
+    assert_eq!(w.pause_ctx.world_map_points, points);
+    assert_eq!(w.pause_ctx.trade_quest_marker, oot_game::kaleido::scope::TRADE_QUEST_MARKER_NONE);
+    press(&mut w, BTN_R);
+    turn(&mut w);
+    assert_eq!((w.pause_ctx.page_index, w.pause_ctx.cursor_special_pos), (PAUSE_MAP, PAUSE_CURSOR_PAGE_LEFT));
+    // The 15 strips; every cloud but none for Kokiri Forest (it has none: cloudFlagNums); the forest's
+    // box (areaBoxPosX 49, areaBoxPosY 7, gWorldMapAreaBox2Tex); its name; no marker.
+    assert_eq!(quads_of(&w, |t| matches!(t, KTex::WorldMapImage(_))).len(), 15);
+    assert_eq!(quads_of(&w, |t| matches!(t, KTex::WorldMapCloud(_))).len(), 16);
+    assert_eq!(quads_of(&w, |t| matches!(t, KTex::WorldMapAreaBox(_))), [([49, 7], [100, 255, 255, 255], KTex::WorldMapAreaBox(2))]);
+    assert_eq!(quads_of(&w, |t| matches!(t, KTex::PositionName(_)))[0].2, KTex::PositionName(4));
+    assert!(quads_of(&w, |t| t == KTex::WorldMapArrow).is_empty());
+    // The dots: (0, 0, 255) shown, Death Mountain's pulsing towards yellow.
+    let dots = quads_of(&w, |t| t == KTex::WorldMapDot);
+    assert_eq!(dots.len(), 5);
+    assert!(dots.iter().enumerate().all(|(i, d)| (d.1 == [0, 0, 255, 255]) == (i != 3)), "{dots:?}");
+    // The cursor over the points shown, right along them, then the arrow.
+    let world = PAUSE_WORLD_MAP as usize;
+    let mut at = Vec::new();
+    for i in 0..5 {
+        nudge(&mut w, 80, 0);
+        let p = &w.pause_ctx;
+        at.push(p.cursor_point[world]);
+        assert_eq!((p.cursor_item[PAUSE_MAP as usize] as i16, p.cursor_slot[PAUSE_MAP as usize] as i16), (at[i], 31 + at[i]));
+        assert_eq!(quads_of(&w, |t| matches!(t, KTex::PointName(_)))[0].2, KTex::PointName(at[i] as u16));
+        // Lon Lon Ranch's Gold Skulltulas (gsFlags' area 11) are all found.
+        assert_eq!(quads_of(&w, |t| matches!(t, KTex::Icon24("gQuestIconGoldSkulltulaTex"))).len(), (at[i] == 4) as usize);
+    }
+    assert_eq!(at, [4, 5, 6, 7, 10]);
+    nudge(&mut w, 80, 0);
+    assert_eq!(w.pause_ctx.cursor_special_pos, PAUSE_CURSOR_PAGE_RIGHT);
+    nudge(&mut w, -80, 0);
+    assert_eq!(w.pause_ctx.cursor_point[world], 10);
+}
+
+#[test]
+fn an_adults_trade_item_marks_the_world_map() {
+    use oot_game::kaleido::scope::TRADE_QUEST_MARKER_NONE;
+    use oot_game::kaleido::world_map::{scene_command_misc_settings, trade_quest_marker, world_map_points};
+    let mut s = SaveContext::new(0, true, 0x8000);
+    // From the Pocket Egg (0x2D) to the Claim Check (0x37): the point each is taken to.
+    let marks: Vec<u8> = (0x2D..=0x37)
+        .map(|i| {
+            s.inventory.items[SLOT_TRADE_ADULT] = i;
+            trade_quest_marker(&s)
+        })
+        .collect();
+    assert_eq!(marks, [8, 8, 9, 8, 9, 2, 7, 11, 3, 7, 7]);
+    s.bgs_flag = true;
+    assert_eq!(trade_quest_marker(&s), TRADE_QUEST_MARKER_NONE, "Biggoron's Sword had");
+    s.inventory.items[SLOT_TRADE_ADULT] = ITEM_NONE;
+    assert_eq!(trade_quest_marker(&s), TRADE_QUEST_MARKER_NONE);
+    // Drawn: with the Claim Check, the arrow over Death Mountain's point (24, 47), 10 up and
+    // bobbing by 3 (sTradeQuestMarkerBobY), pulsing under the page's alpha.
+    if let Some(a) = assets() {
+        let mut w = kokiri_forest(&a, claim_check);
+        open(&mut w);
+        press(&mut w, BTN_R);
+        turn(&mut w);
+        let mut ys = std::collections::BTreeSet::new();
+        for _ in 0..40 {
+            idle(&mut w, 1);
+            let arrow = quads_of(&w, |t| t == KTex::WorldMapArrow);
+            assert_eq!((arrow.len(), arrow[0].0[0], arrow[0].1[0], arrow[0].1[2], arrow[0].1[3]), (1, 24, 255, 0, 255));
+            ys.insert(arrow[0].0[1]);
+        }
+        assert_eq!(ys.into_iter().collect::<Vec<_>>(), [54, 57]);
+    }
+    // A new save: only Kokiri Forest, to go to.
+    let mut only_kokiri = [0; 20];
+    only_kokiri[10] = 2;
+    assert_eq!(world_map_points(&SaveContext::new(0, false, 0x8000)), only_kokiri);
+    // An adult's Bazaar (0x2C, the market's area 14) is Kakariko's; indoors, nothing is visited; in a
+    // cutscene nor is Hyrule Field (0x51).
+    s.world_map_area_data = 0;
+    scene_command_misc_settings(&mut s, 0x2C, 14);
+    assert_eq!((s.world_map_area, s.world_map_area_data), (1, 0));
+    s.cutscene_index = 0xFFF0;
+    scene_command_misc_settings(&mut s, 0x51, 0);
+    assert_eq!(s.world_map_area_data, 0);
+    s.cutscene_index = 0;
+    scene_command_misc_settings(&mut s, 0x51, 0);
+    assert_eq!(s.world_map_area_data, 1);
 }
 
 #[test]
@@ -436,16 +879,24 @@ fn every_quad_drawn_is_baked_and_covers_its_whole_texture() {
     let Some(pack) = pack() else { return };
     let mut save = preset_save(&a, "deku-tree-slingshot-owned");
     save.inventory.items[SLOT_BOW] = ITEM_BOW;
+    save.inventory.quest_items = 0x20FF_FFFF;
+    save.inventory.gs_tokens = 52;
     let mut w = deku_tree_with(&a, save);
-    let quads = session_quads(&mut w);
+    let mut quads = session_quads(&mut w);
+    quads.extend(session_quads(&mut kokiri_forest(&a, claim_check)));
     assert!(quads.len() > 1000);
     let baked = oot_game::kaleido::gfx::bake_list();
     let mut kinds = std::collections::BTreeSet::new();
     for (q, cursor) in &quads {
         assert!(baked.contains(&(q.tex, q.cc)), "{:?} under {:?} isn't baked", q.tex, q.cc);
         kinds.insert((q.tex, q.cc));
-        // The recorder's premise: the quad's texture coordinates span its texture (10.5).
+        // The recorder's premise: the quad's texture coordinates span its texture (10.5), but for
+        // Link's picture, whose strips are its fragments' 32 rows (the last 16: 112 in all).
         let v = q.resolve(cursor);
+        if let KTex::PlayerImage(i) = q.tex {
+            assert_eq!((v[1].tc[0], v[2].tc[1]), (64 * 32, if i == 3 { 16 } else { 32 } * 32));
+            continue;
+        }
         let (w, h) = q.tex.size();
         assert_eq!((v[1].tc[0] as u32, v[2].tc[1] as u32), (w * 32, h * 32), "{:?}", q.tex);
     }

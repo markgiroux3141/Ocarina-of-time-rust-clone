@@ -330,7 +330,8 @@ impl<'a> Exporter<'a> {
                 } else {
                     self.pack.standard_animation(file, symbol)?.frames.into_iter().next().context("an empty animation")?
                 };
-                ensure!(frame.rot.len() == limbs + 1, "{symbol} has {} joints, the skeleton {}", frame.rot.len(), limbs + 1);
+                // Decoded for its file's largest skeleton: a smaller one's joints are the first ones.
+                ensure!(frame.rot.len() > limbs, "{symbol} has {} joints, the skeleton {}", frame.rot.len(), limbs + 1);
                 frame.rot
             }
             None => {

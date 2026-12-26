@@ -18,8 +18,6 @@
 //! In scene layer 5 the bridge also runs the clock: `gTimeSpeed` set from 50 to reach 20:00 in
 //! 350 frames, and stopped between 4:00 and 4:30 (crate::clock in `oot_game`).
 //!
-//! Not modelled: the glow sprites of the point lights (`Lights_GlowCheck`, `Lights_DrawGlow`).
-//!
 //! Params: `params` the whole params (`DrawbridgeType`: -1 `DT_DRAWBRIDGE`, the placed one; 0
 //! `DT_CHAIN_1` and 1 `DT_CHAIN_2`, the chains it spawns). The bridge's `shape.rot.x` is set at
 //! init (raised or lowered), not taken from the placement.

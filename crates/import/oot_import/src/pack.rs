@@ -40,6 +40,10 @@ use crate::player::{LoadPlayerRules, PlayerModel, player_animations};
 use crate::project::Project;
 use crate::room::{SceneDraw, SceneTables};
 use crate::symbols::AssetFile;
+
+/// Limbs' lists that are also meshes of their own: the lanterns a Poe's fragments are drawn with
+/// (`EffectSsHahen_SpawnBurst`, `En_Poh` and `En_Po_Field`).
+const LIMB_LISTS_KEPT: [&str; 2] = ["gPoeLanternDL", "gPoeFieldLanternDL"];
 use crate::tables::{LoadActorTable, LoadEnvTables, LoadGameData, LoadMathTables};
 use oot_game::actor_table::ActorTable;
 
@@ -254,6 +258,7 @@ fn import_tables(p: &Project, w: &PackWriter, tally: &mut Tally) -> Result<Playe
     w.put(keys::INTERFACE, &crate::tables::load_interface(decomp, &st).context("the interface tables")?)?;
     w.put(keys::ITEMS, &crate::tables::load_items(decomp).context("the item tables")?)?;
     w.put(keys::MAP, &crate::map::load(decomp, p.version, &p.rom).context("the map tables")?)?;
+    w.put(keys::KALEIDO, &crate::kaleido::load(p).context("the pause menu's tables")?)?;
     w.put(keys::FILE_SELECT, &crate::file_select::load(&p.rom).context("the file select's tables")?)?;
     import_cutscenes(p, &st, w, tally).context("the cutscenes")?;
     w.put(keys::ELF_MESSAGES, &crate::elf_message::load(decomp, &p.rom).context("the C-Up texts")?)?;
@@ -586,7 +591,7 @@ fn import_file(f: &AssetFile, segs: &ObjectSegments, files: &Files, w: &PackWrit
             continue;
         }
         let addr = ((seg as u32) << 24) | d.offset;
-        if limb_dls.contains(&addr) {
+        if limb_dls.contains(&addr) && !LIMB_LISTS_KEPT.contains(&d.name.as_str()) {
             t.skip("DList", "limb of a skeleton (in the skeleton's mesh)");
             continue;
         }
@@ -897,6 +902,7 @@ pub fn layer_records(p: &Project, tables: &SceneTables, file: &str, layer: usize
         transition_actors: sd.scene.transition_actors.clone(),
         paths: sd.scene.paths.clone(),
         scene_cam_type: sd.scene.scene_cam_type,
+        world_map_area: sd.scene.world_map_area,
         sound: sd.scene.sound,
         // The script at the command's offset: the XML's Cutscene symbol there, or the offset's.
         cutscene: sd.scene.cutscene.map(|off| scene_cutscene_key(p, file, off)),

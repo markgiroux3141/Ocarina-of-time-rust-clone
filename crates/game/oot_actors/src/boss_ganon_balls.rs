@@ -178,12 +178,14 @@ impl BossGanon {
                     let dmg_flags = self.collider.info.ac_hit_elem.map_or(0, |e| e.at_dmg_info.dmg_flags);
                     if !bottle && dmg_flags & DMG_SHIELD != 0 {
                         link_sfx(play, NA_SE_IT_SHIELD_REFLECT_MG);
+                        play.rumble.request(self.actor.xyz_dist_to_player_sq, 255, 20, 150);
                         return SHIELDED;
                     }
                     aim(self, chest);
                     self.unk_1a4 += 1;
                     self.timers[1] = 2;
                     link_sfx(play, NA_SE_IT_SWORD_REFLECT_MG);
+                    play.rumble.request(self.actor.xyz_dist_to_player_sq, 180, 20, 100);
                     let far = self.with_dorf(play, |d, _| d.actor.xyz_dist_to_player_sq > 250.0 * 250.0) == Some(true);
                     if !bottle {
                         self.unk_1c2 = if (far && self.unk_1a4 < 3) || play.rand.zero_one() < 0.7 { 1 } else { 3 };
@@ -470,6 +472,7 @@ impl BossGanon {
             self.collider.base.ac_flags &= !AC_HIT;
             let dmg_flags = self.collider.info.ac_hit_elem.map_or(0, |e| e.at_dmg_info.dmg_flags);
             if dmg_flags & DMG_SHIELD == 0 || l.mirror_shield {
+                play.rumble.request(self.actor.xyz_dist_to_player_sq, 180, 20, 100);
                 self.knock_back();
                 let chest = self.with_dorf(play, |d, _| d.unk_1fc).unwrap_or_default();
                 let x = play.rand.centered_float(700.0) + chest.x;

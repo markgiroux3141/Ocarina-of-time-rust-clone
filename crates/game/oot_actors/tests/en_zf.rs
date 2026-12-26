@@ -330,10 +330,16 @@ fn the_pair_drops_in_and_a_starts_the_mini_boss_music() {
     assert_eq!((z.actor.world_pos.y, anim_name(z), z.skel.end_frame), (100.0, "gZfLandOnFeetAnim", 17.0));
     // The landing's end: A fights (EnZf_SetupIdle); B turns away to jump (its sword sheathed once
     // turned).
-    for _ in 0..30 {
+    let landing = zf(&w, la).func;
+    let mut n = 0;
+    while zf(&w, la).func == landing || zf(&w, lb).func == landing {
+        let was = zf(&w, la).func;
         idle(&mut w, 1);
+        let now = zf(&w, la).func;
+        assert!(was != landing || now == landing || now == Func::Idle, "{now:?}");
+        n += 1;
+        assert!(n < 60);
     }
-    assert_eq!(zf(&w, la).func, Func::Idle);
     let b = zf(&w, lb);
     assert!(matches!(b.func, Func::PairedJumpAwayStartTurnAround | Func::PairedJumpAway | Func::PairedIdleHop), "{:?}", b.func);
     let mut n = 0;

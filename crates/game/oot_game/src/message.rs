@@ -20,8 +20,8 @@
 //! the Skull Kids' memory game (`MSGMODE_MEMORY_GAME_*`, `Message_UpdateOcarinaMemoryGame`,
 //! GAME-08 milestone 2), the scarecrows' recordings and playbacks (`MSGMODE_SCARECROW_*`) and the
 //! frogs' song game (`MSGMODE_FROGS_*`, GAME-10 milestone 9). The credits' texts (ids 0x500 to 0x5FF)
-//! are the staff's own table (GAME-19). Not ported: the textbox backgrounds (decoded, not drawn) and the debug
-//! message viewer (`BREG(0)` 0). `YREG(31)` is the shop's (`yreg_31`).
+//! are the staff's own table (GAME-19). Not ported: the debug message viewer
+//! (`BREG(0)` 0). `YREG(31)` is the shop's (`yreg_31`).
 
 #![allow(non_snake_case)] // sMessageStartFrameCount and the unk_ fields keep the decomp's names
 
@@ -252,9 +252,10 @@ pub const TEXT_COLOR_PURPLE: u8 = 5;
 pub const TEXT_COLOR_YELLOW: u8 = 6;
 pub const TEXT_COLOR_BLACK: u8 = 7;
 
-/// `FONT_CHAR_TEX_SIZE`: a glyph is a 16x16 I4 texture. `MESSAGE_STATIC_TEX_SIZE`.
+/// `FONT_CHAR_TEX_SIZE`: a glyph is a 16x16 I4 texture. `MESSAGE_STATIC_TEX_SIZE`, `MESSAGE_TEXTURE_STATIC_TEX_SIZE`.
 pub const FONT_CHAR_TEX_SIZE: u32 = 16 * 16 / 2;
 pub const MESSAGE_STATIC_TEX_SIZE: u32 = 0x1000;
+pub const MESSAGE_TEXTURE_STATIC_TEX_SIZE: u32 = 0x900;
 /// How many glyphs `nes_font_static` has (its XML's textures, `' '` to `0xAB`).
 pub const FONT_GLYPHS: u8 = 140;
 
@@ -548,7 +549,7 @@ pub struct MessageContext {
     /// `disableWarpSongs`, `disableSunsSong`.
     pub disable_warp_songs: i16,
     pub disable_suns_song: i16,
-    /// `R_EPONAS_SONG_PLAYED` (`DREG(53)`): Epona's Song played (`En_Horse` reads it; not ported).
+    /// `R_EPONAS_SONG_PLAYED` (`DREG(53)`): Epona's Song played (`En_Horse` reads it).
     pub r_eponas_song_played: bool,
     s: Statics,
     /// What `Message_Draw` drew this game frame (`draw_update`).
@@ -667,6 +668,14 @@ pub fn icon_sprite(icon: u8) -> String {
 pub fn item_icon_sprite(item: u8) -> String {
     format!("message/item{item:02X}")
 }
+/// `message_texture_static`'s halves of the background image (0 the left).
+pub fn background_sprite(half: u8) -> String {
+    format!("message/background{half}")
+}
+/// `sTextboxBackgroundForePrimColors`, `sTextboxBackgroundBackPrimColors`, `sTextboxBackgroundYOffsets`.
+const TEXTBOX_BACKGROUND_FORE_PRIM_COLORS: [[u8; 3]; 8] = [[255, 255, 255], [50, 20, 0], [255, 60, 0], [255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 255, 255], [255, 255, 255]];
+const TEXTBOX_BACKGROUND_BACK_PRIM_COLORS: [[u8; 3]; 4] = [[0, 0, 0], [220, 150, 0], [0, 0, 0], [0, 0, 0]];
+const TEXTBOX_BACKGROUND_Y_OFFSETS: [i16; 2] = [1, 2];
 /// `sOcarinaNoteTextures[button]`'s sprite, and the treble clef's.
 pub fn ocarina_note_sprite(button: u8) -> String {
     format!("message/ocarina_note{button}")
@@ -1053,6 +1062,29 @@ impl MessageContext {
         i + 1
     }
 
+    /// `Message_DrawText`'s `MESSAGE_BACKGROUND`: the box's background image (the red X behind a
+    /// wrong song's text), its two halves in the back colour a pixel right and one or two down,
+    /// then in the fore colour, at the text's alpha. (The C's right back half is 97 wide, its last
+    /// column twice.)
+    fn draw_background(&self, out: &mut Vec<Sprite>) {
+        // (An image, a colour or an offset past the C's tables would read what follows them.)
+        if self.textbox_background_idx != 0 {
+            return;
+        }
+        let alpha = self.text_color[3] as u8;
+        let color = |c: Option<&[u8; 3]>| c.map(|c| [c[0], c[1], c[2], alpha]).unwrap_or([0, 0, 0, alpha]);
+        let back = color(TEXTBOX_BACKGROUND_BACK_PRIM_COLORS.get(self.textbox_background_back_color_idx as usize));
+        let fore = color(TEXTBOX_BACKGROUND_FORE_PRIM_COLORS.get(self.textbox_background_fore_color_idx as usize));
+        let y_offset = TEXTBOX_BACKGROUND_Y_OFFSETS.get(self.textbox_background_y_offset_idx as usize).copied().unwrap_or(0);
+        let (x, y) = (self.text_pos_x as f32, self.regs.textbox_bg_ypos as f32);
+        for (dx, dy, prim) in [(1.0, y_offset as f32, back), (0.0, 0.0, fore)] {
+            for half in 0..2u8 {
+                let (x0, y0) = (x + dx + half as f32 * 96.0, y + dy);
+                out.push(Sprite::rect(background_sprite(half), x0, y0, x0 + 96.0, y0 + 48.0, Some(prim), None));
+            }
+        }
+    }
+
     /// `Message_DrawText`: the current box's characters up to `textDrawPos`, with the control
     /// characters that end or pause it taking effect when the typing reaches them.
     fn draw_text(&mut self, f: &mut MsgFrame, out: &mut Vec<Sprite>) {
@@ -1172,7 +1204,7 @@ impl MessageContext {
                     if self.msg_mode == MSGMODE_TEXT_DISPLAYING {
                         sfx_none(f.audio);
                     }
-                    // The background images aren't drawn; the text still moves past them.
+                    self.draw_background(out);
                     self.text_pos_x += 32;
                 }
                 MESSAGE_TEXT_SPEED => {
@@ -2873,6 +2905,21 @@ pub fn bakes() -> Vec<SpriteBake> {
             prim: true,
             env: false,
             quad: Quad::Rect { s: size, t: size },
+        });
+    }
+    // MESSAGE_BACKGROUND: gDPSetCombineMode(G_CC_MODULATEIA_PRIM) after the text's setup,
+    // gDPLoadTextureBlock_4b(I, 96x48, G_TX_NOMIRROR | G_TX_WRAP).
+    for half in 0..2u8 {
+        let mut setup = text_setup();
+        setup.combine_lerp(setup_dl::MODULATEIA_PRIM, setup_dl::MODULATEIA_PRIM);
+        out.push(SpriteBake {
+            name: background_sprite(half),
+            tex: TexSrc::File { file: "message_texture_static".into(), offset: half as u32 * MESSAGE_TEXTURE_STATIC_TEX_SIZE },
+            load: Load::new(G_IM_FMT_I, G_IM_SIZ_4B, 96, 48, G_TX_NOMIRROR | G_TX_WRAP),
+            setup,
+            prim: true,
+            env: false,
+            quad: Quad::Rect { s: 96, t: 48 },
         });
     }
     for icon in [TEXTBOX_ICON_TRIANGLE, TEXTBOX_ICON_SQUARE, TEXTBOX_ICON_ARROW] {

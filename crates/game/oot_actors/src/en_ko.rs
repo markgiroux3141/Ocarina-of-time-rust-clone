@@ -17,8 +17,11 @@
 //! read, and the answers to its questions.
 //!
 //! Child 3, with the emerald, stands at its path's last point (`Path_CopyLastPoint`, GAME-06
-//! milestone 2). Not ported: Fado's saw trade in the Lost Woods, and the fairy each child has
-//! (`En_Elf` params 3: a placeholder).
+//! milestone 2). Each child has a fairy (`En_Elf`, `FAIRY_KOKIRI`).
+//!
+//! Fado in the Lost Woods, for adult Link with the Odd Potion (GAME-20, BACKLOG #96): shown it she
+//! asks for it (0x10B7, 0x10B8 once asked), and for a yes gives the Poacher's Saw
+//! (`func_80A99504`), laughing over her last line (0x10B9, `func_80A99438`).
 //!
 //! Params: `ENKO_TYPE` bits 0 to 7 (the child: `ENKO_TYPE_CHILD_0` to `_11`, 5 the shop's awning
 //! one, `ENKO_TYPE_CHILD_FADO` 12; 13 and up killed; with the scene it also says where the child
@@ -29,11 +32,12 @@
 //! Flags: reads EVENTCHKINF_OBTAINED_ZELDAS_LETTER (the story's progress); reads INFTABLE_1E,
 //! INFTABLE_22, INFTABLE_24, INFTABLE_26, INFTABLE_28, INFTABLE_41, INFTABLE_47, INFTABLE_51,
 //! INFTABLE_59, INFTABLE_61 and INFTABLE_B7 (a child's first text read: the second one) and sets
-//! each once its text is read; Fado's saw trade (not ported) reads and sets INFTABLE_BC and sets
-//! ITEMGETINF_31 (the saw given).
+//! each once its text is read; Fado's saw trade reads and sets INFTABLE_BC (asked for
+//! the potion) and sets ITEMGETINF_31 (the saw given).
 
 use std::sync::Arc;
 
+use crate::npc_util::set_player_text;
 use eng_anim::skeleton::Skeleton;
 use eng_collision::math3d::Cylinder16;
 use eng_gfx::{DrawCmd, MeshKey, SegmentValues};
@@ -44,7 +48,9 @@ use oot_game::actor_ctx::{ACTORCAT_NPC, ActorImpl, ActorProfile};
 use oot_game::actor_schema::{ActorSchema, Field, FlagUse, Kind, ObjectNeed, Source, TextLine};
 use oot_game::{event_chk_inf, inf_table, item_get_inf};
 use oot_game::collision_check::*;
-use oot_game::npc::{NpcTrack, track_point, actor_update_fidget_tables};
+use oot_game::get_item::{actor_has_parent, offer_get_item_range};
+use oot_game::item::ITEM_POCKET_EGG;
+use oot_game::npc::{NpcTrack, actor_update_fidget_tables, get_player_exchange_item_id, track_point};
 use oot_game::pack::{BakeBody, BakeSegment, LimbOverride, MeshBake, keys};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo};
 use oot_game::save::{EVENTCHKINF_OBTAINED_ZELDAS_LETTER, QUEST_KOKIRI_EMERALD, QUEST_MEDALLION_FOREST};
@@ -112,8 +118,8 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         FlagUse::new(inf_table!(INFTABLE_59)).reads().sets().note("child 8's first text to adult Link read").indirect("set from EnKo_UpdateTalkState's text table"),
         FlagUse::new(inf_table!(INFTABLE_61)).reads().sets().note("child 11's first text to adult Link read").indirect("set from EnKo_UpdateTalkState's text table"),
         FlagUse::new(inf_table!(INFTABLE_B7)).reads().sets().note("Fado's first text read").indirect("set from EnKo_UpdateTalkState's text table"),
-        FlagUse::new(inf_table!(INFTABLE_BC)).reads().sets().note("Fado's saw trade: the odd potion shown").indirect("the trade isn't ported; the set is a literal"),
-        FlagUse::new(item_get_inf!(ITEMGETINF_31)).sets().note("Fado's saw given").indirect("the trade isn't ported"),
+        FlagUse::new(inf_table!(INFTABLE_BC)).reads().sets().note("Fado's saw trade: the Odd Potion shown and answered for"),
+        FlagUse::new(item_get_inf!(ITEMGETINF_31)).sets().note("Fado's saw given"),
     ],
     todo: false,
     // `EnKo_IsOsAnimeAvailable` and `EnKo_AreObjectsAvailable`: `OBJECT_OS_ANIME`, then
@@ -126,7 +132,8 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         ObjectNeed::new("object_fa").when("ENKO_TYPE", &[12]).note("Fado's head"),
     ],
     // `EnKo_GetTextIdChild`, then `EnKo_GetTextIdAdult`, by type; the questions' answers
-    // (`EnKo_UpdateTalkState`) after them. The mask reactions and Fado's trade aren't ported.
+    // (`EnKo_UpdateTalkState`) after them. A mask's text (`MASK_REACTION_SET_KOKIRI_1`,
+    // `_2`, `_FADO`) comes first.
     texts: &[
         TextLine::new(0x10DA).when("ENKO_TYPE", &[12]).cond("Link a child, after Zelda's Letter").note("equip the right gear for the Lost Woods"),
         TextLine::new(0x10D9).when("ENKO_TYPE", &[12]).cond("Link a child, with the Kokiri Emerald").note("what did you do to the Deku Tree?"),
@@ -172,6 +179,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(0x103F).when("ENKO_TYPE", &[11]).cond("answered Yes").note("C-Up changes the view"),
         TextLine::new(0x1040).when("ENKO_TYPE", &[11]).cond("answered No").note("you'll figure it out"),
         TextLine::new(0x10B9).when("ENKO_TYPE", &[12]).cond("Link an adult").note("are you going to be... too?"),
+        TextLine::new(0x10B7).when("ENKO_TYPE", &[12]).cond("in the Lost Woods, shown the Odd Potion the first time").note("that guy isn't here any more; give the medicine back?"),
+        TextLine::new(0x10B8).when("ENKO_TYPE", &[12]).cond("in the Lost Woods, shown the Odd Potion again").note("that medicine is made of forest mushrooms: give it back?"),
+        TextLine::new(0x10BA).when("ENKO_TYPE", &[12]).cond("answered Yes, before the Poacher's Saw").note("we sell shields, but not swords"),
+        TextLine::new(0x10DF).when("ENKO_TYPE", &[12]).cond("in the Lost Woods, with nothing shown").note("that guy isn't here any more"),
         TextLine::new(0x1072).when("ENKO_TYPE", &[0]).cond("Link an adult, with the Forest Medallion").note("teach me some fancy fencing"),
         TextLine::new(0x1056).when("ENKO_TYPE", &[0]).cond("Link an adult, once he's been talked to").note("bored to death in here"),
         TextLine::new(0x1055).when("ENKO_TYPE", &[0]).cond("Link an adult, the first time").note("did the meanies bother you?"),
@@ -259,6 +270,16 @@ const INFTABLE_59: u16 = 0x59;
 const INFTABLE_61: u16 = 0x61;
 const INFTABLE_B7: u16 = 0xB7;
 const INFTABLE_BC: u16 = 0xBC;
+// `NPC_TALK_STATE_*`.
+const NPC_TALK_STATE_IDLE: i16 = 0;
+const NPC_TALK_STATE_TALKING: i16 = 1;
+const NPC_TALK_STATE_ACTION: i16 = 2;
+const NPC_TALK_STATE_ITEM_GIVEN: i16 = 3;
+
+/// `ITEM_ODD_POTION`, `EXCH_ITEM_ODD_POTION` and `GI_POACHERS_SAW` (`item.h`).
+pub const ITEM_ODD_POTION: u8 = 0x31;
+pub const EXCH_ITEM_ODD_POTION: u8 = 0x09;
+pub const GI_POACHERS_SAW: i16 = 0x21;
 /// `ITEMGETINF_31` (`save.h`): Fado's saw given.
 const ITEMGETINF_31: u16 = 0x31;
 
@@ -369,6 +390,8 @@ const ANIMATION_INFO: [(&str, f32, f32, f32, u8, f32); 34] = [
 ];
 
 // `EnKoAnimation` indices used by name.
+const ENKO_ANIM_IDLE: usize = 6;
+const ENKO_ANIM_LAUGHING: usize = 7;
 const ENKO_ANIM_BLOCKING_STATIC: usize = 29;
 const ENKO_ANIM_CUTTING_GRASS: usize = 30;
 const ENKO_ANIM_PUNCHING: usize = 31;
@@ -490,8 +513,14 @@ pub fn bakes() -> Vec<MeshBake> {
 pub enum Action {
     /// `func_80A99048`: waiting for the objects.
     WaitObjects,
-    /// `func_80A99384`: standing (Fado's trade aside).
+    /// `func_80A99384`: standing; Fado's trade starts from here.
     Idle,
+    /// `func_80A99438`: Fado laughing over 0x10B9.
+    FadoLaughing,
+    /// `func_80A99504`: Fado handing the saw over.
+    FadoGiving,
+    /// `func_80A99560`: once Link has it.
+    FadoGiven,
     /// `func_80A995CC`: child 3 guarding the Lost Woods.
     Guard,
 }
@@ -613,8 +642,8 @@ impl EnKo {
                     ty == ENKO_TYPE_CHILD_10
                 }
             }
-            // INV_CONTENT(ITEM_TRADE_ADULT) == ITEM_ODD_POTION: no inventory yet.
-            SCENE_LOST_WOODS => false,
+            // INV_CONTENT(ITEM_TRADE_ADULT) == ITEM_ODD_POTION.
+            SCENE_LOST_WOODS => s.inv_content(ITEM_POCKET_EGG) == ITEM_ODD_POTION,
             _ => false,
         }
     }
@@ -732,6 +761,58 @@ impl EnKo {
             }
         }
         self.action = Action::Idle;
+    }
+
+    /// The saw's hand over begins: the text box closed over 4 frames.
+    fn fado_gives(&mut self, play: &mut PlayState) {
+        self.action = Action::FadoGiving;
+        play.msg_ctx.state_timer = 4;
+        play.msg_ctx.msg_mode = oot_game::message::MSGMODE_TEXT_CLOSING;
+    }
+
+    /// `func_80A99384`.
+    fn func_80a99384(&mut self, play: &mut PlayState) {
+        if self.ty() != ENKO_TYPE_CHILD_FADO {
+            return;
+        }
+        if self.interact_info.talk_state != NPC_TALK_STATE_IDLE && self.actor.text_id == 0x10B9 {
+            self.change_anim(ENKO_ANIM_LAUGHING);
+            self.action = Action::FadoLaughing;
+        } else if self.interact_info.talk_state == NPC_TALK_STATE_ACTION {
+            self.fado_gives(play);
+        }
+    }
+
+    /// `func_80A99438`.
+    fn func_80a99438(&mut self, play: &mut PlayState) {
+        if self.interact_info.talk_state == NPC_TALK_STATE_ACTION {
+            self.change_anim(ENKO_ANIM_IDLE);
+            self.fado_gives(play);
+        } else if self.interact_info.talk_state == NPC_TALK_STATE_IDLE || self.actor.text_id != 0x10B9 {
+            self.change_anim(ENKO_ANIM_IDLE);
+            self.action = Action::Idle;
+        }
+    }
+
+    /// `func_80A99504`.
+    fn func_80a99504(&mut self, play: &mut PlayState) {
+        if actor_has_parent(&self.actor) {
+            self.actor.parent = None;
+            self.action = Action::FadoGiven;
+        } else {
+            offer_get_item_range(play, &self.actor, GI_POACHERS_SAW, 120.0, 10.0);
+        }
+    }
+
+    /// `func_80A99560`.
+    fn func_80a99560(&mut self, play: &mut PlayState) {
+        if self.interact_info.talk_state == NPC_TALK_STATE_ITEM_GIVEN {
+            self.actor.text_id = 0x10B9;
+            play.continue_textbox(0x10B9);
+            self.interact_info.talk_state = NPC_TALK_STATE_TALKING;
+            play.save.set_item_get_inf(ITEMGETINF_31);
+            self.action = Action::Idle;
+        }
     }
 
     /// `func_80A995CC`: child 3 stays between Link and the way it guards, 80 from home.
@@ -949,8 +1030,18 @@ impl EnKo {
         }
     }
 
-    /// `EnKo_GetTextId`: the text (`MaskReaction_GetTextId` is 0 without a mask).
+    /// `EnKo_GetTextId`: a mask's text by type, else the child's or the adult's.
     fn text(&self, play: &PlayState) -> u16 {
+        use oot_game::face_reaction::*;
+        let set = match self.ty() {
+            ENKO_TYPE_CHILD_1 | ENKO_TYPE_CHILD_5 | ENKO_TYPE_CHILD_6 | ENKO_TYPE_CHILD_9 | ENKO_TYPE_CHILD_10 => MASK_REACTION_SET_KOKIRI_2,
+            ENKO_TYPE_CHILD_FADO => MASK_REACTION_SET_FADO,
+            _ => MASK_REACTION_SET_KOKIRI_1,
+        };
+        let text_id = mask_reaction_get_text_id(play, set);
+        if text_id != 0 {
+            return text_id;
+        }
         if play.save.adult { self.adult_text(play) } else { self.child_text(play) }
     }
 
@@ -977,9 +1068,37 @@ impl EnKo {
         let text = self.text(play);
         let mut talk_state = self.interact_info.talk_state;
         let unk_210 = &mut self.unk_210;
-        oot_game::npc::talk_update(play, &mut self.actor, &mut talk_state, self.look_dist, |_, _| text, |play, actor| update_talk_state(play, actor, unk_210));
+        let mut offered = false;
+        let started = oot_game::npc::talk_update(
+            play,
+            &mut self.actor,
+            &mut talk_state,
+            self.look_dist,
+            |_, _| {
+                offered = true;
+                text
+            },
+            |play, actor| update_talk_state(play, actor, unk_210),
+        );
         self.interact_info.talk_state = talk_state;
-        // Fado's trade in the Lost Woods (SCENE_LOST_WOODS): not ported.
+        // EnKo_GetTextIdAdult, which this frame's offer called: Fado takes the Odd Potion
+        // (`player->exchangeItemId`).
+        if offered
+            && self.ty() == ENKO_TYPE_CHILD_FADO
+            && play.save.adult
+            && text == 0x10B9
+            && let Some(p) = play.player.and_then(|h| play.actors.get_mut(h)).and_then(|p| p.as_player_mut())
+        {
+            p.set_exchange_item_id(EXCH_ITEM_ODD_POTION);
+        }
+        if started && self.ty() == ENKO_TYPE_CHILD_FADO && play.scene_id == SCENE_LOST_WOODS {
+            self.actor.text_id = if play.save.inv_content(ITEM_POCKET_EGG) > ITEM_ODD_POTION { 0x10B9 } else { 0x10DF };
+            if get_player_exchange_item_id(play) == EXCH_ITEM_ODD_POTION {
+                self.actor.text_id = if play.save.get_inf_table(INFTABLE_BC) { 0x10B8 } else { 0x10B7 };
+                self.unk_210 = 0;
+            }
+            set_player_text(play, self.actor.text_id);
+        }
     }
 
     /// `func_80A98DB4`: fading in and out by Link's distance in Kokiri Forest and the Lost Woods,
@@ -1096,8 +1215,10 @@ impl ActorImpl for EnKo {
         }
         match self.action {
             Action::WaitObjects => self.wait_objects(play),
-            // func_80A99384: Fado's trade only.
-            Action::Idle => {}
+            Action::Idle => self.func_80a99384(play),
+            Action::FadoLaughing => self.func_80a99438(play),
+            Action::FadoGiving => self.func_80a99504(play),
+            Action::FadoGiven => self.func_80a99560(play),
             Action::Guard => self.guard(play),
         }
         self.func_80a9877c(play);
@@ -1188,7 +1309,6 @@ fn update_talk_state(play: &mut PlayState, actor: &mut Actor, unk_210: &mut i16)
                 0x1058 => 0x51, // schema: INFTABLE_51
                 0x105D => 0x47, // schema: INFTABLE_47
                 0x10D7 => 0xB7, // schema: INFTABLE_B7
-                // schema: not ported (Fado's saw trade's text)
                 0x10BA => return 1,
                 _ => return 0,
             };
@@ -1197,7 +1317,6 @@ fn update_talk_state(play: &mut PlayState, actor: &mut Actor, unk_210: &mut i16)
             0
         }
         TEXT_STATE_DONE_FADING => {
-            // schema: not ported (Fado's saw trade's texts)
             if matches!(actor.text_id, 0x10B7 | 0x10B8) && *unk_210 == 0 {
                 play.audio.play_sfx_centered(oot_game::audio::sfx::NA_SE_SY_TRE_BOX_APPEAR);
                 *unk_210 = 1;
@@ -1211,14 +1330,10 @@ fn update_talk_state(play: &mut PlayState, actor: &mut Actor, unk_210: &mut i16)
                     0x1035 => Some(if ci == 0 { 0x1036 } else { 0x1037 }),
                     0x1038 => Some(if ci != 0 { if ci == 1 { 0x103A } else { 0x103B } } else { 0x1039 }),
                     0x103E => Some(if ci == 0 { 0x103F } else { 0x1040 }),
-                    // schema: not ported (Fado's saw trade's texts)
                     0x10B7 | 0x10B8 => {
-                        // schema: not ported (Fado's saw trade's texts)
                         if actor.text_id == 0x10B7 {
-                            // schema: INFTABLE_BC
-                            play.save.set_inf_table(0xBC);
+                            play.save.set_inf_table(INFTABLE_BC);
                         }
-                        // schema: not ported (Fado's saw trade's texts)
                         actor.text_id = if ci == 0 { 0x10BA } else { 0x10B9 };
                         return if ci == 0 { 2 } else { 1 };
                     }

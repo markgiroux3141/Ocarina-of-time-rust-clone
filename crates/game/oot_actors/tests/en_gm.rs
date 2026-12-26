@@ -252,9 +252,10 @@ fn an_adult_with_200_rupees_buys_the_knife() {
     // (func_80A3DF00), then its text done, Rupees_ChangeBy(-200) (func_80A3DF60).
     let texts = talk(&mut w, 0);
     assert_eq!(texts, vec![0x304C, 0x304F]);
-    assert_eq!(gm(&w, h).action, Action::OfferKnife);
-    // The box closed, Player takes the knife (Player_ActionHandler_2): his parent; its text (the
-    // get-item's) to its end.
+    // As the box closes, Player's talk action takes the knife (Player_ActionHandler_2): his parent,
+    // and Medigoron's paid on his own update of that frame.
+    assert_eq!(gm(&w, h).action, Action::Paid);
+    // The get-item's text to its end.
     let got = next_box(&mut w, 120);
     assert!(!got.is_empty(), "the knife's text");
     assert!(w.save.check_owned_equip(EQUIP_TYPE_SWORD, EQUIP_INV_SWORD_BIGGORON), "the knife");

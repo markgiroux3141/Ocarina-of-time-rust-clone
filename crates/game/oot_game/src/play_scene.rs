@@ -86,6 +86,8 @@ pub struct GameAssets {
     pub items: crate::item::ItemTables,
     /// `gMapDataTable`, `gMapMarkDataTable` (`crate::map`).
     pub map: crate::map::MapTables,
+    /// The pause menu's tables (`crate::kaleido`).
+    pub kaleido: crate::kaleido::equipment::KaleidoTables,
     /// The file select's vertices and keyboard (`crate::file_select`).
     pub file_select: Arc<crate::file_select::FileSelectTables>,
     /// `sEntranceCutsceneTable` and the scripts' keys (docs/adr/0022-cutscenes.md).
@@ -114,6 +116,7 @@ impl GameAssets {
             interface: pack.interface()?,
             items: pack.items()?,
             map: pack.map_tables()?,
+            kaleido: pack.kaleido_tables()?,
             file_select: Arc::new(pack.file_select_tables()?),
             cutscenes: pack.cutscene_tables()?,
             elf_messages: pack.elf_messages()?,
@@ -446,8 +449,20 @@ impl PlayState {
         assets: Arc<GameAssets>,
         data: Arc<crate::data::GameData>,
         rules: Arc<crate::player_lib::PlayerRules>,
+        save: SaveContext,
+        audio: crate::audio::GameAudio,
+    ) -> Result<PlayState> {
+        Self::play_init_in_weather(assets, data, rules, save, audio, env::WEATHER_MODE_CLEAR)
+    }
+
+    /// `Play_Init` with `gWeatherMode` too, as the last game state left it.
+    pub fn play_init_in_weather(
+        assets: Arc<GameAssets>,
+        data: Arc<crate::data::GameData>,
+        rules: Arc<crate::player_lib::PlayerRules>,
         mut save: SaveContext,
         audio: crate::audio::GameAudio,
+        weather_mode: u8,
     ) -> Result<PlayState> {
         let t = &assets.scenes;
         // (Cutscene_InitContext comes with the new play state's idle csCtx.)
@@ -501,6 +516,8 @@ impl PlayState {
             col.special_water_box = Some(eng_collision::bgcheck::SpecialWaterBox { min: Vec3::new(-348.0, 777.0, -1746.0), max: Vec3::new(205.0, 977.0, -967.0), y_surface: 877.0 });
         }
         let mut play = PlayState::new(data, rules, col, (Vec3::ZERO, 0), save.adult);
+        // Rand_Seed((u32)osGetTime()), before anything of the scene draws a number.
+        play.rand = save.play_seed.rand();
         play.audio = audio;
         // Audio_SetExtraFilter(0), before the scene; then Quake_Init.
         play.audio.set_extra_filter(0);
@@ -568,6 +585,7 @@ impl PlayState {
         // room's isn't in yet); a storm kept from the last scene (outside the cutscene layers)
         // picks the stormy config.
         let sky = play.save.skybox_time;
+        play.env_statics.weather_mode = weather_mode;
         let storm = play.save.retain_weather_mode && play.save.scene_layer < 4 && play.env_statics.weather_mode > env::WEATHER_MODE_CLEAR && play.env_statics.weather_mode <= env::WEATHER_MODE_HEAVY_RAIN;
         let draw_type = assets.scenes.room_skybox(ld.skybox.skybox_id).map_or(crate::skybox::SKYBOX_DRAW_128, |r| r.draw_type);
         let (skybox_ctx, setup_blend) = crate::skybox::SkyboxContext::init(ld.skybox.skybox_id, draw_type, &assets.env, sky, storm);
@@ -587,6 +605,13 @@ impl PlayState {
             play.env_ctx.skybox_blend = b;
         }
         play.env_statics.init();
+        // Environment_Init: the weather kept through an exit (Player sets retainWeatherMode).
+        if storm {
+            play.env_ctx.retain_weather(weather_mode, ld.skybox.skybox_id);
+        } else if !play.save.retain_weather_mode {
+            play.env_statics.weather_mode = env::WEATHER_MODE_CLEAR;
+        }
+        play.save.retain_weather_mode = false;
         play.vis_mono_color[3] = 0;
         // Play_Init, after Letterbox_Init: the flash (TransitionFade_Init, _SetType(FADE_FLASH),
         // _SetColor(RGBA8(160, 160, 160, 255)), _Start: clear).
@@ -636,6 +661,11 @@ impl PlayState {
             }
             play.save.show_title_card = true;
         }
+        // Player_Init: the dungeon visited, for the minimap's entrance marks (infTable[INFTABLE_INDEX_1AX],
+        // SCENE_INSIDE_GANONS_CASTLE_COLLAPSE the last; gBitFlags' first 16 bits).
+        if play.scene_id <= 0x0F {
+            play.save.inf_table[0x1A] |= 1 << play.scene_id;
+        }
         // The end of Player_Init: the sound the entrance left (a door's), at Player.
         if play.save.entrance_sound != 0 {
             let id = play.save.entrance_sound;
@@ -664,6 +694,7 @@ impl PlayState {
             play.game_camera.change_bg_cam_index(&play.data.camera, &play.col, start_bg_cam as i32);
         }
         play.scene_cam_type = ld.scene_cam_type;
+        crate::kaleido::world_map::scene_command_misc_settings(&mut play.save, play.scene_id, ld.world_map_area);
         play.viewpoint = match ld.scene_cam_type {
             crate::scene::SCENE_CAM_TYPE_FIXED_TOGGLE_VIEWPOINT => crate::play::VIEWPOINT_PIVOT,
             crate::scene::SCENE_CAM_TYPE_FIXED_SHOP_VIEWPOINT => crate::play::VIEWPOINT_LOCKED,
@@ -719,9 +750,9 @@ impl PlayState {
             NextGameState::FileSelect => Ok(PlayState::file_select_init(assets, data, rules, save, std::mem::take(&mut self.sram), audio)),
             NextGameState::TitleSetup => {
                 crate::game_state::title_setup(&mut save);
-                PlayState::play_init_with(assets, data, rules, save, audio)
+                PlayState::play_init_in_weather(assets, data, rules, save, audio, self.env_statics.weather_mode)
             }
-            NextGameState::Play => PlayState::play_init_with(assets, data, rules, save, audio),
+            NextGameState::Play => PlayState::play_init_in_weather(assets, data, rules, save, audio, self.env_statics.weather_mode),
         };
         match next {
             Ok(mut next) => {
@@ -747,9 +778,11 @@ impl PlayState {
                 if let (Some(n), Some(s)) = (&mut next.scene, &self.scene) {
                     n.draw.jabu = s.draw.jabu;
                 }
-                // gWeatherMode and the lightning bolts are z_kankyo.c's (Environment_Init resets the
-                // strike and the bolts, which play_init_with did on next's defaults).
-                next.env_statics.weather_mode = self.env_statics.weather_mode;
+                // gWeatherMode is z_kankyo.c's: the file select keeps it, Environment_Init has
+                // settled it already.
+                if next.file_select.is_some() {
+                    next.env_statics.weather_mode = self.env_statics.weather_mode;
+                }
                 // R_TRANS_FADE_FLASH_ALPHA_STEP is a debug register (gRegEditor's), and so are
                 // MREG(64) to MREG(68).
                 next.trans_fade_flash_alpha_step = self.trans_fade_flash_alpha_step;
@@ -1011,8 +1044,9 @@ impl PlayState {
         }
         if self.transition.mode == TRANS_MODE_SETUP {
             if self.transition.trigger != TRANS_TRIGGER_END {
-                // SCENE_LAYER_CHILD_DAY. (Interface_ChangeHudVisibilityMode(1) here, the HUD fading out as
-                // the scene ends, isn't ported.)
+                // The HUD fades out as the scene ends.
+                crate::interface::change_alpha(&mut self.save, crate::interface::HUD_VISIBILITY_NOTHING);
+                // SCENE_LAYER_CHILD_DAY.
                 let mut scene_layer = 0;
                 if self.save.cutscene_index >= 0xFFF0 {
                     scene_layer = crate::scene::SCENE_LAYER_CUTSCENE_FIRST + (self.save.cutscene_index as usize & 0xF);

@@ -12,8 +12,7 @@
 //! The lists are drawn under `SETUPDL_44` (`G_RM_ZB_OVL_SURF2`: drawn over the floor) with the
 //! prim colour (black, white for the white circle) at the shadow's alpha.
 //!
-//! Not modelled: `feetFloorFlag` (which feet touch the floor, written by the feet's draw): only one
-//! of Player's cutscene actions reads it.
+//! `feet_floor_flag` is which feet touch the floor (`shape.feetFloorFlag`).
 
 use eng_collision::bgcheck::{CollisionContext, DOWN_CHECK_FLOORS, DOWN_CHECK_GROUND_ONLY, DOWN_CHECK_WALLS_SIMPLE, IGNORE_NONE};
 use eng_collision::bgcheck::PolyId;
@@ -175,6 +174,26 @@ pub fn func_800bfcb8(col: &CollisionContext, pos: Vec3) -> (f32, Mat4) {
 pub fn floor_under(col: &CollisionContext, pos: Vec3) -> (f32, Option<[f32; 3]>) {
     let (floor_y, poly) = col.raycast_down(pos, IGNORE_NONE, DOWN_CHECK_WALLS_SIMPLE | DOWN_CHECK_FLOORS | DOWN_CHECK_GROUND_ONLY, 1.0);
     (floor_y, poly.filter(|_| floor_y > eng_collision::bgcheck::BGCHECK_Y_MIN).map(|p| normal_f(col.poly(p).normal)))
+}
+
+/// `ActorShadow_DrawFeet`'s `shape.feetFloorFlag`: the foot on its floor (2 left, 1 right; of two,
+/// the higher floor's), 0 off the ground.
+pub fn feet_floor_flag(feet_pos: [Vec3; 2], floor_height: [f32; 2], bg_check_flags: u16) -> u8 {
+    let mut flag = 0;
+    for (foot, floor) in feet_pos.into_iter().zip(floor_height) {
+        flag <<= 1;
+        let dist_to_floor = foot.y - floor;
+        if (-1.0..=0.0).contains(&dist_to_floor) {
+            flag += 1;
+        }
+    }
+    if bg_check_flags & crate::actor::BGCHECKFLAG_GROUND == 0 {
+        flag = 0;
+    } else if flag == 3 {
+        let foot_dist_y = feet_pos[0].y - feet_pos[1].y;
+        flag = if floor_height[0] + foot_dist_y < floor_height[1] - foot_dist_y { 2 } else { 1 };
+    }
+    flag
 }
 
 /// `func_800BFCB8`'s matrix, from its raycast's height and normal.

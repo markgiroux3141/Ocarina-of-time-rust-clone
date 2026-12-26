@@ -15,7 +15,7 @@
 //! Its top (`home.pos`) and its foot (`world.pos`) are what the last draw's matrix made of them, as in
 //! the C, and the draw is before Player's: his hand is the last frame's.
 //!
-//! The whole overlay is ported but the rumble (`Rumble_Request`, BACKLOG #115).
+//! The whole overlay is ported.
 //!
 //! The original's: Inside Ganon's Castle, 0x0401 in room 1 (the light trial's door) and 0x0F00 in room
 //! 14 (the fire trial's); outside it, 0x0100 at (3004, 1186, 517) (the Great Fairy's fountain).
@@ -247,7 +247,7 @@ impl BgHeavyBlock {
                 a.velocity.z = play.rand.centered_float(8.0);
                 self.set_piece_rand_rot(play, 1.0);
                 audio_play_actor_sfx2(play, NA_SE_EV_ROCK_BROKEN);
-                // not ported: Rumble_Request(xzDistToPlayer, 150, 10, 8).
+                play.rumble.request(self.actor.xz_dist_to_player, 150, 10, 8);
             }
         }
         if self.timer > 0 {
@@ -296,7 +296,7 @@ impl BgHeavyBlock {
         if self.timer == 11
             && let Some(p) = play.player
         {
-            // not ported: Rumble_Request(0, 255, 20, 20).
+            play.rumble.request(0.0, 255, 20, 20);
             player_play_sfx(play, p, NA_SE_PL_PULL_UP_BIGROCK);
         }
         if self.timer < 40 {
@@ -322,7 +322,7 @@ impl BgHeavyBlock {
         self.actor.floor_height = y;
         self.actor.floor_poly = poly;
         if self.actor.home_pos.y <= y {
-            // not ported: Rumble_Request(0, 255, 60, 4).
+            play.rumble.request(0.0, 255, 60, 4);
             match self.ty() {
                 HEAVYBLOCK_BREAKABLE => {
                     self.spawn_pieces(play);

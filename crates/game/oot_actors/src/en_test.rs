@@ -44,7 +44,7 @@
 //! and (-38, 467, -3382)), the Spirit Temple (`jyasinzou`) room 3 (0x0003), the Shadow Temple
 //! (`HAKAdan`) rooms 9 (0x0003) and 21 (two, 0x0003), Ganon's Tower (`ganon`) room 2 (two, 0xFFFF)
 //! and the Gerudo Training Ground (`men`) room 1 (two, 0x0002). `Bg_Mori_Bigst` spawns a type 1 and
-//! two of type 5; `En_Zl3` (not ported) type 5s in the tower's collapse.
+//! two of type 5; `En_Zl3` type 5s in the tower's collapse.
 //!
 //! Params: `type`, whole (`StalfosType`): 0 invisible, 1 floating, 2 without the music, 3 from the
 //! ceiling, 4 up again once, 5 up again while another stands; -1 (as placed) a plain one. Its death
@@ -63,7 +63,7 @@ use oot_game::actor_ctx::{
     ACTORCAT_ENEMY, ACTORCAT_PROP, ActorImpl, ActorProfile, actor_find_nearby, actor_is_locked_on, actor_other_is_locked_on, actor_spawn_floor_dust_ring, actor_test_floor_in_direction,
     audio_play_actor_sfx2, cur_sfx_pos, enemy_start_finishing_blow,
 };
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::NA_SE_EN_GOMA_JR_FREEZE;
 use oot_game::collision_check::*;
 use oot_game::effect::EffectInit;
@@ -110,7 +110,15 @@ pub const TYPE: Field = Field::whole(
 );
 
 /// En_Test's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x061B).cond("C-Up while it's targeted").note("Navi: a Stalfos: when it drops its guard"),
+    ],
+};
 
 /// `StalfosType` (`z_en_test.h`).
 pub const STALFOS_TYPE_INVISIBLE: i16 = 0;

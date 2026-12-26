@@ -38,7 +38,7 @@
 //!   (`TwinrovaUpdate`);
 //! - a blast's `twMagic->blastType` is read whether it spawned or not (here 0 then).
 //!
-//! Left out: the rumbles (`Rumble_Request`), the death's counters `D_8094C874` to `D_8094C87E` and
+//! Left out: the death's counters `D_8094C874` to `D_8094C87E` and
 //! `unk_4DC` (set, never read).
 //!
 //! Placed once: the Spirit Temple's boss room (`SCENE_SPIRIT_TEMPLE_BOSS`), room 3, params 0xFFFF.
@@ -297,6 +297,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(0x6056).cond("the death, frame 780 of the sisters' farewell"),
         TextLine::new(0x6057).cond("the death, frame 820 of the sisters' farewell"),
         TextLine::new(0x6058).cond("the death, frame 930 of the sisters' farewell"),
+        TextLine::new(0x0632).cond("C-Up while it's targeted").note("Navi: Koume: low temperature"),
+        TextLine::new(0x0633).cond("C-Up while it's targeted").note("Navi: Kotake: high temperature"),
+        TextLine::new(0x065B).cond("C-Up while it's targeted").note("Navi: Twinrova: turn their magic back"),
     ],
 };
 

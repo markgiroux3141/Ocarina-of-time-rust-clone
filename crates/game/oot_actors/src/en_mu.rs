@@ -9,8 +9,6 @@
 //! segments 8 to 12 by `params`, and the fidget's sway; from meshes baked per colour set
 //! (docs/adr/0012-actor-bakes.md).
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId`: no masks yet, so none).
-//!
 //! Params: `params` whole (0 or 1: the colour set, `colors[params]`; also the mask reactions' set,
 //! `MASK_REACTION_SET_HAGGLING_TOWNSPEOPLE_1 + params`).
 //! Flags: reads, clears and sets EVENTINF_HAGGLING_TOWNSFOLK_MESG_0 to _4 (the five texts heard,
@@ -263,9 +261,11 @@ impl ActorImpl for EnMu {
         // Npc_UpdateTalking(.., collider.dim.radius + 30, EnMu_GetTextId, EnMu_UpdateTalkState).
         let talk_dist = self.collider.dim.radius as f32 + 30.0;
         let mut talk_state = self.talk_state;
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_HAGGLING_TOWNSPEOPLE_1 + params): no
-        // masks, so the default text.
-        let text = self.default_text_id;
+        // EnMu_GetTextId.
+        let mut text = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_HAGGLING_TOWNSPEOPLE_1 + COLORS_INDEX.get(self.actor.params) as usize);
+        if text == 0 {
+            text = self.default_text_id;
+        }
         let mut closing = false;
         talk_update(
             play,

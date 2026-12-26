@@ -41,8 +41,7 @@
 //! his own (`object_ssh_DL_0046C0`, `_004080`, `_004DE8`). From baked meshes
 //! (docs/adr/0012-actor-bakes.md), one per member kind and eye.
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId` with
-//! `MASK_REACTION_SET_CURSED_SKULLTULA_MAN`: no masks yet, so 0). The circle shadow (30) is the
+//! With a mask on, its text (`MASK_REACTION_SET_CURSED_SKULLTULA_MAN`). The circle shadow (30) is the
 //! shape's (`ActorShape_Init`'s, drawn by `Actor_Draw`). Not reached: a burning Deku Stick
 //! (Player's `unk_860` stays 0), the hammer's shock wave.
 //!
@@ -882,10 +881,13 @@ impl EnSsh {
         }
     }
 
-    /// `EnSsh_GetTextId`'s part of `EnSsh_Idle`: the mask reaction (none), else the father's by
+    /// `EnSsh_GetTextId`'s part of `EnSsh_Idle`: the mask reaction, else the father's by
     /// the tokens and `INFTABLE_196` / `_197`, a child's 0x22.
     pub fn text_id(play: &PlayState, params: i16) -> u16 {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_CURSED_SKULLTULA_MAN): no masks, so 0.
+        let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_CURSED_SKULLTULA_MAN);
+        if text_id != 0 {
+            return text_id;
+        }
         let s = &play.save;
         let tokens = s.inventory.gs_tokens;
         if params == ENSSH_FATHER {

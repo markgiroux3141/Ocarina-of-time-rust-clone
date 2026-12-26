@@ -17,7 +17,7 @@
 //!
 //! The circle shadow (16) is the shape's (`ActorShape_Init`'s, drawn by `Actor_Draw`).
 //!
-//! Not ported: `Rumble_Request` (BACKLOG #60), the shine (`func_8002EBCC`'s look-at: the
+//! Not ported: the shine (`func_8002EBCC`'s look-at: the
 //! renderer's texgen reads the view).
 //!
 //! Params: `type` (`EnBomType`: 0 `BOMB_BODY`, the bomb; 1 `BOMB_EXPLOSION` once it blows, which
@@ -208,13 +208,12 @@ impl EnBom {
         }
     }
 
-    /// `EnBom_Explode`: the sphere grows (`rot.z + 8`, with draw culling off; the rumble isn't
-    /// ported), its hits registered while it's an explosion; the light flash fades 25 a frame; at
+    /// `EnBom_Explode`: the sphere grows (`rot.z + 8`, with draw culling off), the rumble, its hits registered while it's an explosion; the light flash fades 25 a frame; at
     /// 0 it lets go of Link if he holds it, and is gone.
     fn explode(&mut self, play: &mut PlayState) {
         if self.explosion_collider.elements[0].dim.model_sphere.radius == 0 {
             self.actor.flags |= ACTOR_FLAG_DRAW_CULLING_DISABLED;
-            // Rumble_Request(xzDistToPlayer, 255, 20, 150): not ported (BACKLOG #60).
+            play.rumble.request(self.actor.xz_dist_to_player, 255, 20, 150);
         }
         let ws = &mut self.explosion_collider.elements[0].dim.world_sphere;
         ws.radius = ws.radius.wrapping_add(self.actor.shape_rot.z.wrapping_add(8));

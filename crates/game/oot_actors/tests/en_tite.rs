@@ -592,11 +592,21 @@ fn en_encount1_spawns_red_tektites_two_at_a_time() {
     // Link at spawn 0 (11, 0, 11): 256 away, out of range: none.
     idle(&mut w, 20);
     assert!(all::<EnTite>(&w).is_empty());
-    // Within 120 (and 100 up or down): every 10 frames a red one (TEKTITE_RED) within 25 of it on
+    // Within 120 (and 100 up or down): every 10 frames (when the spot it picks has a floor) a red one (TEKTITE_RED) within 25 of it on
     // the floor, its child, till two are out.
     let home = Vec3::new(4.0, 0.0, -245.0);
-    w.place_player(home + Vec3::new(0.0, 0.0, 100.0), -0x8000);
-    run_until(&mut w, 30, |w| all::<EnTite>(w).len() == 2);
+    // (Held there: the first one's jumps push him out of range.)
+    let two = |w: &mut PlayState| {
+        for _ in 0..100 {
+            if all::<EnTite>(w).len() == 2 {
+                return;
+            }
+            w.place_player(home + Vec3::new(0.0, 0.0, 100.0), -0x8000);
+            idle(w, 1);
+        }
+        panic!("not two");
+    };
+    two(&mut w);
     let ts = all::<EnTite>(&w);
     for &h in &ts {
         let t = tite(&w, h);
@@ -612,6 +622,6 @@ fn en_encount1_spawns_red_tektites_two_at_a_time() {
     hit(&mut w, h, 1, 0);
     run_until(&mut w, 10, |w| !w.actors.exists(h));
     assert_eq!(w.actors.downcast::<EnEncount1>(enc).unwrap().cur_num_spawn, 1);
-    run_until(&mut w, 30, |w| all::<EnTite>(w).len() == 2);
+    two(&mut w);
     assert_eq!(w.actors.downcast::<EnEncount1>(enc).unwrap().total_num_spawn, 3);
 }

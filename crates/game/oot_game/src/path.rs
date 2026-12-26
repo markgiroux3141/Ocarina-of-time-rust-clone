@@ -13,10 +13,7 @@ pub fn path_get_by_index(paths: &[Path], index: i16, max: i16) -> Option<usize> 
     None
 }
 
-/// `RAD_TO_BINANG` (`z_math.h`): `(s16)(s32)(radians * (0x8000 / M_PI))`, the product a double.
-pub fn rad_to_binang_trunc(radians: f32) -> i16 {
-    (radians as f64 * (32768.0 / std::f64::consts::PI)) as i32 as i16
-}
+pub use eng_math::rad_to_binang as rad_to_binang_trunc;
 
 /// `Path_OrientAndGetDistSq`: the yaw from the actor to the path's `waypoint` (`Math_FAtan2F`) and
 /// the squared distance to it across the ground; -1 without a path.

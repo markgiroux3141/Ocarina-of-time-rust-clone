@@ -37,7 +37,7 @@ use eng_math::{smooth_step_to_s, step_to_f};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_DODO_M_GND, NA_SE_IT_SHIELD_REFLECT_SW, SfxPos};
 use oot_game::collision_check::*;
 use oot_game::pack::{BakeBody, MeshBake, keys};
@@ -76,7 +76,15 @@ pub const PROFILE: ActorProfile =
 pub const UNREAD: Field = Field::whole("params (unread)", Kind::Unused, "nothing: the game's are 0xFFFF");
 
 /// En_Sb's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[UNREAD], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[UNREAD],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0627).cond("C-Up while it's targeted").note("Navi: a Shell Blade: its internal muscle"),
+    ],
+};
 
 /// `NAVI_ENEMY_SHELL_BLADE` (`actor.h`: 0x27).
 pub const NAVI_ENEMY_SHELL_BLADE: u8 = 0x27;

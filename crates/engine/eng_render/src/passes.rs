@@ -27,6 +27,8 @@ pub(crate) struct Globals {
     pub(crate) fog: [f32; 4],
     /// `Renderer::set_clip`'s plane: xyz its normal, w its offset (zero xyz: nothing cut).
     pub(crate) clip: [f32; 4],
+    /// The combiner's noise: x its seed, y the game's rows (of 240) to a row of the target.
+    pub(crate) noise: [f32; 4],
 }
 
 /// What a frame draws over the 3D scene.
@@ -47,6 +49,8 @@ pub struct Screen<'a> {
     /// `eng_gfx::DrawLists::pillarbox`: black bars beside the middle 4:3, over the 3D lists and the
     /// pause menu, under the overlay's fill and models; the fills kept inside it.
     pub pillarbox: bool,
+    /// `eng_gfx::DrawLists::noise_seed`.
+    pub noise_seed: u32,
     /// Per model of the 3D lists, whether it's drawn in the orthographic projection (a
     /// screen-space draw in the middle of the list, `eng_gfx::DrawParams::screen`). Shorter
     /// than the models (or empty): the rest are 3D.
@@ -60,9 +64,9 @@ pub struct Screen<'a> {
     pub overlay_fill: Option<[u8; 4]>,
     /// `eng_gfx::DrawLists::vis_mono` (crate::vis_mono), after the overlay's fill.
     pub vis_mono: Option<[u8; 4]>,
-    /// `eng_gfx::DrawLists::depth_probe`: the screen pixel whose depth is read back once the
+    /// `eng_gfx::DrawLists::depth_probes`: the screen pixels whose depths are read back once the
     /// frame is drawn (crate::probe).
-    pub depth_probe: Option<[i32; 2]>,
+    pub depth_probes: Vec<[i32; 2]>,
     /// `eng_gfx::DrawLists::distortion`: after the 3D projection (`Mat4::default()`: none).
     pub distortion: glam::Mat4,
 }
@@ -84,6 +88,7 @@ impl Renderer {
             fog_color: fog.color.extend(1.0).to_array(),
             fog: [fog.multiplier, fog.offset, fog.near, fog.far],
             clip: self.clip,
+            noise: [0.0, 1.0, 0.0, 0.0],
         };
         queue.write_buffer(&self.globals_buf, 0, bytemuck::bytes_of(&globals));
     }
@@ -157,6 +162,8 @@ impl Renderer {
         // `eng_gfx::DrawParams::fog`, is computed against it).
         let (near, far) = camera.clip_planes();
         let fog = light.fog.unwrap_or(Fog { color: Vec3::ZERO, multiplier: 0.0, offset: 0.0, near, far });
+        // The seed's low bits only, which an f32 holds whole.
+        let noise = [(screen.noise_seed & 0xFFFF) as f32, 240.0 / target.size.1 as f32, 0.0, 0.0];
         let globals = Globals {
             view_proj: (camera.proj(aspect) * screen.distortion * view).to_cols_array_2d(),
             view: view.to_cols_array_2d(),
@@ -168,6 +175,7 @@ impl Renderer {
             fog_color: fog.color.extend(1.0).to_array(),
             fog: [fog.multiplier, fog.offset, fog.near, fog.far],
             clip: self.clip,
+            noise,
         };
         queue.write_buffer(&self.globals_buf, 0, bytemuck::bytes_of(&globals));
         // View_ApplyOrthoToOverlay: guOrtho(-160, 160, -120, 120) on a 4:3 screen; x widens with
@@ -184,6 +192,7 @@ impl Renderer {
             fog_color: [0.0; 4],
             fog: [0.0, 0.0, 1.0, 2.0],
             clip: [0.0; 4],
+            noise,
         };
         queue.write_buffer(&self.overlay_globals_buf, 0, bytemuck::bytes_of(&overlay_globals));
         // The pause menu's View_Apply: guPerspective with the target's aspect (the 3D view's
@@ -255,10 +264,10 @@ impl Renderer {
             })],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: &target.depth,
-                // Kept for the depth probe.
+                // Kept for the depth probes.
                 depth_ops: Some(wgpu::Operations {
                     load: wgpu::LoadOp::Clear(1.0),
-                    store: if screen.depth_probe.is_some() || vis_mono.is_some() { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
+                    store: if !screen.depth_probes.is_empty() || vis_mono.is_some() { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard },
                 }),
                 stencil_ops: None,
             }),
@@ -350,7 +359,7 @@ impl Renderer {
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &target.depth,
-                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: if screen.depth_probe.is_some() { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard } }),
+                    depth_ops: Some(wgpu::Operations { load: wgpu::LoadOp::Load, store: if !screen.depth_probes.is_empty() { wgpu::StoreOp::Store } else { wgpu::StoreOp::Discard } }),
                     stencil_ops: None,
                 }),
                 timestamp_writes: None,
@@ -378,8 +387,8 @@ impl Renderer {
             pass.draw(0..overlay_lines.len() as u32, 0..1);
         }
         drop(pass);
-        if let Some(p) = screen.depth_probe {
-            self.probe.encode(device, queue, encoder, target, p);
+        if !screen.depth_probes.is_empty() {
+            self.probe.encode(device, queue, encoder, target, &screen.depth_probes);
         }
     }
 }

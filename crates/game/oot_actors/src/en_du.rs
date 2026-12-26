@@ -164,10 +164,7 @@ pub const NPC_TALK_STATE_ITEM_GIVEN: i16 = 3;
 const NPC_TRACKING_PLAYER_AUTO_TURN: i16 = 0;
 const NPC_TRACKING_NONE: i16 = 1;
 
-/// `MASK_REACTION_SET_DARUNIA` (`face_reaction.h`: 0x21).
-const MASK_REACTION_SET_DARUNIA: usize = 0x21;
-/// `sMaskReactionSetTextIds[MASK_REACTION_SET_DARUNIA]` (`z_face_reaction.c`), by `PLAYER_MASK_*`.
-const MASK_REACTION_DARUNIA: [u16; 9] = [0x0000, 0x7199, 0x719A, 0x7198, 0x7198, 0x719A, 0x719A, 0x719B, 0x7198];
+use oot_game::face_reaction::{mask_reaction_get_text_id, MASK_REACTION_SET_DARUNIA};
 
 /// `sCylinderInit`.
 const CYLINDER_INIT: ColliderCylinderInit = ColliderCylinderInit {
@@ -352,17 +349,6 @@ fn player_mut(play: &mut PlayState) -> Option<&mut Player> {
 fn set_player_state2(play: &mut PlayState, flags: u32) {
     if let Some(p) = player_mut(play) {
         p.state2 |= flags;
-    }
-}
-
-// shared: MaskReaction_GetTextId
-/// `MaskReaction_GetTextId` (`z_face_reaction.c`): `sMaskReactionSetTextIds[set][Player_GetMask]`,
-/// here only Darunia's row (`MASK_REACTION_SET_DARUNIA`).
-fn mask_reaction_get_text_id(play: &PlayState, set: usize) -> u16 {
-    let mask = player(play).map_or(0, |p| p.current_mask) as usize;
-    match set {
-        MASK_REACTION_SET_DARUNIA => MASK_REACTION_DARUNIA.get(mask).copied().unwrap_or(0),
-        _ => 0,
     }
 }
 

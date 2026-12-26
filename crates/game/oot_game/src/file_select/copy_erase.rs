@@ -268,7 +268,7 @@ impl FileSelect<'_> {
             self.fs.next_title_label = FS_TITLE_COPY_COMPLETE;
             self.fs.action_timer = 8;
             self.fs.config_mode = CM_COPY_ANIM_1;
-            // (Rumble_Request: no rumble.)
+            self.rumble.request(300.0, 180, 20, 100);
             self.sfx(NA_SE_SY_FSEL_DECIDE_L);
         } else if self.fs.stick_adj_y.abs() >= 30 {
             self.sfx(NA_SE_SY_FSEL_CURSOR);
@@ -531,7 +531,7 @@ impl FileSelect<'_> {
             self.fs.action_timer = 8;
             self.fs.config_mode = CM_ERASE_ANIM_1;
             self.fs.next_title_label = FS_TITLE_ERASE_COMPLETE;
-            // (Rumble_Request: no rumble.)
+            self.rumble.request(200.0, 255, 20, 150);
             self.fs.erase_delay_timer = 15;
         } else if self.fs.stick_adj_y.abs() >= 30 {
             self.sfx(NA_SE_SY_FSEL_CURSOR);

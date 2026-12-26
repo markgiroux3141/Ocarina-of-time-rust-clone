@@ -9,7 +9,7 @@
 //! `NA_SE_EV_BLOCK_BOUND`. Type 0 falls through to the room below (10): it's in no room as it falls, and
 //! in room 10 where it lands, or gone if Link isn't there. Its flag set at init, it's down already.
 //!
-//! The whole overlay is ported but the rumble (`Rumble_Request`).
+//! The whole overlay is ported.
 //!
 //! The original's: the Fire Temple: type 0 in rooms 2 and 10 (the same one, at (-1020, 3000, 0)), 1
 //! in room 10, 2 in room 13.
@@ -148,7 +148,7 @@ impl BgHidanHrock {
         }
         (self.actor.world_pos.x, self.actor.world_pos.z) = bg_hidan::shake_xz(self.actor.home_pos, self.actor.world_rot.y, self.unk_168);
         if self.unk_168 % 4 == 0 {
-            // not ported: Rumble_Request(xyzDistToPlayerSq, 180, 10, 100).
+            play.rumble.request(self.actor.xyz_dist_to_player_sq, 180, 10, 100);
             audio_play_actor_sfx2(play, NA_SE_EV_BLOCK_SHAKE);
         }
         if self.unk_168 == 0 {

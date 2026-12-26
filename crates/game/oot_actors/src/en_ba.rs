@@ -55,7 +55,7 @@ use eng_math::{atan2_s, cos_s, smooth_step_to_f, smooth_step_to_s, vec3f_pitch, 
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, actor_set_player_knockback_large_no_damage, audio_play_actor_sfx2, math_cos_f, math_sin_f};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::collision_check::*;
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
@@ -119,7 +119,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     flags: &[FlagUse::new(Flag::Switch("upperParams")).reads().sets().note("set when it dies; set, it isn't there")],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x0615).cond("C-Up while it's targeted").note("Navi: a Parasitic Tentacle: its narrow part"),
+    ],
 };
 
 /// `D_809B8080`: a segment's length along its z.

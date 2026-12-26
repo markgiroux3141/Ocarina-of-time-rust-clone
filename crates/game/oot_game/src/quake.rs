@@ -13,8 +13,7 @@
 //! name the same camera). The camera functions read a request's camera's eye and at
 //! (`Quake_UpdateShakeInfo`), so `Camera_Update` is given every camera's (`CamFrame::cameras`).
 //!
-//! The rumble that most callers ask for with a quake (`Rumble_Request`, `Rumble_Override`) isn't
-//! ported.
+//! The rumble that most callers ask for with a quake is `crate::rumble`'s.
 
 use glam::Vec3;
 
@@ -510,10 +509,13 @@ impl PlayState {
         self.quake_set_duration(quake_index, duration);
     }
 
-    /// `Actor_RequestQuakeAndRumble` (`z_actor.c`): the rumble (`Rumble_Request`, 255 or 180 by
-    /// `quake_y`) isn't ported.
-    pub fn actor_request_quake_and_rumble(&mut self, quake_y: i16, quake_duration: i16) {
-        log::debug!("Rumble_Request (quake y {quake_y}): not ported");
+    /// `Actor_RequestQuakeAndRumble` (`z_actor.c`); `dist_sq` the actor's `xyzDistToPlayerSq`.
+    pub fn actor_request_quake_and_rumble(&mut self, dist_sq: f32, quake_y: i16, quake_duration: i16) {
+        if quake_y >= 5 {
+            self.rumble.request(dist_sq, 255, 20, 150);
+        } else {
+            self.rumble.request(dist_sq, 180, 20, 100);
+        }
         self.actor_request_quake(quake_y, quake_duration);
     }
 

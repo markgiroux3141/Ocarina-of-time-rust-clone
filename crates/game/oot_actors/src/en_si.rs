@@ -14,7 +14,7 @@
 //! The whole overlay is ported. Its draw is `GetItem_Draw(GID_SKULL_TOKEN_2)`
 //! (`GetItem_DrawSkullToken`, baked with the get-item models); `func_8002ED80` and
 //! `func_8002EBCC` only set the look-at for the texgen shine, which the renderer takes from the
-//! view. The hookshot isn't ported, so `ACTOR_FLAG_HOOKSHOT_ATTACHED` is never set.
+//! view.
 //!
 //! Params (none placed: `En_Sw` spawns it with its own params, after its init's conversion):
 //! `value` bits 0 to 7 (`PARAMS_GET_S(params, 0, 8)`: the flag's bits); `index` bits 8 to 12

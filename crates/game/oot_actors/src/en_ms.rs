@@ -41,7 +41,6 @@ use oot_game::pack::keys;
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
 use oot_game::skelanime_std::*;
 
-use crate::player::Player;
 
 /// `ACTOR_EN_MS` (`actor_table.h`: 0x013E).
 pub const ACTOR_EN_MS: i16 = 0x013E;
@@ -96,9 +95,7 @@ pub const PRICES: [i16; 10] = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
 /// `sOfferTextIDs`: the offer by the beans bought.
 pub const OFFER_TEXT_IDS: [u16; 10] = [0x405E, 0x405F, 0x4060, 0x4061, 0x4062, 0x4063, 0x4064, 0x4065, 0x4066, 0x4067];
 
-/// `sMaskReactionSetTextIds[MASK_REACTION_SET_MAGIC_BEAN_SALESMAN]` (`z_face_reaction.c`), by
-/// `Player_GetMask` (`PLAYER_MASK_NONE` .. `PLAYER_MASK_TRUTH`).
-const MASK_REACTION_MAGIC_BEAN_SALESMAN: [u16; 9] = [0x0000, 0x7184, 0x7186, 0x7185, 0x7186, 0x7184, 0x7187, 0x7186, 0x7184];
+use oot_game::face_reaction::{mask_reaction_get_text_id, MASK_REACTION_SET_MAGIC_BEAN_SALESMAN};
 
 /// `sCylinderInit` (`ColliderCylinderInitType1`: `OC2_TYPE_1`): 22 by 37.
 const CYLINDER_INIT: ColliderCylinderInit = ColliderCylinderInit {
@@ -139,14 +136,6 @@ pub struct EnMs {
 /// `BEANS_BOUGHT` (`save.h`: `AMMO(ITEM_MAGIC_BEAN + 1)`).
 pub fn beans_bought(play: &PlayState) -> i8 {
     play.save.ammo(ITEM_MAGIC_BEAN + 1)
-}
-
-// shared: MaskReaction_GetTextId
-/// `MaskReaction_GetTextId(play, MASK_REACTION_SET_MAGIC_BEAN_SALESMAN)` (`z_face_reaction.c`):
-/// the salesman's row by the mask Link wears.
-fn mask_reaction_get_text_id(play: &PlayState) -> u16 {
-    let mask = play.player.and_then(|h| play.actors.downcast::<Player>(h)).map_or(0, |p| p.current_mask) as usize;
-    MASK_REACTION_MAGIC_BEAN_SALESMAN.get(mask).copied().unwrap_or(0)
 }
 
 impl EnMs {
@@ -192,7 +181,7 @@ impl EnMs {
     /// `EnMs_SetOfferText`: a mask's reaction, else the offer for the beans bought (0x406B from
     /// 10 on).
     pub fn set_offer_text(&mut self, play: &PlayState) {
-        self.actor.text_id = mask_reaction_get_text_id(play);
+        self.actor.text_id = mask_reaction_get_text_id(play, MASK_REACTION_SET_MAGIC_BEAN_SALESMAN);
         if self.actor.text_id == 0 {
             let bought = beans_bought(play);
             self.actor.text_id = if bought >= 10 { 0x406B } else { OFFER_TEXT_IDS[bought.max(0) as usize] };

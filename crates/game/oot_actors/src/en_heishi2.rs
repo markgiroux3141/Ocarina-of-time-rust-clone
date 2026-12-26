@@ -19,7 +19,7 @@
 //!   bomb (`En_Bom`), and is gone.
 //!
 //! Each turns his head to Link (`Actor_TrackPlayer`) and offers to talk within 120 in front of him.
-//! The mask reactions give 0 (no masks yet: BACKLOG #39). The whole overlay is ported.
+//! With a mask on, its text (`MASK_REACTION_SET_HYRULIAN_GUARD`). The whole overlay is ported.
 //!
 //! Params: `type` bits 0 to 7 (2: Hyrule Castle's gate guard; 5: Kakariko's gate guard; 6: the
 //! guards through Zelda's window; 9: the bomb soldier `En_Wonder_Item` spawns; any other has no
@@ -418,10 +418,9 @@ impl EnHeishi2 {
         self.skel.change(anim, 1.0, 0.0, frames, ANIMMODE_ONCE, -10.0);
     }
 
-    /// `MaskReaction_GetTextId(play, MASK_REACTION_SET_HYRULIAN_GUARD)`: no masks, so 0
-    /// (BACKLOG #39).
-    fn mask_reaction_text(&self) -> u16 {
-        0
+    /// `MaskReaction_GetTextId(play, MASK_REACTION_SET_HYRULIAN_GUARD)`.
+    fn mask_reaction_text(play: &PlayState) -> u16 {
+        oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_HYRULIAN_GUARD)
     }
 
     /// `func_80A531E4`.
@@ -435,8 +434,8 @@ impl EnHeishi2 {
         self.unk_30b = 0;
         self.unk_30e = 0;
         let s = &play.save;
-        if self.mask_reaction_text() != 0 {
-            self.actor.text_id = self.mask_reaction_text();
+        if Self::mask_reaction_text(play) != 0 {
+            self.actor.text_id = Self::mask_reaction_text(play);
             self.unk_30b = 1;
             self.unk_300 = TEXT_STATE_DONE;
             self.action = Action::Func80A5475C;
@@ -609,8 +608,8 @@ impl EnHeishi2 {
                 self.unk_300 = TEXT_STATE_EVENT;
                 self.unk_30e = 0;
             }
-            if self.mask_reaction_text() != 0 && var == 0 {
-                self.actor.text_id = self.mask_reaction_text();
+            if Self::mask_reaction_text(play) != 0 && var == 0 {
+                self.actor.text_id = Self::mask_reaction_text(play);
                 self.unk_30b = 1;
                 self.unk_300 = TEXT_STATE_DONE;
                 self.unk_30e = 0;
@@ -625,7 +624,7 @@ impl EnHeishi2 {
     /// `func_80A53AD4`: offering a talk for Zelda's letter within 120 in front.
     fn func_80a53ad4(&mut self, play: &mut PlayState) {
         self.skel.update();
-        self.actor.text_id = if self.mask_reaction_text() != 0 { self.mask_reaction_text() } else { 0x200E };
+        self.actor.text_id = if Self::mask_reaction_text(play) != 0 { Self::mask_reaction_text(play) } else { 0x200E };
         self.unk_300 = TEXT_STATE_DONE;
         if process_talk_request(&mut self.actor) {
             let exchange_item_id = get_player_exchange_item_id(play);
@@ -881,7 +880,7 @@ impl EnHeishi2 {
     /// or the text again; else offering to talk (types 2 and 5 within 120 in front).
     fn func_80a5475c(&mut self, play: &mut PlayState) {
         self.skel.update();
-        let back_to_text = if self.mask_reaction_text() != 0 { self.unk_30b == 0 } else { self.unk_30b != 0 };
+        let back_to_text = if Self::mask_reaction_text(play) != 0 { self.unk_30b == 0 } else { self.unk_30b != 0 };
         if back_to_text {
             if self.ty == 2 {
                 self.action = Action::Func80A53278;

@@ -149,15 +149,10 @@ fn the_soft_soil_offers_its_talk_for_a_bean() {
     update(&mut w, h);
     assert_eq!(w.player().target_actor, Some(h));
     assert_eq!(w.player().exchange_item_id, EXCH_ITEM_MAGIC_BEAN);
-    // An adult without the flag: gone. A child with it (a bean planted): not ported, kept.
+    // An adult without the flag: gone.
     let mut w = world(&a, "ENTR_LINKS_HOUSE_0", true, |_| {}, &[OBJECT_MAMENOKI]);
     let h = w.actor_spawn(ACTOR_OBJ_BEAN, at, [0; 3], 0x1F04).unwrap();
     assert!(w.actors.downcast::<ObjBean>(h).unwrap().actor.killed);
-    let mut w = world(&a, "ENTR_LINKS_HOUSE_0", false, |_| {}, &[OBJECT_MAMENOKI]);
-    w.flags.set_switch(4);
-    let h = w.actor_spawn(ACTOR_OBJ_BEAN, at, [0; 3], 0x1F04).unwrap();
-    let b = w.actors.downcast::<ObjBean>(h).unwrap();
-    assert_eq!((b.action, b.state_flags, b.actor.killed), (oot_actors::obj_bean::Action::NotPorted, 0, false));
 }
 
 #[test]

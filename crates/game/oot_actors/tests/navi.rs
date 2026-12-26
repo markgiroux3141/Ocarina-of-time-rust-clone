@@ -11,6 +11,7 @@
 //!   `QUEST_HINT_FLAG(CHECK, 0x40, false, EVENTCHKINF_05)` gives 0x140 on a new save;
 //! - C-Up then talks to her (`Player_ActionHandler_Talk`, `Player_StartTalking`): her text, `naviTimer` 3001
 //!   (`func_80A053F0`: the text is her C-Up text), her talk (`func_80A052F4`) until it closes;
+//! - C-Up at a targeted enemy (`naviEnemyId`): her text about it, 0x600 and up;
 //! - a Kokiri's fairy (`FAIRY_KOKIRI`) bobs 1500 × 0.008 + 40 above its parent
 //!   (`func_80A0353C`), in a colour of `sColorFlags` with alpha 0.
 
@@ -116,6 +117,25 @@ fn c_up_talks_to_navi_once_she_has_her_text() {
     assert!(!w.interface_ctx.navi_calling);
     idle(&mut w, 1);
     assert!(w.interface_ctx.navi_calling);
+    // Interface_DrawItemButtons: the C-Up button at (254, 16) and "Navi" at (247, 20), 10 frames
+    // on, 10 off (sCUpTimer), at healthAlpha.
+    let prompt = |w: &PlayState| {
+        let mut v = Vec::new();
+        w.interface_ctx.draw_hud_2(&w.save, &w.hud_pause(), &mut v);
+        v.into_iter().find(|s| s.name == oot_game::interface::NAVI_C_UP)
+    };
+    for on in [true, false, true] {
+        // (The first frame has drawn already.)
+        for i in 0..10 {
+            let p = prompt(&w);
+            assert_eq!(p.is_some(), on, "{i}");
+            if let Some(p) = p {
+                assert_eq!(p.prim, Some([255, 255, 255, w.interface_ctx.health_alpha as u8]));
+                assert_eq!(p.transform.w_axis.truncate(), glam::Vec3::new(247.0 - 160.0, 120.0 - 20.0, 0.0));
+            }
+            idle(&mut w, 1);
+        }
+    }
     // C-Up: the talk with her.
     w.tick_with(scripted_input(PadState::default(), PadState { button: BTN_CUP, ..Default::default() }));
     let mut prev = PadState { button: BTN_CUP, ..Default::default() };
@@ -154,6 +174,33 @@ fn c_up_talks_to_navi_once_she_has_her_text() {
     idle(&mut w, 20);
     assert_eq!(w.player().navi_text_id, 0);
     assert!(w.save.navi_timer > 3001);
+}
+
+#[test]
+fn c_up_at_a_targeted_enemy_is_navis_text_about_it() {
+    use oot_actors::en_dekubaba::EnDekubaba;
+    let Some(a) = assets() else { return };
+    let Some(mut w) = enter(&a, "ENTR_DEKU_TREE_0") else { return };
+    // Past the scene's first look round.
+    while w.play_in_cs_mode() {
+        idle(&mut w, 1);
+    }
+    let h = w.actors.all().into_iter().find(|&h| w.actors.downcast::<EnDekubaba>(h).is_some()).expect("a Deku Baba");
+    let at = w.actors.actor(h).unwrap().world_pos;
+    // Near enough to target, out of its lunge.
+    w.place_player(at + Vec3::new(0.0, 0.0, 150.0), i16::MIN);
+    idle(&mut w, 5);
+    let z = PadState { button: eng_input::pad::BTN_Z, ..PadState::default() };
+    w.tick_with(scripted_input(PadState::default(), z));
+    w.tick_with(scripted_input(z, z));
+    assert_eq!(w.player().focus_actor, Some(h));
+    let up = PadState { button: eng_input::pad::BTN_Z | BTN_CUP, ..PadState::default() };
+    w.tick_with(scripted_input(z, up));
+    for _ in 0..10 {
+        w.tick_with(scripted_input(up, z));
+    }
+    // NAVI_ENEMY_DEKU_BABA.
+    assert_eq!((w.msg_ctx.text_id, w.message_state() != TEXT_STATE_NONE), (0x607, true));
 }
 
 #[test]

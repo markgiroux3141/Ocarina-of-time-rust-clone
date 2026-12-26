@@ -22,9 +22,6 @@
 //! eight sections, the boss door's texture (a bake per dungeon), and a locked door's chains
 //! (`Actor_DrawDoorLock`).
 //!
-//! The Gohma slab's fall writes `Boss_Goma`'s sub camera, which isn't ported: its quake uses the
-//! main camera (logged). Rumble (`Rumble_Request`, `Rumble_Override`) isn't ported.
-//!
 //! Params (the transition actor list's; the spawn adds the entry's index in bits 10 to 15,
 //! `GET_TRANSITION_ACTOR_INDEX`): `switchFlag` bits 0 to 5 (`DOORSHUTTER_GET_SWITCH_FLAG`: the
 //! switch-barred door's, set to open it; the locked and boss doors', set once unlocked); `type`
@@ -887,7 +884,7 @@ impl DoorShutter {
             }
             audio_play_actor_sfx2(play, NA_SE_EV_STONE_BOUND);
             quake(play, CAM_ID_MAIN, QUAKE_TYPE_3, -32536, 2, 10);
-            // Rumble_Request(xyzDistToPlayerSq, 180, 20, 100): no rumble.
+            play.rumble.request(self.actor.xyz_dist_to_player_sq, 180, 20, 100);
             self.setup_closed(play);
         }
     }
@@ -957,7 +954,7 @@ impl DoorShutter {
 
     /// `DoorShutter_RequestQuakeAndRumble`.
     fn request_quake_and_rumble(play: &mut PlayState, quake_y: i16, quake_duration: i16, cam_id: i16) {
-        // (Rumble_Override(0.0f, 180, 20, 100) between the request and its settings: no rumble.)
+        play.rumble.set_override(0.0, 180, 20, 100);
         quake(play, cam_id, QUAKE_TYPE_3, 20000, quake_y, quake_duration);
     }
 

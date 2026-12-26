@@ -44,6 +44,7 @@ pub const SEQ_MODE_IGNORE: u8 = 3;
 pub const NA_BGM_GENERAL_SFX: u16 = 0x00;
 pub const NA_BGM_NATURE_AMBIENCE: u16 = 0x01;
 pub const NA_BGM_FIELD_LOGIC: u16 = 0x02;
+pub const NA_BGM_KAKARIKO_ADULT: u16 = 0x19;
 pub const NA_BGM_ENEMY: u16 = 0x1A;
 pub const NA_BGM_BOSS: u16 = 0x1B;
 pub const NA_BGM_GAME_OVER: u16 = 0x20;
@@ -52,10 +53,13 @@ pub const NA_BGM_ITEM_GET: u16 = 0x22;
 pub const NA_BGM_HEART_GET: u16 = 0x24;
 pub const NA_BGM_OPEN_TRE_BOX: u16 = 0x2B;
 pub const NA_BGM_SMALL_ITEM_GET: u16 = 0x39;
+pub const NA_BGM_COURTYARD: u16 = 0x2D;
 pub const NA_BGM_GANON_TOWER: u16 = 0x2E;
+pub const NA_BGM_SHOP: u16 = 0x55;
 pub const NA_BGM_LONLON: u16 = 0x2F;
 pub const NA_BGM_KOTAKE_KOUME: u16 = 0x61;
 pub const NA_BGM_KOKIRI: u16 = 0x3C;
+pub const NA_BGM_KAKARIKO_KID: u16 = 0x27;
 pub const NA_BGM_GREAT_FAIRY: u16 = 0x28;
 pub const NA_BGM_SARIA_THEME: u16 = 0x3E;
 pub const NA_BGM_WINDMILL: u16 = 0x4C;
@@ -436,7 +440,7 @@ impl GameAudio {
 
     /// The audio manager's start (`AudioMgr_ThreadEntry`): `Audio_Init` is the audio side's
     /// (`AudioContext::new`; what the game reads of it then is `AudioView::boot`), then
-    /// `Audio_InitSound`; then what the title screen leaves (its game state isn't ported):
+    /// `Audio_InitSound`; then what the title screen leaves:
     /// `Sram_InitSram`'s `Audio_SetSoundOutputMode(gSaveContext.soundSetting)`, the SRAM header's sound
     /// setting, `SRAM_HEADER_SOUND`, 0 (stereo) as `sSramDefaultHeader` writes a fresh one.
     pub fn boot(tables: Arc<AudioGameTables>, audio_tables: Arc<AudioTables>) -> GameAudio {

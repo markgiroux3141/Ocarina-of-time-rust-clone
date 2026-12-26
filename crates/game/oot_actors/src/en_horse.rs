@@ -67,8 +67,7 @@
 //! Gerudo Valley's broken bridge: at 12.8 and up, towards it within 0x7D0, before the four carpenters
 //! are free, the valley's script starts and she jumps across in 30 frames.
 //!
-//! Ported whole but the rumble (`Rumble_Request`: no rumble here). The sounds the C plays at the head
-//! (`unk_21C`) play at the horse (BACKLOG #68).
+//! Ported whole.
 //!
 //! Params: `params` bit 15 the type (0 Epona, 1 the rental horse, `HORSE_HNI`), bits 0 to 14 the
 //! `HorseParamType` (0x7FFF placed: `HORSE_PTYPE_1`; 2 inactive, 3 Ingo's, 5 trapped, 6 the race,
@@ -880,11 +879,13 @@ impl EnHorse {
     }
 
     /// `SFX_PLAY_AT_POS(&this->unk_21C, sfx)` after `unk_21C = unk_228`, if drawn last frame:
-    /// her voice, at the head (here at the horse: BACKLOG #68).
+    /// her voice, at the head.
     fn voice(&mut self, play: &mut PlayState, sfx: u16) {
         self.unk_21c = self.unk_228;
-        if self.state_flags & ENHORSE_DRAW != 0 {
-            audio_play_actor_sfx2(play, sfx);
+        if self.state_flags & ENHORSE_DRAW != 0
+            && let Some(me) = play.cur_actor
+        {
+            play.audio.play_sfx_at_pos(oot_game::audio::sfx::SfxPos::ActorVec(me, 0), sfx);
         }
     }
 
@@ -1442,7 +1443,7 @@ impl EnHorse {
         self.skel.play_speed = self.actor.speed_xz * 0.375;
         if self.skel.update() {
             Self::play_run_sfx(play);
-            // Rumble_Request(0.0f, 60, 8, 255).
+            play.rumble.request(0.0, 60, 8, 255);
             if self.actor.speed_xz >= 6.0 {
                 self.start_galloping_interruptable();
             } else if self.actor.speed_xz < 3.0 {
@@ -1503,7 +1504,7 @@ impl EnHorse {
         self.skel.play_speed = self.actor.speed_xz * 0.3;
         if self.skel.update() {
             Self::play_run_sfx(play);
-            // Rumble_Request(0, 120, 8, 255).
+            play.rumble.request(0.0, 120, 8, 255);
             if self.player_can_move(play) {
                 if mag >= 10.0 && cos_s(angle) <= -0.5 {
                     self.start_braking(play);
@@ -1524,7 +1525,7 @@ impl EnHorse {
         self.animation_idx = ENHORSE_ANIM_REARING;
         self.state_flags &= !ENHORSE_LAND2_SOUND;
         self.voice(play, NA_SE_EV_HORSE_NEIGH);
-        // Rumble_Request(0.0f, 180, 20, 100).
+        play.rumble.request(0.0, 180, 20, 100);
         self.change(1.0, 0.0, ANIMMODE_ONCE, -3.0);
     }
 
@@ -1534,6 +1535,7 @@ impl EnHorse {
         if self.cur_frame > 25.0 && self.state_flags & ENHORSE_LAND2_SOUND == 0 {
             self.state_flags |= ENHORSE_LAND2_SOUND;
             audio_play_actor_sfx2(play, NA_SE_EV_HORSE_LAND2);
+            play.rumble.request(0.0, 180, 20, 100);
         }
         let (_, angle) = stick_direction(self.cur_stick);
         if self.skel.update() {
@@ -1581,7 +1583,7 @@ impl EnHorse {
             self.actor.speed_xz = 0.0;
             if (play.rand.zero_one() as f64) > 0.5 {
                 self.voice(play, NA_SE_EV_HORSE_NEIGH);
-                // Rumble_Request(0.0f, 180, 20, 100).
+                play.rumble.request(0.0, 180, 20, 100);
                 self.state_flags &= !ENHORSE_STOPPING_NEIGH_SOUND;
             } else {
                 self.start_mounted_idle_reset_anim(play);
@@ -1693,7 +1695,7 @@ impl EnHorse {
         let y = self.root_y();
         self.rider_pos.y -= y * 0.01;
         audio_play_actor_sfx2(play, NA_SE_EV_HORSE_JUMP);
-        // Rumble_Request(0.0f, 170, 10, 10).
+        play.rumble.request(0.0, 170, 10, 10);
     }
 
     /// `EnHorse_LowJump`, `EnHorse_HighJump`: the jump's first part follows the root's height
@@ -1718,7 +1720,7 @@ impl EnHorse {
         }
         if self.skel.update() || (cur_frame > split && self.actor.world_pos.y < self.actor.floor_height - self.actor.velocity.y + 80.0) {
             audio_play_actor_sfx2(play, NA_SE_EV_HORSE_LAND);
-            // Rumble_Request(0.0f, 255, 10, 80).
+            play.rumble.request(0.0, 255, 10, 80);
             self.state_flags &= !ENHORSE_JUMPING;
             self.actor.gravity = -3.5;
             self.actor.world_pos.y = self.actor.floor_height;
@@ -1748,7 +1750,7 @@ impl EnHorse {
         self.rider_pos.y -= y * 0.01;
         self.state_flags |= ENHORSE_CALC_RIDER_POS;
         audio_play_actor_sfx2(play, NA_SE_EV_HORSE_JUMP);
-        // Rumble_Request(0.0f, 170, 10, 10).
+        play.rumble.request(0.0, 170, 10, 10);
     }
 
     /// `EnHorse_InitInactive`.
@@ -2098,7 +2100,7 @@ impl EnHorse {
         }
         if self.skel.update() {
             Self::play_run_sfx(play);
-            // Rumble_Request(0.0f, 120, 8, 255).
+            play.rumble.request(0.0, 120, 8, 255);
             let s = self.actor.speed_xz * 0.3;
             self.play_once_set_speed(s);
         }
@@ -2117,7 +2119,7 @@ impl EnHorse {
         self.rider_pos.y -= y * 0.01;
         self.state_flags |= ENHORSE_CALC_RIDER_POS;
         audio_play_actor_sfx2(play, NA_SE_EV_HORSE_JUMP);
-        // Rumble_Request(0.0f, 170, 10, 10).
+        play.rumble.request(0.0, 170, 10, 10);
     }
 
     /// `EnHorse_CsJumpInit` (`EnHorse_CsSetAnimHighJump`).
@@ -2150,7 +2152,7 @@ impl EnHorse {
         if self.skel.update() || (temp_f2 > 19.0 && self.actor.world_pos.y < (self.actor.floor_height - self.actor.velocity.y) + 80.0) {
             self.cutscene_flags |= 1;
             audio_play_actor_sfx2(play, NA_SE_EV_HORSE_LAND);
-            // Rumble_Request(0.0f, 255, 10, 80).
+            play.rumble.request(0.0, 255, 10, 80);
             self.state_flags &= !ENHORSE_JUMPING;
             self.actor.gravity = -3.5;
             self.actor.velocity.y = 0.0;
@@ -2322,11 +2324,12 @@ impl EnHorse {
         let anim_speed = if anim == ENHORSE_ANIM_WALK {
             speed * 0.5
         } else if anim == ENHORSE_ANIM_TROT {
-            // (Rumble_Request(0.0f, 60, 8, 255); galloping 120.)
+            play.rumble.request(0.0, 60, 8, 255);
             Self::play_run_sfx(play);
             speed * 0.25
         } else if anim == ENHORSE_ANIM_GALLOP {
             Self::play_run_sfx(play);
+            play.rumble.request(0.0, 120, 8, 255);
             speed * 0.2
         } else {
             1.0
@@ -2530,7 +2533,7 @@ impl EnHorse {
         self.change(1.5, 0.0, ANIMMODE_ONCE, -3.0);
         self.voice(play, NA_SE_EV_HORSE_NEIGH);
         audio_play_actor_sfx2(play, NA_SE_EV_HORSE_JUMP);
-        // Rumble_Request(0.0f, 170, 10, 10).
+        play.rumble.request(0.0, 170, 10, 10);
         self.post_draw_func = None;
     }
 
@@ -2565,7 +2568,7 @@ impl EnHorse {
             play.with_ss(|ss| ss.func_80028a54(25.0, p));
             self.jump_landing();
             audio_play_actor_sfx2(play, NA_SE_EV_HORSE_LAND);
-            // Rumble_Request(0.0f, 255, 10, 80).
+            play.rumble.request(0.0, 255, 10, 80);
         }
     }
 
@@ -2921,7 +2924,7 @@ impl EnHorse {
             && self.state_flags & ENHORSE_FLAG_9 == 0
         {
             if self.num_boosts > 0 {
-                // Rumble_Request(0.0f, 180, 20, 100).
+                play.rumble.request(0.0, 180, 20, 100);
                 self.state_flags |= ENHORSE_BOOST;
                 self.state_flags |= ENHORSE_FIRST_BOOST_REGEN;
                 self.state_flags |= ENHORSE_FLAG_8;
@@ -3352,6 +3355,11 @@ impl ActorImpl for EnHorse {
 
     /// `EnHorse_Draw`'s state, not while inactive: drawn (`ENHORSE_DRAW`), the post-draw
     /// (`EnHorse_PostDraw`), then a jump the update asked for (`postDrawFunc`).
+    /// `SfxPos::ActorVec` 0: `unk_21C`.
+    fn sfx_pos(&self, _: u8) -> Vec3 {
+        self.unk_21c
+    }
+
     fn draw_update(&mut self, play: &mut PlayState) {
         if self.state_flags & ENHORSE_INACTIVE != 0 {
             return;
@@ -3408,8 +3416,8 @@ impl ActorImpl for EnHorse {
         if self.state_flags & ENHORSE_DRAW != 0
             && let Some(me) = play.cur_actor
         {
-            // Audio_StopSfxByPos(&this->unk_21C): its voice (here at the horse).
-            play.audio.stop_sfx_by_pos(oot_game::audio::sfx::SfxPos::Actor(me));
+            // Audio_StopSfxByPos(&this->unk_21C): its voice.
+            play.audio.stop_sfx_by_pos(oot_game::audio::sfx::SfxPos::ActorVec(me, 0));
         }
     }
 

@@ -245,6 +245,8 @@ pub struct LayerData {
     pub paths: Vec<Path>,
     /// `SCENE_CMD_ID_MISC_SETTINGS`' `sceneCamType`: `R_SCENE_CAM_TYPE` (`SCENE_CAM_TYPE_*`).
     pub scene_cam_type: u8,
+    /// Its `area`: `gSaveContext.worldMapArea` (`WorldMapArea`).
+    pub world_map_area: u8,
     /// `SCENE_CMD_ID_SOUND_SETTINGS` (`Scene_CommandSoundSettings`), if the header has it.
     pub sound: Option<SoundSettings>,
     /// `SCENE_CMD_ID_CUTSCENE_DATA`: the pack key of the script `Scene_CommandCutsceneData` puts

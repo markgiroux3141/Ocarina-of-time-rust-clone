@@ -218,6 +218,132 @@ fn kokiri_forest_gets_its_minimap_and_no_rooms() {
     assert_eq!((w.map.floor, w.map.map_room_num, w.map.r_map_tex_index), (0, 0, 0));
 }
 
+/// `Minimap_Draw`'s draws: the rectangles (name, left, top, width, height, prim) and the arrows.
+type Rects = Vec<(String, [i32; 4], [u8; 4])>;
+fn minimap(w: &PlayState) -> (Rects, Vec<oot_game::sprite::Sprite>) {
+    let mut v = Vec::new();
+    w.minimap_draw(&mut v);
+    let (arrows, rects): (Vec<_>, Vec<_>) = v.into_iter().partition(|s| s.name == oot_game::map::COMPASS_ARROW);
+    let rects = rects
+        .into_iter()
+        .map(|s| {
+            let (a, b) = (s.transform.transform_point3(Vec3::ZERO), s.transform.transform_point3(Vec3::new(1.0, -1.0, 0.0)));
+            let r = [160.0 + a.x, 120.0 - a.y, b.x - a.x, a.y - b.y].map(|x| x.round() as i32);
+            (s.name, r, s.prim.unwrap())
+        })
+        .collect();
+    (rects, arrows)
+}
+
+/// Idles until `minimapAlpha` is `alpha` and Link is out of the scene's cutscene.
+fn fade_in(w: &mut PlayState, prev: &mut PadState, alpha: i16) {
+    for _ in 0..400 {
+        if w.interface_ctx.minimap_alpha == alpha && !w.play_in_cs_mode() {
+            return;
+        }
+        frames(w, prev, NONE, 1);
+    }
+    panic!("minimapAlpha {}", w.interface_ctx.minimap_alpha);
+}
+
+#[test]
+fn the_minimaps_draws_in_a_dungeon_and_its_l_button() {
+    let Some(a) = assets() else { return };
+    let mut w = enter(&a, "ENTR_DEKU_TREE_0", Some("deku-tree-inside"));
+    let mut prev = NONE;
+    fade_in(&mut w, &mut prev, 255);
+    // Neither the map nor the compass: nothing.
+    assert_eq!(minimap(&w), (vec![], vec![]));
+    // The map: room 0's minimap at R_DGN_MINIMAP_X/Y (204, 140), 96x85.
+    w.save.inventory.dungeon_items[0] = 1 << DUNGEON_MAP;
+    let map = ("hud/minimap_dgn/000".to_string(), [204, 140, 96, 85], [100, 255, 255, 255]);
+    assert_eq!(minimap(&w), (vec![map.clone()], vec![]));
+    // The compass alone: sMapMarkDekuTree[0]'s chest (flag 3) at (71 + 204, 50 + 140), and the
+    // arrows. Link hasn't moved: both at x (1090 + -4 / 3) / 10, y (-660 - 603 / 3) / 10, scale 0.4
+    // (VREG(9) 40), Link's yellow and first.
+    w.save.inventory.dungeon_items[0] = 1 << DUNGEON_COMPASS;
+    let chest = (oot_game::map::MARK_ICONS[0].to_string(), [275, 190, 8, 8], [255; 4]);
+    let (rects, arrows) = minimap(&w);
+    assert_eq!(rects, [chest.clone()]);
+    assert_eq!(arrows.iter().map(|s| s.prim.unwrap()).collect::<Vec<_>>(), [[200, 255, 0, 255], [200, 0, 0, 255]]);
+    let entrance = arrows[1].transform;
+    assert!((entrance.w_axis.truncate() - Vec3::new(108.9, -86.1, 0.0)).length() < 1e-3, "{entrance}");
+    // The direction is 63 / 10 radians (6.3, nearly a whole turn): along the map, Link faces up it.
+    let ahead = entrance.transform_vector3(Vec3::NEG_Z);
+    assert!(ahead.y.abs() > 0.39 && ahead.x.abs() < 0.02, "{ahead}");
+    // Link's own follows him: 300 to the right of the room is 100 / 10 further.
+    let y = w.player().actor.world_pos.y;
+    w.place_player(Vec3::new(296.0, y, 603.0), -0x8000);
+    let (_, arrows) = minimap(&w);
+    assert!((arrows[0].transform.w_axis.x - 118.8).abs() < 1e-3, "(1090 + 98) / 10");
+    assert_eq!(arrows[1].transform, entrance);
+    // The chest opened: its mark goes.
+    w.flags.set_treasure(3);
+    w.save.inventory.dungeon_items[0] |= 1 << DUNGEON_MAP;
+    assert_eq!(minimap(&w).0, [map.clone()]);
+    // Below 0xAA the arrows don't draw; the rest fades.
+    w.interface_ctx.minimap_alpha = 0xA9;
+    let (rects, arrows) = minimap(&w);
+    assert_eq!((rects[0].2[3], arrows.len()), (0xA9, 0));
+    w.interface_ctx.minimap_alpha = 255;
+    // L: the frame it's pressed still draws; then hidden, until L again.
+    let l = PadState { button: eng_input::pad::BTN_L, ..NONE };
+    frames(&mut w, &mut prev, l, 1);
+    assert_eq!((w.map.r_minimap_disabled, minimap(&w).0.len()), (1, 1));
+    frames(&mut w, &mut prev, l, 2);
+    assert_eq!((w.map.r_minimap_disabled, minimap(&w)), (1, (vec![], vec![])));
+    frames(&mut w, &mut prev, NONE, 1);
+    frames(&mut w, &mut prev, l, 1);
+    assert_eq!((w.map.r_minimap_disabled, minimap(&w).0.len()), (0, 0));
+    frames(&mut w, &mut prev, NONE, 1);
+    assert_eq!(minimap(&w).0.len(), 1);
+    // With the pause menu open (past PAUSE_STATE_INIT), nothing.
+    w.pause_ctx.state = oot_game::kaleido::PAUSE_STATE_INIT + 1;
+    w.minimap_draw_update();
+    assert_eq!(minimap(&w), (vec![], vec![]));
+}
+
+#[test]
+fn the_overworlds_minimap_marks_its_dungeon_once_visited() {
+    let Some(a) = assets() else { return };
+    let mut w = enter(&a, "ENTR_KOKIRI_FOREST_0", None);
+    // The overworld's minimap stops at 170 (0xAA: the arrows draw).
+    w.interface_ctx.minimap_alpha = 170;
+    w.minimap_draw_update();
+    // owMinimapPosX/Y[4], owMinimapWidth/Height[4]; R_MINIMAP_COLOR (0, 255, 255).
+    let map = ("hud/minimap_ow/2660".to_string(), [202, 160, 96, 62], [0, 255, 255, 170]);
+    let (rects, arrows) = minimap(&w);
+    assert_eq!((rects, arrows.len()), (vec![map.clone()], 2));
+    // INFTABLE_1A0, the Deku Tree entered: owEntranceIconPosX/Y[4] (273, -850 & 0x3FF).
+    w.save.inf_table[0x1A] = 1;
+    let icon = |x, y| (oot_game::map::ENTRANCE_ICON.to_string(), [x, y, 8, 8], [0, 255, 255, 170]);
+    assert_eq!(minimap(&w).0, [map.clone(), icon(273, 174)]);
+    // An adult doesn't see it here.
+    w.save.adult = true;
+    assert_eq!(minimap(&w).0, [map]);
+    // @bug (game): Hyrule Field has no dungeon (owEntranceFlag[0] 0xFFFF): its icon at (1, 0).
+    let mut w = enter(&a, "ENTR_HYRULE_FIELD_0", None);
+    w.interface_ctx.minimap_alpha = 170;
+    w.minimap_draw_update();
+    assert_eq!(minimap(&w).0, [("hud/minimap_ow/0000".to_string(), [216, 150, 80, 73], [0, 255, 255, 170]), icon(1, 0)]);
+}
+
+#[test]
+fn the_minimaps_bakes_match_the_tables() {
+    let Some(a) = assets() else { return };
+    let d = &a.map.data;
+    for (i, &(offset, w, h)) in oot_game::map::OW_MINIMAPS.iter().enumerate() {
+        assert_eq!((d.ow_minimap_tex_offset[i] as u32, d.ow_minimap_width[i] as u32, d.ow_minimap_height[i] as u32), (offset, w, h), "{i}");
+    }
+    let last = d.dgn_minimap_tex_index_offset[9] as u32 + d.dgn_minimap_count[9] as u32;
+    assert_eq!(last, oot_game::map::MAP_I_TEX_COUNT);
+    let pack = oot_game::pack::GamePack::open_default().unwrap();
+    for b in oot_game::map::bakes() {
+        let key = oot_game::pack::keys::bake(&b.name);
+        assert!(pack.assets.try_get::<eng_gfx::DrawList>(&key).ok().flatten().is_some(), "{key}");
+    }
+}
+
 /// Opens the chest `c` (at `pos`, facing `yaw`) from in front, through the get-item flow, to
 /// Link standing again.
 fn open_chest(w: &mut PlayState, prev: &mut PadState, c: ActorHandle, pos: Vec3, yaw: i16, gi: i16) {

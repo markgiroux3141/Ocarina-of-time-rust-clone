@@ -12,7 +12,7 @@
 //!
 //! The flame's cylinder (45 across, as high as it burns) hurts 4 with fire.
 //!
-//! The whole overlay is ported but the rumble (`Rumble_Request`).
+//! The whole overlay is ported.
 //!
 //! The original's: the Fire Temple: type 0 in room 21 (switch flag 0x2F); the other twice in room 1.
 //!
@@ -224,7 +224,7 @@ impl BgHidanRock {
             self.func_8088b24c();
         }
         if self.timer % 4 == 0 {
-            // not ported: Rumble_Request(xyzDistToPlayerSq, 180, 10, 100).
+            play.rumble.request(self.actor.xyz_dist_to_player_sq, 180, 10, 100);
             audio_play_actor_sfx2(play, NA_SE_EV_BLOCK_SHAKE);
         }
     }

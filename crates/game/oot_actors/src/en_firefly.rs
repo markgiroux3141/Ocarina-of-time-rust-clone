@@ -23,8 +23,8 @@
 //!   (`func_8002843C`'s dust, drawn every frame from the draw).
 //!
 //! The whole overlay is ported. A params 0x8000 Keese is seen only through the Lens
-//! of Truth (`oot_game::lens`). Never reached: arrows (`ACTOR_FLAG_ATTACHED_TO_ARROW`
-//! is never set) and the Skull Mask (`Player_GetMask` is always `PLAYER_MASK_NONE`). The
+//! of Truth (`oot_game::lens`). They leave a Link in the Skull Mask alone. Never reached: arrows
+//! (`ACTOR_FLAG_ATTACHED_TO_ARROW` is never set). The
 //! draw's env colour (alpha 0 for a fire body, 255 else) doesn't reach the skeleton's mesh, whose
 //! combiner doesn't read it. The circle shadow (25) is the shape's (`ActorShape_Init`'s, drawn by
 //! `Actor_Draw`).
@@ -43,9 +43,10 @@ use eng_collision::math3d::Sphere16;
 use eng_gfx::{DrawCmd, MeshKey};
 use eng_math::{atan2_s, cos_s, scaled_step_to_s, sin_s, smooth_step_to_s, step_to_f, vec3f_yaw};
 use glam::{Mat4, Vec3};
+use oot_game::face_reaction::{player_get_mask, PLAYER_MASK_SKULL};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_PROP, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind, Source};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, Source, TextLine};
 use oot_game::audio::sfx::*;
 use oot_game::collision_check::*;
 use oot_game::pack::keys;
@@ -79,7 +80,17 @@ pub const INVISIBLE: Field = Field::params("params & 0x8000", 15, 1, Kind::Named
 pub const ROT_X: Field = Field::rot("shape.rot.x", Source::RotX, 0, 16, Kind::Rotation, "its pitch on its perch (0x4000), until it flies");
 
 /// En_Firefly's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE, INVISIBLE, ROT_X], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE, INVISIBLE, ROT_X],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0611).cond("C-Up while it's targeted").note("Navi: a Fire Keese: it burns the Deku Shield"),
+        TextLine::new(0x0612).cond("C-Up while it's targeted").note("Navi: a Keese: target it"),
+        TextLine::new(0x0656).cond("C-Up while it's targeted").note("Navi: an Ice Keese: before it flies into you"),
+    ],
+};
 const OBJECT: &str = "object_firefly";
 
 /// `ACTOR_FLAG_IGNORE_QUAKE`, `ACTOR_FLAG_CAN_ATTACH_TO_ARROW`, `ACTOR_FLAG_ATTACHED_TO_ARROW`
@@ -561,8 +572,7 @@ impl EnFirefly {
         if self.actor.bg_check_flags & BGCHECKFLAG_WALL != 0 {
             smooth_step_to_s(&mut self.actor.shape_rot.y, self.actor.wall_yaw, 2, 0xC00, 0x300);
         }
-        // Player_GetMask(play) != PLAYER_MASK_SKULL: masks aren't ported.
-        if self.timer == 0 && self.actor.xz_dist_to_player < 200.0 {
+        if self.timer == 0 && self.actor.xz_dist_to_player < 200.0 && player_get_mask(play) != PLAYER_MASK_SKULL {
             self.setup_attack(play);
         }
     }
@@ -644,7 +654,7 @@ impl EnFirefly {
             }
             scaled_step_to_s(&mut self.actor.shape_rot.x, self.target_pitch, 0x100);
         }
-        if self.timer == 0 {
+        if self.timer == 0 || player_get_mask(play) == PLAYER_MASK_SKULL {
             self.setup_fly_towards_home();
         }
     }

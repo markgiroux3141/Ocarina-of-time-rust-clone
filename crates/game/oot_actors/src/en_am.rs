@@ -53,7 +53,7 @@ use oot_game::actor::*;
 use oot_game::actor_ctx::{
     ACTORCAT_BG, ACTORCAT_ENEMY, ActorImpl, ActorProfile, actor_spawn_floor_dust_ring, actor_test_floor_in_direction, audio_play_actor_sfx2, audio_play_actor_sfx_at, enemy_start_finishing_blow,
 };
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_GOMA_JR_FREEZE, NA_SE_EV_ROCK_SLIDE, NA_SE_IT_SHIELD_REFLECT_SW, NA_SE_PL_BODY_HIT, SFX_FLAG, SfxPos};
 use oot_game::collision_check::*;
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
@@ -88,7 +88,15 @@ pub const TYPE: Field = Field::whole(
 );
 
 /// En_Am's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0613).cond("C-Up while it's targeted").note("Navi: an Armos: stop it, then destroy it"),
+    ],
+};
 
 /// `ArmosType` (`z_en_am.h`).
 pub const ARMOS_STATUE: i16 = 0;

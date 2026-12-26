@@ -31,6 +31,9 @@ pub enum TexSrc {
     /// An RGBA32 image at `offset` in a ROM file, `pixels` long, greyed as the pause menu greys
     /// it in RAM (`KaleidoScope_GrayOutTextureRGBA32`, `crate::kaleido::gray_out_texture_rgba32`).
     GrayRgba32 { file: String, offset: u32, pixels: u32 },
+    /// A CI8 image at `offset` in a ROM file, `pixels` long, drawn through the RGBA16 palette at
+    /// `tlut` in the same file (`gDPLoadTLUT_pal256`): loaded as the RGBA16 texels that makes.
+    Ci8 { file: String, offset: u32, tlut: u32, pixels: u32 },
 }
 
 /// The draw code's `gDPLoadTextureBlock` (or `_4b` for 4-bit sizes).
@@ -111,6 +114,7 @@ fn tex_segment(tex: &TexSrc) -> (BakeSegment, u32) {
         TexSrc::Symbol { file, symbol } => (BakeSegment::Texture { file: file.clone(), symbol: symbol.clone() }, 0),
         TexSrc::File { file, offset } => (BakeSegment::File(file.clone()), *offset),
         TexSrc::GrayRgba32 { file, offset, pixels } => (BakeSegment::GrayRgba32 { file: file.clone(), offset: *offset, pixels: *pixels }, 0),
+        TexSrc::Ci8 { file, offset, tlut, pixels } => (BakeSegment::Ci8 { file: file.clone(), offset: *offset, tlut: *tlut, pixels: *pixels }, 0),
     }
 }
 

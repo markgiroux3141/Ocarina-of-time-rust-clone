@@ -64,6 +64,9 @@ pub struct DrawParams {
     /// ones: the RSP doesn't normalise them, so the lights give that much less (Ganondorf's cape,
     /// 30). `None` for full ones, as the baked meshes' are taken.
     pub normal_length: Option<f32>,
+    /// Texture slot 0's image is the frame's `Portrait` (`DrawLists::portrait`): a picture the
+    /// game rendered into memory first and draws as a texture (the pause menu's Link).
+    pub portrait: bool,
 }
 
 /// One texture of a mesh replaced for a draw (`DrawParams::texture_images`): the address it was
@@ -126,6 +129,27 @@ pub struct Perspective {
     pub far: f32,
 }
 
+/// A small picture drawn before the frame into its own colour and depth buffers, for the draws
+/// that take it as a texture (`DrawParams::portrait`): the game's `Player_DrawPauseImpl`, which
+/// renders Link into `curFrameBuffer` for the equipment page.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Portrait {
+    /// The picture's size in pixels.
+    pub width: u32,
+    pub height: u32,
+    /// Its draws, in order, in the world's space.
+    pub cmds: Vec<DrawCmd>,
+    /// The view and the projection (its depth 0 to 1, as the renderer's).
+    pub view: Mat4,
+    pub proj: Mat4,
+    /// One directional light (towards it, not normalised) and the ambient, 0 to 1.
+    pub light_dir: Vec3,
+    pub light_color: Vec3,
+    pub ambient: Vec3,
+    /// What it's cleared to (RGBA).
+    pub clear: [f32; 4],
+}
+
 /// A coloured line vertex (debug lines come in pairs).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LinePoint {
@@ -153,6 +177,8 @@ pub struct DrawLists {
     /// the fills kept inside it: the game's frame is 4:3, and what lies beyond it (a prerendered
     /// room's own geometry, actors culled by the game's 4:3 view) mustn't show (ADR 0014, 0059).
     pub pillarbox: bool,
+    /// The game's frame, which the combiner's noise is seeded by: the same picture for the same frame.
+    pub noise_seed: u32,
     /// The pause menu (`KaleidoScope_Draw` into `POLY_OPA_DISP`, over the saved frame): drawn
     /// after the 3D lists, their fills and the letterbox, before the overlay's fill and
     /// `overlay_2d`, in `pause_view`'s perspective. Each command's transform is the view and the
@@ -161,6 +187,8 @@ pub struct DrawLists {
     /// The pause menu's projection (`View_Apply`'s `guPerspective`); the aspect is the target's,
     /// as the 3D view's.
     pub pause_view: Option<Perspective>,
+    /// The picture this frame's `DrawParams::portrait` draws take as their texture.
+    pub portrait: Option<Portrait>,
     /// Full-screen fills (RGBA, blended by alpha), drawn where the game's lists put them: at the
     /// end of the OPA list, at the end of the XLU list, and at the start of the overlay (over the
     /// letterbox, under `overlay_2d`).
@@ -170,10 +198,10 @@ pub struct DrawLists {
     /// The frame so far in shades of this colour, blended over it by its alpha: after `overlay_fill`,
     /// under `overlay_2d` (`VisMono_Draw`).
     pub vis_mono: Option<[u8; 4]>,
-    /// A pixel of the 320x240 screen (x right, y down; a wider target widens about its
-    /// centre) whose depth the renderer reads back once the frame is drawn
-    /// (`Renderer::read_depth_probe`): the game's `Environment_GraphCallback`.
-    pub depth_probe: Option<[i32; 2]>,
+    /// Pixels of the 320x240 screen (x right, y down; a wider target widens about its
+    /// centre; up to 33) whose depths the renderer reads back once the frame is drawn
+    /// (`Renderer::read_depth_probes`): the game's `Environment_GraphCallback`.
+    pub depth_probes: Vec<[i32; 2]>,
     /// What the 3D lists' projection is multiplied by on the right (the game's view distortion:
     /// under water, a hot room, Jabu-Jabu's breathing); the identity for none.
     pub distortion: glam::Mat4,

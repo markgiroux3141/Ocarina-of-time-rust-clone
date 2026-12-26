@@ -39,7 +39,7 @@ use eng_math::{approach_s, cos_s, scaled_step_to_s, sin_s, smooth_step_to_s, ste
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_MISC, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::*;
 use oot_game::collision_check::*;
 use oot_game::pack::keys;
@@ -57,7 +57,16 @@ pub const PROFILE: ActorProfile = ActorProfile { id: ACTOR_EN_DEKUBABA, name: "E
 pub const TYPE: Field = Field::whole("params", Kind::Named(&[(0, "EN_DEKUBABA_TYPE_NORMAL"), (1, "EN_DEKUBABA_TYPE_BIG")]), "a Deku Baba or a big one");
 
 /// En_Dekubaba's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0607).cond("C-Up while it's targeted").note("Navi: a Deku Baba: hit it when it lunges"),
+        TextLine::new(0x0608).cond("C-Up while it's targeted").note("Navi: a Big Deku Baba: hit it when it lunges"),
+    ],
+};
 
 /// `EnDekubabaType`.
 pub const EN_DEKUBABA_TYPE_NORMAL: i16 = 0;

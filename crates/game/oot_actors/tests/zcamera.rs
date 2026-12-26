@@ -128,7 +128,10 @@ fn assets() -> Option<Arc<GameAssets>> {
 }
 
 fn kokiri_forest() -> Option<PlayState> {
-    let a = assets()?;
+    enter_kokiri_forest(assets()?)
+}
+
+fn enter_kokiri_forest(a: Arc<GameAssets>) -> Option<PlayState> {
     let e = a.scenes.entrance_index("ENTR_KOKIRI_FOREST_3").expect("entrance");
     let mut save = SaveContext::new(e, false, oot_game::env::clock_time(10, 0) as u16);
     common::after_sarias_greeting(&mut save);
@@ -217,38 +220,25 @@ fn the_reticle_flies_in_from_the_centre_and_fades_when_lost() {
 
 #[test]
 fn placeholders_are_never_targets() {
-    let Some(mut w) = kokiri_forest() else { return };
+    let Ok(pack) = oot_game::pack::GamePack::open_default() else { return };
+    // Every actor's ported; one stands in all the same when its files won't load. The Kokiri children's
+    // overlay (En_Ko, 0x163) replaced: the forest's children are placeholders.
+    let mut ov = oot_actors::overlays();
+    ov.register(en_ko::ACTOR_EN_KO, oot_game::spawn::Placeholder::init);
+    let a = Arc::new(GameAssets::load(pack, ov).expect("the pack's tables"));
+    let Some(mut w) = enter_kokiri_forest(a) else { return };
     let mut prev = PadState::default();
     for _ in 0..4 {
         frame(&mut w, &mut prev, stick(0, 0));
-    }
-    // Saria (En_Sa) was room 0's last unported placement: spawn placeholders of up to three
-    // unported actors whose profile says targetable and whose object is loaded, in front of Link.
-    let a = w.assets.clone().unwrap();
-    let ov = oot_actors::overlays();
-    let ids: Vec<i16> = (0..a.actors.actors.len() as i16)
-        .filter(|&id| !ov.is_ported(id))
-        .filter(|&id| {
-            a.actors.get(id).and_then(|r| r.init.as_ref()).is_some_and(|i| {
-                i.id == id && i.flags & ACTOR_FLAG_ATTENTION_ENABLED != 0 && w.object_ctx.get_index(i.object_id).is_some_and(|b| w.object_ctx.is_loaded(b))
-            })
-        })
-        .take(3)
-        .collect();
-    // (Two are left since Phase 18; none will be once every actor is ported.)
-    assert!(!ids.is_empty(), "unported targetable actors with a loaded object");
-    let at = w.player().actor.world_pos;
-    for (i, &id) in ids.iter().enumerate() {
-        let h = w.actor_spawn(id, at + Vec3::new(-60.0 + 60.0 * i as f32, 0.0, -100.0), [0; 3], 0).expect("Actor_Spawn");
-        let p = w.actors.downcast::<oot_game::spawn::Placeholder>(h).expect("a placeholder");
-        assert_ne!(p.profile_flags & ACTOR_FLAG_ATTENTION_ENABLED, 0, "its profile says targetable");
     }
     frame(&mut w, &mut prev, stick(0, 0));
     let placeholders: Vec<_> = w.actors.all().into_iter().filter(|&h| w.actors.get(h).is_some_and(|a| a.name() == "Placeholder")).collect();
     assert!(!placeholders.is_empty());
     // Actor_Spawn gives a placeholder its profile's flags without ACTOR_FLAG_ATTENTION_ENABLED.
     for &h in &placeholders {
-        assert_eq!(w.actors.actor(h).unwrap().flags & ACTOR_FLAG_ATTENTION_ENABLED, 0);
+        let p = w.actors.downcast::<oot_game::spawn::Placeholder>(h).expect("a placeholder");
+        assert_ne!(p.profile_flags & ACTOR_FLAG_ATTENTION_ENABLED, 0, "its profile says targetable");
+        assert_eq!(p.actor.flags & ACTOR_FLAG_ATTENTION_ENABLED, 0);
     }
     // Stand next to each one facing it: Attention_FindActorInCategory skips actors without ACTOR_FLAG_ATTENTION_ENABLED, so
     // it's never the Z candidate, and Z can't lock on to it.

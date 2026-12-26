@@ -56,7 +56,7 @@ use eng_math::{approach_f, smooth_step_to_f};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, actor_set_player_knockback_small_no_damage, audio_play_actor_sfx2};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::collision_check::*;
 use oot_game::pack::keys;
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
@@ -76,7 +76,15 @@ pub const PROFILE: ActorProfile = ActorProfile { id: ACTOR_EN_BUBBLE, name: "En_
 pub const PARAMS: Field = Field::whole("params", Kind::Unused, "read by nothing (every placement 0xFFFF)");
 
 /// En_Bubble's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[PARAMS], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[PARAMS],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0616).cond("C-Up while it's targeted").note("Navi: a Shabom: the blade bounces off"),
+    ],
+};
 
 // The sounds (`include/tables/sfx/enemybank_table.h`).
 /// `NA_SE_EN_AWA_BOUND` (0x3948).

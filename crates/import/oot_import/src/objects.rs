@@ -345,6 +345,20 @@ impl ObjectSegments {
                     oot_game::kaleido::gray_out_texture_rgba32(&mut img);
                     bindings.push(Binding { segment: *seg, buf: img.as_slice().into(), base: 0 });
                 }
+                BakeSegment::Ci8 { file: name, offset, tlut, pixels } => {
+                    let buf = files.get(name).with_context(|| format!("{name} not in the ROM"))?;
+                    let (start, tlut) = (*offset as usize, *tlut as usize);
+                    let texels = buf.get(start..start + *pixels as usize).with_context(|| format!("{name}: no {pixels} texels at {start:#x}"))?;
+                    let pal = buf.get(tlut..tlut + 512).with_context(|| format!("{name}: no palette at {tlut:#x}"))?;
+                    let img: Vec<u8> = texels.iter().flat_map(|&i| [pal[i as usize * 2], pal[i as usize * 2 + 1]]).collect();
+                    bindings.push(Binding { segment: *seg, buf: img.as_slice().into(), base: 0 });
+                }
+                BakeSegment::U16Mask { file: name, offset, count, values } => {
+                    let buf = files.get(name).with_context(|| format!("{name} not in the ROM"))?;
+                    let table = buf.get(*offset as usize..*offset as usize + *count as usize * 2).with_context(|| format!("{name}: no {count} entries at {offset:#x}"))?;
+                    let img: Vec<u8> = table.chunks_exact(2).map(|b| if values.contains(&u16::from_be_bytes([b[0], b[1]])) { 0xFF } else { 0 }).collect();
+                    bindings.push(Binding { segment: *seg, buf: img.as_slice().into(), base: 0 });
+                }
                 BakeSegment::Bytes(bytes) => {
                     bindings.push(Binding { segment: *seg, buf: bytes.as_slice().into(), base: 0 });
                 }

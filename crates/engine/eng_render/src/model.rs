@@ -38,6 +38,9 @@ pub struct GpuModel {
     /// Where each texture was loaded from (`TextureImage::source_addr`), what
     /// `DrawParams::texture_images` names.
     sources: Vec<Option<u32>>,
+    /// The texture bind groups with the portrait in slot 0 (`eng_gfx::DrawParams::portrait`), and
+    /// which portrait target they're for (`PortraitTarget::id`).
+    portrait: Option<(u32, Vec<wgpu::BindGroup>)>,
     /// The draw's own texels (`eng_gfx::DrawParams::image` in texture slot 0,
     /// `DrawParams::texture_images` by source), if it has them.
     image: Option<ImageOverride>,
@@ -170,6 +173,7 @@ impl Renderer {
             tex_keys,
             views,
             sources: draw.textures.iter().map(|t| t.source_addr).collect(),
+            portrait: None,
             image: None,
             draws,
             skinned: base.clone(),
@@ -274,9 +278,29 @@ impl Renderer {
     }
 }
 
+impl Renderer {
+    /// Gives the model the frame's portrait in texture slot 0 (`eng_gfx::DrawParams::portrait`), or
+    /// takes it back. The bind groups are made again only for a new target.
+    pub(crate) fn set_portrait(&mut self, device: &wgpu::Device, model: &mut GpuModel, on: bool) {
+        let target = self.portrait.as_ref().filter(|_| on).map(|p| (p.id, p.target.resolve_view.clone()));
+        let Some((id, view)) = target else {
+            model.portrait = None;
+            return;
+        };
+        if model.portrait.as_ref().is_none_or(|(i, _)| *i != id) {
+            let views = model.views.clone();
+            let bgs = model.tex_keys.clone().into_iter().map(|k| self.texture_bind_group(device, &views, k, Some(&view))).collect();
+            model.portrait = Some((id, bgs));
+        }
+    }
+}
+
 impl GpuModel {
     /// The bind group of texture set `i`: the draw's own image in slot 0 when it has one.
     pub(crate) fn texture_bg(&self, i: usize) -> &wgpu::BindGroup {
+        if let Some((_, bgs)) = &self.portrait {
+            return &bgs[i];
+        }
         match &self.image {
             Some(o) => &o.bgs[i],
             None => &self.texture_bgs[i],

@@ -48,7 +48,7 @@ use oot_game::actor::*;
 use oot_game::actor_ctx::{
     ACTORCAT_ENEMY, ACTORCAT_PROP, ActorImpl, ActorProfile, actor_get_collided_explosive, actor_set_player_knockback_large_no_damage, audio_play_actor_sfx2, math_cos_f, math_sin_f,
 };
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::collision_check::*;
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
@@ -86,7 +86,15 @@ pub const PROFILE: ActorProfile = ActorProfile {
 pub const UNUSED: Field = Field::whole("params", Kind::Unused, "not read: init writes 0, then its hands write what they have done");
 
 /// En_Dh's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[UNUSED], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[UNUSED],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x062F).cond("C-Up while it's targeted").note("Navi: Dead Hand: its head"),
+    ],
+};
 
 /// `EnDhParams`.
 pub const ENDH_HANDS_KILLED_4: i16 = -4;

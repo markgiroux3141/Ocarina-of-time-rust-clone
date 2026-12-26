@@ -37,7 +37,7 @@
 //! is the skeleton (`SkelAnime_DrawOpa`), its root limb scaled by `rootScale`
 //! (`EnDodojr_OverrideLimbDraw`); `draw_update` puts `headPos` (480, 620, 0 from limb 4's
 //! parent's matrix), which the eating reads. The circle shadow (18, off at first) is the shape's
-//! (`ActorShape_Init`'s, drawn by `Actor_Draw`). Nothing sets the hammer's `unk_02` yet (the hammer isn't ported). @bug
+//! (`ActorShape_Init`'s, drawn by `Actor_Draw`). @bug
 //! (game): `EnDodojr_CheckNearbyBombs` narrows its search box to the last bomb's world position
 //! rather than its distance, so past the first bomb it finds, a nearer one may be passed over or a
 //! further one taken; the surfacing dust is at y 0 (`floorHeight` not read yet, the C's comment).
@@ -54,7 +54,7 @@ use eng_math::{cos_s, sin_s, smooth_step_to_s, vec3f_yaw};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_EXPLOSIVE, ActorHandle, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_DODO_M_GND, NA_SE_EN_GOMA_JR_FREEZE, NA_SE_IT_BOMB_EXPLOSION};
 use oot_game::collision_check::*;
 use oot_game::pack::keys;
@@ -86,7 +86,15 @@ pub const PROFILE: ActorProfile =
 pub const PARAMS: Field = Field::whole("params", Kind::Unused, "read by nothing (every placement 0xFFFF)");
 
 /// En_Dodojr's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[PARAMS], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[PARAMS],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x060E).cond("C-Up while it's targeted").note("Navi: a Baby Dodongo: it explodes"),
+    ],
+};
 
 // The sounds (`include/tables/sfx/enemybank_table.h`).
 /// `NA_SE_EN_DODO_M_CRY` (0x3820).

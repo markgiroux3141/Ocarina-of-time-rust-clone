@@ -27,7 +27,7 @@
 //! `Bg_Bdan_Objects` type 2); blue 0x3C (room 3: Ruto's, door 12), 0x12 (room 4), 0x0D (room 7);
 //! tall yellow 0x0F (type 3, room 1's bottom: the compass's chest).
 //!
-//! The whole overlay is ported but the rumble (`Rumble_Request`, the controller's).
+//! The whole overlay is ported.
 //!
 //! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Jabu-Jabu's
 //! Belly: room 0's 0x3B04; room 1's 0x3A00; room 5's 0x3D04; room 7's 0x3800 and 0x1C01; room 14's
@@ -407,7 +407,7 @@ impl BgBdanSwitch {
             if self.unk_1c8 <= 0.1 {
                 self.func_8086d730();
                 audio_play_actor_sfx2(play, NA_SE_EV_FOOT_SWITCH);
-                // not ported: Rumble_Request(xyzDistToPlayerSq, 120, 20, 10).
+                play.rumble.request(self.actor.xyz_dist_to_player_sq, 120, 20, 10);
             }
         }
     }
@@ -480,7 +480,7 @@ impl BgBdanSwitch {
         if self.unk_1c8 <= 0.6 {
             self.func_8086d9f8();
             audio_play_actor_sfx2(play, NA_SE_EV_FOOT_SWITCH);
-            // not ported: Rumble_Request(xyzDistToPlayerSq, 120, 20, 10).
+            play.rumble.request(self.actor.xyz_dist_to_player_sq, 120, 20, 10);
         }
     }
 
@@ -497,7 +497,7 @@ impl BgBdanSwitch {
             if self.unk_1c8 <= 0.1 {
                 self.func_8086db24();
                 audio_play_actor_sfx2(play, NA_SE_EV_FOOT_SWITCH);
-                // not ported: Rumble_Request(xyzDistToPlayerSq, 120, 20, 10).
+                play.rumble.request(self.actor.xyz_dist_to_player_sq, 120, 20, 10);
             }
         }
     }

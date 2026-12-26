@@ -27,7 +27,7 @@
 //! The circle shadow is the shape's (`ActorShape_Init`'s, drawn by `Actor_Draw`), its scale by type
 //! (`EnHy_InitSetProperties`).
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId`: no masks yet, so none).
+//! With a mask on, its text (`MASK_REACTION_SET_DOG_LADY + type`).
 //!
 //! Params: `type` bits 0 to 6 (`EnHyType`, 0 to 20: the dog lady, the beggar (5), the bald man
 //! with his bag (3), the old man (7), ...); `pathIndex` bits 7 to 10 (the path the bald man walks
@@ -1240,7 +1240,10 @@ impl EnHy {
 /// clears `playedSfx` (the dog lady with a dog following), and whether it sets Player's
 /// `exchangeItemId` to `EXCH_ITEM_BOTTLE_BLUE_FIRE` (the beggar).
 fn en_hy_get_text_id(play: &PlayState, ty: i16, talon_event_chk_inf: u16) -> (u16, bool, bool) {
-    // MaskReaction_GetTextId(play, type + MASK_REACTION_SET_DOG_LADY): no masks, so 0.
+    let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, ty as usize + oot_game::face_reaction::MASK_REACTION_SET_DOG_LADY);
+    if text_id != 0 {
+        return (text_id, false, ty == ENHY_TYPE_BEGGAR);
+    }
     let s = &play.save;
     let fled = s.get_event_chk_inf(EVENTCHKINF_ZELDA_FLED_CASTLE);
     let talon_back = talon_event_chk_inf & (1 << (EVENTCHKINF_TALON_RETURNED_FROM_KAKARIKO & 0xF)) != 0;

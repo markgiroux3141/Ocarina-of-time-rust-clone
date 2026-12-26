@@ -28,8 +28,10 @@
 //! its channel (1 to 6: forest, water, shadow, fire, light, spirit) thins it away
 //! (`SEQ_CS_EFFECTS_TRIAL_DESTROY` as it starts).
 //!
-//! Not ported here: 3 (the snow: `ObjectKankyo_Snow` does nothing, and `ObjectKankyo_DrawSnow`
-//! isn't drawn; it takes the one place params 0 takes too).
+//! Params 3 is the snow (`ObjectKankyo_Snow` does nothing; `ObjectKankyo_DrawSnow`): up to 64
+//! flakes (`precipitation[PRECIP_SNOW_CUR]`, two more or fewer every 16 frames towards
+//! `PRECIP_SNOW_MAX`, which `En_Weather_Tag` or a cutscene sets) falling around the camera,
+//! wrapping round its view. It takes the one place params 0 takes too.
 //!
 //! Params: `params` the whole params (0 the fairy dust, 2 the lightning, 3 the snow, 4 the Sun's
 //! Song grave's spark, 5 Ganon's castle's beams; any other does nothing).
@@ -42,7 +44,7 @@ use oot_game::actor::{ACTOR_FLAG_UPDATE_CULLING_DISABLED, ACTOR_FLAG_DRAW_CULLIN
 use oot_game::actor_ctx::{ACTORCAT_ITEMACTION, ActorImpl, ActorProfile};
 use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, ObjectNeed};
 use oot_game::audio::sfx::{NA_SE_EV_NAVY_CRASH, NA_SE_EV_NAVY_FLY, NA_SE_VO_NA_HELLO_2, NA_SE_VO_NA_HELLO_3, NA_SE_VO_RT_THROW, SFX_FLAG, SfxPos};
-use oot_game::env::PRECIP_SNOW_MAX;
+use oot_game::env::{PRECIP_SNOW_CUR, PRECIP_SNOW_MAX};
 use oot_game::gbi::setup_dl;
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo};
@@ -88,6 +90,7 @@ const SCENE_KOKIRI_FOREST: u16 = 0x55;
 const ENTR_KOKIRI_FOREST_0: u16 = 0x00EE;
 
 const BAKE: &str = "Object_Kankyo/dust_mote";
+pub const BAKE_SNOW: &str = "Object_Kankyo/snow";
 const SEG_SETUP: u8 = 0x0D;
 const SEG_COLOR: u8 = 0x0E;
 
@@ -129,6 +132,20 @@ pub fn bakes() -> Vec<MeshBake> {
             body: BakeBody::DLists(vec![(keep.into(), "gEffLightningDL".into())]),
         });
     }
+    // ObjectKankyo_DrawSnow: its colours (200, 200, 200, 180, both), gDust5Tex on segment 8,
+    // Gfx_SetupDL_61Xlu, gEffDustDL.
+    let snow = u32::from_be_bytes([200, 200, 200, 180]);
+    v.push(MeshBake {
+        name: BAKE_SNOW.into(),
+        object: keep.into(),
+        segments: vec![
+            (SEG_COLOR, BakeSegment::Commands(vec![(0xFA00_0000u32, snow), (0xFB00_0000u32, snow), (0xDF00_0000u32, 0u32)])),
+            (0x08, BakeSegment::Texture { file: keep.into(), symbol: "gDust5Tex".into() }),
+            (SEG_SETUP, BakeSegment::Commands(setup61.0.clone())),
+        ],
+        prelude: vec![SEG_COLOR, SEG_SETUP],
+        body: BakeBody::DLists(vec![(keep.into(), "gEffDustDL".into())]),
+    });
     // ObjectKankyo_DrawSunGraveSpark: Gfx_SetupDL_25Xlu (the bake's start), the colours,
     // D_80BA5900's texture on segment 8, object_spot02_objects_DL_009620.
     for (i, tex) in D_80BA5900.iter().enumerate() {
@@ -286,6 +303,8 @@ pub struct ObjectKankyo {
     pub required_object_loaded: bool,
     /// What the last draw drew: each mote's place, scale and alpha.
     drawn: Vec<(Vec3, f32, u8)>,
+    /// Each snowflake's place in the last draw.
+    snow: Vec<Vec3>,
     /// The lightning's or the spark's draw this frame (`draw_update`).
     pub cue_draw: Option<CueDraw>,
 }
@@ -332,7 +351,7 @@ impl ObjectKankyo {
             }
             p => log::debug!("Object_Kankyo params {p}: nothing (the C's default)"),
         }
-        Box::new(ObjectKankyo { actor, action, effects, prev_eye_pos: Vec3::ZERO, required_object_slot: None, required_object_loaded: false, drawn: Vec::new(), cue_draw: None })
+        Box::new(ObjectKankyo { actor, action, effects, prev_eye_pos: Vec3::ZERO, required_object_slot: None, required_object_loaded: false, drawn: Vec::new(), snow: Vec::new(), cue_draw: None })
     }
 
     /// `ObjectKankyo_Lightning`: with channel 0's cue, state 0 waits for its id 2 (the timer at
@@ -498,6 +517,77 @@ impl ObjectKankyo {
         let prim = [((105.0 * a) as i32 as u8).wrapping_add(150), 255, ((105.0 * a) as i32 as u8).wrapping_add(150), e.alpha];
         let env = [((155.0 * a) as i32 as u8).wrapping_add(100), (255.0 * a) as i32 as u8, 255u8.wrapping_sub((255.0 * a) as i32 as u8), e.alpha];
         Some(CueDraw { bake: spark_bake(e.timer as usize & 7), mtx, prim, env })
+    }
+
+    /// `ObjectKankyo_DrawSnow`: the flakes moved, and where each is drawn. Skipped with the main
+    /// camera in water.
+    fn draw_snow(&mut self, play: &mut PlayState) {
+        if play.game_camera.state_flags & 0x100 != 0 {
+            return;
+        }
+        let p = &mut play.env_ctx.precipitation;
+        if play.state_frames % 16 == 0 {
+            if p[PRECIP_SNOW_CUR] < p[PRECIP_SNOW_MAX] {
+                p[PRECIP_SNOW_CUR] += 2;
+            } else if p[PRECIP_SNOW_CUR] > p[PRECIP_SNOW_MAX] {
+                p[PRECIP_SNOW_CUR] -= 2;
+            }
+        }
+        let n = (p[PRECIP_SNOW_CUR] as usize).min(self.effects.len());
+        let (eye, at) = (play.view.eye, play.view.at);
+        let d = at - eye;
+        let dist = (d.x * d.x + d.y * d.y + d.z * d.z).sqrt();
+        // 80 in front of the camera.
+        let base = Vec3::new(eye.x + d.x / dist * 80.0, eye.y + d.y / dist * 80.0, eye.z + d.z / dist * 80.0);
+        let rand = &mut play.rand;
+        for e in &mut self.effects[..n] {
+            match e.state {
+                0 => {
+                    e.base = base;
+                    e.pos.x = (rand.zero_one() - 0.5) * 160.0;
+                    e.pos.y = 80.0;
+                    e.pos.z = (rand.zero_one() - 0.5) * 160.0;
+                    if e.base.y + e.pos.y < 50.0 {
+                        e.base.y = 50.0;
+                    }
+                    e.speed = rand.zero_one() * 5.0 + 0.5;
+                    e.dir_phase.x = rand.zero_one() * 360.0;
+                    e.dir_phase.z = rand.zero_one() * 360.0;
+                    e.state += 1;
+                }
+                1 => {
+                    e.dir_phase.x += 0.049999997 * rand.zero_one();
+                    e.dir_phase.z += 0.049999997 * rand.zero_one();
+                    e.pos.x += (e.dir_phase.x * 0.01).sin();
+                    e.pos.z += (e.dir_phase.z * 0.01).cos();
+                    e.pos.y += -e.speed;
+                    if e.base.y + e.pos.y < self.actor.world_pos.y || e.base.y + e.pos.y < eye.y - 150.0 {
+                        e.state += 1;
+                    }
+                    // Off the view's box across: wrapped round to the other side.
+                    let max_dist = 80.0;
+                    if e.base.x + e.pos.x - base.x > max_dist {
+                        e.base.x = base.x - max_dist;
+                        e.pos.x = 0.0;
+                    }
+                    if e.base.x + e.pos.x - base.x < -max_dist {
+                        e.base.x = base.x + max_dist;
+                        e.pos.x = 0.0;
+                    }
+                    if e.base.z + e.pos.z - base.z > max_dist {
+                        e.base.z = base.z - max_dist;
+                        e.pos.z = 0.0;
+                    }
+                    if e.base.z + e.pos.z - base.z < -max_dist {
+                        e.base.z = base.z + max_dist;
+                        e.pos.z = 0.0;
+                    }
+                }
+                2 => e.state = 0,
+                _ => {}
+            }
+            self.snow.push(e.base + e.pos);
+        }
     }
 
     /// `ObjectKankyo_Fairies`.
@@ -722,9 +812,13 @@ impl ActorImpl for ObjectKankyo {
     /// change the spark; `ObjectKankyo_DrawFairies`' changes (0): each mote's scale by its alpha
     /// (before this frame's change), then the alpha fading (the first 32 in while circling, out
     /// otherwise; the rest blinking by `alphaTimer`). Skipped with the main camera's `stateFlags &
-    /// 0x100`.
+    /// 0x100`. The snow's (3) flakes move here.
     fn draw_update(&mut self, play: &mut PlayState) {
         self.drawn.clear();
+        self.snow.clear();
+        if PARAMS.get(self.actor.params) == 3 {
+            self.draw_snow(play);
+        }
         self.cue_draw = match PARAMS.get(self.actor.params) {
             2 => self.draw_lightning(play),
             4 => self.draw_sun_grave_spark(play),
@@ -778,6 +872,10 @@ impl ActorImpl for ObjectKankyo {
             sv.prim[SEG_COLOR as usize] = Some(prim);
             sv.env[SEG_COLOR as usize] = Some(env);
             out.xlu.push(DrawCmd { mesh: MeshKey::named(keys::bake(BAKE)), transform: m, bones: Vec::new(), params: DrawParams { segments: Some(sv), ..Default::default() } });
+        }
+        for &p in &self.snow {
+            let m = Mat4::from_translation(p) * Mat4::from_scale(Vec3::splat(0.05)) * view.billboard;
+            out.xlu.push(DrawCmd { mesh: MeshKey::named(keys::bake(BAKE_SNOW)), transform: m, bones: Vec::new(), params: DrawParams::default() });
         }
         // ObjectKankyo_DrawLightning, ObjectKankyo_DrawSunGraveSpark: their matrices times the
         // billboard (the lightning's gSPMatrix(&D_01000000, G_MTX_MUL), the spark's

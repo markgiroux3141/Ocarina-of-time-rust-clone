@@ -1,12 +1,7 @@
 //! Player movement, ported from `ovl_player_actor/z_player.c` (the decomp commit in use still
 //! calls most of these `func_808xxxxx`; each port names its original).
 //!
-//! Scope: standing, turning in place, walking/running with the walk/run blend, rolling on A
-//! (including bonking into walls), running off ledges (auto-jump or fall), air control,
-//! landing (including fall-damage stagger and landing rolls), and the head/torso look and
-//! lean rotations. Everything that needs items, targeting, water, cutscenes, other actors,
-//! ledge hanging or climbing is left out. The interrupt checks for those are stubbed to
-//! "not taken", and the list is in the spike 03 findings.
+//! Not ported: the debug fly mode (`Player_UpdateNoclip`).
 //!
 //! Naming: fields keep the decomp's `unk_XXX` names where the decomp has no name yet, so the
 //! port can be diffed against the C. File-scope statics (`sControlStickMagnitude` ...) live in
@@ -19,10 +14,10 @@
 //! 7 knocked over, 8 to 12 as 14, 13 idle, 14 a few slow steps, 15 a few steps at the exit's
 //! speed); bits 12 to 15 unused (0xF in the debug `depth_test_scene`). Init sets
 //! `respawn[RESPAWN_MODE_DOWN].playerParams` to idle with the same camera.
-//! Flags: `Player_Init` sets the scene's bit in `infTable[INFTABLE_INDEX_1AX]` (the scenes
-//! visited, for the pause map; not ported) and reads EVENTCHKINF_B0 and EVENTCHKINF_25 for the
-//! title card (ported in `oot_game::play_scene`); dismounting reads EVENTCHKINF_EPONA_OBTAINED (not
-//! ported); the debug fly mode's L and D-left sets the room's temp clear flag (not ported).
+//! Flags: `Player_Init` sets the scene's bit in `infTable[INFTABLE_INDEX_1AX]` (the
+//! dungeons visited, for the minimap's entrance marks) and reads EVENTCHKINF_B0 and EVENTCHKINF_25 for
+//! the title card (all ported in `oot_game::play_scene`); dismounting reads EVENTCHKINF_EPONA_OBTAINED;
+//! the debug fly mode's L and D-left sets the room's temp clear flag (not ported).
 
 #![allow(non_snake_case)] // fields keep the decomp's unk_XXX names
 
@@ -154,6 +149,8 @@ pub const PLAYER_DOORTYPE_FAKE: i8 = 3;
 /// these in place).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PlayRequest {
+    /// `Player_RequestRumble`: `Rumble_Request` at distance 0.
+    Rumble { source_strength: u8, duration: u8, decrease_rate: u8 },
     /// `Player_RequestCameraSetting`: `Camera_RequestSetting` on the main camera, unless the scene's camera
     /// is fixed (`Play_CamIsNotFixed`), where `CAM_SET_SCENE_TRANSITION` only changes the
     /// interface alpha.
@@ -166,6 +163,8 @@ pub enum PlayRequest {
     CamDone,
     /// `interfaceCtx.hbaAmmo--` (`func_808350A4`): what's left.
     HbaAmmo(u16),
+    /// `play->shootingGalleryStatus` as Player leaves it (`func_808350A4`, `Player_Action_8084FA54`).
+    ShootingGalleryStatus(i8),
     /// `Room_RequestNewRoom`: load a room.
     RoomLoad(i8),
     /// `Room_FinishRoomChange`: the previous room goes.
@@ -250,6 +249,8 @@ pub enum PlayRequest {
     Quake { speed: i32, y: i32, duration: i32 },
     /// `TitleCard_Clear(play, &play->actorCtx.titleCtx)` (`Player_UseItem`'s cutscene items).
     TitleCardClear,
+    /// `play->haltAllActors = true` (`func_808382DC`'s void out).
+    HaltAllActors,
     /// `this->heldActor = Actor_SpawnAsChild(&play->actorCtx, &this->actor, play, ACTOR_EN_ARROW,
     /// world.pos, 0, shape.rot.y, 0, params)` (`func_8083442C`): the seed or arrow held, Player's
     /// child. Applied by Player's update, which sets `heldActor`.
@@ -439,7 +440,7 @@ const NA_SE_IT_HOOKSHOT_RECEIVE: u16 = 0x1828;
 /// `NA_SE_IT_BOOMERANG_THROW` (`itembank_table.h`: 0x1805).
 const NA_SE_IT_BOOMERANG_THROW: u16 = 0x1805;
 /// `NA_SE_PL_CATCH_BOOMERANG` (`playerbank_table.h`: 0x836).
-const NA_SE_PL_CATCH_BOOMERANG: u16 = 0x836;
+pub(crate) const NA_SE_PL_CATCH_BOOMERANG: u16 = 0x836;
 /// `D_808543CC` and `D_808543D4`: the bow's and the hookshot's raise from walking, and their wait.
 const D_808543CC: [&str; 2] = ["link_bow_walk2ready", "link_hook_walk2ready"];
 const D_808543D4: [&str; 2] = ["link_bow_bow_wait", "link_hook_wait"];
@@ -539,29 +540,73 @@ fn hover_scroll(gameplay_frames: u32) -> Vec<(u32, u32)> {
     oot_game::scene_table::gfx_two_tex_scroll(0, 0, 0, 16, 32, 1, 0, y2, 16, 32)
 }
 
-/// The child's Goron's Bracelet (`Player_DrawImpl`: `gLinkChildGoronBraceletDL` after the
-/// skeleton, its `gSPMatrix` of segment 0x0D's limb matrices putting it on the left forearm).
-const BRACELET_BAKE: &str = "Player/bracelet";
+// Player_DrawImpl's bakes, shared with the pause menu's Link.
+use oot_game::player_lib::{BOOT_BAKES, BRACELET_BAKE, GAUNTLET_BAKES, GAUNTLET_COLORS, SEG_GAUNTLET_COLOR};
+
+/// `sMaskDlists` by `currentMask - 1`: each on the head's matrix (segment 0x0D); the Bunny Hood's two
+/// ears each on its own, multiplied onto the head's (segment 0x0B: bones `EAR_BONES`).
+const MASK_BAKES: [(&str, &str); 8] = [
+    ("Player/mask_keaton", "gLinkChildKeatonMaskDL"),
+    ("Player/mask_skull", "gLinkChildSkullMaskDL"),
+    ("Player/mask_spooky", "gLinkChildSpookyMaskDL"),
+    ("Player/mask_bunny", "gLinkChildBunnyHoodDL"),
+    ("Player/mask_goron", "gLinkChildGoronMaskDL"),
+    ("Player/mask_zora", "gLinkChildZoraMaskDL"),
+    ("Player/mask_gerudo", "gLinkChildGerudoMaskDL"),
+    ("Player/mask_truth", "gLinkChildMaskOfTruthDL"),
+];
+/// The ears' bones, right then left: after the skeleton's 21 limbs.
+const EAR_BONES: [eng_gfx::BoneId; 2] = [21, 22];
+
+/// `BunnyEarKinematics` (`sBunnyEarKinematics`): the Bunny Hood's ears' swing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BunnyEarKinematics {
+    pub rot: [i16; 3],
+    pub ang_vel: [i16; 3],
+}
+
+impl BunnyEarKinematics {
+    /// `Player_UpdateBunnyEars`: damped, pulled back upright, pushed by `force` (his motion as his
+    /// body sees it), each at most 6000 a frame; bent backwards, they swivel outwards.
+    pub fn update(&mut self, force: [i16; 2]) {
+        for i in 0..2 {
+            let v = &mut self.ang_vel[i];
+            *v = v.wrapping_sub(*v >> 3);
+            *v = v.wrapping_add((-(self.rot[i] as i32) >> 2) as i16);
+            *v = v.wrapping_add(force[i] >> 2).clamp(-6000, 6000);
+            self.rot[i] = self.rot[i].wrapping_add(*v);
+        }
+        self.rot[2] = if self.rot[0] < 0 { self.rot[0] >> 1 } else { 0 };
+    }
+}
+
+/// The Bunny Hood's ears' matrices, right then left, on the head's `head` with the kinematics' `rot`
+/// (0: standing still, as `EnMm_Draw`'s).
+fn bunny_ears(head: glam::Mat4, rot: [i16; 3]) -> [glam::Mat4; 2] {
+    let right = [rot[1].wrapping_add(0x3E2), rot[2].wrapping_add(0xDBE), rot[0].wrapping_sub(0x348A)];
+    let left = [rot[1].wrapping_sub(0x3E2), rot[2].wrapping_neg().wrapping_sub(0xDBE), rot[0].wrapping_sub(0x348A)];
+    [(-240.0, right), (240.0, left)].map(|(z, rot)| head * oot_game::sys_matrix::MtxF::set_translate_rotate_yxz(97.0, -1203.0, z, rot).to_mat4())
+}
+
+/// `gLinkChildBunnyHoodDL` on someone else's head (`En_Mm`'s, once it's sold to him): `head` under
+/// `root`, the ears still.
+pub fn bunny_hood_draw(play: &PlayState, root: glam::Mat4, head: glam::Mat4) -> eng_gfx::DrawCmd {
+    let mut bones = vec![glam::Mat4::IDENTITY; EAR_BONES[0] as usize];
+    bones[play.data.limb("HEAD")] = head;
+    bones.extend(bunny_ears(head, [0; 3]));
+    let mesh = eng_gfx::MeshKey::named(oot_game::pack::keys::bake(MASK_BAKES[oot_game::face_reaction::PLAYER_MASK_BUNNY as usize - 1].0));
+    eng_gfx::DrawCmd { mesh, transform: root, bones, params: Default::default() }
+}
 
 /// `entrance_table.h`: the desert's side of the colossus, its cutscenes' entrance.
 const ENTR_DESERT_COLOSSUS_0: u16 = 0x123;
 
-/// The adult's gauntlet plates (`Player_DrawImpl`, strength 2 and up): both forearms' first
-/// plates, then each hand's second (open hand) or third, on the limbs' matrices (segment 0x0D),
-/// by `[left closed * 2 + right closed]`; their env colour (`sGauntletColors`) from
-/// `SEG_GAUNTLET_COLOR`.
-const GAUNTLET_BAKES: [&str; 4] = ["Player/gauntlets_open_open", "Player/gauntlets_open_closed", "Player/gauntlets_closed_open", "Player/gauntlets_closed_closed"];
-const SEG_GAUNTLET_COLOR: u8 = 0x0E;
-/// `sGauntletColors`: the silver gauntlets', the golden gauntlets'.
-const GAUNTLET_COLORS: [[u8; 3]; 2] = [[255, 255, 255], [254, 207, 15]];
-/// `sBootDListGroups`: the iron boots, the hover boots (both feet each, on the limbs' matrices).
-const BOOT_BAKES: [&str; 2] = ["Player/boots_iron", "Player/boots_hover"];
 /// `gLinkAdultHookshotReticleDL` (`Player_DrawHookshotReticle`).
 const RETICLE_BAKE: &str = "Player/hookshot_reticle";
 /// The reticle bake's setup segment (`SETUPDL_7`), one the list doesn't use.
 const SEG_RETICLE_SETUP: u8 = 0x0C;
 
-/// Player's own bakes (docs/adr/0012-actor-bakes.md): the frozen ice, the child's bracelet, the
+/// Player's own bakes (docs/adr/0012-actor-bakes.md): the frozen ice, the child's bracelet and masks, the
 /// adult's gauntlet plates and boots, the bottle in hand (`sBottleDLists`, its colour dynamic).
 pub fn bakes() -> Vec<oot_game::pack::MeshBake> {
     use oot_game::pack::{BakeBody, BakeSegment, MeshBake};
@@ -589,7 +634,14 @@ pub fn bakes() -> Vec<oot_game::pack::MeshBake> {
         prelude: vec![],
         body: BakeBody::DLists(vec![boy(&format!("gLinkAdultLeft{kind}BootDL")), boy(&format!("gLinkAdultRight{kind}BootDL"))]),
     });
-    gauntlets.chain(boots).chain(vec![
+    let masks = MASK_BAKES.iter().map(|&(name, dl)| MeshBake {
+        name: name.into(),
+        object: "object_link_child".into(),
+        segments: vec![(0x0D, BakeSegment::SkeletonMatrices { file: "object_link_child".into(), symbol: "gLinkChildSkel".into() }), (0x0B, BakeSegment::Matrices(EAR_BONES.to_vec()))],
+        prelude: vec![],
+        body: BakeBody::DLists(vec![("object_link_child".into(), dl.into())]),
+    });
+    gauntlets.chain(boots).chain(masks).chain(vec![
         MeshBake {
             name: HOVER_BAKE.into(),
             object: "gameplay_keep".into(),
@@ -911,6 +963,10 @@ pub enum Action {
     SwimIn,
     /// `Player_Action_SwingBottle`: the empty bottle swung (B), catching what's offered.
     SwingBottle,
+    /// `Player_Action_80850C68`: the fishing rod cast, held and reeled.
+    Fishing,
+    /// `Player_Action_80850E84`: a caught fish held up at the end of the line.
+    FishCaught,
     /// `Player_Action_8084EAC0`: drinking a potion, milk or a Poe.
     Drink,
     /// `Player_Action_8084EED8`: a bottled fairy let out.
@@ -983,6 +1039,8 @@ pub enum Action {
     /// `Player_Action_8084B1D8`: first person: C-Up's look (`unk_6AD` 1) or aiming an item
     /// (`unk_6AD` 2).
     FirstPerson,
+    /// `Player_Action_8084FA54`: the shooting gallery's game.
+    ShootingGallery,
     /// `Player_Action_8084E604`: throwing a Deku nut.
     ThrowNut,
     /// `Player_Action_ExchangeItem`: an item shown (a trade item, a bottle's contents), its text.
@@ -1068,7 +1126,7 @@ const ACTOR_BG_TOKI_SWD: i16 = 0x006C;
 const ACTOR_EN_RU1: i16 = 0x00A1;
 /// `NA_SE_VO_RT_FALL` (`sfx/voicebank.h`: 0x6862): Ruto's cry, held, as Link falls.
 const NA_SE_VO_RT_FALL: u16 = 0x6862;
-const ACTOR_EN_BOM_CHU: i16 = 0x00DA;
+use crate::en_bom_chu::ACTOR_EN_BOM_CHU;
 const ACTOR_EN_KUSA: i16 = 0x0125;
 const ACTOR_EN_ISHI: i16 = 0x014E;
 /// `NA_SE_PL_THROW` (`playerbank_table.h`: 0x83A).
@@ -1183,6 +1241,8 @@ impl Action {
             Action::Surface => "Player_Action_8084E1EC",
             Action::SwimIn => "Player_Action_8084D7C4",
             Action::SwingBottle => "Player_Action_SwingBottle",
+            Action::Fishing => "Player_Action_80850C68",
+            Action::FishCaught => "Player_Action_80850E84",
             Action::Drink => "Player_Action_8084EAC0",
             Action::FairyRelease => "Player_Action_8084EED8",
             Action::BottleDrop => "Player_Action_8084EFC0",
@@ -1214,6 +1274,7 @@ impl Action {
             Action::Push => "Player_Action_8084B898",
             Action::Pull => "Player_Action_8084B9E4",
             Action::FirstPerson => "Player_Action_8084B1D8",
+            Action::ShootingGallery => "Player_Action_8084FA54",
             Action::ThrowNut => "Player_Action_8084E604",
             Action::ExchangeItem => "Player_Action_ExchangeItem",
             Action::BeanCheckWait => "Player_Action_8084279C",
@@ -1318,6 +1379,9 @@ pub struct Env<'a> {
     pub hold_targeting: bool,
     /// `gSaveContext.minigameState` 1: `interfaceCtx.hbaAmmo`.
     pub hba_ammo: Option<u16>,
+    /// `play->shootingGalleryStatus`, `play->bombchuBowlingStatus`.
+    pub shooting_gallery_status: i8,
+    pub bombchu_bowling_status: i8,
     pub scene_id: u16,
     /// `play->spawn`: the spawn the scene was entered at (the return entrances).
     pub cur_spawn: usize,
@@ -1371,6 +1435,8 @@ impl<'a> Env<'a> {
             // (The save is in `io` while Player updates.)
             hold_targeting: io.borrow().save.z_target_setting != 0,
             hba_ammo: (io.borrow().save.minigame_state == 1).then_some(play.interface_ctx.hba_ammo),
+            shooting_gallery_status: play.shooting_gallery_status,
+            bombchu_bowling_status: play.bombchu_bowling_status,
             scene_id: play.scene_id,
             cur_spawn: play.cur_spawn,
             game_over_state: play.game_over_ctx.state,
@@ -1392,6 +1458,13 @@ impl Env<'_> {
     pub fn target(&self, h: ActorHandle) -> Option<&Actor> {
         self.actors.actor(h)
     }
+}
+
+/// `canTalkToLockOnWithCUp` (`Player_ActionHandler_Talk`, `Player_ActionHandler_0`): C-Up asks Navi
+/// about this target.
+fn can_talk_with_c_up(a: &Actor) -> bool {
+    const FLAGS: u32 = ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_TALK_WITH_C_UP;
+    a.flags & FLAGS == FLAGS || a.navi_enemy_id != oot_game::actor::NAVI_ENEMY_NONE
 }
 
 #[derive(Debug, Clone)]
@@ -1454,6 +1527,10 @@ pub struct Player {
     /// `unk_6A8`: the actor the ocarina is played to (`En_Okarina_Tag`'s spots, `En_Ma1`), kept
     /// while `PLAYER_STATE2_25`.
     pub unk_6a8: Option<ActorHandle>,
+    /// `closestSecretDistSq`: how near the nearest secret is this frame (`Actor_SetClosestSecretDistance`).
+    pub closest_secret_dist_sq: f32,
+    /// `unk_6A0`: the Stone of Agony's, up to its next rumble.
+    pub unk_6a0: f32,
     /// Head: z (headLimbRot.x), y (headLimbRot.y), x (headLimbRot.z). Upper body: x (upperLimbRot.x), y (upperLimbRot.y), z (upperLimbRot.z).
     pub upper_limb_yaw_secondary: i16,
     pub head_limb_rot_x: i16,
@@ -1502,9 +1579,13 @@ pub struct Player {
     pub item_ap: i32,
     pub held_item_id: u8,
     pub held_item_button: i8,
-    /// `currentMask` (`PLAYER_MASK_*`): set by `Player_UseItem`'s mask branch, which no button
-    /// reaches yet (masks aren't drawn).
+    /// `currentMask` (`PLAYER_MASK_*`): set by `Player_UseItem`'s mask branch.
     pub current_mask: u8,
+    /// `sSavedCurrentMask`: the mask before this frame's action, which a talk that starts in it puts
+    /// back (the text offered is from the frame before).
+    saved_current_mask: u8,
+    /// `sBunnyEarKinematics`.
+    pub bunny_ears: BunnyEarKinematics,
     /// `modelGroup`, `nextModelGroup` (PLAYER_MODELGROUP_*).
     pub model_group: usize,
     pub next_model_group: usize,
@@ -1560,6 +1641,10 @@ pub struct Player {
     pub sub_cam_id: i16,
     /// `interfaceCtx.hbaAmmo` in horseback archery (`minigameState` 1), as of this frame's start.
     pub hba_ammo_view: Option<u16>,
+    /// `play->shootingGalleryStatus` and `play->bombchuBowlingStatus`, as of this frame's start (the
+    /// first with Player's own changes, sent on by `PlayRequest::ShootingGalleryStatus`).
+    pub shooting_gallery_status: i8,
+    pub bombchu_bowling_status: i8,
     pub explosive_count: usize,
     /// `leftHandPos`: the left hand limb's origin in the last draw.
     pub left_hand_pos: Vec3,
@@ -1676,8 +1761,8 @@ pub struct Player {
     pub knockback_rot: i16,
     pub knockback_speed: f32,
     pub knockback_y_velocity: f32,
-    /// `unk_A86` (the Ganon fight's delayed damage; never set here), `unk_A87` (frames without
-    /// damage).
+    /// `unk_A86` (a void out's damage, one heart: -2 at the respawn, 1 two frames later, taken by
+    /// `func_808382DC`), `unk_A87` (frames without damage).
     pub unk_A86: i8,
     pub unk_A87: u8,
     /// `unk_A73`: 4 on a shot (`func_808350A4`) or a boomerang's throw, counted down by
@@ -1799,6 +1884,8 @@ impl Player {
             idle_type: 0,
             unk_6AD: 0,
             unk_6a8: None,
+            closest_secret_dist_sq: f32::MAX,
+            unk_6a0: 0.0,
             upper_limb_yaw_secondary: 0,
             head_limb_rot_x: 0,
             head_limb_rot_y: 0,
@@ -1837,6 +1924,8 @@ impl Player {
             held_item_id: oot_game::item::ITEM_NONE,
             held_item_button: 0,
             current_mask: 0,
+            saved_current_mask: 0,
+            bunny_ears: BunnyEarKinematics::default(),
             model_group: data.items.model_group("DEFAULT"),
             next_model_group: data.items.model_group("DEFAULT"),
             models_group: None,
@@ -1864,6 +1953,8 @@ impl Player {
             magic_view: MagicView::default(),
             sub_cam_id: oot_game::camera::CAM_ID_NONE,
             hba_ammo_view: None,
+            shooting_gallery_status: 0,
+            bombchu_bowling_status: 0,
             explosive_count: 0,
             left_hand_pos: pos,
             gameplay_frames: 0,
@@ -1951,7 +2042,10 @@ impl Player {
     /// `Player_Init` for a spawn from the scene's spawn list: the respawn point, then the
     /// start mode in `params` bits 8..11 (`sStartModeFuncs`).
     pub fn init(base: Actor, play: &mut PlayState) -> Box<dyn ActorImpl> {
-        // Player_Init: play->damagePlayer = Player_InflictDamage.
+        // Player_Init: play->shootingGalleryStatus = play->bombchuBowlingStatus = 0, and
+        // play->damagePlayer = Player_InflictDamage.
+        play.shooting_gallery_status = 0;
+        play.bombchu_bowling_status = 0;
         play.damage_player = Some(play_damage_player);
         let adult = play.save.adult;
         let data = play.data.clone();
@@ -1973,6 +2067,9 @@ impl Player {
             if respawn_flag == -3 {
                 p.actor.params = play.save.respawn[RESPAWN_MODE_RETURN].player_params;
             } else {
+                if respawn_flag == 1 || respawn_flag == -1 {
+                    p.unk_A86 = -2;
+                }
                 let mode = if respawn_flag < 0 { RESPAWN_MODE_DOWN } else { respawn_flag as usize - 1 };
                 if respawn_flag > 0 {
                     let r = play.save.respawn[mode];
@@ -2238,6 +2335,8 @@ impl Player {
         self.ammo_view = env.io.borrow().save.inventory.ammo;
         self.magic_view = MagicView::of(&env.io.borrow().save);
         self.hba_ammo_view = env.hba_ammo;
+        self.shooting_gallery_status = env.shooting_gallery_status;
+        self.bombchu_bowling_status = env.bombchu_bowling_status;
         self.explosive_count = env.actors.category(oot_game::actor_ctx::ACTORCAT_EXPLOSIVE).len();
         // The handle an explosive spawned in hand this update gets (Player_InitExplosiveIA).
         self.next_spawn_handle = Some(env.actors.next_handle());
@@ -2247,6 +2346,13 @@ impl Player {
         // Player_Update: what Player held is gone (update == NULL): Player_DetachHeldActor.
         if self.held_actor.is_some_and(|h| env.target(h).is_none_or(|a| a.killed)) {
             self.detach_held_actor(data);
+        }
+        if self.unk_A86 < 0 {
+            self.unk_A86 += 1;
+            if self.unk_A86 == 0 {
+                self.unk_A86 = 1;
+                self.sfx(PlayerSfx::NoPos(NA_SE_OC_REVENGE));
+            }
         }
         self.actor.prev_pos = self.actor.home_pos;
 
@@ -2352,7 +2458,9 @@ impl Player {
         // FaceChange_UpdateBlinking(this->faceChange.face, 20, 80, 6) and the face alternation.
         let blink = self.blinker.step();
         self.face = blink + if env.gameplay_frames & 32 != 0 { 0 } else { 3 };
-        // (currentMask == PLAYER_MASK_BUNNY: Player_UpdateBunnyEars; the masks aren't drawn.)
+        if self.current_mask == oot_game::face_reaction::PLAYER_MASK_BUNNY {
+            self.update_bunny_ears(env);
+        }
         if self.func_8002dd6c() {
             self.func_8084ff7c();
         }
@@ -2465,7 +2573,7 @@ impl Player {
                 } else {
                     self.fall_start_height = self.actor.world_pos.y as i16;
                 }
-                // (Player_DetectRumbleSecrets: the rumble.)
+                self.detect_rumble_secrets(env);
             }
         }
 
@@ -2508,6 +2616,7 @@ impl Player {
 
         self.s.use_held_item = false;
         self.s.held_item_button_is_held_down = false;
+        self.saved_current_mask = self.current_mask;
         if self.state3 & (1 << 2) == 0 {
             self.run_action(env);
         }
@@ -2526,7 +2635,6 @@ impl Player {
     /// `Player_UpdateCamAndSeqModes`'s camera half: the mode Player asks the main camera for
     /// (`Camera_RequestMode`), with the actor it passes to `Camera_SetViewParam(camera, 8, ...)`,
     /// or `None` in first person (`PLAYER_STATE1_20`); `seq_mode` is its sequence half.
-    /// Hookshot and `Player_Action_8084377C` aren't ported, so their modes never come up.
     pub fn update_cam_and_seq_modes(&self) -> Option<(i16, Option<ActorHandle>)> {
         use oot_game::camera::*;
         if self.cs_mode != 0 {
@@ -2585,17 +2693,16 @@ impl Player {
     }
 
     /// `Player_UpdateCamAndSeqModes`' sequence half: `SEQ_MODE_STILL` standing still in the
-    /// normal camera mode or in first person, else `SEQ_MODE_DEFAULT` (`SEQ_MODE_ENEMY` with an
-    /// enemy near, `targetCtx.bgmEnemy`, which nothing sets yet). Player isn't riding
-    /// (`PLAYER_STATE1_23`; Epona isn't ported).
-    pub fn seq_mode(&self) -> u8 {
+    /// normal camera mode (riding, the horse standing still too: `ride_speed`) or in first person,
+    /// else `SEQ_MODE_DEFAULT`. (`SEQ_MODE_ENEMY`, with an enemy near, is the caller's.)
+    pub fn seq_mode(&self, ride_speed: f32) -> u8 {
         use oot_game::audio::{SEQ_MODE_DEFAULT, SEQ_MODE_STILL};
         if self.cs_mode != 0 {
             return SEQ_MODE_DEFAULT;
         }
         match self.update_cam_and_seq_modes() {
             None => SEQ_MODE_STILL,
-            Some((oot_game::camera::CAM_MODE_NORMAL, _)) if self.linear_velocity == 0.0 && self.state1 & STATE1_23 == 0 => SEQ_MODE_STILL,
+            Some((oot_game::camera::CAM_MODE_NORMAL, _)) if self.linear_velocity == 0.0 && (self.state1 & STATE1_23 == 0 || ride_speed == 0.0) => SEQ_MODE_STILL,
             Some(_) => SEQ_MODE_DEFAULT,
         }
     }
@@ -2630,7 +2737,12 @@ impl Player {
         }
         root.y -= self.unk_6C4;
         let r = self.actor.shape_rot;
-        let actor = oot_game::footik::actor_matrix(self.actor.world_pos, self.actor.shape_y_offset, [r.x, r.y, r.z]);
+        let mut actor = oot_game::footik::actor_matrix(self.actor.world_pos, self.actor.shape_y_offset, [r.x, r.y, r.z]);
+        if self.unk_6C2 != 0 {
+            // T(pos.x, (cos(unk_6C2) - 1) * 200 + pos.y, pos.z) * RotX(unk_6C2), and pos zeroed.
+            actor *= glam::Mat4::from_translation(glam::Vec3::new(root.x, (cos_s(self.unk_6C2) - 1.0) * 200.0 + root.y, root.z)) * glam::Mat4::from_rotation_x(eng_math::binang_to_rad(self.unk_6C2));
+            root = glam::Vec3::ZERO;
+        }
         let rig = &data.rigs[if self.adult { 0 } else { 1 }];
         let legs = [("L_THIGH", "L_SHIN", "L_FOOT"), ("R_THIGH", "R_SHIN", "R_FOOT")];
         let solves = self.actor.scale.y >= 0.0 && self.state1 & STATE1_7 == 0 && Self::action_to_magic_spell(data, self.item_ap) < 0;
@@ -2642,6 +2754,15 @@ impl Player {
         let head = oot_game::footik::limb_matrix(rig, actor, root, &self.skel.joint, data.limb("HEAD"));
         self.head_pos = head.transform_point3(Vec3::ZERO);
         legs
+    }
+
+    /// `Player_UpdateBunnyEars`: the force from his motion relative to his body.
+    fn update_bunny_ears(&mut self, env: &Env) {
+        let angle = self.actor.world_rot.y.wrapping_sub(self.actor.shape_rot.y);
+        let mut io = env.io.borrow_mut();
+        let x = self.actor.speed_xz * -200.0 * cos_s(angle) * (io.rand.centered_float(2.0) + 10.0);
+        let y = self.actor.speed_xz * 100.0 * sin_s(angle) * (io.rand.centered_float(2.0) + 10.0);
+        self.bunny_ears.update([x as i32 as i16, y as i32 as i16]);
     }
 
     fn run_action(&mut self, env: &Env) {
@@ -2691,6 +2812,8 @@ impl Player {
             Action::Surface => self.action_8084e1ec(env),
             Action::SwimIn => self.action_8084d7c4(env),
             Action::SwingBottle => self.action_swing_bottle(env),
+            Action::Fishing => self.action_80850c68(env),
+            Action::FishCaught => self.action_80850e84(env),
             Action::Drink => self.action_8084eac0(env),
             Action::FairyRelease => self.action_8084eed8(env),
             Action::BottleDrop => self.action_8084efc0(env),
@@ -2721,6 +2844,7 @@ impl Player {
             Action::Push => self.action_8084b898(env),
             Action::Pull => self.action_8084b9e4(env),
             Action::FirstPerson => self.action_8084b1d8(env),
+            Action::ShootingGallery => self.action_8084fa54(env),
             Action::ThrowNut => self.action_8084e604(env),
             Action::ExchangeItem => self.action_exchange_item(env),
             Action::BeanCheckWait => self.action_8084279c(env),
@@ -2738,7 +2862,7 @@ impl Player {
         }
     }
 
-    /// `func_8083D6EC`: gravity and terminal velocity (water/sand parts not modelled).
+    /// `func_8083D6EC`: gravity and terminal velocity, sinking into sand, and the ripples and bubbles.
     fn func_8083D6EC(&mut self, env: &Env) {
         self.actor.min_velocity_y = -20.0;
         self.actor.gravity = self.regs.reg(68) as f32 / 100.0;
@@ -3091,7 +3215,7 @@ impl Player {
     }
 
     /// `func_8083AA10`: leaving the ground. Starts an auto-jump off a ledge when running
-    /// forward fast, otherwise a fall (or a ledge grab, which is not modelled).
+    /// forward fast, otherwise a fall or a ledge grab.
     fn func_8083AA10(&mut self, env: &Env) {
         let data = env.data;
         self.fall_distance = self.fall_start_height.wrapping_sub(self.actor.world_pos.y as i32 as i16);
@@ -3274,9 +3398,8 @@ impl Player {
                 self.func_8083A9B8(data, anim);
                 return;
             }
-            // `actor.shape.feetFloorFlag` (feet touching a floor, set at draw time) also lets go;
-            // not modelled.
-            if self.input.cur.held(BTN_A) {
+            // Feet touching a floor let go too.
+            if self.input.cur.held(BTN_A) || self.actor.shape_feet_floor_flag != 0 {
                 self.func_80837B60();
                 self.linear_velocity = if self.action_var1 < 0 { -0.8 } else { 0.8 };
                 self.func_80837B9C(data);
@@ -3528,7 +3651,7 @@ impl Player {
     /// hookshot (`func_80834FBC`), he lands: the floor's collision, down to the floor by at most
     /// 20, level, a speed of 1, `func_80837B9C` (standing or falling on), `PLAYER_STATE1_2`. Until
     /// then, past the start's fourth frame, no gravity and his pitch turned to the flight's (0x800
-    /// a frame; the rumble isn't ported).
+    /// a frame).
     fn action_hookshot_fly(&mut self, env: &Env) {
         let data = env.data;
         self.state2 |= STATE2_5;
@@ -3552,7 +3675,7 @@ impl Player {
         } else if self.skel.animation != data.anim("link_hook_fly_start") || 4.0 <= self.skel.cur_frame {
             self.actor.gravity = 0.0;
             scaled_step_to_s(&mut self.actor.shape_rot.x, self.actor.world_rot.x, 0x800);
-            // (Player_RequestRumble(this, 100, 2, 100, 0).)
+            self.request_rumble(100, 2, 100);
         }
     }
 
@@ -4196,7 +4319,7 @@ impl Player {
     /// with the guard's recoil (`Player_Action_808435C4`; on the upper body outside the guard,
     /// `func_80834BD4`), and a fire hit burns a Deku Shield away (`func_8083819C`).
     ///
-    /// `unk_A86`'s damage is never set. The rumble isn't ported.
+    /// A void out's damage (`unk_A86`) comes first.
     fn func_808382DC(&mut self, env: &Env) -> bool {
         use oot_game::actor::BGCHECKFLAG_CRUSHED;
         if self.unk_A86 != 0 {
@@ -4234,7 +4357,7 @@ impl Player {
             }
             drop(io);
             self.play_voice_sfx(NA_SE_VO_LI_TAKEN_AWAY);
-            // (play->haltAllActors = true: not modelled.)
+            self.play_requests.push(PlayRequest::HaltAllActors);
             self.sfx(PlayerSfx::NoPos(NA_SE_OC_ABYSS));
             return true;
         }
@@ -4255,7 +4378,7 @@ impl Player {
         let sp64 = self.shield_quad.base.ac_flags & cc::AC_BOUNCED != 0;
         if sp64 {
             let data = env.data;
-            // (Player_RequestRumble: the rumble isn't ported.)
+            self.request_rumble(180, 20, 100);
             if !self.is_child_with_hylian_shield() {
                 if self.invincibility_timer >= 0 {
                     let sp54 = self.action == Action::Guard;
@@ -4365,7 +4488,7 @@ impl Player {
     /// - otherwise a stagger (`Player_Action_8084370C`), or only a flinch when running fast
     ///   (`unk_890`).
     ///
-    /// Out of health it takes no reaction (a fall in the air). The rumble isn't ported.
+    /// Out of health it takes no reaction (a fall in the air).
     fn func_80837C0C(&mut self, env: &Env, arg2: i32, arg3: f32, arg4: f32, mut arg5: i16, arg6: i8) {
         let data = env.data;
         let mut sp2c = None;
@@ -4387,12 +4510,13 @@ impl Player {
             self.setup_action(data, Action::Frozen, 0);
             sp2c = Some(data.anim("link_normal_ice_down"));
             self.func_80832224();
-            // (Player_RequestRumble(this, 255, 10, 40, 0).)
+            self.request_rumble(255, 10, 40);
             self.play_sfx(NA_SE_PL_FREEZE_S);
             self.play_voice_sfx(NA_SE_VO_LI_FREEZE);
         } else if arg2 == PLAYER_HIT_RESPONSE_ELECTRIFIED {
             self.setup_action(data, Action::Electrified, 0);
-            // (Player_RequestRumble(this, 255, 80, 150, 0).) Player_AnimPlayLoopAdjusted.
+            self.request_rumble(255, 80, 150);
+            // Player_AnimPlayLoopAdjusted.
             let a = data.anim("link_normal_electric_shock");
             self.skel.play_loop_set_speed(data, a, 2.0 / 3.0);
             self.func_80832224();
@@ -4420,7 +4544,7 @@ impl Player {
         let arg5 = *arg5;
         if self.state1 & STATE1_27 != 0 {
             self.setup_action(data, Action::SwimDamaged, 0);
-            // (Player_RequestRumble(this, 180, 20, 50, 0).)
+            self.request_rumble(180, 20, 50);
             self.linear_velocity = 4.0;
             self.actor.velocity.y = 0.0;
             *sp2c = Some(data.anim("link_swimer_swim_hit"));
@@ -4428,6 +4552,7 @@ impl Player {
         } else if arg2 == PLAYER_HIT_RESPONSE_KNOCKBACK_LARGE || arg2 == PLAYER_HIT_RESPONSE_KNOCKBACK_SMALL || !self.grounded() || self.state1 & (STATE1_13 | STATE1_14 | STATE1_21) != 0 {
             self.setup_action(data, Action::KnockedDown, 0);
             self.state3 |= STATE3_1;
+            self.request_rumble(255, 20, 150);
             self.func_80832224();
             if arg2 == PLAYER_HIT_RESPONSE_KNOCKBACK_SMALL {
                 self.action_var2 = 4;
@@ -4452,14 +4577,17 @@ impl Player {
         } else {
             if self.linear_velocity > 4.0 && self.state1 & STATE1_4 == 0 {
                 self.unk_890 = 20;
-                // (Player_RequestRumble(this, 120, 20, 10, 0).)
+                self.request_rumble(120, 20, 10);
                 self.play_voice_sfx(NA_SE_VO_LI_DAMAGE_S);
                 return false;
             }
             self.setup_action(data, Action::Damaged, 0);
             self.func_80833C3C();
             let mut i = 0;
-            if self.actor.col_chk_info.damage >= 5 {
+            if self.actor.col_chk_info.damage < 5 {
+                self.request_rumble(120, 20, 10);
+            } else {
+                self.request_rumble(180, 20, 100);
                 self.linear_velocity = 23.0;
                 i += 4;
             }
@@ -4754,8 +4882,8 @@ impl Player {
 
     /// `func_80852F38` (`play->grabPlayer`, set by `Player_Init`): unless in a blocking
     /// cutscene mode, invincible from a roll (`invincibilityTimer` < 0), holding the hookshot with
-    /// no hook out (`func_8008F128`) or flying with it (`PLAYER_STATE3_FLYING_WITH_HOOKSHOT`: the
-    /// hookshot isn't ported), Link is held: `Player_Action_8084F308` with the grab's start, his
+    /// no hook out (`func_8008F128`) or flying with it (`PLAYER_STATE3_FLYING_WITH_HOOKSHOT`),
+    /// Link is held: `Player_Action_8084F308` with the grab's start, his
     /// cry. True when he's held.
     fn func_80852f38(&mut self, data: &GameData, trigger_start: bool) -> bool {
         let blocking = self.state1 & (STATE1_7 | STATE1_29) != 0 || self.cs_mode != 0 || trigger_start || self.state1 & STATE1_0 != 0 || self.state3 & STATE3_7 != 0;
@@ -5408,6 +5536,7 @@ impl Player {
     fn func_80834758(&mut self, env: &Env) -> bool {
         let data = env.data;
         if self.state1 & (STATE1_22 | STATE1_23 | STATE1_29) == 0
+            && self.shooting_gallery_status == 0
             && self.held_item_ap == self.item_ap
             && self.current_shield != 0
             && !self.is_child_with_hylian_shield()
@@ -5482,7 +5611,8 @@ impl Player {
     /// `NA_SE_IT_SHIELD_POSTURE`; the lock-on weight `unk_86C` set as it starts.
     fn action_handler_11(&mut self, env: &Env) -> bool {
         let data = env.data;
-        if self.current_shield != 0
+        if self.shooting_gallery_status == 0
+            && self.current_shield != 0
             && self.input.cur.held(eng_input::pad::BTN_R)
             && (self.is_child_with_hylian_shield() || (!self.friendly_lock_on_or_parallel() && self.focus_actor.is_none()))
         {
@@ -5677,17 +5807,37 @@ impl Player {
             // Player_AnimPlayOnceAdjusted.
             self.skel.play_once_set_speed(data, a, 2.0 / 3.0);
         }
-        // (Player_RequestRumble: the rumble isn't ported.)
+        self.request_rumble(180, 20, 100);
         self.linear_velocity = -18.0;
         self.func_80842cf0(env);
     }
 
+    /// `Player_RequestRumble` (every caller at distance 0): Link's own only.
+    fn request_rumble(&mut self, source_strength: u8, duration: u8, decrease_rate: u8) {
+        if self.is_link() {
+            self.play_requests.push(PlayRequest::Rumble { source_strength, duration, decrease_rate });
+        }
+    }
+
+    /// `Player_DetectRumbleSecrets`: with the Stone of Agony, a rumble the more often the nearer a
+    /// secret is, from 200 away.
+    fn detect_rumble_secrets(&mut self, env: &Env) {
+        if env.io.borrow().save.check_quest_item(oot_game::item::QUEST_STONE_OF_AGONY) {
+            self.unk_6a0 += (200000.0 - self.closest_secret_dist_sq * 5.0).max(0.0);
+            if self.unk_6a0 > 4000000.0 {
+                self.unk_6a0 = 0.0;
+                self.request_rumble(120, 20, 10);
+            }
+        }
+    }
+
     /// `func_80842A28`: the hammer strikes: the quake (27767, 7 high, 20 frames),
     /// `actorCtx.unk_02` 4 (what enemies and rusted switches near read as its shock wave),
-    /// `NA_SE_IT_HAMMER_HIT`. (Player_RequestRumble: the rumble isn't ported.)
+    /// the rumble and `NA_SE_IT_HAMMER_HIT`.
     fn func_80842a28(&mut self) {
         self.play_requests.push(PlayRequest::Quake { speed: 27767, y: 7, duration: 20 });
         self.play_requests.push(PlayRequest::HammerShock);
+        self.request_rumble(255, 20, 150);
         self.play_sfx(NA_SE_IT_HAMMER_HIT);
     }
 
@@ -5795,6 +5945,7 @@ impl Player {
                             }
                             self.func_80842cf0(env);
                             self.linear_velocity = -14.0;
+                            self.request_rumble(180, 20, 100);
                         }
                     }
                 }
@@ -6863,7 +7014,7 @@ impl Player {
                 self.skel.play_once(data, a);
                 self.linear_velocity = -self.linear_velocity;
                 self.play_requests.push(PlayRequest::Quake { speed: 33267, y: 3, duration: 12 });
-                // (Player_RequestRumble isn't ported.)
+                self.request_rumble(255, 20, 150);
                 self.play_sfx(NA_SE_PL_BODY_HIT);
                 self.play_voice_sfx(NA_SE_VO_LI_CLIMB_END);
                 self.action_var2 = 1;
@@ -6926,7 +7077,6 @@ impl Player {
     /// `func_80843E64`: landing. Returns 1/2 for a damaging fall (≥ 400 / 800: `D_80854600`'s
     /// half heart and heart, then 40 frames of invincibility, the body's and the voice's
     /// sounds), -1 when that was the last of Link's health, 0 otherwise with the landing's sound.
-    /// (The rumble isn't ported.)
     fn func_80843E64(&mut self, env: &Env) -> i32 {
         let sp34 = if self.s.floor_type == FLOOR_TYPE_6 || self.s.floor_type == FLOOR_TYPE_9 { 0 } else { self.fall_distance as i32 };
         step_to_f(&mut self.linear_velocity, 0.0, 1.0);
@@ -6940,14 +7090,23 @@ impl Player {
             }
             self.set_intangibility(40);
             self.play_requests.push(PlayRequest::Quake { speed: 32967, y: 2, duration: 30 });
+            // D_80854600[impactIndex]'s rumble.
+            if idx == 0 {
+                self.request_rumble(180, 40, 100);
+            } else {
+                self.request_rumble(255, 140, 150);
+            }
             self.play_sfx(NA_SE_PL_BODY_HIT);
             // D_80854600[impactIndex].sfxId (both rows).
             self.play_voice_sfx(NA_SE_VO_LI_LAND_DAMAGE_S);
             return idx + 1;
         }
-        if sp34 > 200 && self.s.floor_type == FLOOR_TYPE_6 {
-            // (The rumble, sp34 doubled, isn't ported.)
-            self.play_voice_sfx(NA_SE_VO_LI_CLIMB_END);
+        if sp34 > 200 {
+            let d = (sp34 * 2).min(255);
+            self.request_rumble(d as u8, (d as f32 * 0.1) as u8, d as u8);
+            if self.s.floor_type == FLOOR_TYPE_6 {
+                self.play_voice_sfx(NA_SE_VO_LI_CLIMB_END);
+            }
         }
         self.play_landing_sfx();
         0
@@ -7137,7 +7296,9 @@ impl Player {
         let cond = self.actor.flags & ACTOR_FLAG_TALK == ACTOR_FLAG_TALK;
         if cond || self.z_target_active_timer != 0 || self.state1 & (STATE1_12 | STATE1_25) != 0 {
             if !cond {
-                if self.state1 & STATE1_25 == 0 && self.input.press.held(BTN_Z) {
+                // With the fishing rod's line out (unk_860), Z does nothing.
+                let rod_out = self.held_item_ap == env.data.items.ap("FISHING_POLE") && self.unk_860 != 0;
+                if self.state1 & STATE1_25 == 0 && !rod_out && self.input.press.held(BTN_Z) {
                     // usingHoldTargeting; Dark Link's always, and he only ever locks on to Link.
                     let hold = env.hold_targeting || !self.is_link();
                     let next = if self.is_link() { env.target.arrow_pointed } else { env.link };
@@ -8153,8 +8314,8 @@ impl Player {
     /// `Player_UpdateItems`: the item buttons (`Player_ProcessItemButtons`) while Player may use
     /// them: Player's own category, no change starting, the held item the one in use (or the
     /// shield up), alive, no cutscene, no cutscene action, the main camera active, no exit
-    /// starting, the timer not just run out (`TIMER_STATE_STOP`); then a change pending starts.
-    /// (`shootingGalleryStatus` is 0: no shooting gallery is ported.)
+    /// starting, the timer not just run out (`TIMER_STATE_STOP`), no shooting gallery's game; then a
+    /// change pending starts.
     fn update_items(&mut self, env: &Env) {
         let (health, trigger, timer_state) = {
             let io = env.io.borrow();
@@ -8166,6 +8327,7 @@ impl Player {
             && health != 0
             && env.cs_state == oot_game::cutscene::CS_STATE_IDLE
             && self.cs_mode == 0
+            && self.shooting_gallery_status == 0
             && env.active_cam_id == CAM_ID_MAIN
             && trigger != TRANS_TRIGGER_START
             && timer_state != oot_game::save::TIMER_STATE_STOP
@@ -8188,9 +8350,12 @@ impl Player {
     }
 
     /// `Player_GetItemOnButton`: B's item and the three C buttons' (`B_BTN_ITEM`, `C_BTN_ITEM`),
-    /// `ITEM_NONE` past them (no button pressed). (`bombchuBowlingStatus` is 0: the bowling alley
-    /// isn't ported.)
-    fn get_item_on_button(buttons: &[u8; 4], index: usize) -> u8 {
+    /// `ITEM_NONE` past them (no button pressed). In the bowling alley's game each is a Bombchu, or
+    /// nothing with none left.
+    fn get_item_on_button(&self, buttons: &[u8; 4], index: usize) -> u8 {
+        if index < 4 && self.bombchu_bowling_status != 0 {
+            return if self.bombchu_bowling_status > 0 { oot_game::item::ITEM_BOMBCHU } else { oot_game::item::ITEM_NONE };
+        }
         buttons.get(index).copied().unwrap_or(oot_game::item::ITEM_NONE)
     }
 
@@ -8219,10 +8384,10 @@ impl Player {
             return;
         }
         let i = S_ITEM_BUTTONS.iter().position(|&b| self.input.press.held(b)).unwrap_or(S_ITEM_BUTTONS.len());
-        let item = Self::get_item_on_button(&buttons, i);
+        let item = self.get_item_on_button(&buttons, i);
         if item >= ITEM_NONE_FE {
             let i = S_ITEM_BUTTONS.iter().position(|&b| self.input.cur.held(b)).unwrap_or(S_ITEM_BUTTONS.len());
-            let item = Self::get_item_on_button(&buttons, i);
+            let item = self.get_item_on_button(&buttons, i);
             if item < ITEM_NONE_FE && data.items.item_to_action_param(item) == self.held_item_ap {
                 self.s.held_item_button_is_held_down = true;
             }
@@ -8350,15 +8515,15 @@ impl Player {
         true
     }
 
-    /// `func_80834E44`: the shooting gallery's B (`shootingGalleryStatus > 0`): no gallery is
-    /// ported, so never.
+    /// `func_80834E44`: B pressed in the shooting gallery's game (`shootingGalleryStatus > 0`).
     fn func_80834e44(&self) -> bool {
-        false
+        self.shooting_gallery_status > 0 && self.input.press.held(eng_input::pad::BTN_B)
     }
 
-    /// `func_80834E7C`: the shooting gallery's buttons held (`shootingGalleryStatus != 0`): never.
+    /// `func_80834E7C`: A, B or a C button held in the shooting gallery's game, or it's ending.
     fn func_80834e7c(&self) -> bool {
-        false
+        use eng_input::pad::{BTN_A, BTN_B, BTN_CDOWN, BTN_CLEFT, BTN_CRIGHT, BTN_CUP};
+        self.shooting_gallery_status != 0 && (self.shooting_gallery_status < 0 || self.input.cur.button & (BTN_A | BTN_B | BTN_CUP | BTN_CDOWN | BTN_CLEFT | BTN_CRIGHT) != 0)
     }
 
     /// `func_80834EB8`: raised, stay in third person while Z-targeting (or where the main
@@ -8491,7 +8656,7 @@ impl Player {
         if self.actor.child.is_some() {
             if self.held_actor.is_none() {
                 self.held_actor = self.actor.child;
-                // (Player_RequestRumble(this, 255, 10, 250, 0): the rumble isn't ported.)
+                self.request_rumble(255, 10, 250);
                 self.play_sfx(NA_SE_IT_HOOKSHOT_RECEIVE);
             }
             return true;
@@ -8514,7 +8679,7 @@ impl Player {
 
     /// `func_80834380`: the ammo's item and the arrow type for what's in hand (the adult's bow, by
     /// its arrows' kind, a plain arrow on a horse; the child's slingshot, a seed), and the ammo
-    /// left (`hbaAmmo` in horseback archery; `shootingGalleryStatus` is 0: no gallery is ported).
+    /// left (`hbaAmmo` in horseback archery, `shootingGalleryStatus` itself in the gallery).
     fn func_80834380(&self, data: &GameData) -> (i32, u8, i16) {
         use oot_game::item::{ITEM_BOW, ITEM_SLINGSHOT};
         let (item, ty) = if self.adult {
@@ -8522,7 +8687,12 @@ impl Player {
         } else {
             (ITEM_SLINGSHOT, ARROW_SEED)
         };
-        (self.hba_ammo_view.map_or(self.ammo(item) as i32, |n| n as i32), item, ty)
+        let ammo = match self.hba_ammo_view {
+            Some(n) => n as i32,
+            None if self.shooting_gallery_status != 0 => self.shooting_gallery_status as i32,
+            None => self.ammo(item) as i32,
+        };
+        (ammo, item, ty)
     }
 
     /// `func_8083442C`: draw the string (`func_808351D4`, `PLAYER_STATE1_9`, `unk_834` 14) with its
@@ -8557,27 +8727,39 @@ impl Player {
     }
 
     /// `func_808350A4`: the shot: the seed or arrow in hand let go (`unk_A73` 4, its parent
-    /// cleared), one less (`Inventory_ChangeAmmo`; the rumble isn't ported). False with nothing in
+    /// cleared), one less (`Inventory_ChangeAmmo`), and the rumble. False with nothing in
     /// hand.
     fn func_808350a4(&mut self, env: &Env) -> bool {
         let Some(h) = self.held_actor else { return false };
         if !self.holds_hookshot(env.data) {
             let (_, item, _) = self.func_80834380(env.data);
-            // (shootingGalleryStatus: the gallery's count isn't ported.)
             if let Some(n) = &mut self.hba_ammo_view {
                 *n = n.wrapping_sub(1);
                 self.play_requests.push(PlayRequest::HbaAmmo(*n));
+            } else if self.shooting_gallery_status != 0 {
+                self.set_shooting_gallery_status(self.shooting_gallery_status.wrapping_sub(1));
             } else {
                 self.change_ammo(env, item, -1);
             }
-            // (Player_RequestRumble(this, 150, 10, 150, 0).)
+            if self.shooting_gallery_status == 1 {
+                // The gallery's last: its end in ten frames.
+                self.set_shooting_gallery_status(-10);
+            }
+            self.request_rumble(150, 10, 150);
+        } else {
+            self.request_rumble(255, 20, 150);
         }
-        // (The hookshot's Player_RequestRumble(this, 255, 20, 150, 0).)
         self.unk_A73 = 4;
         self.play_requests.push(PlayRequest::ReleaseHeld(h));
         self.actor.child = None;
         self.held_actor = None;
         true
+    }
+
+    /// `play->shootingGalleryStatus` written.
+    fn set_shooting_gallery_status(&mut self, status: i8) {
+        self.shooting_gallery_status = status;
+        self.play_requests.push(PlayRequest::ShootingGalleryStatus(status));
     }
 
     /// `func_808351D4`: raised and drawn: the upper body rolls to 1200; the raise from the side
@@ -8766,9 +8948,47 @@ impl Player {
             self.actor.focus_rot.y = ((temp2 as i32).clamp(-temp1, temp1) as i16).wrapping_add(self.actor.shape_rot.y);
         }
         self.unk_6AE_rot_flags |= UNK6AE_ROT_FOCUS_Y;
-        // (play->shootingGalleryStatus != 0: no gallery.)
-        let aiming = self.func_8002dd78() || self.func_808334b4();
+        let aiming = self.shooting_gallery_status != 0 || self.func_8002dd78() || self.func_808334b4();
         self.func_80836AB8_arg(aiming).wrapping_sub(arg3)
+    }
+
+    /// `func_8084B3CC`: in the shooting gallery's game (`shootingGalleryStatus` not 0), Link stands
+    /// and aims (`Player_Action_8084FA54`, `PLAYER_STATE1_20`), the bow (a child's slingshot) in hand.
+    fn func_8084b3cc(&mut self, env: &Env) -> bool {
+        if self.shooting_gallery_status == 0 {
+            return false;
+        }
+        let data = env.data;
+        self.func_80832564(data);
+        self.setup_action(data, Action::ShootingGallery, 0);
+        if !self.func_8002dd6c() || self.holds_hookshot(data) {
+            self.use_item(data, oot_game::item::ITEM_BOW);
+        }
+        self.state1 |= STATE1_20;
+        // Player_GetIdleAnim.
+        let a = self.anim(data, group::WAIT);
+        self.skel.play_once(data, a);
+        self.zero_speed_xz();
+        self.func_8083B010();
+        true
+    }
+
+    /// `Player_Action_8084FA54`: aiming in the shooting gallery, the upper body turned by the stick;
+    /// the last shot gone, ten frames to standing again.
+    fn action_8084fa54(&mut self, env: &Env) {
+        let data = env.data;
+        self.unk_6AD = 2;
+        self.func_8083ad4c(env);
+        self.skel.update(data);
+        self.update_upper_body(env);
+        self.upper_limb_rot_y = self.func_8084abd8(true, 0).wrapping_sub(self.actor.shape_rot.y);
+        self.unk_6AE_rot_flags |= UNK6AE_ROT_UPPER_Y;
+        if self.shooting_gallery_status < 0 {
+            self.set_shooting_gallery_status(self.shooting_gallery_status + 1);
+            if self.shooting_gallery_status == 0 {
+                self.func_8083C148(data);
+            }
+        }
     }
 
     /// `func_8083C61C`: a Deku nut thrown (`Player_Action_8084E604`, `link_normal_light_bom`), not
@@ -8833,8 +9053,7 @@ impl Player {
         self.held_item_ap == data.items.ap("HOOKSHOT") || self.held_item_ap == data.items.ap("LONGSHOT")
     }
 
-    /// `func_8008F128`: the hookshot in hand with no hook (`heldActor`) on it. Player holds no
-    /// actor here (`Arms_Hook` isn't ported).
+    /// `func_8008F128`: the hookshot in hand with no hook (`heldActor`) on it.
     fn func_8008f128(&self, data: &GameData) -> bool {
         self.holds_hookshot(data) && self.held_actor.is_none()
     }
@@ -8931,14 +9150,14 @@ impl Player {
         if !(item_action == none || self.state1 & STATE1_27 == 0 || (self.grounded() && (item_action == it.ap("HOOKSHOT") || item_action == it.ap("LONGSHOT")))) {
             return;
         }
-        // (play->bombchuBowlingStatus is 0: the bowling alley isn't ported.)
         let explosive = Self::action_to_explosive(data, item_action);
         const EXPLOSIVE_ITEMS: [u8; 2] = [ITEM_BOMB, ITEM_BOMBCHU];
-        if (item_action == it.ap("DEKU_STICK") && self.ammo(ITEM_DEKU_STICK) == 0)
-            || (item_action == it.ap("MAGIC_BEAN") && self.ammo(ITEM_MAGIC_BEAN) == 0)
-            || (explosive >= 0 && (self.ammo(EXPLOSIVE_ITEMS[explosive as usize]) == 0 || self.explosive_count >= 3))
+        if self.bombchu_bowling_status == 0
+            && ((item_action == it.ap("DEKU_STICK") && self.ammo(ITEM_DEKU_STICK) == 0)
+                || (item_action == it.ap("MAGIC_BEAN") && self.ammo(ITEM_MAGIC_BEAN) == 0)
+                || (explosive >= 0 && (self.ammo(EXPLOSIVE_ITEMS[explosive as usize]) == 0 || self.explosive_count >= 3)))
         {
-            // Out of ammo, or three explosives out already.
+            // Out of ammo, or three explosives out already (outside the bowling alley's game).
             self.sfx(PlayerSfx::NoPos(NA_SE_SY_ERROR));
         } else if item_action == it.ap("LENS_OF_TRUTH") {
             self.play_requests.push(PlayRequest::UseLens);
@@ -8960,7 +9179,6 @@ impl Player {
                 self.sfx(PlayerSfx::NoPos(NA_SE_SY_ERROR));
             }
         } else if item_action >= it.ap("MASK_KEATON") {
-            // The masks (not drawn).
             self.current_mask = if self.current_mask != PLAYER_MASK_NONE { PLAYER_MASK_NONE } else { (item_action - it.ap("MASK_KEATON") + 1) as u8 };
             self.func_808328EC(NA_SE_PL_CHANGE_ARMS);
         } else if (item_action >= it.ap("OCARINA_FAIRY") && item_action <= it.ap("OCARINA_OF_TIME")) || item_action >= it.ap("BOTTLE_FISH") {
@@ -9037,8 +9255,8 @@ impl Player {
     /// `Player_InitExplosiveIA`: carrying something, the item goes back (`Player_PutAwayHeldItem`);
     /// else the explosive in hand (`sExplosiveInfos[Player_GetExplosiveHeld]`: `En_Bom` for a bomb,
     /// `En_Bom_Chu` for a Bombchu) spawned as Player's child at his feet facing his way
-    /// (`PlayRequest::SpawnHeldExplosive`, which spends its ammo: `play->bombchuBowlingStatus` is
-    /// 0, the bowling alley isn't ported), held (`interactRangeActor`, `heldActor`), nothing to
+    /// (`PlayRequest::SpawnHeldExplosive`, which spends its ammo, or one of the bowling alley's
+    /// `play->bombchuBowlingStatus`), held (`interactRangeActor`, `heldActor`), nothing to
     /// get, its yaw from Link's 0 (`unk_3BC.y`: it's spawned at his), carrying.
     fn init_explosive_ia(&mut self, data: &GameData) {
         use oot_game::item::{ITEM_BOMB, ITEM_BOMBCHU};
@@ -9108,9 +9326,8 @@ impl Player {
     fn upper_action_change_held_item(&mut self, env: &Env) -> bool {
         let data = env.data;
         let done = self.skel2.update(data);
-        // (shootingGalleryStatus is 0.)
         let in_hand = data.items.item_to_action_param(self.held_item_id) == self.held_item_ap && {
-            self.s.use_held_item = self.s.use_held_item || self.model_anim_type != 3;
+            self.s.use_held_item = self.s.use_held_item || (self.model_anim_type != 3 && self.shooting_gallery_status == 0);
             self.s.use_held_item
         };
         if done || in_hand {
@@ -10988,8 +11205,9 @@ impl Player {
 
     /// `func_8083C6B8`: B with a bottle in hand (`sUseHeldItem`, `Player_GetBottleHeld`) swings it
     /// (`Player_Action_SwingBottle`): the water's swing deeper than 12 (`av2.inWater`), else the
-    /// land's, with the sword's swish and Link's voice. The fishing rod's cast (the pond, Phase
-    /// 20) is logged.
+    /// land's, with the sword's swish and Link's voice. With the fishing rod it's cast
+    /// (`Player_Action_80850C68`, `unk_860` 1), but in the air, near the pond's door (z over 1300)
+    /// or against a wall it gives the error's sound.
     fn func_8083C6B8(&mut self, env: &Env) -> bool {
         if !self.s.use_held_item {
             return false;
@@ -11007,9 +11225,59 @@ impl Player {
             return true;
         }
         if self.held_item_ap == data.items.ap("FISHING_POLE") {
-            self.note("func_8083C6B8: the fishing rod's cast (the fishing pond) isn't ported");
+            let mut rod_check_pos = self.actor.world_pos;
+            rod_check_pos.y += 50.0;
+            if !self.grounded() || self.actor.world_pos.z > 1300.0 || env.col.sph_vs_first_poly(rod_check_pos, 20.0) {
+                self.sfx(PlayerSfx::NoPos(NA_SE_SY_ERROR));
+                return false;
+            }
+            self.setup_action(data, Action::Fishing, 0);
+            self.unk_860 = 1;
+            self.zero_speed_xz();
+            self.skel.play_once(data, data.anim("link_fishing_throw"));
+            return true;
         }
         false
+    }
+
+    /// `Player_Action_80850C68`: the fishing rod's cast (`unk_860` 1), then its wait (2, which lets
+    /// the A button reel), the rod turned by what the pond's owner makes of the stick (`unk_858`
+    /// left and right, `unk_85C` up and down: the reel animations' frame 5 blended in). The owner
+    /// ends it: `unk_860` 0 stands, 3 holds the caught fish up.
+    fn action_80850c68(&mut self, env: &Env) {
+        let data = env.data;
+        if self.action_var2 != 0 && (self.unk_858 != 0.0 || self.unk_85c != 0.0) {
+            self.skel.cur_frame += self.skel.play_speed * (oot_game::play_scene::R_UPDATE_RATE as f32 * 0.5);
+            if self.skel.cur_frame >= self.skel.anim_length {
+                self.skel.cur_frame -= self.skel.anim_length;
+            }
+            let (wait, frame) = (data.anim("link_fishing_wait"), self.skel.cur_frame);
+            let x = data.anim(if self.unk_858 < 0.0 { "link_fishing_reel_left" } else { "link_fishing_reel_right" });
+            self.skel.blend_to_joint(data, wait, frame, x, 5.0, self.unk_858.abs());
+            let y = data.anim(if self.unk_85c < 0.0 { "link_fishing_reel_up" } else { "link_fishing_reel_down" });
+            self.skel.blend_to_morph(data, wait, frame, y, 5.0, self.unk_85c.abs());
+            self.skel.interp_joint_morph(0.5);
+        } else if self.skel.update(data) {
+            self.unk_860 = 2;
+            self.skel.play_loop(data, data.anim("link_fishing_wait"));
+            self.action_var2 = 1;
+        }
+        self.decelerate_to_zero();
+        if self.unk_860 == 0 {
+            self.func_80853080(data);
+        } else if self.unk_860 == 3 {
+            self.setup_action(data, Action::FishCaught, 0);
+            self.anim_change_once_morph(data, data.anim("link_fishing_fish_catch"));
+        }
+    }
+
+    /// `Player_Action_80850E84`: the caught fish held up, until the pond's owner clears `unk_860`;
+    /// then the end's animation, standing.
+    fn action_80850e84(&mut self, env: &Env) {
+        let data = env.data;
+        if self.skel.update(data) && self.unk_860 == 0 {
+            self.func_8083A098(data, data.anim("link_fishing_fish_catch_end"));
+        }
     }
 
     /// `Player_UpdateBottleHeld`: Player's half now (the item in hand, unless emptied, and the item
@@ -11344,8 +11612,7 @@ impl Player {
             self.action_handler_13(env);
             return true;
         }
-        // (naviEnemyId is NAVI_ENEMY_NONE for every ported actor.)
-        if self.focus_actor.and_then(|h| env.target(h)).is_some_and(|t| t.flags & (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_TALK_WITH_C_UP) == (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_TALK_WITH_C_UP)) {
+        if self.focus_actor.and_then(|h| env.target(h)).is_some_and(can_talk_with_c_up) {
             self.state2 |= STATE2_21;
         } else if self.navi_text_id == 0
             && !self.check_hostile_lock_on()
@@ -11384,8 +11651,7 @@ impl Player {
 
     /// `func_80852B4C` with `D_80854B18[mode]` (`start`) or `D_80854E50[mode]` (the pack's
     /// `GameData::cs_mode_starts`, `cs_mode_updates`): a type's handler (`D_80854AA4`) with the
-    /// entry's animation or sound table, or the entry's function. The functions that need what
-    /// isn't ported (swimming, the ocarina, the items in hand, the effects) are logged.
+    /// entry's animation or sound table, or the entry's function.
     fn func_80852B4C(&mut self, env: &Env, cue: Option<CsCmdActorCue>, mode: u8, start: bool) {
         let tab = if start { &env.data.cs_mode_starts } else { &env.data.cs_mode_updates };
         match tab.get(mode as usize).cloned() {
@@ -11681,8 +11947,6 @@ impl Player {
             // The ocarina held up (D_80855208[linkAge]: gPlayerAnim_L_okarina_get an adult's, om_get
             // a child's, LINK_AGE_ADULT being 0), from the second frame with sparkles about the right
             // hand (rightHandType RH_FF: the shield's matrix kept for them).
-            // EffectSsKiraKira_SpawnDispersed isn't ported: its position's three Rand_CenteredFloat
-            // and its own three Rand calls are made.
             "func_808526EC" => {
                 let a = if self.adult { data.anim("L_okarina_get") } else { data.anim("om_get") };
                 self.func_80851294(data, a);
@@ -11690,9 +11954,13 @@ impl Player {
                     self.right_hand_ff = true;
                     return;
                 }
-                for _ in 0..6 {
-                    self.rand_zero_one();
-                }
+                // D_80855210: the middle and the spread of the sparkles in the hand's space.
+                let (at, spread) = if self.adult { (Vec3::new(-200.0, 700.0, 100.0), Vec3::new(800.0, 600.0, 800.0)) } else { (Vec3::new(-200.0, 500.0, 0.0), Vec3::new(600.0, 400.0, 600.0)) };
+                let mut io = env.io.borrow_mut();
+                let mut ss = io.ss();
+                let r = &mut ss.rand;
+                let p = at + Vec3::new(r.centered_float(spread.x), r.centered_float(spread.y), r.centered_float(spread.z));
+                ss.kirakira_spawn_dispersed(self.shield_mf.transform_point3(p), Vec3::ZERO, Vec3::ZERO, [255, 255, 255, 0], [0, 128, 128, 0], 600, -10);
             }
             "func_80851CA4" => {
                 if self.skel.update(data) && self.action_var2 == 0 && self.actor.bg_check_flags & BGCHECKFLAG_GROUND != 0 {
@@ -11750,6 +12018,15 @@ impl Player {
             // func_80852280: actor.draw = Player_Draw.
             "func_80852280" => self.hidden = false,
             "func_80852544" | "func_80852554" => {}
+            // PLAYER_CSACTION_50: stepping back, the sword drawn on frame 10.
+            "func_80852298" => {
+                if self.skel.update(data) {
+                    self.anim_replace_play_loop_adjusted(data, data.anim("clink_demo_koutai_wait"), 0x1C);
+                    self.action_var2 = 1;
+                } else if self.action_var2 == 0 && self.skel.on_frame(10.0) {
+                    self.put_sword_in_hand(data, true);
+                }
+            }
             "func_80852328" => self.func_80851F14(env, data.anim("link_demo_furimuki2_wait"), "D_808551E0"),
             "func_80852358" => self.func_80851F14(env, data.anim("link_demo_nozokikomi_wait"), "D_808551E8"),
             "func_80852388" => {
@@ -11841,7 +12118,7 @@ impl Player {
                 }
             }
             // ---- end of Ganon's fight ----
-            n => self.note(format!("cutscene mode function {n} not ported (swimming, the ocarina, the items in hand or the effects)")),
+            n => self.note(format!("cutscene mode function {n} not ported")),
         }
     }
 
@@ -12034,9 +12311,11 @@ impl Player {
     }
 
     /// `func_80851688` (modes 8 and 0x31): held still, the wait playing; mode 0x31 ends by
-    /// itself once no script runs (mode 7). (`func_8084B3CC`, the shooting gallery, never
-    /// applies.)
+    /// itself once no script runs (mode 7). The shooting gallery's game takes over (`func_8084B3CC`).
     fn func_80851688(&mut self, env: &Env) {
+        if self.func_8084b3cc(env) {
+            return;
+        }
         if self.cs_mode == 0x31 && env.cs_state == oot_game::cutscene::CS_STATE_IDLE {
             self.set_cs_action_with_halted_actors(7);
             return;
@@ -12191,15 +12470,14 @@ impl Player {
     /// own text (`naviTextId`, at once when negative). On the ground (or swimming at the
     /// surface), when nothing else is targeted.
     ///
-    /// No ported actor has a `naviEnemyId`, so a target Navi speaks about is an
-    /// `ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_TALK_WITH_C_UP` one.
+    /// A target Navi speaks about is an `ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_TALK_WITH_C_UP`
+    /// one, or one with a `naviEnemyId` (an enemy: text 0x600 and up, BACKLOG #95).
     fn action_handler_talk(&mut self, env: &Env) -> bool {
         let mut sp34 = self.target_actor;
         let mut sp30 = self.focus_actor;
         let mut sp2c: Option<ActorHandle> = None;
         let navi_actor: Option<ActorHandle> = self.navi_actor;
-        let checkable = |h: Option<ActorHandle>| h.and_then(|h| env.actors.actor(h)).is_some_and(|a| a.flags & (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_TALK_WITH_C_UP) == (ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_TALK_WITH_C_UP));
-        let sp24 = checkable(sp30);
+        let sp24 = sp30.and_then(|h| env.actors.actor(h)).is_some_and(can_talk_with_c_up);
         let mut sp28 = false;
         if sp24 || self.navi_text_id != 0 {
             // schema: 0x200, Navi's 0x2xx texts (the doors') compared, not shown
@@ -12253,15 +12531,16 @@ impl Player {
             if sp28 || !sp24 {
                 let id = if self.navi_text_id >= 0 { self.navi_text_id } else { -self.navi_text_id };
                 text_override = Some(id as u16);
+            } else if let Some(id) = env.actors.actor(n).map(|a| a.navi_enemy_id).filter(|&id| id != oot_game::actor::NAVI_ENEMY_NONE) {
+                text_override = Some(id as u16 + 0x600);
             }
-            // (sp2c->naviEnemyId + 0x600: no actor has one.)
         }
         let Some(t) = sp34 else { return false };
         let Some(text_id) = text_override.or_else(|| env.actors.actor(t).map(|a| a.text_id)) else { return false };
         if let Some(id) = text_override {
             self.play_requests.push(PlayRequest::SetTextId { actor: t, text_id: id });
         }
-        // this->currentMask = sSavedCurrentMask (masks aren't ported).
+        self.current_mask = self.saved_current_mask;
         self.start_talking(env, t, text_id);
         true
     }
@@ -12314,8 +12593,7 @@ impl Player {
         if self.func_808332B8() {
             self.setup_wait_for_put_away(data, env, A74::Talk);
             self.anim_change_loop_slow_morph(data, data.anim("link_swimer_swim_wait"));
-        } else if category != ACTORCAT_NPC {
-            // (Or the fishing pole in hand, which isn't ported.)
+        } else if category != ACTORCAT_NPC || self.held_item_ap == data.items.ap("FISHING_POLE") {
             self.setup_talk(data);
             if self.state1 & STATE1_4 == 0 {
                 if !is_navi && xz_dist < 40.0 {
@@ -12505,14 +12783,18 @@ impl Player {
                 self.state2 &= !STATE2_13;
             }
             self.play_requests.push(PlayRequest::CamDone);
-            // func_8084B4D4 (the ocarina after a talk), func_8084B3CC (the shooting gallery: not
-            // reached), Player_StartCsAction (a cutscene mode waiting); Player_ActionHandler_2 (an
-            // item to pick up) doesn't apply.
+            // func_8084B4D4 (the ocarina after a talk), func_8084B3CC (the shooting gallery),
+            // Player_StartCsAction (a cutscene mode waiting), Player_ActionHandler_2 (an item
+            // the one he talked to offers).
             if self.func_8084b4d4(env) {
                 self.textbox_btn_cooldown_timer = 10;
                 return;
             }
-            if self.start_cs_action(data) {
+            if self.func_8084b3cc(env) || self.start_cs_action(data) {
+                self.textbox_btn_cooldown_timer = 10;
+                return;
+            }
+            if self.target_actor.is_some() && self.target_actor == self.interact_range_actor && self.action_handler_2(env) {
                 self.textbox_btn_cooldown_timer = 10;
                 return;
             }
@@ -12536,7 +12818,7 @@ impl Player {
         } else if self.state1 & STATE1_4 == 0 && self.skel.update(data) {
             if self.skel.move_flags != 0 {
                 self.finish_anim_movement();
-                if target.is_some_and(|t| t.category == ACTORCAT_NPC) {
+                if target.is_some_and(|t| t.category == ACTORCAT_NPC) && self.held_item_ap != data.items.ap("FISHING_POLE") {
                     self.skel.play_once_set_speed(data, data.anim("link_normal_talk_free"), 2.0 / 3.0);
                 } else {
                     let a = self.anim(data, group::WAIT);
@@ -12568,13 +12850,17 @@ impl Player {
     ///   rupee.
     /// - `GI_NONE` on A: lifting it (`func_8083A0F4` once the item is put away), unless Player
     ///   holds something (the hookshot aside); a silver rock only with the silver gauntlets. The
-    ///   adult's Master Sword pedestal is noted.
+    ///   adult takes the Master Sword in hand to put it back in its pedestal.
     ///
-    /// Title cards (`TitleCard_Clear`) aren't ported: there's always none to clear. `iREG(67)`'s
-    /// debug item is 0.
+    /// While a place's name shows, only that is cleared (`TitleCard_Clear`). `iREG(67)`'s debug
+    /// item is 0.
     fn action_handler_2(&mut self, env: &Env) -> bool {
         use oot_game::item::*;
         let Some(ih) = self.interact_range_actor else { return false };
+        if !env.title_card_clear {
+            self.play_requests.push(PlayRequest::TitleCardClear);
+            return false;
+        }
         if self.get_item_id > GI_NONE {
             if self.get_item_id < GI_MAX {
                 let Some(gi) = env.items.get_item(self.get_item_id).copied() else { return false };
@@ -13141,9 +13427,8 @@ impl Player {
     }
 
     /// `Player_UpdateInterface`: what the A button would do (`Interface_SetDoAction`), when no message
-    /// is open (the crawlspace's "Enter" when `Player_TryEnteringCrawlspace` lines Link up with one). Riding,
-    /// the fishing pole, the ocarina and held actors aren't ported, so those actions never
-    /// show. The ocarina's action (`Player_Action_8084E3C4`)
+    /// is open (the crawlspace's "Enter" when `Player_TryEnteringCrawlspace` lines Link up with one;
+    /// "Reel" with the fishing line out). The ocarina's action (`Player_Action_8084E3C4`)
     /// never runs, so its exception doesn't apply.
     fn update_interface(&mut self, env: &Env) {
         use oot_game::interface::*;
@@ -13156,6 +13441,10 @@ impl Player {
         if !self.player_in_cs_mode(env) {
             if self.state1 & STATE1_20 != 0 {
                 do_action = DO_ACTION_RETURN;
+            } else if self.held_item_ap == env.data.items.ap("FISHING_POLE") && self.unk_860 != 0 {
+                if self.unk_860 == 2 {
+                    do_action = DO_ACTION_REEL;
+                }
             } else if self.state2 & STATE2_18 == 0 {
                 let target_category = self.target_actor.and_then(|h| env.actors.actor(h)).map(|a| a.category);
                 let held = self.held_actor.and_then(|h| env.actors.actor(h)).map(|a| a.id);
@@ -13265,6 +13554,7 @@ impl Player {
             self.interact_range_actor = None;
             self.get_item_direction = 0x6000;
         }
+        self.closest_secret_dist_sq = f32::MAX;
         // rideActor: kept only while Link is on it (a horse offers itself again next frame).
         if self.actor.parent.is_none() {
             self.ride_actor = None;
@@ -13810,7 +14100,7 @@ pub const BITS_12_15: Field = Field::params("params bits 12 to 15", 12, 4, Kind:
 pub const SCHEMA: ActorSchema = ActorSchema {
     fields: &[START_BG_CAM_INDEX, START_MODE, BITS_12_15],
     flags: &[
-        FlagUse::new(Flag::Other("infTable[INFTABLE_INDEX_1AX]")).sets().note("the scene's bit: the scenes visited, for the pause map (not ported)"),
+        FlagUse::new(Flag::Other("infTable[INFTABLE_INDEX_1AX]")).sets().note("the scene's bit: the dungeons visited, for the minimap's entrance marks").indirect("ported in oot_game::play_scene"),
         FlagUse::new(Flag::EventChkInf("EVENTCHKINF_B0", 0xB0)).reads().note("Dodongo's Cavern's title card").indirect("ported in oot_game::play_scene"),
         FlagUse::new(Flag::EventChkInf("EVENTCHKINF_25", 0x25)).reads().note("the Bombchu Shop's title card").indirect("ported in oot_game::play_scene"),
         FlagUse::new(Flag::EventChkInf("EVENTCHKINF_EPONA_OBTAINED", 0x18)).reads().note("getting off: Epona's place kept (`Player_Action_8084D3E4`)"),
@@ -13888,6 +14178,9 @@ mod rs {
     pub const FLOOR_HEIGHT: usize = 13;
     /// `switches`: the hover boots' circle under him (`hoverBootsTimer` plus 1), 0 for none.
     pub const HOVER_CIRCLE: usize = 19;
+    /// `switches`: `currentMask`; `angles`: the Bunny Hood's `sBunnyEarKinematics.rot`.
+    pub const MASK: usize = 20;
+    pub const EARS: usize = 8;
 }
 
 impl LookRotations {
@@ -13986,6 +14279,20 @@ pub fn play_grab_player(play: &mut PlayState) -> bool {
         apply_play_request(play, Some(h), r);
     }
     held
+}
+
+/// `play->startPlayerFishing(play)` (`Player_StartFishing`) from the pond's owner's update: what
+/// Link holds is let go (`func_80832564`) and the rod used.
+pub fn play_start_player_fishing(play: &mut PlayState) {
+    let Some(h) = play.player else { return };
+    let data = play.data.clone();
+    let Some(p) = play.actors.downcast_mut::<Player>(h) else { return };
+    p.func_80832564(&data);
+    p.use_item(&data, oot_game::item::ITEM_FISHING_POLE);
+    let requests = std::mem::take(&mut p.play_requests);
+    for r in requests {
+        apply_play_request(play, Some(h), r);
+    }
 }
 
 /// `Player_SetAutoLockOnActor` (`z_player_lib.c`), from another actor's update: Player's
@@ -14142,8 +14449,16 @@ impl Player {
             if let PlayRequest::SpawnHeldExplosive { id, item, pos, yaw, expected } = r {
                 match play.actor_spawn_as_child(&mut self.actor, id, pos, [0, yaw, 0], 0) {
                     Ok(h) => {
-                        // Inventory_ChangeAmmo(explosiveInfo->itemId, -1), then the handle held.
-                        oot_game::item::inventory_change_ammo(&mut play.save, item, -1);
+                        if id == ACTOR_EN_BOM_CHU && play.bombchu_bowling_status != 0 {
+                            play.bombchu_bowling_status -= 1;
+                            if play.bombchu_bowling_status == 0 {
+                                play.bombchu_bowling_status = -1;
+                            }
+                        } else {
+                            // Inventory_ChangeAmmo(explosiveInfo->itemId, -1).
+                            oot_game::item::inventory_change_ammo(&mut play.save, item, -1);
+                        }
+                        // Then the handle held.
                         self.ammo_view = play.save.inventory.ammo;
                         if self.held_actor == Some(expected) {
                             self.held_actor = Some(h);
@@ -14212,7 +14527,7 @@ impl Player {
         // Then its sequence mode: the enemy music with a hostile enemy near (attention.bgmEnemy,
         // Audio_SetBgmEnemyVolume by its distance), outside the fishing pond.
         if self.actor.category == ACTORCAT_PLAYER {
-            let mut m = self.seq_mode();
+            let mut m = self.seq_mode(self.ride_actor.and_then(|h| play.actors.actor(h)).map_or(0.0, |a| a.speed_xz));
             if let Some(enemy) = play.target_ctx.bgm_enemy.and_then(|h| play.actors.actor(h)) {
                 m = oot_game::audio::SEQ_MODE_ENEMY;
                 let dist = enemy.xyz_dist_to_player_sq.sqrt();
@@ -14310,6 +14625,9 @@ impl ActorImpl for Player {
         }
         if play.debug.foot_ik {
             self.legs = self.apply_foot_ik(&play.data, &play.col);
+            for pos in self.legs.iter().flatten().filter_map(|l| l.fire) {
+                play.with_ss(|s| s.g_fire_spawn(pos));
+            }
         }
         let data = play.data.clone();
         let world = self.update_body_parts(&data);
@@ -14360,7 +14678,8 @@ impl ActorImpl for Player {
 
     fn render_state(&self) -> RenderState {
         let look = self.look_rotations();
-        let mut angles = vec![0i16; 8];
+        let mut angles = vec![0i16; 11];
+        angles[rs::EARS..rs::EARS + 3].copy_from_slice(&self.bunny_ears.rot);
         angles[rs::HEAD..rs::HEAD + 3].copy_from_slice(&look.head);
         angles[rs::UPPER_Y] = look.upper_y;
         angles[rs::UPPER_X] = look.upper_x;
@@ -14381,7 +14700,8 @@ impl ActorImpl for Player {
         values[rs::Y_OFFSET] = self.actor.shape_y_offset;
         let r = self.get_item_ref_pos();
         values[rs::GET_ITEM_POS..rs::GET_ITEM_POS + 3].copy_from_slice(&[r.x, r.y, r.z]);
-        let mut switches = vec![0u32; 20];
+        let mut switches = vec![0u32; 21];
+        switches[rs::MASK] = self.current_mask as u32;
         switches[rs::REFLECTION] = (self.state2 & STATE2_26 != 0) as u32;
         if self.current_boots == PLAYER_BOOTS_HOVER && !self.grounded() && self.state1 & STATE1_23 == 0 && (1..19).contains(&self.hover_boots_timer) {
             switches[rs::HOVER_CIRCLE] = self.hover_boots_timer as u32 + 1;
@@ -14565,6 +14885,9 @@ impl ActorImpl for Player {
                     * Mat4::from_rotation_x(-sp78)
             });
             let first_opa = out.opa.len();
+            // Player_DrawGameplay's: the mask worn, with the default limb draw (the credits' too).
+            let mask = (!self.adult && !first_person && !crawling_behind).then(|| st.switches.get(rs::MASK).copied().unwrap_or(0)).filter(|&m| m != 0);
+            let mask_bones = mask.map(|_| bones.clone());
             let tail_bones = (bracelet || gauntlets.is_some() || boots_bake.is_some()).then(|| bones.clone());
             // sTunicColors[tunic] (Player_DrawImpl's env colour, SEG_TUNIC).
             // @bug (game): with no tunic worn currentTunic is -1, read before the array; the port
@@ -14588,6 +14911,16 @@ impl ActorImpl for Player {
                     let mesh = MeshKey::named(oot_game::pack::keys::bake(bake));
                     out.opa.push(DrawCmd { mesh, transform: root, bones, params: eng_gfx::DrawParams { fog, ..Default::default() } });
                 }
+            }
+            if let (Some(mask), Some(mut bones)) = (mask, mask_bones) {
+                if mask as u8 == oot_game::face_reaction::PLAYER_MASK_BUNNY {
+                    let r = &st.angles[rs::EARS..rs::EARS + 3];
+                    let head = bones[play.data.limb("HEAD")];
+                    bones.resize(EAR_BONES[0] as usize, Mat4::IDENTITY);
+                    bones.extend(bunny_ears(head, [r[0], r[1], r[2]]));
+                }
+                let mesh = MeshKey::named(oot_game::pack::keys::bake(MASK_BAKES[mask as usize - 1].0));
+                out.opa.push(DrawCmd { mesh, transform: root, bones, params: eng_gfx::DrawParams { fog, ..Default::default() } });
             }
             if let Some(m) = mirror {
                 // Before him; the hit flash's fog is set only for the second draw.
@@ -14734,6 +15067,11 @@ impl PlayerIface for Player {
     fn talk_target(&self) -> (Option<ActorHandle>, f32) {
         (self.target_actor, self.target_actor_distance)
     }
+    fn set_closest_secret(&mut self, dist_sq: f32) {
+        if dist_sq < self.closest_secret_dist_sq {
+            self.closest_secret_dist_sq = dist_sq;
+        }
+    }
     fn set_talk_target(&mut self, actor: ActorHandle, distance: f32, exchange_item: u8) {
         self.target_actor = Some(actor);
         self.target_actor_distance = distance;
@@ -14747,6 +15085,9 @@ impl PlayerIface for Player {
     }
     fn set_exchange_item_id(&mut self, id: u8) {
         self.exchange_item_id = id;
+    }
+    fn current_mask(&self) -> u8 {
+        self.current_mask
     }
     fn unset_mask(&mut self) {
         self.current_mask = PLAYER_MASK_NONE;
@@ -14800,7 +15141,6 @@ impl PlayerIface for Player {
     fn unk_a73(&self) -> u8 {
         self.unk_A73
     }
-    /// Player holds no actors here (lifting isn't ported).
     fn holds_actor(&self) -> bool {
         self.held_actor.is_some()
     }
@@ -15070,6 +15410,7 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
             }
         }
         PlayRequest::HammerShock => play.actors.unk_02 = 4,
+        PlayRequest::Rumble { source_strength, duration, decrease_rate } => play.rumble.request(0.0, source_strength, duration, decrease_rate),
         PlayRequest::SubTimerToFinalSecond => play.interface_set_sub_timer_to_final_second(),
         PlayRequest::RestoreNayrusLove(pos) => {
             player_spawn_magic_spell(play, pos, 1);
@@ -15087,6 +15428,7 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
         PlayRequest::TitleCardClear => {
             play.title_ctx.clear();
         }
+        PlayRequest::HaltAllActors => play.halt_all_actors = true,
         // Handled by Player's update, which keeps the handle.
         PlayRequest::SpawnMagicSpell { .. } | PlayRequest::SpellCamera | PlayRequest::EndSpellCamera | PlayRequest::SpawnHeldArrow { .. } | PlayRequest::SpawnHeldHook { .. } | PlayRequest::SpawnHeldExplosive { .. } | PlayRequest::SpawnMThunder { .. } | PlayRequest::SpawnBoomerang { .. } => {}
         PlayRequest::KillHeld(h) => {
@@ -15095,6 +15437,7 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
             }
         }
         PlayRequest::HbaAmmo(n) => play.interface_ctx.hba_ammo = n,
+        PlayRequest::ShootingGalleryStatus(n) => play.shooting_gallery_status = n,
         PlayRequest::ReleaseHeld(h) => {
             if let Some(a) = play.actors.actor_mut(h) {
                 a.parent = None;

@@ -72,9 +72,8 @@
 //! the C resets the render mode for the limbs drawn after limb 11 while he fades, isn't modelled
 //! (the bake is one pass).
 //!
-//! The whole overlay is ported, the debug display aside (`BREG(0)` 0). Masks aren't (BACKLOG
-//! #39): `Player_GetMask` is Player's `currentMask` (`PLAYER_MASK_NONE`, unless a test sets it),
-//! `MaskReaction_GetTextId(play, MASK_REACTION_SET_SKULL_KID)` gives 0.
+//! The whole overlay is ported, the debug display aside (`BREG(0)` 0). Other masks get their text
+//! (`MASK_REACTION_SET_SKULL_KID`).
 //!
 //! Params: `type` bits 10 to 15 (0 the stump's Skull Kid; 1 and 2 the memory game's left and
 //! right; 5 the small stump; 6 the memory game's stump; 63, and any other, the adult's fighting
@@ -183,6 +182,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(0x102D).when("type", &[6]).cond("a wrong note, or too slow").note("too bad... heh heh!"),
         TextLine::new(0x10BF).when("type", &[6]).cond("the round played right").note("a nice session: take this (the round's reward)"),
         TextLine::new(0x102E).when("type", &[6]).cond("after 0x102D or 0x10BF").note("do you want to play some more?"),
+        TextLine::new(0x0636).cond("C-Up while it's targeted").note("Navi: a Skull Kid, to adult Link"),
+        TextLine::new(0x063F).cond("C-Up while it's targeted").note("Navi: a Skull Kid: he might be our friend"),
+        TextLine::new(0x0640).cond("C-Up while it's targeted").note("Navi: a Skull Kid: unhappy to have no face"),
+        TextLine::new(0x0641).cond("C-Up while it's targeted").note("Navi: a Skull Kid: satisfied with his skull face"),
     ],
 };
 
@@ -203,8 +206,7 @@ const PLAYER_CSACTION_1: u8 = 1;
 const PLAYER_CSACTION_7: u8 = 7;
 /// `OCARINA_MODE_05` (`ocarina.h`): a song other than the one checked (5 and up).
 const OCARINA_MODE_05: u16 = 0x05;
-/// `MASK_REACTION_SET_SKULL_KID` (`face_reaction.h`: 0x15).
-const MASK_REACTION_SET_SKULL_KID: u8 = 0x15;
+use oot_game::face_reaction::{mask_reaction_get_text_id, player_get_mask, MASK_REACTION_SET_SKULL_KID};
 
 /// `SkullKidAnim`.
 pub const SKJ_ANIM_BACKFLIP: u8 = 0;
@@ -448,22 +450,10 @@ fn set_player_pos(play: &mut PlayState, pos: Vec3) {
     }
 }
 
-// shared: Player_GetMask
-/// `Player_GetMask` (`z_player_lib.c`): `currentMask`.
-fn player_get_mask(play: &PlayState) -> u8 {
-    player(play).map_or(PLAYER_MASK_NONE, |p| p.current_mask)
-}
-
 // shared: func_8002DDE4
 /// `func_8002DDE4` (`z_actor.c`): Player made a noise (`PLAYER_STATE2_3`).
 fn func_8002dde4(play: &PlayState) -> bool {
     player_state2(play) & STATE2_3 != 0
-}
-
-// shared: MaskReaction_GetTextId
-/// `MaskReaction_GetTextId` (`z_face_reaction.c`): no masks (BACKLOG #39), so 0.
-fn mask_reaction_get_text_id(_play: &PlayState, _set: u8) -> u16 {
-    0
 }
 
 // shared: Message_CloseTextbox
@@ -1581,8 +1571,7 @@ impl EnSkj {
             rupees_change_by(&mut play.save, 10);
             play.save.set_item_get_inf(ITEMGETINF_39);
             self.set_navi_id(play);
-            // Player_UnsetMask: masks aren't ported (BACKLOG #39); Player's currentMask cleared.
-            log::debug!("En_Skj: Player_UnsetMask (the Skull Mask taken)");
+            // Player_UnsetMask.
             if let Some(p) = player_mut(play) {
                 oot_game::actor_ctx::PlayerIface::unset_mask(p);
             }

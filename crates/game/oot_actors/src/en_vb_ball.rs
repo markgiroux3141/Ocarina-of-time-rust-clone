@@ -185,7 +185,7 @@ impl EnVbBall {
             return;
         }
         if params == ROCK {
-            play.actor_request_quake_and_rumble(5, 10);
+            play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 5, 10);
         }
         let size = (SIZE.get(self.actor.world_rot.z) as f32 * 0.5) as i16;
         for i in 0..2 {

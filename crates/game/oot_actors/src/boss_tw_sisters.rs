@@ -442,6 +442,7 @@ impl BossTw {
         self.magic_dir = l.shield_dir();
         self.ground_blast_pos = Vec3::ZERO;
         play.env_ctx.light_blend = 1.0;
+        play.rumble.request(0.0, 100, 5, 4);
     }
 
     /// `BossTw_ShootBeam`, `beamShootState` 1: the turned beam, on the floor, on a wall, on a sister.

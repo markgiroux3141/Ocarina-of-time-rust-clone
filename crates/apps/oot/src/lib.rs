@@ -825,7 +825,7 @@ impl MeshSource for Meshes<'_> {
 /// course's collision mesh draws first and its water boxes last. A play state's frame starts
 /// black (`Gfx_SetupFrame(gfxCtx, 0, 0, 0)`); the spikes' views keep the fog's colour.
 ///
-/// Returns the depth read at the frame's `depth_probe` once it's drawn (for
+/// Returns the depths read at the frame's `depth_probes` once it's drawn (for
 /// `PlayState::environment_graph_callback`).
 #[allow(clippy::too_many_arguments)]
 pub fn draw_frame(
@@ -838,7 +838,7 @@ pub fn draw_frame(
     play: &PlayState,
     frame: &RenderFrame,
     show_wire: bool,
-) -> Option<f32> {
+) -> Option<Vec<f32>> {
     let mut cam = camera_of(frame, &play.col, play.scene.as_ref(), play.camera_kind);
     if let Some((eye, at)) = assets.view {
         let d = eye - at;
@@ -887,7 +887,7 @@ pub fn draw_frame(
     let mut meshes = Meshes { a: assets, scene: play.scene.as_ref(), col: &play.col };
     r.render_lists(device, queue, &mut enc, target, &lists, &mut scene.cache, &mut meshes, &cam, &light, &lines, clear);
     queue.submit([enc.finish()]);
-    r.read_depth_probe(device)
+    r.read_depth_probes(device)
 }
 
 // ---------------------------------------------------------------------------------------
@@ -1125,6 +1125,12 @@ impl eframe::App for App {
         // Each game frame's hand-over to the audio side: the view back before it (once the audio
         // thread has run the last frame's ops), its ops after it.
         let audio = &self.audio;
+        // Played, not scripted: the random numbers from the clock, now and at every scene load.
+        if self.world.save.play_seed != oot_game::save::PlaySeed::Clock {
+            self.world.save.play_seed = oot_game::save::PlaySeed::Clock;
+            self.world.rand = self.world.save.play_seed.rand();
+        }
+        self.world.rumble.has_pak = self.pads.as_ref().is_some_and(|p| p.has_motor());
         self.world.advance_with(
             dt,
             |a| {
@@ -1139,6 +1145,11 @@ impl eframe::App for App {
                 }
             },
         );
+
+        // The Rumble Pak: a motor of varying strength in place of its pulses.
+        if let Some(p) = &mut self.pads {
+            p.rumble(self.world.rumble.strength());
+        }
 
         // Sram_WriteSave wrote the cartridge: its file follows.
         if let Some(p) = &self.assets.sram_path
@@ -1158,10 +1169,11 @@ impl eframe::App for App {
             let (w, h) = (((avail.x * ppp) as u32).max(1), ((avail.y * ppp) as u32).max(1));
             let id = self.target.ensure(&self.device, &self.render_state, w, h);
             let target = self.target.target();
-            let depth = draw_frame(&mut self.renderer, &self.device, &self.queue, target, &mut self.assets, &mut self.scene, &self.world, &frame, self.show_wire);
-            // Environment_GraphCallback: the depth under the sun, for the next game frame.
-            if depth.is_some() {
-                self.world.environment_graph_callback(depth);
+            let depths = draw_frame(&mut self.renderer, &self.device, &self.queue, target, &mut self.assets, &mut self.scene, &self.world, &frame, self.show_wire);
+            // Environment_GraphCallback: the depths under the sun and the glowing lights, for the
+            // next game frame.
+            if let Some(depths) = depths {
+                self.world.environment_graph_callback(&depths);
             }
             // The fills are in the frame (PlayState::draw_fills), under the HUD and messages.
             let rect = ui.add(egui::Image::new((id, avail))).rect;

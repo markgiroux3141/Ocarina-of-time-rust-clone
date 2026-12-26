@@ -11,9 +11,8 @@
 //! Drawn with the env colour (165, 125, 55) in the Fire Temple, else white (the debug ROM reads
 //! `mREG(13)` to `mREG(15)`, which its init sets to 255 and nothing else writes).
 //!
-//! The whole overlay is ported. `Obj_Ice_Poly` isn't (a placeholder, logged; no placement here has
-//! the ice bit). Goron City's is room 3's 0xFFC0 at (1161, 480, -148), a post (the hookshot's, an
-//! adult's: Phase 15).
+//! The whole overlay is ported. Goron City's is room 3's 0xFFC0 at (1161, 480, -148), a post (the
+//! hookshot's, an adult's).
 //!
 //! Params: `type` bits 0 and 1 (0 a post, 1 a post rising on its switch flag, 2 a target; 3 would
 //! read past the C's tables: never placed); `ice` bit 5 (1: `Obj_Ice_Poly` spawned on it);

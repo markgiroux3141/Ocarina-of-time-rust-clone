@@ -9,7 +9,7 @@
 //! bounces four times (4, 1.5, 0.4, 0.1), each with a quake, lies 20 frames and rises again. While
 //! Link is under it the camera is `CAM_SET_FOREST_BIRDS_EYE`.
 //!
-//! The whole overlay is ported but `Rumble_Request` at its landing (no rumble).
+//! The whole overlay is ported.
 //!
 //! The original's: the Forest Temple's room 15: 0xFFFF at (1991, 683, -2520), turned round.
 //!
@@ -156,6 +156,7 @@ impl BgMoriRakkatenjo {
             if self.bounce_count == 0 {
                 self.fall_count += 1;
                 play.audio.play_sfx_centered2(NA_SE_EV_STONE_BOUND);
+                play.rumble.request(self.actor.y_dist_to_player * self.actor.y_dist_to_player, 255, 20, 150);
             }
             self.actor.world_pos.y = DOWN_Y - (self.actor.world_pos.y - DOWN_Y) * bounce_vel / self.actor.velocity.y.abs();
             self.actor.velocity.y = bounce_vel;

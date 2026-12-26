@@ -33,9 +33,8 @@
 //! head and eyes turned (`EnWf_OverrideLimbDraw`); `EnWf_PostLimbDraw` (in `draw_update`) puts its
 //! spheres on their limbs, the tail cylinder 1200 along the tail, and the ten body parts' places
 //! for the flames. The circle shadow (0, growing to 70 as it appears) is the shape's
-//! (`ActorShape_Init`'s, drawn by `Actor_Draw`). From a bomb or a Bomb Flower's within 80 (`Actor_FindNearby`, `ACTORCAT_EXPLOSIVE`) it
-//! backflips away (or circles Link, with a wall behind it); `En_Bom_Chu` isn't ported. Not ported: the hookshot (`Actor_GetProjectileActor` sees
-//! arrows only).
+//! (`ActorShape_Init`'s, drawn by `Actor_Draw`). From a bomb, a Bomb Flower's or a Bombchu within 80 (`Actor_FindNearby`, `ACTORCAT_EXPLOSIVE`) it
+//! backflips away (or circles Link, with a wall behind it or for a Bombchu, or flips over a Bombchu coming at it).
 //!
 //! Params: `type` bits 0 to 7 (`params != 0` is a White Wolfos: `gWolfosWhiteSkel`, scale 0.01,
 //! 8 damage, the mini-boss music; 0 gray, `gWolfosGraySkel`, 0.0075); init writes the type over
@@ -54,7 +53,7 @@ use oot_game::actor_ctx::{
     ACTORCAT_ENEMY, ACTORCAT_EXPLOSIVE, ActorImpl, ActorProfile, actor_find_nearby, actor_is_locked_on, actor_other_is_locked_on, actor_spawn_floor_dust_ring, actor_test_floor_in_direction,
     audio_play_actor_sfx2, enemy_start_finishing_blow, func_800354b4, func_800355b8, func_800359b8,
 };
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::audio::sfx::NA_SE_EN_GOMA_JR_FREEZE;
 use oot_game::collision_check::*;
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
@@ -65,8 +64,7 @@ use crate::player::Player;
 
 /// `ACTOR_EN_WF` (`actor_table.h`: 0x01AF).
 pub const ACTOR_EN_WF: i16 = 0x01AF;
-/// `ACTOR_EN_BOM_CHU` (`actor_table.h`: 0x00DA; not ported).
-pub const ACTOR_EN_BOM_CHU: i16 = 0x00DA;
+pub use crate::en_bom_chu::ACTOR_EN_BOM_CHU;
 pub const OBJECT: &str = "object_wf";
 const SKEL_GRAY: &str = "gWolfosGraySkel";
 const SKEL_WHITE: &str = "gWolfosWhiteSkel";
@@ -86,7 +84,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     flags: &[FlagUse::new(Flag::Switch("switchFlag")).reads().sets().note("at init it's gone; set at its death")],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x064C).cond("C-Up while it's targeted").note("Navi: a Wolfos: when it drops its guard"),
+        TextLine::new(0x0657).cond("C-Up while it's targeted").note("Navi: a White Wolfos: when it drops its guard"),
+    ],
 };
 
 // The sounds (`include/tables/sfx/enemybank_table.h`).

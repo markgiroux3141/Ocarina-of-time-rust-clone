@@ -1,5 +1,5 @@
-//! The map and the compass (`z_map_exp.c`, with `z_map_data.c`'s and `z_map_mark.c`'s data): what
-//! they record as Link goes through a dungeon, without the draws.
+//! The map and the compass (`z_map_exp.c`, `z_map_mark.c`, with `z_map_data.c`'s data): what they
+//! record as Link goes through a dungeon, and the minimap.
 //!
 //! - **The tables** (`table/map`, read from the C by the importer): `gMapDataTable`
 //!   (`z_map_data.c`: the floors' heights, the rooms' palettes and compass offsets, the
@@ -18,9 +18,11 @@
 //!   `Interface_Update`, `Map_InitRoomData` and `Map_SavePlayerInitialInfo` in
 //!   `Room_FinishRoomChange`, `Map_Destroy` in `Interface_Destroy` (`Play_Destroy`).
 //!
-//! **Not ported:** the draws, milestone 5's (`Minimap_Draw` in `Interface_Draw`,
-//! `Minimap_DrawCompassIcons`, `MapMark_Draw`, and the pause menu's map in `z_kaleido_map.c`);
-//! `Message_LoadItemIcon`'s `mapPalette[30]`, `[31]` = -1 for `ITEM_DUNGEON_MAP` (in the ten
+//! - **The minimap** (`Minimap_Draw` in `Interface_Draw`, after the magic meter): `minimap_draw`,
+//!   with `minimap_draw_compass_icons` and `map_mark_draw`, makes the draws (`Sprite`s, `bakes`);
+//!   `minimap_draw_update` is its L button. The pause menu's map is `crate::kaleido`'s.
+//!
+//! **Not ported:** `Message_LoadItemIcon`'s `mapPalette[30]`, `[31]` = -1 for `ITEM_DUNGEON_MAP` (in the ten
 //! dungeons `Map_Update` writes both again the same frame); the debug prints.
 //!
 //! A play state starts with `Regs_InitData`'s REGs and the statics' initial values. The C keeps
@@ -28,8 +30,13 @@
 //! `sPlayerInitialPosX`...) from the last play state, but they're only read in the scenes whose
 //! `Map_Init` sets them, so a fresh state is the same.
 
+use glam::{Mat4, Vec3};
+
+use crate::gbi::{Dl, G_IM_FMT_I, G_IM_FMT_IA, G_IM_FMT_RGBA, G_IM_SIZ_4B, G_IM_SIZ_8B, G_IM_SIZ_16B, G_TX_WRAP, ac, cc_ab, cc_c, cc_d, setup_dl};
+use crate::pack::{BakeBody, BakeSegment, MeshBake};
 use crate::play::PlayState;
 use crate::save::SaveContext;
+use crate::sprite::{Load, Quad, SEG_COLOR, Sprite, SpriteBake, TexSrc};
 
 /// `MapData`'s arrays' row sizes (`map.h`, `z_map_data.c`): a dungeon's 8 floors, 32 rooms'
 /// palettes, 14 palettes a floor, 44 rooms' compass offsets, 51 floor switches.
@@ -179,6 +186,96 @@ pub fn check_dungeon_item(save: &SaveContext, item: u32, dungeon_index: u16) -> 
     save.inventory.dungeon_items.get(dungeon_index as usize).is_some_and(|&d| d as u32 & (1 << item) != 0)
 }
 
+/// `MAP_I_TEX_WIDTH`, `MAP_I_TEX_HEIGHT`, `MAP_I_TEX_SIZE` (`map.h`: a 96x85 I4).
+pub const MAP_I_TEX_WIDTH: u32 = 96;
+pub const MAP_I_TEX_HEIGHT: u32 = 85;
+pub const MAP_I_TEX_SIZE: u32 = MAP_I_TEX_WIDTH * MAP_I_TEX_HEIGHT / 2;
+/// `map_i_static`'s textures: `sDgnMinimapTexIndexOffset`'s last (227, the Ice Cavern's) and its
+/// `sDgnMinimapCount` (12).
+pub const MAP_I_TEX_COUNT: u32 = 239;
+
+/// `sOwMinimapTexOffset`, `sOwMinimapWidth`, `sOwMinimapHeight` (`z_map_data.c`), for the bakes
+/// (the draws read the pack's).
+pub const OW_MINIMAPS: [(u32, u32, u32); 24] = [
+    (0x0000, 80, 73),
+    (0x0B68, 80, 64),
+    (0x1568, 80, 39),
+    (0x1B80, 96, 58),
+    (0x2660, 96, 62),
+    (0x3200, 48, 85),
+    (0x39F8, 80, 81),
+    (0x46A0, 64, 73),
+    (0x4FC0, 64, 65),
+    (0x57E0, 80, 65),
+    (0x6208, 64, 56),
+    (0x6908, 64, 59),
+    (0x7068, 80, 85),
+    (0x7DB0, 64, 56),
+    (0x84B0, 64, 59),
+    (0x8C10, 48, 85),
+    (0x9408, 80, 78),
+    (0xA038, 64, 72),
+    (0xA938, 64, 68),
+    (0xB1B8, 64, 59),
+    (0xB918, 80, 39),
+    (0xBF30, 80, 81),
+    (0xCBD8, 80, 65),
+    (0xD600, 80, 85),
+];
+
+// The minimap's sprites.
+fn dgn_minimap_sprite(index: u32) -> String {
+    format!("hud/minimap_dgn/{index:03}")
+}
+fn ow_minimap_sprite(offset: u32) -> String {
+    format!("hud/minimap_ow/{offset:04x}")
+}
+/// `gMapDungeonEntranceIconTex`; `sMapMarkInfoTable`'s `gMapChestIconTex` and `gMapBossIconTex`.
+pub const ENTRANCE_ICON: &str = "hud/minimap_entrance";
+pub const MARK_ICONS: [&str; 2] = ["hud/minimap_chest", "hud/minimap_boss"];
+/// `gCompassArrowDL`.
+pub const COMPASS_ARROW: &str = "hud/compass_arrow";
+
+/// The minimap's bakes, each with the setup `Minimap_Draw`, `Minimap_DrawCompassIcons` and
+/// `MapMark_DrawForDungeon` draw it under.
+pub fn bakes() -> Vec<MeshBake> {
+    // gDPSetCombineLERP(1, 0, PRIMITIVE, 0, TEXEL0, 0, PRIMITIVE, 0, x2).
+    const PRIM_TEXEL_ALPHA: [u32; 8] = [cc_ab::ONE, cc_ab::ZERO, cc_c::PRIMITIVE, cc_d::ZERO, ac::TEXEL0, ac::ZERO, ac::PRIMITIVE, ac::ZERO];
+    // gDPSetCombineMode(G_CC_PRIMITIVE, G_CC_PRIMITIVE).
+    const PRIMITIVE: [u32; 8] = [cc_ab::ZERO, cc_ab::ZERO, cc_c::ZERO, cc_d::PRIMITIVE, ac::ZERO, ac::ZERO, ac::ZERO, ac::PRIMITIVE];
+    let rect = |name: String, tex: TexSrc, load: Load, setup: Dl| SpriteBake { name, tex, load, setup, prim: true, env: false, quad: Quad::Rect { s: load.width, t: load.height } }.mesh_bake();
+    let mut v = Vec::new();
+    for i in 0..MAP_I_TEX_COUNT {
+        let mut setup = setup_dl::setup_dl_39();
+        setup.combine_lerp(PRIM_TEXEL_ALPHA, PRIM_TEXEL_ALPHA);
+        let tex = TexSrc::File { file: "map_i_static".into(), offset: i * MAP_I_TEX_SIZE };
+        v.push(rect(dgn_minimap_sprite(i), tex, Load::new(G_IM_FMT_I, G_IM_SIZ_4B, MAP_I_TEX_WIDTH, MAP_I_TEX_HEIGHT, G_TX_WRAP), setup));
+    }
+    // G_CC_MODULATEIA_PRIM, as Gfx_SetupDL_39Overlay has it.
+    for (offset, w, h) in OW_MINIMAPS {
+        let tex = TexSrc::File { file: "map_grand_static".into(), offset };
+        v.push(rect(ow_minimap_sprite(offset), tex, Load::new(G_IM_FMT_IA, G_IM_SIZ_4B, w, h, G_TX_WRAP), setup_dl::setup_dl_39()));
+    }
+    let param = |symbol: &str| TexSrc::Symbol { file: "parameter_static".into(), symbol: symbol.into() };
+    let rgba16 = Load::new(G_IM_FMT_RGBA, G_IM_SIZ_16B, 8, 8, G_TX_WRAP);
+    v.push(rect(ENTRANCE_ICON.into(), param("gMapDungeonEntranceIconTex"), rgba16, setup_dl::setup_dl_39()));
+    v.push(rect(MARK_ICONS[0].into(), param("gMapChestIconTex"), rgba16, setup_dl::setup_dl_39()));
+    v.push(rect(MARK_ICONS[1].into(), param("gMapBossIconTex"), Load::new(G_IM_FMT_IA, G_IM_SIZ_8B, 8, 8, G_TX_WRAP), setup_dl::setup_dl_39()));
+    // Gfx_SetupDL_42Overlay, then G_CC_PRIMITIVE.
+    let mut setup = crate::interface::setup_dl_42();
+    setup.combine_lerp(PRIMITIVE, PRIMITIVE);
+    setup.end();
+    const SEG_SETUP: u8 = 0x0A;
+    v.push(MeshBake {
+        name: COMPASS_ARROW.into(),
+        object: "gameplay_keep".into(),
+        segments: vec![(SEG_SETUP, BakeSegment::Commands(setup.0)), (SEG_COLOR, BakeSegment::DynamicColor { env: false, prim: true })],
+        prelude: vec![SEG_SETUP, SEG_COLOR],
+        body: BakeBody::DLists(vec![("gameplay_keep".into(), "gCompassArrowDL".into())]),
+    });
+    v
+}
+
 /// Which texture `interfaceCtx.mapSegment` holds (`Map_InitData`'s DMA), for the draws.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MapSegment {
@@ -257,8 +354,8 @@ pub struct MapState {
     /// `interfaceCtx.mapSegment`'s texture.
     pub map_segment: Option<MapSegment>,
     /// `mapSegment`'s bytes where the port reads them: the pause map's two room maps, which the
-    /// menu recolours in place (`KaleidoScope_OverridePalIndexCI4`). The minimaps aren't drawn,
-    /// so their loads only set `map_segment`.
+    /// menu recolours in place (`KaleidoScope_OverridePalIndexCI4`). The minimaps are baked, so
+    /// their loads only set `map_segment`.
     pub segment: Vec<u8>,
     /// `interfaceCtx.mapPalette[32]`: the pause map's 16-colour palette (two bytes a colour): the
     /// visited rooms' colours (2, 0xBF), and in 30..31 the map's own (0, 1 with the map).
@@ -298,6 +395,11 @@ pub struct MapState {
     pub entrance_icon_map_index: i16,
     /// `Map_Update`'s `sLastRoomNum` (it only gates a print).
     pub last_room_num: i16,
+    /// `R_MINIMAP_DISABLED` (`WREG(31)`): L hides the minimap, until `Regs_InitData` in the next
+    /// `Play_Init`.
+    pub r_minimap_disabled: i16,
+    /// Not in the C: whether this frame's `Minimap_Draw` drew (before its L changed the REG).
+    pub minimap_drawn: bool,
 }
 
 impl Default for MapState {
@@ -329,6 +431,8 @@ impl Default for MapState {
             player_initial_direction: 0,
             entrance_icon_map_index: 0,
             last_room_num: 99,
+            r_minimap_disabled: 0,
+            minimap_drawn: false,
         }
     }
 }
@@ -547,6 +651,136 @@ impl PlayState {
             let boss = (self.scene_id - SCENE_DEKU_TREE_BOSS) as usize;
             self.map.floor = d.boss_floor.get(boss).copied().unwrap_or(0);
             self.map.r_map_tex_index = self.map.r_map_tex_index_base + d.floor_tex_index_offset(boss, self.map.floor as usize);
+        }
+    }
+}
+
+// The minimap's REGs, as Regs_InitData leaves them: R_DGN_MINIMAP_X/Y (WREG(68), WREG(69)),
+// R_MINIMAP_COLOR(0..2) (VREG(18..20)), VREG(9) (the entrance arrow's scale), VREG(52) (its tilt).
+const R_DGN_MINIMAP_X: i32 = 204;
+const R_DGN_MINIMAP_Y: i32 = 140;
+const R_MINIMAP_COLOR: [u8; 3] = [0, 255, 255];
+const VREG_9: f32 = 40.0;
+const VREG_52: f32 = -16.0;
+const SCENE_KAKARIKO_VILLAGE: u16 = 0x52;
+const SCENE_KOKIRI_FOREST: u16 = 0x55;
+const SCENE_ZORAS_FOUNTAIN: u16 = 0x59;
+/// `INFTABLE_INDEX_1AX`, `INFTABLE_1A9_SHIFT` (`save.h`).
+const INFTABLE_INDEX_1AX: usize = 0x1A;
+const INFTABLE_1A9_SHIFT: u32 = 9;
+
+/// An 8x8 icon at (x, y) (`gSPTextureRectangle(x << 2, y << 2, (x + 8) << 2, ...)`): the command's
+/// corners are 12 bits, so -833 in `sOwEntranceIconPosY` is 191.
+fn icon_8x8(name: &str, x: i32, y: i32, prim: [u8; 4]) -> Sprite {
+    let (x, y) = ((x & 0x3FF) as f32, (y & 0x3FF) as f32);
+    Sprite::rect(name, x, y, x + 8.0, y + 8.0, Some(prim), None)
+}
+
+impl PlayState {
+    /// `Minimap_Draw`'s scenes: the ten dungeons and the overworld's.
+    fn has_minimap(&self) -> bool {
+        self.map.loaded && (self.scene_id <= SCENE_ICE_CAVERN || is_overworld(self.scene_id))
+    }
+
+    /// `Minimap_Draw`'s part that isn't a draw: L hides the minimap or shows it again, out of a
+    /// cutscene, before the pause menu opens.
+    pub fn minimap_draw_update(&mut self) {
+        self.map.minimap_drawn = false;
+        if self.pause_ctx.state > crate::kaleido::PAUSE_STATE_INIT || !self.has_minimap() {
+            return;
+        }
+        self.map.minimap_drawn = self.map.r_minimap_disabled == 0;
+        if self.input.press.held(eng_input::pad::BTN_L) && !self.play_in_cs_mode() {
+            use crate::audio::sfx::{NA_SE_SY_CAMERA_ZOOM_DOWN, NA_SE_SY_CAMERA_ZOOM_UP};
+            self.audio.play_sfx_centered(if self.map.r_minimap_disabled == 0 { NA_SE_SY_CAMERA_ZOOM_UP } else { NA_SE_SY_CAMERA_ZOOM_DOWN });
+            self.map.r_minimap_disabled ^= 1;
+        }
+    }
+
+    /// `Minimap_Draw`: in a dungeon, the room's minimap with the map, and the arrows and the marks
+    /// with the compass; in the overworld, the area's minimap, its dungeon's entrance once Link has
+    /// been in, and the arrows.
+    ///
+    /// @bug (game): an area without a dungeon (`owEntranceFlag` 0xFFFF) draws the entrance's icon at
+    /// (1, 0), the screen's top left corner. And the flag tested is `mapIndex`'s, not the shown
+    /// minimap's: Gerudo Valley's as an adult before the carpenters are freed (0x16) reads
+    /// `gBitFlags[0xFFFF]`, far past the table; the port reads no bit there.
+    pub fn minimap_draw(&self, out: &mut Vec<Sprite>) {
+        let Some(a) = self.assets.as_ref().filter(|_| self.map.minimap_drawn) else { return };
+        let d = &a.map.data;
+        let map_index = self.save.map_index as usize;
+        let alpha = self.interface_ctx.minimap_alpha as u8;
+        if self.scene_id <= SCENE_ICE_CAVERN {
+            if check_dungeon_item(&self.save, DUNGEON_MAP, map_index as u16)
+                && let Some(MapSegment::Dungeon { index }) = self.map.map_segment
+            {
+                let (x, y) = (R_DGN_MINIMAP_X as f32, R_DGN_MINIMAP_Y as f32);
+                let prim = Some([100, 255, 255, alpha]);
+                out.push(Sprite::rect(dgn_minimap_sprite(index), x, y, x + MAP_I_TEX_WIDTH as f32, y + MAP_I_TEX_HEIGHT as f32, prim, None));
+            }
+            if check_dungeon_item(&self.save, DUNGEON_COMPASS, map_index as u16) {
+                self.minimap_draw_compass_icons(out);
+                self.map_mark_draw_for_dungeon(&a.map, out);
+            }
+            return;
+        }
+        let prim = [R_MINIMAP_COLOR[0], R_MINIMAP_COLOR[1], R_MINIMAP_COLOR[2], alpha];
+        if let Some(MapSegment::Overworld { offset, .. }) = self.map.map_segment {
+            let (x, y) = (self.map.r_ow_minimap_x as f32, self.map.r_ow_minimap_y as f32);
+            let (w, h) = (d.ow_minimap_width[map_index] as f32, d.ow_minimap_height[map_index] as f32);
+            out.push(Sprite::rect(ow_minimap_sprite(offset), x, y, x + w, y + h, Some(prim), None));
+        }
+        let visited = self.save.inf_table[INFTABLE_INDEX_1AX];
+        let icon = self.map.entrance_icon_map_index as usize;
+        if ![SCENE_KAKARIKO_VILLAGE, SCENE_KOKIRI_FOREST, SCENE_ZORAS_FOUNTAIN].contains(&self.scene_id) || !self.save.adult {
+            // owEntranceFlag[0x14..0x17] is past the table: sFloorCoordY's first floats (9999.0f), not 0xFFFF.
+            let always = d.ow_entrance_flag.get(icon) == Some(&0xFFFF);
+            if always || d.ow_entrance_flag.get(map_index).is_some_and(|&f| f < 16 && visited & (1 << f) != 0) {
+                out.push(icon_8x8(ENTRANCE_ICON, d.ow_entrance_icon_pos_x[icon] as i32, d.ow_entrance_icon_pos_y[icon] as i32, prim));
+            }
+        }
+        // The Ice Cavern's.
+        if self.scene_id == SCENE_ZORAS_FOUNTAIN && visited & (1 << INFTABLE_1A9_SHIFT) != 0 {
+            out.push(icon_8x8(ENTRANCE_ICON, 270, 154, prim));
+        }
+        self.minimap_draw_compass_icons(out);
+    }
+
+    /// `Minimap_DrawCompassIcons`: the arrows where Link is (yellow) and where he came in (red),
+    /// once the minimap has faded in.
+    fn minimap_draw_compass_icons(&self, out: &mut Vec<Sprite>) {
+        let Some(p) = self.player.and_then(|h| self.actors.actor(h)).filter(|_| self.interface_ctx.minimap_alpha >= 0xAA) else { return };
+        let m = &self.map;
+        let at = |x: i16, z: i16| {
+            let (x, z) = (x / m.r_compass_scale_x, z / m.r_compass_scale_y);
+            Mat4::from_translation(Vec3::new((m.r_compass_offset_x as i32 + x as i32) as f32 / 10.0, (m.r_compass_offset_y as i32 - z as i32) as f32 / 10.0, 0.0))
+        };
+        let direction = ((0x7FFF - p.shape_rot.y as i32) / 0x400) as i16;
+        let link = at(p.world_pos.x as i32 as i16, p.world_pos.z as i32 as i16) * Mat4::from_scale(Vec3::splat(0.4)) * Mat4::from_rotation_x(-1.6) * Mat4::from_rotation_y(direction as f32 / 10.0);
+        out.push(Sprite { name: COMPASS_ARROW.into(), transform: link, prim: Some([200, 255, 0, 255]), env: None });
+        let entrance = at(m.player_initial_pos_x, m.player_initial_pos_z)
+            * Mat4::from_scale(Vec3::splat(VREG_9 / 100.0))
+            * Mat4::from_rotation_x(VREG_52 / 10.0)
+            * Mat4::from_rotation_y(m.player_initial_direction as f32 / 10.0);
+        out.push(Sprite { name: COMPASS_ARROW.into(), transform: entrance, prim: Some([200, 0, 0, 255]), env: None });
+    }
+
+    /// `MapMark_DrawForDungeon` (`MapMark_Draw`, in the ten dungeons): the marks of the room's
+    /// minimap, a chest's until its treasure flag is set.
+    fn map_mark_draw_for_dungeon(&self, t: &MapTables, out: &mut Vec<Sprite>) {
+        let dungeon = self.save.map_index as usize;
+        let room = self.map.map_room_num;
+        if room >= t.data.dgn_minimap_count.get(dungeon).copied().unwrap_or(0) as i16 {
+            return;
+        }
+        let Some(marks) = t.marks.get(dungeon).and_then(|r| r.get(room as usize)) else { return };
+        let prim = [255, 255, 255, self.interface_ctx.minimap_alpha as u8];
+        for icon in marks.iter().take_while(|i| i.mark_type != MAP_MARK_NONE) {
+            for point in icon.points.iter().take(icon.count as usize) {
+                if icon.mark_type != MAP_MARK_CHEST || !self.flags.get_treasure(point.chest_flag as i32) {
+                    out.push(icon_8x8(MARK_ICONS[icon.mark_type as usize], point.x as i32 + 204, point.y as i32 + 140, prim));
+                }
+            }
         }
     }
 }

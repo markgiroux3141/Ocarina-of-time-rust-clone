@@ -54,6 +54,8 @@ fn ends_as_preset(w: &mut PlayState, preset: &str, extra: impl Fn(&mut SaveConte
     extra(&mut s);
     let mut p = SaveContext::new(s.entrance_index, false, s.day_time);
     p.apply_preset(preset).unwrap();
+    // The dungeons entered (Player_Init's INFTABLE_INDEX_1AX, for the minimap): the presets leave them out.
+    s.inf_table[0x1A] = p.inf_table[0x1A];
     assert_eq!((&p.event_chk_inf, &p.inf_table, &p.item_get_inf, &p.event_inf), (&s.event_chk_inf, &s.inf_table, &s.item_get_inf, &s.event_inf));
     assert_eq!((&p.inventory.items, &p.inventory.ammo, p.inventory.upgrades, p.inventory.quest_items), (&s.inventory.items, &s.inventory.ammo, s.inventory.upgrades, s.inventory.quest_items));
     assert_eq!((p.rupees, &p.equips.button_items), (s.rupees + s.rupee_accumulator, &s.equips.button_items));

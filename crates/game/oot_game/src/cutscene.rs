@@ -1454,13 +1454,16 @@ impl PlayState {
                         p += 0x30;
                     }
                 }
-                // CutsceneCmd_RumbleController (Rumble_Request: no rumble), CutsceneCmd_SetTime.
+                // CutsceneCmd_RumbleController, CutsceneCmd_SetTime.
                 CS_CMD_RUMBLE_CONTROLLER | CS_CMD_TIME => {
                     let n = entries(p);
                     p += 4;
                     for _ in 0..n {
                         if cmd_type == CS_CMD_TIME {
                             self.cutscene_cmd_set_time(d, p);
+                        } else if be_u16(d, p + 2) == self.cs_ctx.frames as u16 {
+                            // CsCmdRumble: unk_00, startFrame, endFrame, sourceStrength, duration, decreaseRate.
+                            self.rumble.request(0.0, d[p + 6], d[p + 7], d[p + 8]);
                         }
                         p += 0xC;
                     }

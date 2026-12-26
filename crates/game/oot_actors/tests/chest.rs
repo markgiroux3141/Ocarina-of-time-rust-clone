@@ -89,7 +89,7 @@ fn link_mesh(w: &PlayState) -> String {
 }
 
 /// Runs until `done`, at most `max` frames, pressing A every 10 frames if `press_a`.
-fn until(w: &mut PlayState, prev: &mut PadState, max: usize, press_a: bool, done: impl Fn(&PlayState) -> bool) {
+fn until(w: &mut PlayState, prev: &mut PadState, max: usize, press_a: bool, mut done: impl FnMut(&PlayState) -> bool) {
     for i in 0..max {
         if done(w) {
             return;
@@ -133,6 +133,12 @@ fn the_kokiri_sword_chest_on_a_new_save() {
     // A: Player_ActionHandler_2's chest branch. Link steps to 29.4343 in front of it, facing it; the
     // item is obtainable and gi > 0, so the slow open (gPlayerAnim_clink_demo_Tbox_open,
     // ageProperties->unk_98), chest->unk_1F4 = 1 and CAM_SET_SLOW_CHEST_CS.
+    // The forest's name is still up: the first A only clears it (TitleCard_Clear).
+    assert_ne!(w.title_ctx.alpha, 0);
+    frames(&mut w, &mut prev, A, 1);
+    assert_eq!(w.player().interact_range_actor, Some(c), "still offered");
+    frames(&mut w, &mut prev, NONE, 20);
+    assert_eq!(w.title_ctx.alpha, 0);
     frames(&mut w, &mut prev, A, 1);
     frames(&mut w, &mut prev, NONE, 1);
     let p = w.player();
@@ -145,7 +151,13 @@ fn the_kokiri_sword_chest_on_a_new_save() {
 
     // Player_Action_8084E6D4: at the animation's end, gPlayerAnim_link_demo_get_itemA with av2.actionVar2 = 2
     // and Player_SetTurnAroundCamera(play, 9) (CAM_SET_TURN_AROUND).
-    until(&mut w, &mut prev, 200, false, |w| w.data.anim_name(w.player().skel.animation) == "link_demo_get_itemA");
+    // The light out of it meanwhile (Demo_Tre_Lgt): its curve skeleton's five parts, translucent.
+    let mut lights = 0;
+    until(&mut w, &mut prev, 200, false, |w| {
+        lights = lights.max(drawn(w).iter().filter(|n| n.starts_with("bake/Demo_Tre_Lgt/")).count());
+        w.data.anim_name(w.player().skel.animation) == "link_demo_get_itemA"
+    });
+    assert_eq!(lights, 5);
     assert_eq!(w.player().action_var2, 2);
     assert_eq!(w.game_camera.setting, CAM_SET_TURN_AROUND);
     assert_eq!(w.player().unk_862, 0, "nothing held up yet");
@@ -195,12 +207,14 @@ fn the_kokiri_sword_chest_on_a_new_save() {
     frames(&mut w, &mut prev, NONE, 5);
     assert_eq!(w.player().action, Action::StandingStill);
 
-    // The pause menu's equipping (its stand-in): the sword on B, then Player_SetEquipmentData.
-    assert!(w.equip_owned_unworn());
+    // What the pause menu's equipment page does (the `pause` test): the sword on B, then
+    // Player_SetEquipmentData.
+    w.save.equip_from_pause_menu(EQUIP_TYPE_SWORD, 1);
+    let (data, save) = (w.data.clone(), w.save.clone());
+    w.player_mut().set_equipment_data(&data, &save);
     assert_eq!(w.save.cur_equip_value(EQUIP_TYPE_SWORD), 1);
     assert_eq!(w.save.equips.button_items[0], ITEM_SWORD_KOKIRI, "B gets the sword");
     assert_eq!(w.player().current_sword_item_id, ITEM_SWORD_KOKIRI);
-    assert!(!w.equip_owned_unworn(), "nothing else to equip");
     // Player_OverrideLimbDrawGameplayDefault's sheath: the sword in it now B holds it.
     frames(&mut w, &mut prev, NONE, 1);
     assert_eq!(link_mesh(&w), "player/child/gLinkChildLeftHandNearDL+gLinkChildRightHandNearDL+gLinkChildSwordAndSheathNearDL+gLinkChildWaistNearDL");

@@ -175,10 +175,7 @@ pub fn bakes() -> Vec<MeshBake> {
     }]
 }
 
-/// `RAD_TO_BINANG` (`z_math.h`): truncated, as the C's `(s16)(s32)` casts.
-fn rad_to_binang(r: f32) -> i16 {
-    (r * (32768.0 / std::f32::consts::PI)) as i32 as i16
-}
+use eng_math::rad_to_binang;
 
 impl EnSiofuki {
     fn ty(&self) -> i16 {

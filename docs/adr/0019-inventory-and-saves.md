@@ -104,7 +104,7 @@ player to do that. The pause menu isn't ported.
 - **A new save has no sword until the chest.** The exit's B comes from the stand-in, not from
   the chest: after the text, Start puts the sword on B. A test checks both halves: the chest
   leaves B empty (`ITEM_NONE`, the sword owned but not worn), and the stand-in fills it.
-- **The stand-in isn't the menu.** It never swaps a worn piece for another, and it equips every
+- **The stand-in isn't the menu** (gone since GAME-20: the equipment page is ported, ADR 0047)**.** It never swaps a worn piece for another, and it equips every
   empty type at once. When the pause menu is ported, it replaces the stand-in, and the key goes
   to the menu.
 - **The goldens don't change.** The spike cases use the debug save, whose child equipment is the

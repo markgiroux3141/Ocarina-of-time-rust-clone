@@ -25,7 +25,7 @@
 //! paintings with the Poe by the environment's alpha (255 empty, 0 there), a falling block's shadow
 //! (`func_80033C30`).
 //!
-//! The whole overlay is ported (the landing's rumble, as everywhere, isn't: `Rumble_Request`).
+//! The whole overlay is ported.
 //!
 //! The original's: the Forest Temple: room 12's 0x021D, room 13's 0x031E, room 16's 0x001F, 0x011F
 //! and 0x041F.
@@ -427,7 +427,7 @@ impl BgPoEvent {
             self.check_self(play);
         } else {
             audio_play_actor_sfx2(play, NA_SE_EV_STONE_BOUND);
-            play.actor_request_quake_and_rumble(5, 5);
+            play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 5, 5);
             play.interface_set_timer(self.timer);
             let st = statics(play);
             if st.first_fall == 0 {

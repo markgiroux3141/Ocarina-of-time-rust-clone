@@ -390,6 +390,7 @@ impl BossGanon2 {
         if self.unk_398 == 30 {
             self.burst = true;
             self.unk_314 = 1;
+            play.rumble.set_override(0.0, 200, 20, 20);
             play.audio.play_sfx_centered(NA_SE_EV_GRAVE_EXPLOSION);
         }
         if self.unk_398 >= 30 {
@@ -557,6 +558,7 @@ impl BossGanon2 {
                     self.actor.velocity.y = 0.0;
                     self.morph_to_play_once("gGanonUncurlAndFlailAnim", 0.0);
                     self.func_808fd4d4(play, 0, 3);
+                    play.rumble.set_override(0.0, 200, 20, 20);
                 }
             }
         }
@@ -618,6 +620,7 @@ impl BossGanon2 {
         self.look(Vec3::new((p.x - 40.0) + 6.0, p.y + 40.0, (p.z + 20.0) - 7.0), Vec3::new(p.x, ((p.y + 10.0 + 60.0) - 20.0) - 2.0, p.z));
         if self.unk_398 == 228 {
             play.audio.play_sfx_centered(NA_SE_IT_SHIELD_REFLECT_SW);
+            play.rumble.set_override(0.0, 255, 10, 50);
             player_cs(play, 86);
         }
         if self.unk_398 >= 229 {

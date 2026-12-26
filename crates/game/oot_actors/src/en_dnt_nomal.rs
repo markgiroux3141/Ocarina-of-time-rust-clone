@@ -15,8 +15,8 @@
 //!   back to its flower and burrows (`EnDntNomal_TargetBurrow`: waiting again, this ROM being
 //!   gc-eu-mq-dbg, PAL 1.0 or later and not N64 PAL).
 //! - **The stage scrubs** (`ENDNTNOMAL_STAGE`, types 1 to 9): the mask contest's audience in the
-//!   Deku theatre grotto (`object_dnk`), spawned and driven by `En_Dnt_Demo` (not ported, Phase
-//!   20), which writes their `stageSignal`, `action`, `stagePrize`, `targetPos` and `ignore`
+//!   Deku theatre grotto (`object_dnk`), spawned and driven by `En_Dnt_Demo`,
+//!   which writes their `stageSignal`, `action`, `stagePrize`, `targetPos` and `ignore`
 //!   (`DNT_*`, `z_en_dnt_demo.h`). On a signal (`EnDntNomal_Update`) they come up and look at Link
 //!   (`EnDntNomal_StageUp`; with a prize, at `targetPos`), celebrate (`EnDntNomal_StageCelebrate`:
 //!   running to `targetPos`, hopping walls, the circle shadow), dance (`EnDntNomal_StageDance`),

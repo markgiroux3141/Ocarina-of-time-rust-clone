@@ -98,7 +98,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[TextLine::new(0x6003).cond("her spin attack beats Link").note("don't take us so lightly!")],
+    texts: &[
+        TextLine::new(0x6003).cond("her spin attack beats Link").note("don't take us so lightly!"),
+        TextLine::new(0x0654).cond("C-Up while it's targeted").note("Navi: a Gerudo Thief: when she drops her guard"),
+    ],
 };
 
 /// `EnGeldBDamageReaction`.

@@ -43,10 +43,10 @@ const PAGE_BG_QUAD_HEIGHT: i16 = 32;
 const WORLD_MAP_IMAGE_WIDTH: i16 = 216;
 const WORLD_MAP_IMAGE_HEIGHT: i16 = 128;
 const WORLD_MAP_IMAGE_FRAG_HEIGHT: i16 = 9;
-const WORLD_MAP_IMAGE_FRAG_NUM: usize = 15;
+pub(super) const WORLD_MAP_IMAGE_FRAG_NUM: usize = 15;
 /// `WORLD_MAP_QUAD_POINT_FIRST`, `WORLD_MAP_QUAD_TRADE_QUEST_MARKER`.
-const WORLD_MAP_QUAD_POINT_FIRST: usize = 16;
-const WORLD_MAP_QUAD_TRADE_QUEST_MARKER: usize = 29;
+pub(super) const WORLD_MAP_QUAD_POINT_FIRST: usize = 16;
+pub(super) const WORLD_MAP_QUAD_TRADE_QUEST_MARKER: usize = 29;
 /// `TRADE_QUEST_MARKER_NONE`.
 pub const TRADE_QUEST_MARKER_NONE: u8 = 0xFF;
 
@@ -336,11 +336,11 @@ const QUEST_QUADS_Y: [i16; QUEST_QUAD_MAX] = [
 const QUEST_QUADS_SIZE: [i16; QUEST_QUAD_MAX] =
     [24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 24, 48, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16];
 // `QuestItem`'s and `QuestQuad`'s indices.
-const QUEST_SONG_MINUET: usize = 6;
-const QUEST_KOKIRI_EMERALD: usize = 18;
-const QUEST_SKULL_TOKEN: usize = 23;
-const QUEST_HEART_PIECE: usize = 24;
-const QUEST_QUAD_SKULL_TOKENS_DIGIT1_SHADOW: usize = 41;
+pub(super) const QUEST_SONG_MINUET: usize = 6;
+pub(super) const QUEST_KOKIRI_EMERALD: usize = 18;
+pub(super) const QUEST_SKULL_TOKEN: usize = 23;
+pub(super) const QUEST_HEART_PIECE: usize = 24;
+pub(super) const QUEST_QUAD_SKULL_TOKENS_DIGIT1_SHADOW: usize = 41;
 
 /// `D_8082ACF4`: the cursor's env colours, by `cursorColorSet` plus the phase.
 const CURSOR_ENV_COLORS: [[i16; 3]; 12] = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [255, 255, 0], [0, 0, 0], [0, 0, 0], [255, 255, 0], [0, 255, 50], [0, 0, 0], [0, 0, 0], [0, 255, 50]];
@@ -358,7 +358,7 @@ fn step(a: i16, b: i16) -> i16 {
 }
 
 /// A colour component stepped towards `target` by `ABS(c - target) / timer`.
-fn approach(c: &mut i16, target: i16, timer: i16) {
+pub(super) fn approach(c: &mut i16, target: i16, timer: i16) {
     let s = step(c.wrapping_sub(target), timer);
     if *c >= target {
         *c -= s;
@@ -699,7 +699,8 @@ impl PlayState {
                 if self.pause_ctx.item_page_pitch == 160.0 {
                     // The first frame in this state.
                     self.kaleido_scope_set_default_cursor();
-                    // KaleidoScope_ProcessPlayerPreRender: the equipment page's Link (logged).
+                    // (KaleidoScope_ProcessPlayerPreRender: Link's picture's filters, the
+                    // engine's multisampling.)
                 }
                 let p = &mut self.pause_ctx;
                 let d = p.regs.ui_anims_duration;
@@ -786,13 +787,12 @@ impl PlayState {
         }
         // (icon_item_field_static, icon_item_nes_static, nameSegment.)
         self.interface_set_do_action_paused(DO_ACTION_DECIDE);
-        // (gSaveContext.worldMapArea's name into nameSegment: the world map's.)
+        // (gSaveContext.worldMapArea's name into nameSegment: the draw's KTex::PositionName.)
+        // KaleidoScope_DrawPlayerWork, KaleidoScope_SetupPlayerPreRender.
+        self.kaleido_scope_setup_player_pre_render();
         let p = &mut self.pause_ctx;
-        p.log_once(1, "pause menu: the equipment page's Link (KaleidoScope_DrawPlayerWork, the player prerender) isn't ported");
-        // The world map's points and the trade quest marker: the world map's contents.
-        p.log_once(2, "pause menu: the world map's points (worldMapPoints) and the trade quest marker aren't ported");
-        p.world_map_points = [0; 20];
-        p.trade_quest_marker = TRADE_QUEST_MARKER_NONE;
+        p.world_map_points = super::world_map::world_map_points(&self.save);
+        p.trade_quest_marker = super::world_map::trade_quest_marker(&self.save);
         p.state = PAUSE_STATE_OPENING_1;
     }
 
@@ -834,8 +834,7 @@ impl PlayState {
             PAUSE_MAIN_STATE_3 => self.kaleido_scope_update_item_equip(),
             PAUSE_MAIN_STATE_SONG_PROMPT_INIT => {}
             PAUSE_MAIN_STATE_SONG_PROMPT => {
-                // pauseCtx->ocarinaStaff = AudioOcarina_GetPlayingStaff(). (The quest page that
-                // starts the prompt, z_kaleido_collect.c, isn't ported.)
+                // pauseCtx->ocarinaStaff = AudioOcarina_GetPlayingStaff().
                 let staff = self.audio.audio_ocarina_get_playing_staff();
                 let state = self.audio.ocarina.staff(staff).state;
                 if press.held(BTN_START) {
@@ -1041,12 +1040,6 @@ impl PlayState {
         self.save.hud_visibility_mode = HUD_VISIBILITY_NO_CHANGE;
         let prev = self.save.prev_hud_visibility_mode;
         crate::interface::change_alpha(&mut self.save, prev);
-        // Not in the C: the equipment page's stand-in (its A button isn't ported): what's owned
-        // and unworn goes on (docs/adr/0021, docs/adr/0047).
-        if self.save.equip_owned_unworn() {
-            let b = self.save.equips.button_items;
-            log::info!("equipped (the equipment page's stand-in): equipment {:#06x}, B {:#04x}", self.save.equips.equipment, b[0]);
-        }
         // player->talkActor = NULL; Player_SetEquipmentData.
         let (data, save) = (self.data.clone(), self.save.clone());
         if let Some(pl) = self.player.and_then(|h| self.actors.get_mut(h)).and_then(|p| p.as_player_mut()) {
@@ -1317,19 +1310,9 @@ impl PlayState {
         }
     }
 
-    /// `KaleidoScope_DrawEquipment` (`z_kaleido_equipment.c`): logged (GAME-05 5b-1).
-    fn kaleido_scope_draw_equipment(&mut self) {
-        self.pause_ctx.log_once(5, "pause menu: the equipment page's contents (KaleidoScope_DrawEquipment: the 4x4 grid, its cursor, A equipping, Link's image) aren't ported");
-    }
-
-    /// `KaleidoScope_DrawQuestStatus` (`z_kaleido_collect.c`): logged.
-    fn kaleido_scope_draw_quest_status(&mut self) {
-        self.pause_ctx.log_once(6, "pause menu: the quest status page's contents (KaleidoScope_DrawQuestStatus: medallions, songs, stones, the song playback) aren't ported");
-    }
-
     /// The map page's contents: in a dungeon `KaleidoScope_DrawDungeonMap`, then
     /// (`Gfx_SetupDL_42Opa`, `G_CC_MODULATEIA_PRIM`) the cursor on the page looked at and, with
-    /// the compass, `PauseMapMark_Draw`; elsewhere `KaleidoScope_DrawWorldMap` (logged).
+    /// the compass, `PauseMapMark_Draw`; elsewhere `KaleidoScope_DrawWorldMap`.
     fn kaleido_scope_draw_map_contents(&mut self, looked_at: bool) {
         if self.pause_ctx.statics.in_dungeon_scene {
             self.kaleido_scope_draw_dungeon_map();
@@ -1341,7 +1324,7 @@ impl PlayState {
                 self.pause_map_mark_draw();
             }
         } else {
-            self.pause_ctx.log_once(8, "pause menu: the world map's contents (KaleidoScope_DrawWorldMap) aren't ported");
+            self.kaleido_scope_draw_world_map();
         }
     }
 
@@ -1469,14 +1452,24 @@ impl PlayState {
             } else {
                 p.gfx.prim_color(255, 255, 255, 255);
             }
-            // (The map name on the world map: map_name_static's point names, the world map's.)
-            if p.page_index == PAUSE_MAP && !p.statics.in_dungeon_scene {
-                p.log_once(9, "pause menu: the world map's point names (map_name_static) aren't drawn");
-            } else {
-                p.gfx.quad(KTex::ItemName(p.named_item), 0);
+            // nameSegment: the point's name on the world map, else the item's.
+            let world_map = p.page_index == PAUSE_MAP && !p.statics.in_dungeon_scene;
+            p.gfx.quad(if world_map { KTex::PointName(p.named_item) } else { KTex::ItemName(p.named_item) }, 0);
+            // (DEBUG_FEATURES: YREG(7)'s Gold Skulltula flags.)
+            let gs_area = super::world_map::POINT_GS_AREAS[p.cursor_point[PAUSE_WORLD_MAP as usize].clamp(0, 11) as usize];
+            if world_map && self.save.get_gs_flags(gs_area as i32) == AREA_GS_FLAGS[gs_area] as u32 {
+                // UI_OVERLAY_QUAD_HAVE_ALL_GS: the area's Gold Skulltulas all found.
+                let ui = &mut p.ui_overlay_vtx;
+                let y0 = ui[24].ob[1] - 2;
+                set_quad_ob(&mut ui[24..28], -74, -74 + 19, y0, y0 - 19);
+                ui[25].tc[0] = 24 << 5;
+                ui[27].tc[0] = 24 << 5;
+                p.gfx.vertex(&p.ui_overlay_vtx[24..], 4, 0);
+                p.gfx.combine(Cc::PrimEnvTexel);
+                p.gfx.prim_color(255, 255, 255, p.alpha as i16);
+                p.gfx.env_color(0, 0, 0, 0);
+                p.gfx.quad(KTex::Icon24(super::map::GOLD_SKULLTULA_TEX), 0);
             }
-            // (DEBUG_FEATURES: YREG(7)'s Gold Skulltula flags. The world map's "all Gold
-            // Skulltulas" icon: the world map's.)
         } else if ms < PAUSE_MAIN_STATE_3 || ms == PAUSE_MAIN_STATE_EQUIP_CHANGED || ms == PAUSE_MAIN_STATE_IDLE_CURSOR_ON_SONG {
             // UI_OVERLAY_QUAD_INFO_TEXT.
             ui[20].ob[1] = y;
@@ -1564,10 +1557,7 @@ impl PlayState {
     /// `KaleidoScope_SetVertices`: every page's vertices for the frame (the pages turn about
     /// their lower edge while opening and closing: `pagesYOrigin1` 80).
     fn kaleido_scope_set_vertices(&mut self) {
-        // gSaveContext.worldMapArea: the scene's misc settings' area, which the pack doesn't carry
-        // (only the world map's trade marker reads it, and the world map isn't drawn): Play_Init's
-        // WORLD_MAP_AREA_HYRULE_FIELD.
-        let world_map_area = 0;
+        let world_map_area = self.save.world_map_area as usize;
         let cbutton_slots = self.save.equips.c_button_slots;
         let cur_equip: [u16; 4] = std::array::from_fn(|j| self.save.cur_equip_value(j));
         let p = &mut self.pause_ctx;
@@ -1971,6 +1961,14 @@ pub(super) fn move_cursor_to_special_pos(p: &mut PauseContext, audio: &mut crate
     p.cursor_special_pos = special_pos;
     p.page_switch_input_timer = 0;
     audio.play_sfx_centered(NA_SE_SY_DECIDE);
+}
+
+/// `KaleidoScope_SetCursorPos`: the cursor's top left at vertex `index` of a page's vertices.
+pub(super) fn set_cursor_pos(cursor_vtx: &mut [Vtx], index: usize, vtx: &[Vtx]) {
+    if let Some(v) = vtx.get(index) {
+        cursor_vtx[0].ob[0] = v.ob[0];
+        cursor_vtx[0].ob[1] = v.ob[1];
+    }
 }
 
 /// Which page's vertices `set_page_vertices` fills.

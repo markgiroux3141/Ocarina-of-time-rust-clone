@@ -26,8 +26,7 @@
 //! baked mesh (docs/adr/0012-actor-bakes.md) set up with `Gfx_SetupDL_25Opa` where the draw uses
 //! `Gfx_SetupDL_37Opa`. The circle shadow is the shape's (`ActorShape_Init`, 36).
 //!
-//! The whole overlay is ported. Not ported here: the mask reactions
-//! (`MaskReaction_GetTextId(play, MASK_REACTION_SET_LAKESIDE_PROFESSOR)`: no masks yet, so none).
+//! The whole overlay is ported. With a mask on, its text (`MASK_REACTION_SET_LAKESIDE_PROFESSOR`).
 //!
 //! Params: none read (the lab places him with 0).
 //! Flags: reads and sets ITEMGETINF_10 (the dive's piece of heart taken); clears EVENTINF_MARATHON_ACTIVE
@@ -431,7 +430,7 @@ impl EnMk {
         if process_talk_request(&mut self.actor) {
             let player_exchange_item = get_player_exchange_item_id(play);
             if self.actor.text_id != 0x4018 {
-                // A mask reaction's text (none: no masks).
+                // A mask reaction's text.
                 let id = self.actor.text_id;
                 set_player_text_id(play, id);
                 self.action = Action::Talking;
@@ -474,8 +473,7 @@ impl EnMk {
                 }
             }
         } else {
-            // MaskReaction_GetTextId(play, MASK_REACTION_SET_LAKESIDE_PROFESSOR): no masks, so 0.
-            self.actor.text_id = 0;
+            self.actor.text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_LAKESIDE_PROFESSOR);
             if self.actor.text_id == 0 {
                 self.actor.text_id = 0x4018;
             }

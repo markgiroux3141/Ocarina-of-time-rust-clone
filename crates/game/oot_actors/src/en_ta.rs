@@ -45,8 +45,7 @@
 //! bottle, `GI_MILK`, else 0x208A); a loss 0x2085 (again for 5 rupees?).
 //!
 //! **Ported:** the whole overlay. Kakariko's Talon is killed for a child, so his talk
-//! (`EXCH_ITEM_POCKET_CUCCO`) waits for the adult. `MaskReaction_GetTextId` reads Player's mask
-//! (Talon's row only, BACKLOG #69): in the ranch house by day a mask's text (0x7178 to 0x717B)
+//! (`EXCH_ITEM_POCKET_CUCCO`) is the adult's. `MaskReaction_GetTextId` reads Player's mask: in the ranch house by day a mask's text (0x7178 to 0x717B)
 //! comes before his own.
 //!
 //! Params: `params` whole (`EnTaType`: -1 `ENTA_CHILD_ERA` the child's Talon, at Hyrule Castle or
@@ -131,10 +130,7 @@ const PLAYER_CSACTION_7: u8 = 7;
 pub const FLOOR_CAMERA_EYE: Vec3 = Vec3::new(1053.0, 11.0, 22.0);
 pub const FLOOR_CAMERA_AT: Vec3 = Vec3::new(1053.0, 45.0, -40.0);
 
-/// `MASK_REACTION_SET_TALON` (`face_reaction.h`: 0x18).
-const MASK_REACTION_SET_TALON: usize = 0x18;
-/// `sMaskReactionSetTextIds[MASK_REACTION_SET_TALON]` (`z_face_reaction.c`), by `PLAYER_MASK_*`.
-const MASK_REACTION_TALON: [u16; 9] = [0x0000, 0x7178, 0x7179, 0x7179, 0x717B, 0x717A, 0x717B, 0x717A, 0x717B];
+use oot_game::face_reaction::{mask_reaction_get_text_id, MASK_REACTION_SET_TALON};
 
 // `TalonEyeIndex`.
 pub const TALON_EYE_INDEX_OPEN: i16 = 0;
@@ -403,17 +399,6 @@ fn niw_mut(play: &mut PlayState, h: Option<ActorHandle>) -> Option<&mut EnNiw> {
 /// `Message_CloseTextbox` (`z_message.c`), as the other modules write it inline.
 fn message_close_textbox(play: &mut PlayState) {
     play.with_msg(|m, f| m.close_textbox(f.audio));
-}
-
-// shared: MaskReaction_GetTextId
-/// `MaskReaction_GetTextId` (`z_face_reaction.c`): `sMaskReactionSetTextIds[set][Player_GetMask]`,
-/// here only Talon's row (`MASK_REACTION_SET_TALON`); 0 without a mask.
-fn mask_reaction_get_text_id(play: &PlayState, set: usize) -> u16 {
-    let mask = play.player.and_then(|h| play.actors.get(h)).and_then(|p| p.as_player()).map_or(0, |p| p.current_mask()) as usize;
-    match set {
-        MASK_REACTION_SET_TALON => MASK_REACTION_TALON.get(mask).copied().unwrap_or(0),
-        _ => 0,
-    }
 }
 
 /// `EnTa_CheckCanBuyMilk`.

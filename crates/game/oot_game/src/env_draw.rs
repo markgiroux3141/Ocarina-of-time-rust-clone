@@ -16,7 +16,8 @@
 //!   (`lensFlareAlphaScale`, `glareAlpha`) and hidden when the sun is behind something: the
 //!   depth read at the sun after the last frame (`Environment_GraphCallback`'s
 //!   `sSunScreenDepth`) isn't the far plane's. The renderer reads it back
-//!   (`eng_gfx::DrawLists::depth_probe`); `PlayState::environment_graph_callback` takes it.
+//!   (`eng_gfx::DrawLists::depth_probes`); `PlayState::environment_graph_callback` takes it, and
+//!   the glowing lights' (`crate::lights`: `Lights_GlowCheck`) with it.
 //!
 //! The state is updated once per game frame at `Play_Draw`'s time (`environment_draw_update`),
 //! the draws made from it with the render's eye (`draw_environment`, `draw_lens_flares`).
@@ -129,6 +130,16 @@ pub fn bakes() -> Vec<MeshBake> {
             body: BakeBody::DLists(vec![(keep.into(), "gLensFlareRingDL".into())]),
         },
         MeshBake {
+            name: crate::lights::GLOW_BAKE.into(),
+            object: keep.into(),
+            // Lights_DrawGlow: func_800947AC, then gDPSetAlphaDither(G_AD_NOISE) and
+            // gDPSetColorDither(G_CD_MAGICSQ) (dithers: not drawn); gGlowCircleDL's own
+            // gSPMatrix(D_01000000): on the billboard (bone 0).
+            segments: vec![setup(setup_dl::setup_dl_65()), color(false), (SEG_BILLBOARD, BakeSegment::Matrix(0))],
+            prelude: vec![SEG_SETUP, SEG_COLOR],
+            body: BakeBody::DLists(vec![(keep.into(), "gGlowCircleTextureLoadDL".into()), (keep.into(), "gGlowCircleDL".into())]),
+        },
+        MeshBake {
             name: FILL_BAKE.into(),
             object: keep.into(),
             segments: vec![setup(setup_dl::setup_dl_57()), color(false), (SEG_VTX, BakeSegment::Bytes(vtx)), (SEG_DRAW, BakeSegment::Commands(quad.0))],
@@ -185,7 +196,7 @@ fn billboarded(bake: &str, m: Mat4, prim: [u8; 4], env: [u8; 4]) -> DrawCmd {
     c
 }
 
-fn colored(bake: &str, transform: Mat4, prim: [u8; 4], env: Option<[u8; 4]>) -> DrawCmd {
+pub(crate) fn colored(bake: &str, transform: Mat4, prim: [u8; 4], env: Option<[u8; 4]>) -> DrawCmd {
     let mut sv = SegmentValues::default();
     sv.prim[SEG_COLOR as usize] = Some(prim);
     sv.env[SEG_COLOR as usize] = env;
@@ -359,9 +370,11 @@ impl PlayState {
 
     /// `Environment_GraphCallback` (once the frame is drawn): `sSunScreenDepth` from the depth
     /// the renderer read at `sun_depth_test` (`Environment_GetPixelDepth`): the far plane's, or
-    /// something drawn (a pixel off the screen reads as drawn over).
-    pub fn environment_graph_callback(&mut self, depth: Option<f32>) {
-        self.env_statics.sun_screen_depth = if depth.is_some_and(|d| d >= 1.0) { ZBUF_MAX } else { 0 };
+    /// something drawn (a pixel off the screen reads as drawn over). Then `Lights_GlowCheck` with
+    /// the lights' (`depths` as the frame's `depth_probes`: the sun's first).
+    pub fn environment_graph_callback(&mut self, depths: &[f32]) {
+        self.env_statics.sun_screen_depth = if depths.first().is_some_and(|&d| d >= 1.0) { ZBUF_MAX } else { 0 };
+        self.lights_glow_check(depths.get(1..).unwrap_or_default());
     }
 
     /// The environment `Play_Draw` draws between the sky and the rooms (into `out.opa`): the sun

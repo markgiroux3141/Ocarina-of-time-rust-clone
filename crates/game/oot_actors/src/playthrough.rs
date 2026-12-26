@@ -13,7 +13,7 @@
 //! Forest's collision: out of Link's house, down the ladder, to the sign, to the Kokiri child
 //! by the bushes (child 4), the bushes, then east through the stream, round Mido where he
 //! stands aside (the preset sets `EVENTCHKINF_04`), along the path through the `En_Holl` into
-//! room 1, across the meadow and into the mouth. Saria is a placeholder.
+//! room 1, across the meadow and into the mouth.
 //!
 //! **The Kokiri Sword** (GAME-03 milestone 2, `Route::SwordChest`, the `sword_chest` test and
 //! the `sword-chest` script) runs on a new save: out of the house and down the ladder, west
@@ -28,7 +28,7 @@
 //! boulder); back past the boulder and through the crawlspace; the hidden switch by the
 //! plateau's sign slashed and its rupee; down the ramp, two green rupees, Mido's house and its
 //! four chests, two more green rupees and the free multitag's tag points; into the shop, its own
-//! rupee, and the Deku Shield bought; Start (the pause menu's stand-in) to wear the sword and the
+//! rupee, and the Deku Shield bought; the pause menu's equipment page to wear the sword and the
 //! shield; out, east over the ford to Mido, his talk, and past him once he has stepped aside.
 //! Every rupee on the way is one the C places (no `Rand` drops): 42, for the shield's 40. The
 //! forced text by the shop (`En_Wonder_Talk2`, 0x218) holds Link (Player's cutscene mode 8)
@@ -143,7 +143,7 @@ pub enum Step {
     Boulder,
     /// The chest opened, its item's text read and closed, Link standing.
     Chest,
-    /// The Kokiri Sword worn (the pause menu opened and closed: the equipment page's stand-in).
+    /// The Kokiri Sword worn (the pause menu's equipment page).
     SwordOn,
     /// Back through the crawlspace onto the plateau (room 0), standing.
     Plateau,
@@ -157,8 +157,7 @@ pub enum Step {
     Shop,
     /// The Deku Shield bought: its text read, the shopping over, Link standing.
     Shield,
-    /// The Kokiri Sword and the Deku Shield worn (the pause menu opened and closed: the equipment
-    /// page's stand-in).
+    /// The Kokiri Sword and the Deku Shield worn (the pause menu's equipment page).
     Equipped,
     /// Out of the shop (`ENTR_KOKIRI_FOREST_4`), settled.
     ShopOut,
@@ -2671,26 +2670,32 @@ const ITEM_GRID_ROWS: i16 = 4;
 /// going on from its starting column a row down (`None` back on its own row: the page's arrow);
 /// up or down it passes empty slots, and stays (`None`) with none that way. `filled` says which
 /// slots (`cursorPoint`) hold an item.
-fn item_cursor_move(filled: &impl Fn(i16) -> bool, (x0, y0): (i16, i16), (dx, dy): (i16, i16)) -> Option<(i16, i16)> {
+fn item_cursor_move(filled: &impl Fn(i16) -> bool, at: (i16, i16), d: (i16, i16)) -> Option<(i16, i16)> {
+    cursor_move((ITEM_GRID_COLS, ITEM_GRID_ROWS), filled, at, d)
+}
+
+/// [`item_cursor_move`] on a grid of this many columns and rows (the equipment page's 4x4 moves
+/// by the same rules).
+fn cursor_move((cols, rows): (i16, i16), filled: &impl Fn(i16) -> bool, (x0, y0): (i16, i16), (dx, dy): (i16, i16)) -> Option<(i16, i16)> {
     let (mut x, mut y) = (x0, y0);
     loop {
         if dx != 0 {
-            if (dx < 0 && x != 0) || (dx > 0 && x < ITEM_GRID_COLS - 1) {
+            if (dx < 0 && x != 0) || (dx > 0 && x < cols - 1) {
                 x += dx;
             } else {
                 x = x0;
-                y = (y + 1) % ITEM_GRID_ROWS;
+                y = (y + 1) % rows;
                 if y == y0 {
                     return None;
                 }
                 continue;
             }
-        } else if (dy < 0 && y != 0) || (dy > 0 && y < ITEM_GRID_ROWS - 1) {
+        } else if (dy < 0 && y != 0) || (dy > 0 && y < rows - 1) {
             y += dy;
         } else {
             return None;
         }
-        if filled(x + y * ITEM_GRID_COLS) {
+        if filled(x + y * cols) {
             return Some((x, y));
         }
     }
@@ -2699,9 +2704,14 @@ fn item_cursor_move(filled: &impl Fn(i16) -> bool, (x0, y0): (i16, i16), (dx, dy
 /// The stick's first push (`stick_x`, `stick_y`: up the screen is the stick up) on the shortest
 /// way of `item_cursor_move`s from `from` to the slot `to`, if there's one.
 fn item_cursor_first_move(filled: impl Fn(i16) -> bool, from: (i16, i16), to: i16) -> Option<(i8, i8)> {
+    cursor_first_move((ITEM_GRID_COLS, ITEM_GRID_ROWS), filled, from, to)
+}
+
+/// [`item_cursor_first_move`] on a grid of this many columns and rows.
+fn cursor_first_move(grid: (i16, i16), filled: impl Fn(i16) -> bool, from: (i16, i16), to: i16) -> Option<(i8, i8)> {
     // Grid moves (x, y) and their sticks: right, left, up the screen (cursorY less one), down.
     const MOVES: [((i16, i16), (i8, i8)); 4] = [((1, 0), (80, 0)), ((-1, 0), (-80, 0)), ((0, -1), (0, 80)), ((0, 1), (0, -80))];
-    let target = (to % ITEM_GRID_COLS, to / ITEM_GRID_COLS);
+    let target = (to % grid.0, to / grid.0);
     let mut first: std::collections::HashMap<(i16, i16), Option<(i8, i8)>> = std::collections::HashMap::from([(from, None)]);
     let mut queue = std::collections::VecDeque::from([from]);
     while let Some(at) = queue.pop_front() {
@@ -2709,7 +2719,7 @@ fn item_cursor_first_move(filled: impl Fn(i16) -> bool, from: (i16, i16), to: i1
             return first[&at];
         }
         for (d, stick) in MOVES {
-            if let Some(next) = item_cursor_move(&filled, at, d)
+            if let Some(next) = cursor_move(grid, &filled, at, d)
                 && !first.contains_key(&next)
             {
                 first.insert(next, Some(first[&at].unwrap_or(stick)));
@@ -4437,10 +4447,26 @@ impl Route {
         }
     }
 
+    /// The random numbers a route needs (each scene load's seed): where the guards' and Dampé's rounds
+    /// or a Mad Scrub's nuts have to come right for it. When something new draws a random number
+    /// before them, another that works: about one in three does for the meadow, one in seven for
+    /// the other two.
+    fn rand_seed(self) -> Option<u32> {
+        match self {
+            Route::Graveyard => Some(18),
+            Route::Meadow | Route::Zelda => Some(2),
+            _ => None,
+        }
+    }
+
     /// The debug start on a play state just entered at `entrance()`: the rooms it marks cleared,
     /// the start's room (`Room_RequestNewRoom`, a frame for it to load, `Room_FinishRoomChange`),
     /// then Link placed.
     pub fn debug_start(self, w: &mut PlayState) {
+        if let Some(state) = self.rand_seed() {
+            w.save.play_seed = oot_game::save::PlaySeed::Fixed(state);
+            w.rand.state = state;
+        }
         for &room in self.start_clears() {
             w.flags.set_clear(room);
         }
@@ -4958,9 +4984,9 @@ enum Task {
     /// shelf, A on its first item (the Deku Shield), "Buy", A through the item's text, B at
     /// "anything else?", until Link stands.
     BuyShield,
-    /// The pause menu opened (Start) and closed again (Start), whose resume runs the equipment
-    /// page's stand-in, until everything owned is worn (`SaveContext::equip_owned_unworn` has
-    /// nothing left to do).
+    /// The pause menu opened (Start), Z to its equipment page, the cursor to the first piece
+    /// Link's age can wear of every type he owns and wears none of, A on each, and the menu closed
+    /// (Start). Nothing when nothing is unworn.
     Equip(Step),
     /// Start until the pause menu is open and idle.
     OpenMenu(Step),
@@ -5197,6 +5223,12 @@ impl Cond {
             }
         }
     }
+}
+
+/// What `Task::Equip` puts on next: of the first equipment type with nothing worn, the first piece
+/// owned that Link's age can wear (`EQUIP_TYPE_*`, `EQUIP_VALUE_*`).
+fn unworn_piece(s: &oot_game::save::SaveContext) -> Option<(usize, u16)> {
+    (0..4).filter(|&equip| s.cur_equip_value(equip) == 0).find_map(|equip| (1..4u16).find(|&v| s.check_owned_equip(equip, v - 1) && oot_game::kaleido::equipment::check_age_req_equip(equip, v as usize, s.adult)).map(|v| (equip, v)))
 }
 
 /// The pause menu open and idle (`PAUSE_STATE_MAIN`, `PAUSE_MAIN_STATE_IDLE`).
@@ -6415,7 +6447,7 @@ impl Playthrough {
     fn mido_shop() -> Vec<Task> {
         let mut v = Self::sword_chest(true);
         v.extend([
-            // Text 0xA4 says to equip it: Start, the pause menu's stand-in, puts it on B.
+            // Text 0xA4 says to equip it: the pause menu's equipment page puts it on B.
             Task::Equip(Step::SwordOn),
             // Back down from the chest's dais, north of the corridors' top-right corner (path 2's
             // point 0, where the loop starts again).
@@ -6708,6 +6740,53 @@ impl Playthrough {
             }
         };
         Some(PadState { button: 0, stick_x: sx, stick_y: sy })
+    }
+
+    /// `Task::Equip`.
+    fn equip(&mut self, w: &PlayState, step: Step) -> Option<PadState> {
+        use eng_input::pad::BTN_Z;
+        use oot_game::kaleido::{PAUSE_CURSOR_PAGE_LEFT, PAUSE_CURSOR_PAGE_RIGHT, PAUSE_EQUIP, PAUSE_STATE_OFF};
+        let idle = PadState::default();
+        let p = &w.pause_ctx;
+        let unworn = unworn_piece(&w.save);
+        if p.state == PAUSE_STATE_OFF && unworn.is_none() {
+            self.finish(Some(step));
+            return None;
+        }
+        self.wait += 1;
+        if self.wait > 400 {
+            self.failure = Some(format!("the equipment page didn't put on what's owned (equipment {:#06x}, worn {:#06x}, pause state {})", w.save.inventory.equipment, w.save.equips.equipment, p.state));
+            return None;
+        }
+        if p.state == PAUSE_STATE_OFF {
+            return Some(self.press_start_to_open(w));
+        }
+        // A release between pushes, and nothing while a page turns or a piece goes on.
+        if !menu_idle(w) || self.prev != idle {
+            return Some(idle);
+        }
+        let Some((equip, value)) = unworn else { return Some(self.press(BTN_START)) };
+        if p.page_index != PAUSE_EQUIP {
+            return Some(self.press(BTN_Z));
+        }
+        let i = PAUSE_EQUIP as usize;
+        let point = (equip * 4 + value as usize) as i16;
+        let push = |(stick_x, stick_y): (i8, i8)| Some(PadState { button: 0, stick_x, stick_y });
+        match p.cursor_special_pos {
+            PAUSE_CURSOR_PAGE_LEFT => push((80, 0)),
+            PAUSE_CURSOR_PAGE_RIGHT => push((-80, 0)),
+            _ if p.cursor_point[i] == point => Some(self.press(BTN_A)),
+            _ => {
+                let owned = |q: i16| if q % 4 == 0 { w.save.cur_upg_value(if q == 0 { oot_game::item::UPG_BULLET_BAG } else { q as usize / 4 }) != 0 } else { w.save.inventory.equipment & (1 << (q - 1)) != 0 };
+                match cursor_first_move((4, 4), owned, (p.cursor_x[i], p.cursor_y[i]), point) {
+                    Some(m) => push(m),
+                    None => {
+                        self.failure = Some(format!("no way for the equipment page's cursor from {} to {point}", p.cursor_point[i]));
+                        None
+                    }
+                }
+            }
+        }
     }
 
     /// A button pressed this frame, released on the next (so each press is an edge).
@@ -7108,46 +7187,7 @@ impl Playthrough {
             Task::PickNearest(step) => self.pick_nearest(w, step),
             Task::SlashSwitch(from, at) => self.slash_switch(w, from, at),
             Task::BuyShield => self.buy_shield(w),
-            Task::Equip(step) => {
-                // Open the menu, then close it: its resume equips (the equipment page's stand-in).
-                if self.sub == 0 && !w.save.clone().equip_owned_unworn() {
-                    self.finish(Some(step));
-                    return None;
-                }
-                self.wait += 1;
-                if self.wait > 300 {
-                    self.failure = Some(format!("the pause menu didn't equip what's owned (equipment {:#06x}, worn {:#06x}, pause state {})", w.save.inventory.equipment, w.save.equips.equipment, w.pause_ctx.state));
-                    return None;
-                }
-                match self.sub {
-                    0 => {
-                        if w.pause_ctx.state != oot_game::kaleido::PAUSE_STATE_OFF {
-                            self.sub = 1;
-                            return Some(idle);
-                        }
-                        Some(self.press_start_to_open(w))
-                    }
-                    1 => {
-                        if menu_idle(w) {
-                            self.sub = 2;
-                        }
-                        Some(idle)
-                    }
-                    2 => {
-                        if w.pause_ctx.state == oot_game::kaleido::PAUSE_STATE_CLOSING {
-                            self.sub = 3;
-                            return Some(idle);
-                        }
-                        Some(self.press(BTN_START))
-                    }
-                    _ => {
-                        if w.pause_ctx.state == oot_game::kaleido::PAUSE_STATE_OFF {
-                            self.sub = 0;
-                        }
-                        Some(idle)
-                    }
-                }
-            }
+            Task::Equip(step) => self.equip(w, step),
             Task::OpenMenu(step) => {
                 if menu_idle(w) {
                     self.finish(Some(step));
@@ -9974,8 +10014,12 @@ impl Playthrough {
         let p = w.player();
         if self.sub == 0 {
             if p.interact_range_actor == Some(h) {
-                self.sub = 1;
-                return Some(self.press(BTN_A));
+                // While the place's name shows, A only clears it (TitleCard_Clear).
+                let pad = self.press(BTN_A);
+                if pad.button & BTN_A != 0 && w.title_ctx.alpha == 0 && w.title_ctx.delay_timer == 0 {
+                    self.sub = 1;
+                }
+                return Some(pad);
             }
             return Some(stick_towards(w, sword.actor.world_pos, SLOW));
         }

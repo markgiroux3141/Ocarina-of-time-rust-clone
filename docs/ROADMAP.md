@@ -1004,6 +1004,18 @@ three spells, the three arrows, the bridge, the trials and barriers, the black p
 ranch, "The End"; Granny's shop. The exit is met headless: one run plays the ending through. **The story
 goes from its first scene to its last; Phase 20 is breadth.**
 
+## Phase 20: Breadth (GAME-20)
+
+**Goal:** what the story passes by, and what every phase left for later. Exit: every actor ported, no
+placeholder left. See [GAME-20](GAME-20-breadth.md) and
+[ADR 0108](adr/0108-breadth-and-the-last-gaps.md).
+
+**Built 2026-12-26** (the hand test owed): the bowling alley, the galleries and the treasure box shop, the
+masks and every shop, the trade sequence closed, the poes, the beans, the pond; the pause menu's pages,
+the minimap, the halos, Navi's hints, the rumble; the last 13 actors (429 of 429) and twenty gaps found by
+a pass over every module. **The game is whole from its title to "The End"; what's left is its hand tests
+and the polish they ask for.**
+
 ## The title screen and the file select (GAME-14)
 
 Taken out of Phase 20 ahead of its turn (2026-12-25), see
@@ -1019,8 +1031,8 @@ Pick these up when a milestone touches them, or as filler:
   drawn (the renderer keeps Y up)~~ (the up modelled in GAME-09 milestone 4, ADR 0075); the shake
   isn't applied to the prerendered backgrounds and the skybox.
 - **Rendering:** actor culling (`Actor_CullingCheck` / `Actor_CullingVolumeTest` in `Actor_DrawAll`; Hyrule Field's spawned trees and Peahats wait on it, BACKLOG #32), ~~shadows (`ActorShadow_Draw*`)~~ (GAME-09 milestone 6's hand test: `oot_game::shadow`), ~~the exit's circle wipe (`TransitionCircle`)~~ (GAME-07 milestone 2). The effect systems are in (GAME-05 milestone 3a, ADR 0033; four more overlays in 3b, ADR 0037) with the overlays their callers needed (the bushes', rocks' and crates' pieces, `Effect_Ss_Kakera`, in 4b); ~~the sword's and the Skulltula's trails (`EffectBlure`)~~ (GAME-09 milestone 3); next to want: the Gold Skulltula's and its token's shine (`func_8002EBCC`'s and `func_8002ED80`'s look-at for texgen: lit from the camera's view for now).
-- **World:** ~~time passing, day/night~~ (GAME-06 milestone 3); weather.
-- **HUD and messages:** the minimap (its data is in since GAME-05 milestone 4a: `MapState`, `table/map`); the item icons and backgrounds in text; ~~the ocarina modes~~ (GAME-07 milestone 3).
+- **World:** ~~time passing, day/night~~ (GAME-06 milestone 3); ~~weather~~ (kept through an exit and cleared by a warp, GAME-20).
+- **HUD and messages:** ~~the minimap~~ (GAME-20: `crate::map`); the item icons and backgrounds in text; ~~the ocarina modes~~ (GAME-07 milestone 3).
 - **Randomness:** the effects' `Rand` calls in the C's order, where effects are ported. Unchecked: the order of several `Rand` calls in one call's arguments (`En_Goma`'s hatch debris and its hurt colours assume IDO evaluates them left to right); check it against the disassembly.
 - **Tools:** the `oot_extract::text` refactor onto `oot_import::text`.
 - **Faithfulness checks:** side-by-side captures against Project64 are left for a later polish pass (the user's call, 2026-10-01): milestones end with tests from the C, goldens and a hand-test list instead.
@@ -1059,8 +1071,8 @@ this outline. The dungeons are the original's (ADR 0099).
 - **Epona** (9 as a foal, 13 ridden): `En_Horse` is one of the largest actors; its camera and
   Player's riding actions come with it.
 - **Bosses and their rooms** (Phases 10, 11 and 14 to 19, one each, two in 19): each its own milestone, as Gohma was.
-- **The pause menu and the HUD:** the equipment and quest pages, the world map, the minimap
-  (Phase 20, earlier where a phase needs a part); ~~the title and file select~~ (GAME-14).
+- **The pause menu and the HUD:** ~~the equipment and quest pages, the world map, the minimap~~
+  (GAME-20); ~~the title and file select~~ (GAME-14).
 - **The scene draw configs** (BACKLOG #46 and its kind): each with the phase whose scenes use it.
 
 ## The game editor track

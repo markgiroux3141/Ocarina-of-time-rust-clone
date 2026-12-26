@@ -54,7 +54,7 @@
 //!   (`CAM_STATE_CHECK_BG` off), and ripples come up under him every 7th frame when he's at the
 //!   surface or under it (`func_809BCEBC`).
 //!
-//! The whole overlay is ported but the rumbles (`Rumble_Request`). Its draw (`EnBigokuta_Draw`) is
+//! The whole overlay is ported. Its draw (`EnBigokuta_Draw`) is
 //! the skeleton (`SkelAnime_DrawFlexOpa`) in three bakes split where
 //! `EnBigokuta_OverrideLimbDraw`'s `gDPSetEnvColor`s fall (limbs 10 and 15), or translucent
 //! (`gActorSetupXluDL`, env alpha by `scale.y`) at the end.
@@ -72,7 +72,7 @@ use eng_math::{cos_s, scaled_step_to_s, sin_s, step_to_f, vec3f_yaw};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_PROP, ActorImpl, ActorProfile, actor_set_player_knockback_large_no_damage, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::audio::sfx::SFX_FLAG;
 use oot_game::camera::{CAM_ID_MAIN, CAM_SET_DUNGEON0};
 use oot_game::collision_check::*;
@@ -130,7 +130,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     flags: &[FlagUse::new(Flag::Clear).sets().note("as he dies (the platform sinks on it)")],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x0659).cond("C-Up while it's targeted").note("Navi: Bigocto: from behind"),
+    ],
 };
 
 /// The params' values (the platform's protocol: `z_bg_bdan_objects.c`).
@@ -549,7 +551,7 @@ impl EnBigokuta {
         }
         audio_play_actor_sfx2(play, NA_SE_EN_DAIOCTA_LAND_WATER);
         audio_play_actor_sfx2(play, NA_SE_EN_GOLON_LAND_BIG);
-        play.actor_request_quake_and_rumble(10, 8);
+        play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 10, 8);
     }
 
     /// `func_809BD2E4`: the platform's (`parent`'s) `world.rot.y` stepped to `unk_19A`, 0x10 a
@@ -749,7 +751,7 @@ impl EnBigokuta {
                 play.with_ss(|s| s.g_splash_spawn(pos, None, None, 1, 2000));
                 audio_play_actor_sfx2(play, NA_SE_EN_DAIOCTA_LAND_WATER);
                 audio_play_actor_sfx2(play, NA_SE_EN_GOLON_LAND_BIG);
-                // not ported: Rumble_Request(0.0f, 255, 20, 150).
+                play.rumble.request(0.0, 255, 20, 150);
             }
         } else if self.unk_196 < -1 {
             self.actor.world_pos.y = self.actor.home_pos.y - ((((self.unk_196 + 1) as f32) * (PI / 10.0)).sin() * 20.0);

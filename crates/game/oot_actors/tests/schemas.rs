@@ -480,6 +480,9 @@ fn needed_objects_are_in_the_rooms_that_place_them() {
         // placed recovery hearts without object_gi_heart: collectable, never drawn
         ("En_Item00", "HAKAdanCH_scene", "object_gi_heart"),
         ("En_Item00", "ddan_scene", "object_gi_heart"),
+        // the sold Bunny Hood is in child Link's own object, never the room's list; as an adult he goes without
+        ("En_Mm", "spot00_scene", "object_link_child"),
+        ("En_Mm", "spot20_scene", "object_link_child"),
     ];
     let Ok(pack) = oot_game::pack::GamePack::open_default() else {
         eprintln!("skipping: no pack");

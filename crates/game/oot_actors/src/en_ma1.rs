@@ -15,8 +15,6 @@
 //! neutral one: `mouthIndex` stays 0), her thighs not drawn, her head and chest turned to Link;
 //! from meshes baked per eye (docs/adr/0012-actor-bakes.md).
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId`: taken as 0, so none).
-//!
 //! Params: `params` unused (placed -1, read by nothing). `shape.rot.z`: 3 the ranch's Malon (by
 //! day after Talon's return, and in the ranch's layer 5); else 0.
 //! Flags: reads EVENTCHKINF_TALON_RETURNED_FROM_CASTLE (where she is, and the song taught);
@@ -93,6 +91,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     todo: false,
     objects: &[],
     texts: &[
+        TextLine::new(0x7176).cond("Link wearing the Keaton Mask").note("it's Keaton!"),
+        TextLine::new(0x7177).cond("Link wearing the Skull Mask or the Mask of Truth").note("boys will be boys"),
+        TextLine::new(0x7175).cond("Link wearing the Goron Mask").note("Gorons are so cute"),
+        TextLine::new(0x7174).cond("Link wearing another mask").note("it's obvious who you are"),
         TextLine::new(0x2041).cond("the first time").note("a fairy boy from the forest; her name and the ranch's"),
         TextLine::new(0x2042).cond("once she's been talked to, before she's at the castle").note("her dad went to the castle"),
         TextLine::new(0x2043).cond("once she's been talked to, at the castle").note("find my dad; then the Weird Egg"),
@@ -300,7 +302,10 @@ impl EnMa1 {
 
     /// `EnMa1_GetTextId`.
     pub fn get_text_id(play: &PlayState) -> u16 {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_MALON): not ported, 0.
+        let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_MALON);
+        if text_id != 0 {
+            return text_id;
+        }
         let s = &play.save;
         if s.check_quest_item(QUEST_SONG_EPONA) {
             return 0x204A;

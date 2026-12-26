@@ -268,8 +268,7 @@ impl EnEncount1 {
                 self.out_of_range_timer += 1;
                 return;
             }
-        } else if play.save.is_day() {
-            // (Player_GetMask == PLAYER_MASK_BUNNY: the masks aren't ported.)
+        } else if play.save.is_day() || oot_game::face_reaction::player_get_mask(play) == oot_game::face_reaction::PLAYER_MASK_BUNNY {
             self.kill_count = 0;
             return;
         }

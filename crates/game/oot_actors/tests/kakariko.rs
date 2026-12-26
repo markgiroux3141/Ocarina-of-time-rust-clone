@@ -38,6 +38,8 @@ fn enter_with(a: &Arc<GameAssets>, entrance: &str, hour: i32, preset: &str, edit
     save.apply_preset(preset).unwrap();
     edit(&mut save);
     let mut w = oot_actors::play_entrance(a.clone(), data().unwrap(), rules().unwrap(), save).expect("Play_Init");
+    // No place name: A would only clear it (TitleCard_Clear).
+    w.title_ctx.clear();
     idle(&mut w, 2);
     w
 }

@@ -235,6 +235,7 @@ impl BossTw {
         }
         self.work[INVINC_TIMER] = 7;
         play.env_ctx.light_blend = 1.0;
+        play.rumble.request(0.0, 100, 5, 4);
         let l = link(play);
         if l.mirror_shield {
             let fire = self.blast_type == 1;

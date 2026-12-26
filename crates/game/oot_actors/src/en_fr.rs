@@ -303,10 +303,7 @@ fn actor_free_overlay(play: &mut PlayState) {
     }
 }
 
-/// `RAD_TO_BINANG` (`z_math.h`): truncated (`TRUNCF_BINANG`).
-pub fn rad_to_binang(radians: f32) -> i16 {
-    (radians * (32768.0 / std::f32::consts::PI)) as i32 as i16
-}
+pub use eng_math::rad_to_binang;
 
 // shared: BINANG_TO_RAD_ALT
 /// `BINANG_TO_RAD_ALT` (`z_math.h`) of an `int` (`world.rot.y + 0x8000` isn't wrapped):

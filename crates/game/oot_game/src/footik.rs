@@ -6,8 +6,6 @@
 //!
 //! The constants (`D_80126038`..`D_80126070`) are `z_player_lib.c`'s, and the leg hierarchy
 //! (parents and joint positions) is Link's skeleton; both come from the asset pack.
-//!
-//! Not modelled: the `unk_6C2` root tilt (diving), `EffectSsGFire` footprints on fire floors.
 
 use eng_anim::skeleton::local_transform;
 use eng_collision::bgcheck::{BGCHECK_Y_MIN, CollisionContext};
@@ -15,6 +13,7 @@ use eng_math::binang_to_rad;
 use glam::{Mat4, Vec3};
 
 use crate::camera::f_atan2f;
+use crate::surface::SurfaceType;
 
 /// The per-age constants of `func_8008F87C` (index 0 adult, 1 child, as `gSaveContext.save.linkAge`
 /// indexes them: `LINK_AGE_ADULT` = 0).
@@ -41,10 +40,7 @@ pub struct Rig {
     pub joint_pos: Vec<[i16; 3]>,
 }
 
-/// `RAD_TO_BINANG`: `(s16)((radians) * (0x8000 / M_PI))`.
-fn rad_to_binang(r: f32) -> i16 {
-    (r * (32768.0 / std::f32::consts::PI)) as i32 as i16
-}
+use eng_math::rad_to_binang;
 
 /// The model-space matrix of `limb` (its parent chain applied), as `SkelAnime_DrawFlexLod`
 /// builds it under `Actor_Draw`'s matrix `actor`. `joints[0]` is the root translation (already
@@ -69,6 +65,8 @@ pub struct LegResult {
     pub ankle: Vec3,
     pub floor: f32,
     pub adjusted: bool,
+    /// The foot's place on a hot floor, for the caller's `EffectSsGFire_Spawn`.
+    pub fire: Option<Vec3>,
 }
 
 /// `func_8008F87C` for one leg. `thigh`, `shin`, `foot` are 0-based limb indices.
@@ -97,9 +95,9 @@ pub fn solve_leg(
     let mut footprint = m_foot.transform_point3(d.footprint);
     footprint.y += 15.0;
     // BgCheck_EntityRaycastDown4 (COLPOLY_IGNORE_ENTITY, walls simple + floors, ground only).
-    let (floor_y, _) = col.entity_raycast_down(footprint);
+    let (floor_y, poly) = col.entity_raycast_down(footprint);
     let sp80 = floor_y + sp74;
-    let mut out = LegResult { hip, ankle, floor: sp80, adjusted: false };
+    let mut out = LegResult { hip, ankle, floor: sp80, adjusted: false, fire: None };
     if floor_y == BGCHECK_Y_MIN || !(ankle.y < sp80) {
         return out;
     }
@@ -132,6 +130,10 @@ pub fn solve_leg(
     let m_foot = m_thigh * local_transform(d.shin_offset[age], joints[shin + 1]) * Mat4::from_translation(Vec3::new(d.foot_x[age], 0.0, 0.0));
     out.ankle = m_foot.transform_point3(Vec3::ZERO);
     out.adjusted = true;
+    // FLOOR_TYPE_2, _3.
+    if poly.is_some_and(|p| (2..=3).contains(&col.floor_type(p)) && !col.flag27(p)) {
+        out.fire = Some(Vec3::new(footprint.x, sp80, footprint.z));
+    }
     out
 }
 

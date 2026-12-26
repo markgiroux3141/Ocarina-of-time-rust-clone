@@ -15,8 +15,7 @@
 //! the env colour, in two bakes. `EnElf_OverrideLimbDraw` puts limb 8 (the glow) at its
 //! parent's origin, unrotated, at its pulsing scale.
 //!
-//! Not ported: the sparkles (`EffectSsKiraKira`: their spawn's `Rand` calls are made) and the
-//! lights' effect on the draw (`crate::lights` keeps them, the renderer can't draw them). While
+//! While
 //! Navi talks the scene darkens (`Environment_AdjustLights`, GAME-07 milestone 3).
 //!
 //! Params: the whole `params` the type (`FairyType`: 0 `FAIRY_NAVI`, 1 `FAIRY_REVIVE_BOTTLE`, 2
@@ -1236,13 +1235,15 @@ impl EnElf {
         }
     }
 
-    /// `EnElf_SpawnSparkles`: `EffectSsKiraKira_SpawnDispersed` isn't ported; its and this
-    /// function's `Rand` calls are made.
-    fn spawn_sparkles(&mut self, play: &mut PlayState, _life: i32) {
+    /// `EnElf_SpawnSparkles`: a sparkle in her colours near her, falling, for `life` frames.
+    ///
+    /// `@bug (game)`: the colours' alphas are never set (what the stack holds); 0 here.
+    fn spawn_sparkles(&mut self, play: &mut PlayState, life: i32) {
         let r = &mut play.rand;
-        let _pos = Vec3::new(r.centered_float(6.0), r.zero_one() * 6.0, r.centered_float(6.0)) + self.actor.world_pos;
-        // EffectSsKiraKira_SpawnDispersed: the velocity's and the acceleration's y, the yaw.
-        let (_vy, _ay, _yaw) = (r.zero_one(), r.zero_one(), r.zero_one());
+        let pos = Vec3::new(r.centered_float(6.0), r.zero_one() * 6.0, r.centered_float(6.0)) + self.actor.world_pos;
+        let rgb = |c: [f32; 4]| [c[0] as u8, c[1] as u8, c[2] as u8, 0];
+        let (prim, env) = (rgb(self.inner_color), rgb(self.outer_color));
+        play.with_ss(|ss| ss.kirakira_spawn_dispersed(pos, Vec3::new(0.0, -0.05, 0.0), Vec3::new(0.0, -0.025, 0.0), prim, env, 1000, life));
     }
 
     /// `func_80A04D90`: the floor below (`BgCheck_EntityRaycastDown5`), and `shadowAlpha` 50.

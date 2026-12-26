@@ -14,10 +14,8 @@
 //! switch flag, and those Zelda's Lullaby and the Sun's Song make appear (types 9 and 10:
 //! `EnBox_AppearOnCorrectSong`, the ocarina's free play near them), and the chests only the
 //! Lens of Truth shows till they're opened (types 4 and 6, `oot_game::lens`). An ice trap (`GI_ICE_TRAP`)
-//! breathes its cold smoke as the lid opens, then freezes Link. Not ported: the falling chests'
-//! dust (its `Rand_ZeroOne` calls are made). The light
-//! (`Demo_Tre_Lgt`, `crate::demo_tre_lgt`) is ported but its draw; the sparkles (`Demo_Kankyo`)
-//! spawn as a placeholder.
+//! breathes its cold smoke as the lid opens, then freezes Link. The light is
+//! `Demo_Tre_Lgt` (`crate::demo_tre_lgt`), the sparkles `Demo_Kankyo`.
 //!
 //! Params: `treasureFlag` bits 0 to 4 (`ENBOX_GET_TREASURE_FLAG`: the scene's treasure flag, set
 //! once opened; set at init, it starts open; 20 to 31 tell Player the nearest chest,
@@ -131,7 +129,7 @@ const ENBOX_MOVE_FALL_ANGLE_SIDE: u8 = 1 << 2;
 const ENBOX_MOVE_STICK_TO_GROUND: u8 = 1 << 4;
 
 /// `ENBOX_TREASURE_FLAG_UNK_MIN`, `_MAX`: the treasure chest shop's chests (`Actor_SetClosestSecretDistance`,
-/// which tells Player the nearest: the chest game isn't ported).
+/// which tells Player the nearest).
 const ENBOX_TREASURE_FLAG_UNK_MIN: i16 = 20;
 const ENBOX_TREASURE_FLAG_UNK_MAX: i16 = 32;
 
@@ -441,16 +439,17 @@ impl EnBox {
         self.actor.shape_rot.z = if self.movement_flags & ENBOX_MOVE_FALL_ANGLE_SIDE != 0 { (y_diff * 50.0) as i32 as i16 } else { (-y_diff * 50.0) as i32 as i16 };
     }
 
-    /// The treasure chest shop's chests tell Player which is nearest (`Actor_SetClosestSecretDistance`: not
-    /// ported, the chest game isn't).
-    fn nearest_chest_check(&self) {
-        let f = TREASURE_FLAG.get(self.actor.params);
-        let _ = (ENBOX_TREASURE_FLAG_UNK_MIN..ENBOX_TREASURE_FLAG_UNK_MAX).contains(&f);
+    /// A chest not there yet, with a treasure flag from 20 to 31, is a secret the Stone of Agony feels
+    /// (`Actor_SetClosestSecretDistance`).
+    fn nearest_chest_check(&self, play: &mut PlayState) {
+        if (ENBOX_TREASURE_FLAG_UNK_MIN..ENBOX_TREASURE_FLAG_UNK_MAX).contains(&TREASURE_FLAG.get(self.actor.params)) {
+            play.actor_set_closest_secret_distance(&self.actor);
+        }
     }
 
     /// `EnBox_FallOnSwitchFlag`.
     fn fall_on_switch_flag(&mut self, play: &mut PlayState) {
-        self.nearest_chest_check();
+        self.nearest_chest_check(play);
         if self.appear_timer >= 0 {
             self.action = Action::Fall;
             let me = self.cam_actor(play);
@@ -474,7 +473,7 @@ impl EnBox {
         const IDLE: u8 = 0;
         const START: u8 = 1;
         const WAIT_SONG: u8 = 2;
-        self.nearest_chest_check();
+        self.nearest_chest_check(play);
         let Some((ppos, state2)) = play.player.and_then(|h| play.actors.get(h)).and_then(|p| Some((p.base().world_pos, p.as_player()?.state_flags2()))) else { return };
         if self.actor.world_pos.distance_squared(ppos) > 150.0 * 150.0 {
             self.ocarina_state = IDLE;
@@ -508,7 +507,7 @@ impl EnBox {
 
     /// `EnBox_AppearOnSwitchFlag`.
     fn appear_on_switch_flag(&mut self, play: &mut PlayState) {
-        self.nearest_chest_check();
+        self.nearest_chest_check(play);
         if play.flags.get_switch(self.switch_flag as i32) {
             if let Some(me) = self.cam_actor(play) {
                 play.onepoint_attention(me);
@@ -520,7 +519,7 @@ impl EnBox {
 
     /// `EnBox_AppearOnRoomClear`.
     fn appear_on_room_clear(&mut self, play: &mut PlayState) {
-        self.nearest_chest_check();
+        self.nearest_chest_check(play);
         if play.flags.get_temp_clear(self.actor.room) && !play.player_in_cs_mode() {
             play.flags.set_clear(self.actor.room);
             self.action = Action::AppearInit;

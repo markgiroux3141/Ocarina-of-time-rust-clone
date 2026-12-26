@@ -35,8 +35,7 @@
 //! **@bug (game)**, kept: `_FALLING1`'s area check (`(x > -700) || (x < 100) || (z > -1290) || (z
 //! < -3880)`) holds for every x, so it homes on Link wherever he is (below it).
 //!
-//! The whole overlay is ported. The debug display (`BREG(0)`, the ceiling spawner's) isn't drawn;
-//! the rumble isn't ported (`Actor_RequestQuakeAndRumble`'s quake is).
+//! The whole overlay is ported. The debug display (`BREG(0)`, the ceiling spawner's) isn't drawn.
 //!
 //! Params: `type` the whole params (`EnFireRockType`: 0 `FIRE_ROCK_SPAWNED_FALLING1`, 1
 //! `_BROKEN_PIECE1`, 2 `_BROKEN_PIECE2`, 3 `_SPAWNED_FALLING2`, 5 `_CEILING_SPOT_SPAWNER`, 6
@@ -317,7 +316,7 @@ impl EnFireRock {
             match self.ty {
                 FIRE_ROCK_SPAWNED_FALLING1 | FIRE_ROCK_SPAWNED_FALLING2 | FIRE_ROCK_BROKEN_PIECE1 => {
                     if self.ty != FIRE_ROCK_BROKEN_PIECE1 {
-                        play.actor_request_quake_and_rumble(5, 2);
+                        play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 5, 2);
                     }
                     actor_spawn_floor_dust_ring(play, &self.actor, self.actor.world_pos, self.actor.shape_shadow_scale, 1, 8.0, 500, 10, false);
                     for _ in 0..5 {

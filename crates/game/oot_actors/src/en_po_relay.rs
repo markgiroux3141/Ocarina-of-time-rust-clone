@@ -44,8 +44,7 @@
 //! shadow (42) is the shape's. He bobs 8 up and down (`bobTimer`, 32 frames) 45 above his next
 //! point's height (`EnPoRelay_CorrectY`).
 //!
-//! The whole overlay is ported. Not ported (the framework's): the point light's shading
-//! (`Lights_BindAll`'s lights aren't drawn). `Item_DropCollectible2` is `en_item00.rs`'s.
+//! The whole overlay is ported. `Item_DropCollectible2` is `en_item00.rs`'s.
 //!
 //! Params: `collectibleFlag` bits 0 to 5 (the piece of heart's collectible flag, 7 as placed; the
 //! init writes the params down to them, `params &= 0x3F`).
@@ -120,6 +119,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(0x502F).cond("talked to at the race's end").note("the race's time; goes on to 0x502D or 0x502E"),
         TextLine::new(0x502D).cond("the first race (no hookshot at its start)").note("as a reward, my treasure: the Hookshot"),
         TextLine::new(0x502E).cond("a later race (the hookshot at its start)").note("you're back, young man... was the present fun and useful?"),
+        TextLine::new(0x064F).cond("C-Up while it's targeted").note("Navi: Dampé's ghost: chase him"),
     ],
 };
 

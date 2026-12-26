@@ -40,7 +40,7 @@ use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_MISC, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
 use oot_game::audio::sfx::*;
 use oot_game::collision_check::*;
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::pack::keys;
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo};
 use oot_game::skelanime_std::{ANIMMODE_LOOP, ANIMMODE_ONCE, Anim, SkelAnimeStd};
@@ -56,7 +56,15 @@ pub const PROFILE: ActorProfile = ActorProfile { id: ACTOR_EN_KAREBABA, name: "E
 pub const PARAMS: Field = Field::whole("params", Kind::Named(&[(0, "grows first"), (1, "already grown")]), "whether it starts by growing (0) or already grown; then its timer");
 
 /// En_Karebaba's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[PARAMS], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[PARAMS],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0609).cond("C-Up while it's targeted").note("Navi: a withered Deku Baba: it still hurts"),
+    ],
+};
 
 /// `NAVI_ENEMY_WITHERED_DEKU_BABA` (`actor.h`).
 const NAVI_ENEMY_WITHERED_DEKU_BABA: u8 = 0x09;

@@ -39,7 +39,7 @@ use eng_math::{approach_f, approach_s, atan2_s, cos_s, f2s, sin_s, smooth_step_t
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_BOSS, ActorImpl, ActorProfile, actor_set_player_knockback_large, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, ObjectNeed};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, ObjectNeed, TextLine};
 use oot_game::audio::SEQ_PLAYER_BGM_MAIN;
 use oot_game::audio::bgm::seq_cmd1;
 use oot_game::audio::sfx::*;
@@ -95,7 +95,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     flags: &[FlagUse::new(Flag::Clear).sets().note("his death")],
     todo: false,
     objects: &[ObjectNeed::new("object_fd").note("Boss_Fd, whose particles and glow he uses")],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x0621).cond("C-Up while it's targeted").note("Navi: Volvagia: no known weak point"),
+    ],
 };
 
 const fn body_sphere(limb: u8, center: [i16; 3], radius: i16) -> ColliderJntSphElementInit {

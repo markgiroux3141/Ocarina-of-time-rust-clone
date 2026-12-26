@@ -4,7 +4,7 @@
 //! light 100 across, no crackle), else the fire (`gEffFire1DL`, 300 across, `NA_SE_EV_TORCH`).
 //! Bit 10 lets a switch flag (bits 4 to 9) light it or put it out, growing or shrinking 0.05 a
 //! frame (bit 11 reverses the flag's sense). The flame turns to face the active camera; with a
-//! parent it follows it 17 above. The light's glow isn't drawn (BACKLOG #31).
+//! parent it follows it 17 above.
 //!
 //! The whole overlay is ported.
 //!

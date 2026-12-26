@@ -18,8 +18,8 @@
 //! (`EnDoor_WaitForCheck` offers to talk within 40; `EnDoor_Check` waits for the box to close).
 //!
 //! A locked door's chains and lock are drawn (`Actor_DrawDoorLock`); opened underwater (the slow
-//! animation, Player swimming) it lets out 50 to 79 bubbles (`EffectSsBubble`). Not ported:
-//! opening it with a small key (no En_Door is locked in the ported scenes).
+//! animation, Player swimming) it lets out 50 to 79 bubbles (`EffectSsBubble`). A small key opens
+//! it; without one, Navi has text about it.
 //!
 //! Params: `type` bits 7 to 9 (`ENDOOR_GET_TYPE`, `EnDoorType`: 0 `DOOR_ROOMLOAD`, 1
 //! `DOOR_LOCKED`, 2 `DOOR_ROOMLOAD2`, 3 `DOOR_SCENEEXIT`, 4 `DOOR_AJAR`, 5 `DOOR_CHECKABLE`, 6
@@ -90,7 +90,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[TextLine::field(0x0200, "checkableTextId").when("type", &[5, 6]).note("the checkable door's text (type 6: outside 18:00 to 21:00; 0x0229, Talon's house: once Talon's back)")],
+    texts: &[
+        TextLine::new(0x0203).when("type", &[1]).cond("locked, with no small key").note("Navi: you need a key"),
+        TextLine::field(0x0200, "checkableTextId").when("type", &[5, 6]).note("the checkable door's text (type 6: outside 18:00 to 21:00; 0x0229, Talon's house: once Talon's back)"),
+    ],
 };
 
 /// `DOOR_AJAR_SLAM_RANGE`, `DOOR_AJAR_OPEN_RANGE`.
@@ -356,7 +359,10 @@ impl EnDoor {
             let last = anim.last_frame();
             self.skel.change(anim, if swimming { 0.75 } else { 1.5 }, 0.0, last, oot_game::skelanime_std::ANIMMODE_ONCE, 0.0);
             if self.lock_timer != 0 {
-                // dungeonKeys[mapIndex]--: no keys yet (Player never opens a locked door here).
+                let m = play.save.map_index as usize;
+                if let Some(k) = play.save.inventory.dungeon_keys.get_mut(m) {
+                    *k -= 1;
+                }
                 play.flags.set_switch(SWITCH_FLAG.get(self.actor.params) as i32);
                 audio_play_actor_sfx2(play, NA_SE_EV_CHAIN_KEY_UNLOCK);
             }
@@ -367,12 +373,16 @@ impl EnDoor {
                     yaw_diff = (-0x8000i32 as i16).wrapping_sub(yaw_diff);
                 }
                 if (yaw_diff as i32).abs() < 0x3000 {
-                    if self.lock_timer != 0 {
-                        // dungeonKeys[mapIndex] <= 0 (there are no keys): Navi's text -0x203.
-                        return;
-                    }
+                    let keys = play.save.inventory.dungeon_keys.get(play.save.map_index as usize).copied().unwrap_or(0);
                     let me = play.cur_actor;
                     if let Some(p) = play.actors.downcast_mut::<Player>(ph) {
+                        if self.lock_timer != 0 {
+                            if keys <= 0 {
+                                p.navi_text_id = -0x203;
+                                return;
+                            }
+                            p.door_timer = 10;
+                        }
                         p.door_type = if door_type == DOOR_AJAR { PLAYER_DOORTYPE_AJAR } else { PLAYER_DOORTYPE_HANDLE };
                         p.door_direction = if rel.z >= 0.0 { 1 } else { -1 };
                         p.door_actor = me;

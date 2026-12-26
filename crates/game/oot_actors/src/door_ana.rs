@@ -12,8 +12,7 @@
 //! `PLAYER_START_MODE_GROTTO`) and the next entrance; it holds him over itself while he falls.
 //! It always faces the camera.
 //!
-//! The whole overlay is ported (`Actor_SetClosestSecretDistance`, the Stone of Agony's rumble,
-//! isn't: no rumble).
+//! The whole overlay is ported (the Stone of Agony feels a hidden hole: `Actor_SetClosestSecretDistance`).
 //!
 //! Params: `data` bits 0 to 7 (the grotto's own data, stored in the return point's `data`, an
 //! `s8`: the grotto's chest and its flag for `En_Torch`, the song for `Demo_Kankyo`); `hidden` bits
@@ -209,7 +208,7 @@ impl DoorAna {
             self.action = Action::WaitOpen;
             play.audio.play_sfx_centered(NA_SE_SY_CORRECT_CHIME);
         }
-        // (Actor_SetClosestSecretDistance: the Stone of Agony isn't ported.)
+        play.actor_set_closest_secret_distance(&self.actor);
     }
 
     /// `DoorAna_WaitOpen`: grown in, with Link falling in (`PLAYER_STATE1_31`, `av1.actionVar1`

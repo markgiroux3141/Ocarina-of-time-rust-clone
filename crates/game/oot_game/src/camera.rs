@@ -26,13 +26,11 @@
 //! `PREG(75)` and `PREG(76)` are 0 (only the debug register editor sets them), so the
 //! at-calculations skip their slope adjustment and take the fov-based off-ground branch.
 //!
-//! A mode whose function isn't ported runs its setting's NORMAL function if that one is
-//! ported, else `Camera_Normal1` on NORMAL0's NORMAL data; `camera->mode` still changes as in
-//! the game. The quakes (`crate::quake`) shake the view as `Camera_Update` applies them.
-//! Not modelled: water and hot-room checks, the low-health wiggle, the debug
-//! camera and the interface alpha; `func_80043F94` (the bg check of scenes with the skybox
-//! disabled) only for `Camera_Battle1` (the other modes that call it use `Camera_BGCheckInfo`
-//! in its place). The camera's sounds (`CamSfx`) are played by the play state.
+//! Every function a setting's data names is here. A mode its setting has no data for runs the
+//! setting's NORMAL function, else `Camera_Normal1` on NORMAL0's NORMAL data; `camera->mode`
+//! still changes as in the game. The quakes (`crate::quake`) shake the view as `Camera_Update`
+//! applies them. Not modelled: the debug camera. The camera's sounds (`CamSfx`) are played by
+//! the play state.
 
 use eng_collision::bgcheck::{self, CollisionContext, PolyId};
 use eng_input::pad::{BTN_CLEFT, BTN_CRIGHT, Input};
@@ -162,6 +160,8 @@ impl CameraData {
 pub const CAM_SET_NONE: i16 = 0x00;
 pub const CAM_SET_NORMAL0: i16 = 0x01;
 pub const CAM_SET_DUNGEON0: i16 = 0x03;
+/// `CAM_SET_CHU_BOWLING` ("BOWLING_BOMCHU"): the Bombchu Bowling Alley's lane.
+pub const CAM_SET_CHU_BOWLING: i16 = 0x15;
 pub const CAM_SET_PIVOT_CRAWLSPACE: i16 = 0x16;
 pub const CAM_SET_PIVOT_SHOP_BROWSING: i16 = 0x17;
 pub const CAM_SET_PIVOT_IN_FRONT: i16 = 0x18;
@@ -176,6 +176,9 @@ pub const CAM_SET_CS_0: i16 = 0x25;
 /// `CAM_SET_SLOW_CHEST_CS` ("ITEM0"): a big chest opening on a major item.
 pub const CAM_SET_SLOW_CHEST_CS: i16 = 0x28;
 pub const CAM_SET_CS_ATTENTION: i16 = 0x2B;
+/// `CAM_SET_BEAN_GENERIC` ("UFOBEAN"), `CAM_SET_BEAN_LOST_WOODS` ("LIFTBEAN"): the beanstalk lifts.
+pub const CAM_SET_BEAN_GENERIC: i16 = 0x2C;
+pub const CAM_SET_BEAN_LOST_WOODS: i16 = 0x2D;
 pub const CAM_SET_SCENE_TRANSITION: i16 = 0x2F;
 /// `CAM_SET_ELEVATOR_PLATFORM` ("HIDAN1"): the Fire Temple's rising platforms, the Spirit Temple's
 /// (`Camera_Special7`).
@@ -189,7 +192,8 @@ pub const CAM_SET_TURN_AROUND: i16 = 0x38;
 pub const CAM_SET_PIVOT_VERTICAL: i16 = 0x39;
 pub const CAM_SET_MAX: i16 = 0x42;
 
-/// The mode functions ported (`CAM_FUNC_*`); the others fall back (`GameCamera::update`).
+/// The mode functions the settings' data names (`CAM_FUNC_*`; a mode without data falls back,
+/// `GameCamera::update`).
 const PORTED: &[&str] = &[
     "CAM_FUNC_NORM1",
     "CAM_FUNC_PARA1",
@@ -228,6 +232,8 @@ const PORTED: &[&str] = &[
     "CAM_FUNC_SPEC6",
     "CAM_FUNC_BATT4",
     "CAM_FUNC_NORM3",
+    "CAM_FUNC_NORM2",
+    "CAM_FUNC_PARA3",
 ];
 
 /// A sound the camera asks for (`z_camera.c`), played by the play state where the C plays it.
@@ -742,6 +748,31 @@ struct Norm3Rw {
     yaw_upd_amt: i16,
     dist_timer: i16,
     yaw_timer: i16,
+}
+
+/// `Normal2ReadOnlyData` (`unk_10` is never read).
+#[derive(Debug, Clone, Copy, Default)]
+struct Norm2Ro {
+    unk_00: f32,
+    unk_04: f32,
+    unk_08: f32,
+    unk_0c: f32,
+    unk_14: f32,
+    unk_18: f32,
+    unk_1c: i16,
+    interface_field: i16,
+}
+
+/// `Normal2ReadWriteData` (`unk_18` is only ever 0).
+#[derive(Debug, Clone, Copy, Default)]
+struct Norm2Rw {
+    unk_00: Vec3,
+    unk_0c: Vec3,
+    unk_1c: f32,
+    unk_20: i16,
+    unk_22: i16,
+    unk_24: f32,
+    unk_28: i16,
 }
 
 /// `Normal1ReadWriteData`.
@@ -1662,6 +1693,8 @@ pub struct GameCamera {
     /// `paramData.norm3`: `Camera_Normal3`'s read-only and read-write data.
     norm3_ro: Norm3Ro,
     norm3_rw: Norm3Rw,
+    norm2_ro: Norm2Ro,
+    norm2_rw: Norm2Rw,
     para1_ro: Para1Ro,
     para1_rw: Para1Rw,
     keep1_ro: Keep1Ro,
@@ -1810,6 +1843,8 @@ impl GameCamera {
             rw: Norm1Rw::default(),
             norm3_ro: Norm3Ro::default(),
             norm3_rw: Norm3Rw::default(),
+            norm2_ro: Norm2Ro::default(),
+            norm2_rw: Norm2Rw::default(),
             para1_ro: Para1Ro::default(),
             para1_rw: Para1Rw::default(),
             keep1_ro: Keep1Ro::default(),
@@ -3505,7 +3540,7 @@ impl GameCamera {
         let mut mode_change_flags = match mode {
             CAM_MODE_FIRST_PERSON => 0x20,
             CAM_MODE_Z_TARGET_UNFRIENDLY => 4,
-            // The boomerang (ACTOR_EN_BOOM) isn't ported.
+            // (4 for the boomerang, ACTOR_EN_BOOM, in the C: Player never focuses on it.)
             CAM_MODE_Z_TARGET_FRIENDLY if self.target.is_some() => 8,
             CAM_MODE_Z_PARALLEL | CAM_MODE_TALK | CAM_MODE_Z_AIM | CAM_MODE_Z_LEDGE_HANG | CAM_MODE_PUSH_PULL => 2,
             _ => 0,
@@ -3780,17 +3815,17 @@ impl GameCamera {
         self.state_flags &= !(0x400 | 0x20);
         self.state_flags |= 0x10;
         if self.oob_timer < 200 {
-            // sCameraFunctions[sCameraSettings[setting].cameraModes[mode].funcIdx]. A function
-            // that isn't ported runs the setting's NORMAL function if that one is, else Normal1
-            // on NORMAL0's NORMAL data.
+            // sCameraFunctions[sCameraSettings[setting].cameraModes[mode].funcIdx]. A mode
+            // without data runs the setting's NORMAL function, else Normal1 on NORMAL0's NORMAL
+            // data.
             let func = |m: i16| d.mode(self.setting, m).map(|m| m.func.as_str()).filter(|f| PORTED.contains(f));
             match func(self.mode).or_else(|| func(CAM_MODE_NORMAL)) {
                 Some("CAM_FUNC_NORM1") => {
                     let key = if d.mode(self.setting, self.mode).is_some_and(|m| m.func == "CAM_FUNC_NORM1") { self.cur() } else { (self.setting, CAM_MODE_NORMAL) };
-                    self.normal1(d, col, p, key, frames)
+                    self.normal1(d, col, p, key, frames, f.health, rand)
                 }
-                Some("CAM_FUNC_PARA1") => self.parallel1(d, col, p, frames),
-                Some("CAM_FUNC_KEEP1") => self.keep_on1(d, col, p, f.target_focus),
+                Some("CAM_FUNC_PARA1") => self.parallel1(d, col, p, frames, f.skybox_disabled),
+                Some("CAM_FUNC_KEEP1") => self.keep_on1(d, col, p, f.target_focus, f.skybox_disabled),
                 Some("CAM_FUNC_KEEP3") => self.keep_on3(d, col, p, f),
                 Some("CAM_FUNC_KEEP0") => self.keep_on0(d, col, f.target_focus),
                 Some("CAM_FUNC_FIXD1") => self.fixed1(d, col, p),
@@ -3824,12 +3859,14 @@ impl GameCamera {
                 Some("CAM_FUNC_BATT1") => self.battle1(d, col, p, f),
                 Some("CAM_FUNC_BATT4") => self.battle4(d, p),
                 Some("CAM_FUNC_NORM3") => self.normal3(d, col, p, frames),
+                Some("CAM_FUNC_NORM2") => self.normal2(d, col, p, f.skybox_disabled),
+                Some("CAM_FUNC_PARA3") => self.parallel3(d),
                 Some("CAM_FUNC_SPEC6") => self.special6(d, col),
                 Some("CAM_FUNC_SPEC0") => self.special0(d, f.target.as_ref()),
                 Some("CAM_FUNC_SPEC4") => self.special4(col, f.target.as_ref()),
                 Some("CAM_FUNC_SPEC7") => self.special7(p),
                 Some("CAM_FUNC_SPEC5") => self.special5(d, col, p, f.target.as_ref(), rand),
-                _ => self.normal1(d, col, p, (CAM_SET_NORMAL0, CAM_MODE_NORMAL), frames),
+                _ => self.normal1(d, col, p, (CAM_SET_NORMAL0, CAM_MODE_NORMAL), frames, f.health, rand),
             }
         } else if self.has_player {
             let e = diff_to_sph_geo(self.at, self.eye);
@@ -3900,9 +3937,14 @@ impl GameCamera {
         let (col, p) = (f.col, &f.player);
         let cur = p.pos;
         self.xz_speed = dist_xz(cur, self.player_pos);
-        // func_8002DCE4: 8 riding, else R_RUN_SPEED_LIMIT / 100 (swimming, the C takes 0.6 of it:
-        // not here yet, BACKLOG #111).
-        let speed_limit = if p.state1 & PLAYER_STATE1_23 != 0 { 8.0 } else { p.run_speed_limit as f32 / 100.0 };
+        // func_8002DCE4: 8 riding, 0.6 of R_RUN_SPEED_LIMIT / 100 swimming, else all of it.
+        let speed_limit = if p.state1 & PLAYER_STATE1_23 != 0 {
+            8.0
+        } else if p.state1 & PLAYER_STATE1_27 != 0 {
+            p.run_speed_limit as f32 / 100.0 * 0.6
+        } else {
+            p.run_speed_limit as f32 / 100.0
+        };
         self.speed_ratio = clamp_max_dist(self.xz_speed / (speed_limit * d.oreg_s(8)), 1.0);
         self.player_pos_delta = cur - self.player_pos;
         let pos = cur + Vec3::Y * p.height();
@@ -4373,7 +4415,8 @@ impl GameCamera {
     }
 
     /// `Camera_Normal1`, reading the values of `data_mode` (a setting and a mode).
-    fn normal1(&mut self, d: &CameraData, col: &CollisionContext, p: &PlayerView, data_mode: (i16, i16), frames: u32) {
+    #[allow(clippy::too_many_arguments)]
+    fn normal1(&mut self, d: &CameraData, col: &CollisionContext, p: &PlayerView, data_mode: (i16, i16), frames: u32, health: i16, rand: &mut crate::play::Rand) {
         let rate = 0.1f32;
         let player_height = p.height();
         // RELOAD_PARAMS: animState 0, 10 or 20.
@@ -4481,8 +4524,13 @@ impl GameCamera {
         } else {
             ro.y_offset
         };
-        // Flags 0x80 / 0x20 pick func_800458D4 / func_80045B08; NORMAL0 has 0x3, so the default.
-        self.calc_at_default(d, &at_eye_next_geo, y_off, ro.interface_flags & 1 != 0, p);
+        // NORMAL1_FLAG_7. (NORMAL1_FLAG_5, func_80045B08, is in no setting's data.)
+        if ro.interface_flags & 0x80 != 0 {
+            let y_target = self.rw.y_offset;
+            self.func_800458d4(d, p, &at_eye_next_geo, y_off, y_target, ro.interface_flags & 1 != 0);
+        } else {
+            self.calc_at_default(d, &at_eye_next_geo, y_off, ro.interface_flags & 1 != 0, p);
+        }
 
         let mut adj = diff_to_sph_geo(self.at, self.eye_next);
         self.dist = self.clamp_dist(d, adj.r, ro.dist_min, ro.dist_max, self.rw.unk_28);
@@ -4531,6 +4579,11 @@ impl GameCamera {
                 let e = diff_to_sph_geo(self.eye, self.at);
                 self.input_dir = [e.pitch, e.yaw, 0];
             }
+            // Crit wiggle.
+            if health <= 16 && frames % 256 == 0 {
+                let wiggle_adj = (rand.zero_one() * 10000.0) as i32 as i16;
+                self.input_dir[1] = wiggle_adj.wrapping_add(self.input_dir[1]);
+            }
         } else {
             self.rw.swing.swing_update_rate = ro.unk_0c;
             self.rw.swing.unk_18 = 0;
@@ -4538,10 +4591,147 @@ impl GameCamera {
             self.eye = self.eye_next;
         }
 
-        // Full health: no 0.8 fov squeeze.
-        self.fov = lerp_ceil_f(ro.fov_target, self.fov, self.fov_update_rate, 1.0);
+        let scale = if health <= 16 { 0.8 } else { 1.0 };
+        self.fov = lerp_ceil_f(ro.fov_target * scale, self.fov, self.fov_update_rate, 1.0);
         self.roll = lerp_ceil_s(0, self.roll, 0.5, 0xA);
         self.at_lerp_step_scale = self.clamp_lerp_scale(d, ro.at_lerp_scale_max);
+    }
+
+    /// `Camera_Normal2` (`CAM_SET_TOWER_CLIMB`'s normal and jump modes: the climbs round a tower,
+    /// Kokiri Forest's and Zora's Domain's): the eye kept within `unk_1C` (or the bg camera's own
+    /// yaw) of the line from the bg camera's point through the at.
+    fn normal2(&mut self, d: &CameraData, col: &CollisionContext, p: &PlayerView, skybox_disabled: bool) {
+        let player_height = p.height();
+        let y_normal = Self::y_normal(d, player_height);
+        if matches!(self.anim_state, 0 | 10 | 20) {
+            let k = self.cur();
+            let v = |i: usize| d.value(k, i) as f32;
+            self.norm2_ro = Norm2Ro {
+                unk_00: v(0) * 0.01 * player_height * y_normal,
+                unk_04: v(1) * 0.01 * player_height * y_normal,
+                unk_08: v(2) * 0.01 * player_height * y_normal,
+                unk_1c: cam_deg_to_binang(v(3)),
+                unk_0c: v(4),
+                unk_14: v(6),
+                unk_18: v(7) * 0.01,
+                interface_field: d.value(k, 8),
+            };
+        }
+        let ro = self.norm2_ro;
+        let flags = ro.interface_field;
+        self.interface_flags = flags;
+        if matches!(self.anim_state, 0 | 10 | 20 | 25) {
+            let bg = self.bg_cam_data(col);
+            let rw = &mut self.norm2_rw;
+            rw.unk_00 = bg.pos_f();
+            rw.unk_20 = bg.rot[0];
+            rw.unk_22 = bg.rot[1];
+            rw.unk_24 = self.player_pos.y;
+            rw.unk_1c = match bg.fov {
+                -1 => ro.unk_14,
+                fov if fov > 360 => fov as f32 * 0.01,
+                fov => fov as f32,
+            };
+            rw.unk_28 = if bg.flags == -1 { 0 } else { bg.flags };
+            // NORMAL2_FLAG_2.
+            if flags & 4 != 0 {
+                rw.unk_0c = sph_geo_to_vec3(VecSphGeo { r: 100.0, pitch: rw.unk_20, yaw: rw.unk_22.wrapping_add(0x3FFF) });
+            }
+            self.anim_state = 1;
+            self.yaw_update_rate_inv = 50.0;
+        } else if self.player_ground_y == self.player_pos.y {
+            self.norm2_rw.unk_24 = self.player_pos.y;
+        }
+        let at_to_eye_dir = diff_to_sph_geo(self.at, self.eye);
+        let at_to_eye_next_dir = diff_to_sph_geo(self.at, self.eye_next);
+
+        self.speed_ratio *= 0.5;
+        let spa4 = d.oreg_s(25) * self.speed_ratio;
+        let spa0 = d.oreg_s(26) * self.speed_ratio;
+        self.yaw_update_rate_inv = lerp_ceil_f(ro.unk_0c, self.yaw_update_rate_inv * self.speed_ratio, d.oreg_s(25), 0.1);
+        self.pitch_update_rate_inv = lerp_ceil_f(d.oreg(R_CAM_PITCH_UPDATE_RATE_INV) as f32, self.pitch_update_rate_inv, spa0, 0.1);
+        self.xz_offset_update_rate = lerp_ceil_f(d.oreg_s(2), self.xz_offset_update_rate, spa4, 0.1);
+        self.y_offset_update_rate = lerp_ceil_f(d.oreg_s(3), self.y_offset_update_rate, spa0, 0.1);
+        // As shipped: the fov rate lerps from yOffsetUpdateRate.
+        self.fov_update_rate = lerp_ceil_f(d.oreg_s(4), self.y_offset_update_rate, self.speed_ratio * 0.05, 0.1);
+
+        // NORMAL2_FLAG_7.
+        if flags & 0x80 == 0 {
+            self.calc_at_default(d, &at_to_eye_next_dir, ro.unk_00, flags & 1 != 0, p);
+        } else {
+            let y_target = self.norm2_rw.unk_24;
+            self.func_800458d4(d, p, &at_to_eye_next_dir, ro.unk_00, y_target, flags & 1 != 0);
+        }
+
+        let rw = &mut self.norm2_rw;
+        if flags & 4 != 0 {
+            rw.unk_00.x = self.player_pos.x + rw.unk_0c.x;
+            rw.unk_00.z = self.player_pos.z + rw.unk_0c.z;
+        }
+        rw.unk_00.y = self.player_pos.y;
+        let rw = *rw;
+        let sp88 = diff_to_sph_geo(rw.unk_00, self.at);
+        let sp90 = diff_to_sph_geo(self.at, self.eye_next);
+
+        let phi_a1 = if rw.unk_28 & 2 != 0 { rw.unk_22 } else { ro.unk_1c };
+        let phi_a0 = sp90.yaw.wrapping_sub(sp88.yaw);
+        let abs = (phi_a0 as i32).abs();
+        let mut adj = if (phi_a1 < 0x4000 && abs > phi_a1 as i32) || (phi_a1 >= 0x4000 && abs < phi_a1 as i32) {
+            let target = (if phi_a0 < 0 { phi_a1.wrapping_neg() } else { phi_a1 }).wrapping_add(sp88.yaw);
+            let yaw = lerp_ceil_s(target, at_to_eye_dir.yaw, (1.0 / self.yaw_update_rate_inv) * self.speed_ratio, 0xA);
+            let pitch = if rw.unk_28 & 1 != 0 { self.calc_default_pitch(d, at_to_eye_next_dir.pitch, rw.unk_20, 0) } else { at_to_eye_dir.pitch };
+            VecSphGeo { r: sp90.r, pitch, yaw }
+        } else {
+            sp90
+        };
+        self.dist = self.clamp_dist(d, sp90.r, ro.unk_04, ro.unk_08, 0);
+        adj.r = self.dist;
+        if rw.unk_28 & 1 == 0 {
+            if adj.pitch >= 0xE39 {
+                adj.pitch = adj.pitch.wrapping_add(0xE38i16.wrapping_sub(adj.pitch) >> 2);
+            }
+            if adj.pitch < 0 {
+                adj.pitch = adj.pitch.wrapping_add((-0x38Ei16).wrapping_sub(adj.pitch) >> 2);
+            }
+        }
+        self.eye_next = sph_geo_add(self.at, adj);
+        if self.status == CAM_STAT_ACTIVE {
+            // NORMAL2_FLAG_4.
+            self.bg_check_by_skybox(col, skybox_disabled, flags & 0x10 != 0);
+        }
+        self.fov = lerp_ceil_f(rw.unk_1c, self.fov, self.fov_update_rate, 1.0);
+        self.roll = lerp_ceil_s(0, self.roll, 0.5, 0xA);
+        self.at_lerp_step_scale = self.clamp_lerp_scale(d, ro.unk_18);
+    }
+
+    /// `Camera_Normal2`'s and `Camera_Parallel1`'s end: the eye out to `eyeNext` as far as the bg
+    /// allows, `Camera_BGCheckInfo` with the skybox shown (or the mode's `FLAG_4`), else
+    /// `func_80043F94` with the stick then read against the eye's own direction.
+    fn bg_check_by_skybox(&mut self, col: &CollisionContext, skybox_disabled: bool, flag_4: bool) {
+        let mut c = ColChk { pos: self.eye_next, ..Default::default() };
+        if !skybox_disabled || flag_4 {
+            Self::bg_check_info(col, self.at, &mut c);
+            self.eye = c.pos;
+        } else {
+            self.func_80043f94(col, self.at, &mut c);
+            self.eye = c.pos;
+            let e = diff_to_sph_geo(self.eye, self.at);
+            self.input_dir = [e.pitch, e.yaw, 0];
+        }
+    }
+
+    /// `Camera_Parallel3` (`CAM_SET_FOREST_BIRDS_EYE`'s talk mode): the camera stays where it is.
+    fn parallel3(&mut self, d: &CameraData) {
+        let interface_field = d.value(self.cur(), 0);
+        self.interface_flags = interface_field;
+        // PARALLEL3_FLAG_0: CAM_STATE_BLOCK_BG; PARALLEL3_FLAG_1: CAM_STATE_CAM_FUNC_FINISH.
+        if interface_field & 1 != 0 {
+            self.state_flags |= 0x400;
+        }
+        if interface_field & 2 != 0 {
+            self.state_flags |= 0x10;
+        }
+        // @bug (game): no return value (unused).
     }
 
     // ---- Camera_Normal3 (riding Epona) ---------------------------------------------------
@@ -4791,7 +4981,7 @@ impl GameCamera {
     /// `Camera_Parallel1`: the camera swings behind Player over `R_CAM_DEFAULT_ANIM_TIME`
     /// frames (`animTimer`, refusing mode changes meanwhile), then holds `distTarget` and
     /// `pitchTarget` there. Only then does it set `sCameraInterfaceField` (the letterbox).
-    fn parallel1(&mut self, d: &CameraData, col: &CollisionContext, p: &PlayerView, frames: u32) {
+    fn parallel1(&mut self, d: &CameraData, col: &CollisionContext, p: &PlayerView, frames: u32, skybox_disabled: bool) {
         let player_height = p.height();
         if matches!(self.anim_state, 0 | 10 | 20) {
             let v = |i: usize| d.value(self.cur(), i) as f32;
@@ -4902,10 +5092,8 @@ impl GameCamera {
             }
         }
         self.eye_next = sph_geo_add(self.at, spa8);
-        // CAM_STAT_ACTIVE with the skybox shown: Camera_BGCheckInfo.
-        let mut c = ColChk { pos: self.eye_next, ..Default::default() };
-        Self::bg_check_info(col, self.at, &mut c);
-        self.eye = c.pos;
+        // CAM_STAT_ACTIVE; PARALLEL1_FLAG_4.
+        self.bg_check_by_skybox(col, skybox_disabled, flags & 0x10 != 0);
         self.fov = lerp_ceil_f(ro.fov_target, self.fov, self.fov_update_rate, 1.0);
         self.roll = lerp_ceil_s(0, self.roll, 0.5, 0xA);
         self.at_lerp_step_scale = self.clamp_lerp_scale(d, if off_ground { ro.unk_1c } else { ro.unk_14 });
@@ -4958,7 +5146,7 @@ impl GameCamera {
     /// `Camera_KeepOn1`: locked on to a non-enemy, the camera frames Player and the target
     /// (`camera->target`, whose focus is `target_focus`), swinging round over
     /// `R_CAM_DEFAULT_ANIM_TIME` frames after `OREG(24)` still ones.
-    fn keep_on1(&mut self, d: &CameraData, col: &CollisionContext, p: &PlayerView, target_focus: Option<Vec3>) {
+    fn keep_on1(&mut self, d: &CameraData, col: &CollisionContext, p: &PlayerView, target_focus: Option<Vec3>, skybox_disabled: bool) {
         let mut sp88 = false;
         let mut player_height = p.height();
         let Some(focus) = target_focus.filter(|_| self.target.is_some()) else {
@@ -5111,9 +5299,15 @@ impl GameCamera {
             pitch = pitch.clamp(-0x3200, 0x3200);
             spd8.pitch = lerp_ceil_s(pitch, spb8.pitch, d.oreg_s(12), 0xA);
             self.eye_next = sph_geo_add(self.at, spd8);
-            // CAM_STAT_ACTIVE with the skybox shown: Camera_BGCheckInfo.
+            // CAM_STAT_ACTIVE; KEEPON1_FLAG_0, KEEPON1_FLAG_1.
             let mut c = ColChk { pos: self.eye_next, ..Default::default() };
-            Self::bg_check_info(col, self.at, &mut c);
+            if !skybox_disabled || ro.interface_flags & 1 != 0 {
+                Self::bg_check_info(col, self.at, &mut c);
+            } else if ro.interface_flags & 2 != 0 {
+                self.func_80043f94(col, self.at, &mut c);
+            } else {
+                c.pos -= dist_normalize(self.at, c.pos);
+            }
             self.eye = c.pos;
             // Camera_Vec3fTranslateByUnitVector(eye, eye, eye→at, OREG(1)).
             self.eye += dist_normalize(self.eye, self.at) * d.oreg(1) as f32;

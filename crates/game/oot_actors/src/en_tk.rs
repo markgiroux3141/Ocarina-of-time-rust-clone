@@ -50,8 +50,7 @@
 //! 40 from him in a direction that isn't his facing; text 0x5028 (never his) would set
 //! `INFTABLE_D8`.
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId(play, MASK_REACTION_SET_DAMPE)`:
-//! no masks yet, so none; BACKLOG #39).
+//! With a mask on, its text (`MASK_REACTION_SET_DAMPE`).
 //!
 //! Params: `params` whole, as an `s16` (`EnTk_Orient`: below 0 he never turns to his path; 0 and
 //! up he walks the scene's path 0, whatever the value). Placed as 0.
@@ -524,7 +523,10 @@ impl EnTk {
 
     /// `EnTk_GetTextId`: 0x5019 once `INFTABLE_D9` is set, else 0x5018.
     pub fn get_text_id(play: &PlayState) -> u16 {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_DAMPE): no masks, so 0 (BACKLOG #39).
+        let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_DAMPE);
+        if text_id != 0 {
+            return text_id;
+        }
         if play.save.get_inf_table(INFTABLE_D9) { 0x5019 } else { 0x5018 }
     }
 

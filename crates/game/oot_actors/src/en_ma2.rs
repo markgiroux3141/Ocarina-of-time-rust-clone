@@ -135,11 +135,7 @@ pub const MALON_ADULT_SPAWN_DAY_STABLES_NO_EPONA: u16 = 1;
 pub const MALON_ADULT_SPAWN_NIGHT_RANCH_NO_EPONA: u16 = 2;
 pub const MALON_ADULT_SPAWN_ALWAYS: u16 = 3;
 
-/// `MASK_REACTION_SET_MALON` (`face_reaction.h`: 0x17).
-const MASK_REACTION_SET_MALON: usize = 0x17;
-/// `sMaskReactionSetTextIds[MASK_REACTION_SET_MALON]` (`z_face_reaction.c`), by `PLAYER_MASK_*`
-/// (none, Keaton, Skull, Spooky, Bunny, Goron, Zora, Gerudo, Truth).
-const MASK_REACTION_MALON: [u16; 9] = [0x0000, 0x7176, 0x7177, 0x7174, 0x7174, 0x7175, 0x7174, 0x7174, 0x7177];
+use oot_game::face_reaction::{mask_reaction_get_text_id, MASK_REACTION_SET_MALON};
 
 /// `ATTENTION_RANGE_6` (`actor.h`).
 const ATTENTION_RANGE_6: u8 = 6;
@@ -394,17 +390,6 @@ fn player_state2(play: &PlayState) -> u32 {
 fn set_player_state2(play: &mut PlayState, set: u32) {
     if let Some(p) = play.player.and_then(|h| play.actors.get_mut(h)).and_then(|p| p.as_player_mut()) {
         p.change_state_flags2(set, 0);
-    }
-}
-
-// shared: MaskReaction_GetTextId
-/// `MaskReaction_GetTextId` (`z_face_reaction.c`): `sMaskReactionSetTextIds[set][Player_GetMask]`,
-/// here only Malon's row (`MASK_REACTION_SET_MALON`); 0 without a mask.
-fn mask_reaction_get_text_id(play: &PlayState, set: usize) -> u16 {
-    let mask = play.player.and_then(|h| play.actors.get(h)).and_then(|p| p.as_player()).map_or(0, |p| p.current_mask()) as usize;
-    match set {
-        MASK_REACTION_SET_MALON => MASK_REACTION_MALON.get(mask).copied().unwrap_or(0),
-        _ => 0,
     }
 }
 
@@ -759,9 +744,4 @@ mod tests {
         assert_eq!(b[6].name, BASKET_BAKE);
     }
 
-    #[test]
-    fn the_mask_reactions_are_malons_row() {
-        assert_eq!(MASK_REACTION_MALON[1], 0x7176);
-        assert_eq!(MASK_REACTION_MALON[5], 0x7175);
-    }
 }

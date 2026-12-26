@@ -23,7 +23,7 @@
 //! waits, it **blinks out** (`EnExRuppy_Kill`, 20 frames); its parent gone, it's gone.
 //!
 //! The whole overlay is ported. The shooting gallery's progress markers are raised by their
-//! `galleryFlag`, which `En_Syateki_Man` sets (not ported); the bomb rupees are unused in the game.
+//! `galleryFlag`, which `En_Syateki_Itm` sets; the bomb rupees are unused in the game.
 //!
 //! Params: `type` whole (`EnExRuppyType`: 0 the diving game's, 1 and 2 the large and small bomb
 //! rupees, 3 the courtyard's, 4 the shooting gallery's progress markers); spawned by
@@ -120,7 +120,7 @@ pub struct EnExRuppy {
     pub timer: i16,
     pub rupee_value: i16,
     pub throw_distance: i16,
-    /// `galleryFlag`: set by the shooting gallery's man (not ported).
+    /// `galleryFlag`: set by the shooting gallery (`En_Syateki_Itm`).
     pub gallery_flag: i16,
     pub scale: f32,
 }

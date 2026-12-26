@@ -20,7 +20,7 @@
 //! of `EnToryo_OverrideLimbDraw`, the focus 800 along and 1000 up the head
 //! (`EnToryo_PostLimbDraw`). From a baked mesh (docs/adr/0012-actor-bakes.md).
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId`: no masks yet, so none).
+//! With a mask on, its text (`MASK_REACTION_SET_CARPENTER_BOSS`).
 //!
 //! Params: none read (placed as 0xFFFF, unused).
 //! Flags: reads EVENTCHKINF_CARPENTER_0_RESCUED to _3_RESCUED (all four: the adult's text);
@@ -323,8 +323,10 @@ impl EnToryo {
 
     /// `EnToryo_GetTextId`.
     pub fn get_text_id(&self, play: &PlayState) -> u16 {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_CARPENTER_BOSS): no masks, so 0.
-        let text_id = 0;
+        let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_CARPENTER_BOSS);
+        if text_id != 0 {
+            return text_id;
+        }
         let s = &play.save;
         if self.state_flags & 1 != 0 {
             // GET_EVENTCHKINF_CARPENTERS_ALL_RESCUED. schema: the four flags from a list

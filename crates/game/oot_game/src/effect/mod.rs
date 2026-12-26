@@ -72,6 +72,7 @@ pub mod extra;
 pub mod fcircle;
 pub mod fhg_flash;
 pub mod fire_tail;
+pub mod g_fire;
 pub mod g_magma;
 pub mod g_magma2;
 pub mod g_ripple;
@@ -111,6 +112,7 @@ pub const EFFECT_SS_BUBBLE: u8 = 0x07;
 pub const EFFECT_SS_G_RIPPLE: u8 = 0x09;
 pub const EFFECT_SS_G_SPLASH: u8 = 0x0A;
 pub const EFFECT_SS_G_MAGMA: u8 = 0x0B;
+pub const EFFECT_SS_G_FIRE: u8 = 0x0C;
 pub const EFFECT_SS_LIGHTNING: u8 = 0x0D;
 pub const EFFECT_SS_DT_BUBBLE: u8 = 0x0E;
 pub const EFFECT_SS_G_MAGMA2: u8 = 0x13;
@@ -199,6 +201,8 @@ pub enum SsUpdate {
     GSpk,
     /// `EffectSsGSpk_UpdateNoAccel` (unused in the game).
     GSpkNoAccel,
+    /// `EffectSsGFire_Update`.
+    GFire,
     /// `EffectSsGMagma_Update`.
     GMagma,
     /// `EffectSsGMagma2_Update`.
@@ -270,6 +274,8 @@ pub enum SsDraw {
     Extra,
     /// `EffectSsGSpk_Draw`.
     GSpk,
+    /// `EffectSsGFire_Draw`.
+    GFire,
     /// `EffectSsGMagma_Draw`.
     GMagma,
     /// `EffectSsGMagma2_Draw`.
@@ -397,6 +403,7 @@ pub enum SsInit {
     Bomb2(bomb2::Bomb2Init),
     Extra(extra::ExtraInit),
     GSpk(g_spk::GSpkInit),
+    GFire(g_fire::GFireInit),
     GMagma(g_magma::GMagmaInit),
     GMagma2(g_magma2::GMagma2Init),
     DFire(d_fire::DFireInit),
@@ -516,6 +523,7 @@ impl SsSpawn<'_> {
             SsInit::Bomb2(p) => bomb2::init(&mut e, &p),
             SsInit::Extra(p) => extra::init(self, &mut e, &p),
             SsInit::GSpk(p) => g_spk::init(&mut e, &p),
+            SsInit::GFire(p) => g_fire::init(&mut e, &p),
             SsInit::GMagma(p) => g_magma::init(self, &mut e, &p),
             SsInit::GMagma2(p) => g_magma2::init(self, &mut e, &p),
             SsInit::DFire(p) => d_fire::init(self, &mut e, &p),
@@ -925,6 +933,11 @@ impl SsSpawn<'_> {
         self.spawn(EFFECT_SS_FHG_FLASH, 128, SsInit::FhgFlash(p));
     }
 
+    /// `EffectSsGFire_Spawn`.
+    pub fn g_fire_spawn(&mut self, pos: Vec3) {
+        self.spawn(EFFECT_SS_G_FIRE, 128, SsInit::GFire(g_fire::GFireInit { pos }));
+    }
+
     /// `EffectSsGMagma_Spawn`.
     pub fn g_magma_spawn(&mut self, pos: Vec3) {
         self.spawn(EFFECT_SS_G_MAGMA, 128, SsInit::GMagma(g_magma::GMagmaInit { pos }));
@@ -1066,6 +1079,7 @@ pub fn bakes() -> Vec<MeshBake> {
     v.extend(bomb2::bakes());
     v.extend(extra::bakes());
     v.extend(g_spk::bakes());
+    v.extend(g_fire::bakes());
     v.extend(g_magma::bakes());
     v.extend(g_magma2::bakes());
     v.extend(blure::bakes());
@@ -1207,6 +1221,7 @@ impl PlayState {
             SsUpdate::Extra => extra::update(self, &mut e),
             SsUpdate::GSpk => g_spk::update(self, &mut e),
             SsUpdate::GSpkNoAccel => g_spk::update_no_accel(self, &mut e),
+            SsUpdate::GFire => g_fire::update(&mut e),
             SsUpdate::GMagma => g_magma::update(&mut e),
             SsUpdate::GMagma2 => g_magma2::update(&mut e),
             SsUpdate::DFire => d_fire::update(&mut e),
@@ -1293,6 +1308,7 @@ impl PlayState {
                 SsDraw::Bomb2Layered => bomb2::draw_layered(e, &ctx, &mut out),
                 SsDraw::Extra => extra::draw(e, ctx.billboard, &mut out),
                 SsDraw::GSpk => g_spk::draw(e, ctx.billboard, &mut out),
+                SsDraw::GFire => g_fire::draw(e, ctx.billboard, &mut out),
                 SsDraw::GMagma => g_magma::draw(e, ctx.billboard, &mut out),
                 SsDraw::GMagma2 => g_magma2::draw(e, ctx.billboard, &mut out),
                 SsDraw::DFire => d_fire::draw(e, &ctx, &mut out),

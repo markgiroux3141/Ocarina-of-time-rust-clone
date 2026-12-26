@@ -24,7 +24,7 @@
 //!
 //! `Boss_Ganon` and `Boss_Ganon2` write `unk_3c8` and her place, and read `unk_31c` (her right hand): `find`
 //! is where they get her. She reads `Boss_Ganon2`'s `unk_324` (`boss_ganon2_unk_324`). The whole overlay is
-//! ported but its rumble, prints and the rigid hair no one picks (`func_80B5944C`, `unk_308` always 0).
+//! ported but its prints and the rigid hair no one picks (`func_80B5944C`, `unk_308` always 0).
 //!
 //! Params: `kind` (0x000F: as above; any other is killed), `path` (0x00F0: the escape's), `switchFlag`
 //! (0xFF00: the bars'). `unk_3C4` (`rot.z`): the Stalfos fight's fire's switch.

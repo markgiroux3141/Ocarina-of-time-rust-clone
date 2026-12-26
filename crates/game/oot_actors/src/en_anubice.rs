@@ -26,7 +26,7 @@ use eng_math::{approach_f, approach_zero_f, cos_s, sin_s, smooth_step_to_s};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_PROP, ActorHandle, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::NA_SE_EN_NUTS_CUTBODY;
 use oot_game::collision_check::*;
 use oot_game::pack::keys;
@@ -76,7 +76,15 @@ pub const PROFILE: ActorProfile = ActorProfile {
 pub const UNREAD: Field = Field::whole("params", Kind::Unused, "nothing: En_Anubice_Tag spawns it with 0");
 
 /// En_Anubice's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[UNREAD], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[UNREAD],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x063A).cond("C-Up while it's targeted").note("Navi: an Anubis: fire"),
+    ],
+};
 
 /// `sCylinderInit`.
 const CYLINDER_INIT: ColliderCylinderInit = ColliderCylinderInit {

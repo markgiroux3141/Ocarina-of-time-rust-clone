@@ -9,7 +9,8 @@
 //! - **Revival:** the lights come up, the fairy rises out of Link, then the lights fade out
 //!   (`Environment_FadeOutGameOverLights`) and Player gets up.
 //!
-//! The rumble (`Rumble_Request`, `Rumble_Reset`) isn't ported.
+//! The rumbles' numbers are `R_GAME_OVER_RUMBLE_*` as `Regs_InitDataImpl` sets them (126, 124, -63): the
+//! strength over 100 is 255, 124 frames are 255 retraces, and the rate -63 × 255 / 100 is 96 as a `u8`.
 
 use crate::play::PlayState;
 
@@ -102,7 +103,7 @@ impl PlayState {
                 save.hud_visibility_mode_timer = 0;
                 self.environment_init_game_over_lights();
                 self.game_over_timer = 20;
-                // Rumble_Request(R_GAME_OVER_RUMBLE_*): not ported.
+                self.rumble.request(0.0, 255, 255, 96);
                 self.game_over_ctx.state = GAMEOVER_DEATH_WAIT_GROUND;
             }
             GAMEOVER_DEATH_WAIT_GROUND => {}
@@ -111,7 +112,7 @@ impl PlayState {
                 if self.game_over_timer == 0 {
                     self.pause_ctx.state = crate::kaleido::PAUSE_STATE_GAME_OVER_START;
                     self.game_over_ctx.state += 1;
-                    // (Rumble_Reset.)
+                    self.rumble.reset();
                 }
             }
             GAMEOVER_REVIVE_START => {
@@ -123,7 +124,7 @@ impl PlayState {
             GAMEOVER_REVIVE_RUMBLE => {
                 self.game_over_timer = 50;
                 self.game_over_ctx.state += 1;
-                // Rumble_Request: not ported.
+                self.rumble.request(0.0, 255, 255, 96);
             }
             GAMEOVER_REVIVE_WAIT_GROUND => {
                 self.game_over_timer -= 1;

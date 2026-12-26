@@ -43,7 +43,7 @@ use eng_math::{approach_f, approach_s, approach_zero_f, atan2_s, smooth_step_to_
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_BOSS, ACTORCAT_ENEMY, ActorHandle, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::*;
 use oot_game::collision_check::*;
 use oot_game::effect::hahen::HAHEN_OBJECT_DEFAULT;
@@ -76,7 +76,16 @@ pub const PARAMS: Field = Field::whole(
 );
 
 /// En_Goma's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[PARAMS], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[PARAMS],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0602).cond("C-Up while it's targeted").note("Navi: a Gohma Egg: it hatches"),
+        TextLine::new(0x0603).cond("C-Up while it's targeted").note("Navi: a Gohma Larva: it pounces"),
+    ],
+};
 
 /// `GomaType`.
 pub const ENGOMA_NORMAL: i16 = 0;

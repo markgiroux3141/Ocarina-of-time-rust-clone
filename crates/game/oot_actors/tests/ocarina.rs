@@ -523,6 +523,10 @@ fn the_meadows_script_teaches_sarias_song_and_hears_it_back() {
     // frame) continues the box with its altTextId1 (0x088B); its event, with A, is the script's
     // Message_StartOcarina(PLAYBACK_SARIA) again.
     assert_eq!(w.message_state(), TEXT_STATE_9);
+    // Its MESSAGE_BACKGROUND: the X's two halves, a pixel right in the back colour, then in the fore.
+    until(&mut w, 60, "the red X", |w| w.msg_ctx.sprites.iter().any(|s| s.name == "message/background1"));
+    let x: Vec<_> = w.msg_ctx.sprites.iter().filter(|s| s.name.starts_with("message/background")).map(|s| s.name.as_str()).collect();
+    assert_eq!(x, ["message/background0", "message/background1", "message/background0", "message/background1"]);
     answer_until(&mut w, 200, "MSGMODE_SONG_PLAYBACK", |w| w.msg_ctx.msg_mode == MSGMODE_SONG_PLAYBACK);
     // The song right: MSGMODE_SONG_PLAYBACK_SUCCESS, Item_Give(ITEM_SONG_MINUET + 8): the quest
     // bit; 20 frames on (Saria's >= OCARINA_SONG_SARIAS) 0x86F and MSGMODE_SONG_PLAYED, the song

@@ -180,7 +180,7 @@ impl BossSst {
                 self.play_once(HAND_FLAT_POSES[self.side()]);
                 self.action = Action::HandDownbeatEnd;
             }
-            // (Not ported: Rumble_Request(xyzDistToPlayerSq, 255, 20, 150).)
+            play.rumble.request(self.actor.xyz_dist_to_player_sq, 255, 20, 150);
             audio_play_actor_sfx2(play, NA_SE_EN_SHADEST_TAIKO_HIGH);
         }
     }

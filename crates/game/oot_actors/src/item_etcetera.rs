@@ -14,8 +14,8 @@
 //!   falls at -0.1 a frame to -4 (`ItemEtcetera_MoveFireArrowDown`), spinning 0x400 a frame, with
 //!   a red sparkle (`EffectSsKiraKira_SpawnDispersed`, scale 5000, 16 frames) every frame it's off
 //!   the ground, and is offered as `GI_ARROW_FIRE` as it goes.
-//! - **The treasure chest game's** (types 8 to 13, spawned over the chests by `En_Changer`, not
-//!   ported): scale 0.5, 15 higher, offered as nothing (`GI_NONE`): shown only through the Lens of
+//! - **The treasure chest game's** (types 8 to 13, spawned over the chests by
+//!   `En_Changer`): scale 0.5, 15 higher, offered as nothing (`GI_NONE`): shown only through the Lens of
 //!   Truth (`ItemEtcetera_DrawThroughLens`) and gone once their chest's flag is set
 //!   (`func_80B85B28`).
 //! - **The others** (an empty bottle, the Hylian Shield, the 40 quiver, the silver and golden

@@ -48,7 +48,7 @@ if /i "%~1"=="nocturne" (
     shift
 ) else if /i "%~1"=="platforms" (
     set "door=ENTR_SHADOW_TEMPLE_0"
-    set "args=--preset shadow-hover --room 9 --at=3926,-1343,2888,0"
+    set "args=--preset shadow-hover --room 9 --at=3767,-1123,2800,-32768"
     shift
 ) else if /i "%~1"=="umbrella" (
     set "door=ENTR_SHADOW_TEMPLE_0"
@@ -76,7 +76,7 @@ if /i "%~1"=="nocturne" (
     shift
 ) else if /i "%~1"=="statue" (
     set "door=ENTR_SHADOW_TEMPLE_0"
-    set "args=--preset shadow-hover --room 21 --at=-2350,-1363,-1350,0"
+    set "args=--preset shadow-hover --room 21 --at=-2315,-1343,-1470,0"
     shift
 ) else if /i "%~1"=="maze" (
     set "door=ENTR_SHADOW_TEMPLE_0"

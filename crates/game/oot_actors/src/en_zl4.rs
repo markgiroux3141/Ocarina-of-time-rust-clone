@@ -22,8 +22,8 @@
 //! layer (the credits) she follows the script's cues (`EnZl4_TheEnd`). The animations that move
 //! her (`EnZl4_InMovingAnim`) carry her root's motion over (`AnimTaskQueue_AddActorMovement`).
 //!
-//! The whole overlay is ported. `MaskReaction_GetTextId` gives 0 (no masks yet) and
-//! `Rumble_Request` does nothing (no rumble). Drawn from one bake of her skeleton without limbs 3
+//! The whole overlay is ported. After the letter a mask's text (`MASK_REACTION_SET_ZELDA`) comes first.
+//! Drawn from one bake of her skeleton without limbs 3
 //! to 6 (`EnZl4_OverrideLimbDraw`), her eyes and mouth swapped in per draw by their textures'
 //! segments (`DrawParams::texture_images`); the head and torso turns as `OverrideLimbDraw`'s
 //! matrices.
@@ -74,7 +74,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     todo: false,
     objects: &[],
     // `EnZl4_GetTextId` (after the letter), then the meeting's own cutscene in its order
-    // (`EnZl4_CsMeetPlayer` .. `EnZl4_CsMakePlan`). The mask reactions aren't ported.
+    // (`EnZl4_CsMeetPlayer` .. `EnZl4_CsMakePlan`).
     texts: &[
         TextLine::new(0x703D).cond("after Zelda's Letter, with two Spiritual Stones or more").note("you finally found the Spiritual Stone"),
         TextLine::new(0x703C).cond("after Zelda's Letter, with fewer").note("my attendant will guide you out"),
@@ -519,7 +519,10 @@ impl EnZl4 {
 
     /// `EnZl4_GetTextId`: 0x703C, or 0x703D with two stones or more.
     fn get_text_id(play: &PlayState, _actor: &Actor) -> u16 {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_ZELDA): no masks yet, so 0.
+        let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_ZELDA);
+        if text_id != 0 {
+            return text_id;
+        }
         let s = &play.save;
         let mut stone_count = 0;
         if s.check_quest_item(oot_game::item::QUEST_KOKIRI_EMERALD) {
@@ -1196,7 +1199,7 @@ impl EnZl4 {
                         play.cs_ctx.state = CS_STATE_STOP;
                     }
                 } else {
-                    // Rumble_Request(0, 160, 10, 40): no rumble.
+                    play.rumble.request(0.0, 160, 10, 40);
                     play.player_set_cs_action_with_halted_actors(play.cur_actor, PLAYER_CSACTION_1);
                     self.change_anim(ZL4_ANIM_30);
                     Self::set_active_cam_dir(play, 11);

@@ -41,7 +41,7 @@ pub const OBJECT: &str = "object_js";
 /// `GI_BOMBCHUS_10` (`item.h`).
 const GI_BOMBCHUS_10: i16 = 0x03;
 /// `SURFACE_SFX_OFFSET_SAND` (`sfx.h`).
-const SURFACE_SFX_OFFSET_SAND: u16 = 1;
+pub(crate) const SURFACE_SFX_OFFSET_SAND: u16 = 1;
 /// What he asks.
 const PRICE: i16 = 200;
 

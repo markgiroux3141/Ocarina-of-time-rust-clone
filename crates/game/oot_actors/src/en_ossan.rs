@@ -1,5 +1,4 @@
-//! `En_Ossan` (`ovl_En_Ossan/z_en_ossan.c`): a shopkeeper. The Kokiri shop's
-//! (`OSSAN_TYPE_KOKIRI`, 0) and the Zora shop's (`OSSAN_TYPE_ZORA`, 7) are the ones ported.
+//! `En_Ossan` (`ovl_En_Ossan/z_en_ossan.c`): a shopkeeper, of any of the game's shops.
 //!
 //! **The Kokiri shopkeeper** stands behind the counter (33 in front of his placement) until
 //! Link talks to him (within 100: `Actor_OfferTalk`). Then:
@@ -31,11 +30,20 @@
 //! (`EnOssan_TalkZoraShopkeeper`). His shelves: the Zora Tunic (300), 10 arrows (20), a heart
 //! (10), 30 arrows (60), 5 Deku nuts (15), 50 arrows (90), a fish (200) and a red potion (50).
 //!
-//! Every state is ported (the milk, egg, bomb, mask and discount ones too), but only the
-//! Kokiri and Zora shopkeepers' inits, objects and draws: the other types log that they aren't
-//! ported and stand as placeholders (`EnOssan_InitPotionShopkeeper`, `_BombchuShopkeeper`,
-//! `_BazaarShopkeeper`, `_GoronShopkeeper`, `_HappyMaskShopkeeper` and their draws). Left out:
-//! the prints, and the unused collider.
+//! **The others** ([`KEEPERS`]) loop one animation behind their counters and blink: the potion shops'
+//! (`object_ds2`), the Bombchu shop's (`object_rs`), the bazaar's (`object_ossan`, his head, limb 8,
+//! turning by `headRot`; Talon's and Ingo's unused shops have him too), the Goron shop's (`gGoronSkel`
+//! with `object_mastergolon`'s animation) and the Happy Mask Salesman (`object_os`: eyes shut, open
+//! once he's angry).
+//!
+//! **The Happy Mask Shop** (once Zelda's letter is shown in Kakariko) lends its masks for nothing, one
+//! at a time: the Keaton, Skull and Spooky Masks and the Bunny Hood, each on the shelf once the one
+//! before is sold (`ShopItemDisp_*`). Back with one sold he asks for its price (10, 30, 20, 50): paid,
+//! the shop goes on; not enough rupees, his eyes open and Link is thrown out into the market
+//! (`EnOssan_TryPaybackMask`). All four paid for, he lends the Mask of Truth, and the Goron, Zora and
+//! Gerudo masks go on the shelf.
+//!
+//! Every state is ported. Left out: the prints, and the unused collider.
 //!
 //! Params: the whole `params` the shop (`OssanType`: 0 `OSSAN_TYPE_KOKIRI`, 1
 //! `OSSAN_TYPE_KAKARIKO_POTION` (an adult's only), 2 `OSSAN_TYPE_BOMBCHUS` (once Dodongo's Cavern
@@ -118,6 +126,9 @@ pub const TYPE: Field = Field::whole(
     "which shop: its shopkeeper, place and shelves",
 );
 
+/// The shops that sell (all but the Happy Mask Shop).
+const SHOPS: &[i32] = &[0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+
 /// En_Ossan's configuration (docs/adr/0066-the-actor-schema.md).
 pub const SCHEMA: ActorSchema = ActorSchema {
     fields: &[TYPE],
@@ -157,18 +168,52 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         ObjectNeed::new("object_mastergolon").when("params", &[8]).note("the Goron shopkeeper's animations"),
         ObjectNeed::new("object_os").when("params", &[10]).note("the Happy Mask Salesman"),
     ],
-    // The Kokiri and Zora shopkeepers' (the ones ported); the items' descriptions and buy
-    // prompts are their En_GirlA's.
+    // By shop; the items' descriptions and buy prompts are their En_GirlA's.
     texts: &[
-        TextLine::new(0x009E).when("params", &[0, 7]).note("welcome!"),
-        TextLine::new(0x0083).when("params", &[0, 7]).note("shop around: talk to the owner, or quit"),
+        TextLine::new(0x009E).when("params", SHOPS).note("welcome!"),
+        TextLine::new(0x0083).when("params", SHOPS).note("shop around: talk to the owner, or quit"),
         TextLine::new(0x10BA).when("params", &[0]).cond("chose Talk to the owner").note("we sell shields, but not swords!"),
         TextLine::new(0x403A).when("params", &[7]).cond("chose Talk to the owner, Link a child").note("the Zora shopkeeper's talk"),
         TextLine::new(0x403B).when("params", &[7]).cond("chose Talk to the owner, Link an adult").note("the Zora shopkeeper's talk"),
-        TextLine::new(0x0084).when("params", &[0, 7]).cond("chose Buy, an item already had").note("thanks a lot!"),
-        TextLine::new(0x0086).when("params", &[0, 7]).cond("chose Buy, the item not to be had now").note("you can't get this now"),
-        TextLine::new(0x0085).when("params", &[0, 7]).cond("chose Buy, without the rupees").note("you don't have enough Rupees!"),
-        TextLine::new(0x006B).when("params", &[0, 7]).cond("after a new item's get").note("would you like to buy something else?"),
+        TextLine::new(0x5046).when("params", &[1]).cond("chose Talk to the owner, in by the front door").note("an old witch's shop behind this one"),
+        TextLine::new(0x504E).when("params", &[1, 3]).cond("chose Talk to the owner (Kakariko's: in by another door)").note("to carry medicine you need a container"),
+        TextLine::new(0x7076).when("params", &[2]).cond("chose Talk to the owner").note("a new type of bomb"),
+        TextLine::new(0x009D).when("params", &[4]).cond("chose Talk to the owner, in by the first entrance").note("moved here from the castle town"),
+        TextLine::new(0x009C).when("params", &[4]).cond("chose Talk to the owner, in by another entrance").note("the Hylian Shield is the hot seller"),
+        TextLine::new(0x300F).when("params", &[8]).cond("chose Talk to the owner, Link a child without the Goron's Bracelet").note("not much to sell"),
+        TextLine::new(0x302D).when("params", &[8]).cond("chose Talk to the owner, Link a child with the Goron's Bracelet").note("clear out the Dodongos?"),
+        TextLine::new(0x3028).when("params", &[8]).cond("chose Talk to the owner, Link a child, Dodongo's Cavern done").note("we're all OK! buy some Bombs"),
+        TextLine::new(0x3057).when("params", &[8]).cond("chose Talk to the owner, Link an adult, before the Fire Temple is done").note("everybody's gone!"),
+        TextLine::new(0x305B).when("params", &[8]).cond("chose Talk to the owner, Link an adult, with the Fire Medallion").note("everybody has come back!"),
+        TextLine::new(0x3010).when("params", &[8]).cond("chose Buy, the bombs, a child before Dodongo's Cavern is done, the first time").note("the bombs are only on display"),
+        TextLine::new(0x302E).when("params", &[8]).cond("chose Buy, the bombs, a child before Dodongo's Cavern is done, again").note("we're out of Bombs!"),
+        TextLine::new(0x3012).when("params", &[8]).cond("never (an unreachable state's)").note("I'll give you this for your courage"),
+        TextLine::new(0x71B2).when("params", &[4, 5]).cond("bought the Hylian Shield, Zelda's letter shown in Kakariko").note("the shield at a discount"),
+        TextLine::new(0x70A1).when("params", &[10]).cond("before the Keaton Mask is borrowed").note("be a happiness salesman: read the fine print"),
+        TextLine::new(0x70A2).when("params", &[10]).note("select a mask: talk to the shop owner, or don't borrow"),
+        TextLine::new(0x70A3).when("params", &[10]).cond("chose Talk to the shop owner").note("a mask is a C item: wear it, talk to people"),
+        TextLine::new(0x70A4).when("params", &[10]).cond("never (0x70A2's second answer leaves)").note("a cute little girl, maybe at the castle"),
+        TextLine::new(0x70A6).when("params", &[10]).cond("the Keaton Mask borrowed and not sold").note("just have faith"),
+        TextLine::new(0x70C7).when("params", &[10]).cond("a later mask borrowed and not sold").note("trade it for another mask?"),
+        TextLine::new(0x70A5).when("params", &[10]).cond("the Keaton Mask sold, not paid for").note("asks for 10 Rupees"),
+        TextLine::new(0x70C4).when("params", &[10]).cond("the Skull Mask sold, not paid for").note("asks for 20 Rupees"),
+        TextLine::new(0x70C5).when("params", &[10]).cond("the Spooky Mask sold, not paid for").note("asks for 30 Rupees"),
+        TextLine::new(0x70C6).when("params", &[10]).cond("the Bunny Hood sold, not paid for").note("asks for 50 Rupees"),
+        TextLine::new(0x70A7).when("params", &[10]).cond("a mask paid for").note("payment received!"),
+        TextLine::new(0x70A8).when("params", &[10]).cond("a mask to pay for without the rupees").note("what?! Link is thrown out"),
+        TextLine::new(0x70A9).when("params", &[10]).cond("the Bunny Hood paid for").note("all the masks sold"),
+        TextLine::new(0x70AA).when("params", &[10]).cond("after 0x70A9").note("lends the Mask of Truth"),
+        TextLine::new(0x70AB).when("params", &[10]).cond("after the Mask of Truth's get").note("borrow any mask you want"),
+        TextLine::new(0x70AC).when("params", &[10]).cond("the masks sold so far paid for").note("which mask can I lend to you?"),
+        TextLine::new(0x70AD).when("params", &[10]).cond("all four masks sold").note("choose a mask: ask about the Mask of Truth, or don't borrow"),
+        TextLine::new(0x70AE).when("params", &[10]).cond("chose Ask about Mask of Truth").note("what the Mask of Truth is"),
+        TextLine::new(0x0084).when("params", SHOPS).cond("chose Buy, an item already had").note("thanks a lot!"),
+        TextLine::new(0x0086).when("params", SHOPS).cond("chose Buy, the item not to be had now").note("you can't get this now"),
+        TextLine::new(0x0085).when("params", SHOPS).cond("chose Buy, without the rupees").note("you don't have enough Rupees!"),
+        TextLine::new(0x0096).when("params", SHOPS).cond("chose Buy, something for a bottle, with no empty bottle").note("you need an empty bottle"),
+        TextLine::new(0x0098).when("params", &[6]).cond("chose Buy, the milk, with an empty bottle").note("you got Lon Lon Milk (Talon's unused shop)"),
+        TextLine::new(0x009A).when("params", &[6]).cond("chose Buy, the Weird Egg again").note("you got a Weird Egg (Talon's unused shop)"),
+        TextLine::new(0x006B).when("params", SHOPS).cond("after a new item's get").note("would you like to buy something else?"),
     ],
 };
 
@@ -438,8 +483,10 @@ const SEG_BOOTS: u8 = 0x09;
 const SEG_EYES: u8 = 0x0A;
 const SEG_EMPTY: u8 = 0x0C;
 const SEG_ENV: u8 = 0x0E;
-/// The Zora shopkeeper's eyes' segment.
+/// The Zora's and the other shopkeepers' eyes' segment.
 const SEG_ZORA_EYES: u8 = 0x08;
+/// The Goron shopkeeper's mouth's.
+const SEG_MOUTH: u8 = 0x09;
 
 /// `gsDPSetEnvColor(r, g, b, a)`.
 const fn set_env_color(r: u8, g: u8, b: u8, a: u8) -> (u32, u32) {
@@ -465,9 +512,85 @@ fn zora_bake(eye: usize) -> String {
     format!("En_Ossan/zora_eye{eye}")
 }
 
-/// `gZoraShopkeeperAnim`, in `object_masterzoora` (no skeleton there), on `gZoraSkel`.
+/// A shopkeeper with nothing but his skeleton, one looped animation and his eyes on segment 0x08.
+pub struct Keeper {
+    /// `sShopkeeperObjectIds[params][0]`, its skeleton.
+    pub object: &'static str,
+    pub skel: &'static str,
+    /// The animation's file and name.
+    pub anim: (&'static str, &'static str),
+    /// The eyes, by `eyeTextureIdx` (the Happy Mask Salesman's by `happyMaskShopkeeperEyeIdx`).
+    pub eyes: &'static [&'static str],
+    /// Segment 0x09's mouth (the Goron's).
+    pub mouth: Option<&'static str>,
+}
+
+/// `EnOssan_InitPotionShopkeeper`, `_InitBombchuShopkeeper`, `_InitBazaarShopkeeper`,
+/// `_InitGoronShopkeeper`, `_InitHappyMaskShopkeeper` and their draws.
+pub const KEEPERS: [Keeper; 5] = [
+    Keeper {
+        object: "object_ds2",
+        skel: "object_ds2_Skel_004258",
+        anim: ("object_ds2", "object_ds2_Anim_0002E4"),
+        eyes: &["gPotionShopkeeperEyeOpenTex", "gPotionShopkeeperEyeHalfTex", "gPotionShopkeeperEyeClosedTex"],
+        mouth: None,
+    },
+    Keeper {
+        object: "object_rs",
+        skel: "gBombchuShopkeeperSkel",
+        anim: ("object_rs", "gBombchuShopkeeperIdleAnim"),
+        eyes: &["gBombchuShopkeeperEyeOpenTex", "gBombchuShopkeeperEyeHalfTex", "gBombchuShopkeeperEyeClosedTex"],
+        mouth: None,
+    },
+    Keeper {
+        object: "object_ossan",
+        skel: "gObjectOssanSkel",
+        anim: ("object_ossan", "gObjectOssanAnim_000338"),
+        eyes: &["gOssanEyeOpenTex", "gOssanEyeHalfTex", "gOssanEyeClosedTex"],
+        mouth: None,
+    },
+    Keeper {
+        object: "object_oF1d_map",
+        skel: "gGoronSkel",
+        anim: ("object_mastergolon", "gGoronShopkeeperAnim"),
+        eyes: &["gGoronCsEyeOpenTex", "gGoronCsEyeHalfTex", "gGoronCsEyeClosedTex"],
+        mouth: Some("gGoronCsMouthNeutralTex"),
+    },
+    Keeper {
+        object: "object_os",
+        skel: "gHappyMaskSalesmanSkel",
+        anim: ("object_os", "gHappyMaskSalesmanIdleAnim"),
+        eyes: &["gHappyMaskSalesmanEyeClosedTex", "gHappyMaskSalesmanEyeOpenTex"],
+        mouth: None,
+    },
+];
+/// `EnOssan_OverrideLimbDrawDefaultShopkeeper`'s head (`limbIndex` 8, the bazaar's).
+const BAZAAR_LIMB_HEAD: usize = 8;
+
+/// `sInitFuncs`: the shop's [`KEEPERS`] row (none for the Kokiri and Zora shops).
+pub fn keeper(params: i16) -> Option<&'static Keeper> {
+    let i = match params {
+        OSSAN_TYPE_KAKARIKO_POTION | OSSAN_TYPE_MARKET_POTION => 0,
+        OSSAN_TYPE_BOMBCHUS => 1,
+        OSSAN_TYPE_BAZAAR | OSSAN_TYPE_ADULT | OSSAN_TYPE_TALON | OSSAN_TYPE_INGO => 2,
+        OSSAN_TYPE_GORON => 3,
+        OSSAN_TYPE_MASK => 4,
+        _ => return None,
+    };
+    Some(&KEEPERS[i])
+}
+
+fn keeper_bake(object: &str, eye: usize) -> String {
+    format!("En_Ossan/{object}_eye{eye}")
+}
+
+/// `gZoraShopkeeperAnim`, in `object_masterzoora` (no skeleton there), on `gZoraSkel`;
+/// `gGoronShopkeeperAnim`, in `object_mastergolon`, on `gGoronSkel`.
 pub fn foreign_anims() -> Vec<oot_game::pack::ForeignAnim> {
-    vec![oot_game::pack::ForeignAnim { anim_file: ZORA_ANIM_OBJECT.into(), anim: ZORA_ANIM.into(), skel_file: ZORA_OBJECT.into(), skel: ZORA_SKEL.into() }]
+    let on = |anim_file: &str, anim: &str, skel_file: &str, skel: &str| oot_game::pack::ForeignAnim { anim_file: anim_file.into(), anim: anim.into(), skel_file: skel_file.into(), skel: skel.into() };
+    let mut v = vec![on(ZORA_ANIM_OBJECT, ZORA_ANIM, ZORA_OBJECT, ZORA_SKEL)];
+    v.extend(KEEPERS.iter().filter(|k| k.anim.0 != k.object).map(|k| on(k.anim.0, k.anim.1, k.object, k.skel)));
+    v
 }
 
 /// The cursor and the stick prompts' sprites (`EnOssan_DrawCursor`,
@@ -479,7 +602,7 @@ pub const STICK_SPRITE: &str = "En_Ossan/stick";
 /// The meshes: the Kokiri shopkeeper with each eye (`object_km1`'s `gKm1Skel`, his head
 /// `gKokiriShopkeeperHeadDL` from `object_masterkokirihead` on limb 15), the Zora shopkeeper with
 /// each eye (`object_zo`'s `gZoraSkel`: `gDPSetEnvColor(0, 0, 0, 255)` first, segment 0x0C the
-/// empty list, the eye on 0x08), and the cursor's and prompts' sprites.
+/// empty list, the eye on 0x08), the others with each eye, and the cursor's and prompts' sprites.
 pub fn bakes() -> Vec<MeshBake> {
     let mut v: Vec<MeshBake> = KOKIRI_EYES
         .iter()
@@ -513,6 +636,14 @@ pub fn bakes() -> Vec<MeshBake> {
         prelude: vec![SEG_ENV],
         body: BakeBody::Skeleton { file: ZORA_OBJECT.into(), symbol: ZORA_SKEL.into(), limbs: Vec::new() },
     }));
+    for k in &KEEPERS {
+        v.extend(k.eyes.iter().enumerate().map(|(eye, eye_tex)| {
+            let tex = |t: &str| BakeSegment::Texture { file: k.object.into(), symbol: t.into() };
+            let mut segments = vec![(SEG_ZORA_EYES, tex(eye_tex))];
+            segments.extend(k.mouth.map(|m| (SEG_MOUTH, tex(m))));
+            MeshBake { name: keeper_bake(k.object, eye), object: k.object.into(), segments, prelude: Vec::new(), body: BakeBody::Skeleton { file: k.object.into(), symbol: k.skel.into(), limbs: Vec::new() } }
+        }));
+    }
     v.extend(sprite_bakes().iter().map(|b| b.mesh_bake()));
     v
 }
@@ -738,10 +869,6 @@ impl EnOssan {
             o.actor.kill();
             return Box::new(o);
         }
-        if !matches!(TYPE.get(o.actor.params), OSSAN_TYPE_KOKIRI | OSSAN_TYPE_ZORA) {
-            log::info!("En_Ossan: the {} shopkeeper (type {}) isn't ported: a placeholder", SHOPKEEPER_NAMES[o.ty()], TYPE.get(o.actor.params));
-            return oot_game::spawn::Placeholder::init(o.actor, play);
-        }
         // Actor_ProcessInitChain: targetMode 2, targetArrowOffset 500.
         o.actor.target_mode = 2;
         o.actor.target_arrow_offset = 500.0;
@@ -793,8 +920,11 @@ impl EnOssan {
         self.actor.shape_init(0.0, oot_game::shadow::ShadowDraw::Circle, 20.0);
         // sInitFuncs[params].
         let ok = match TYPE.get(self.actor.params) {
-            OSSAN_TYPE_ZORA => self.init_zora_shopkeeper(play),
-            _ => self.init_kokiri_shopkeeper(play),
+            OSSAN_TYPE_ZORA => self.init_skeleton(play, ZORA_OBJECT, ZORA_SKEL, (ZORA_ANIM_OBJECT, ZORA_ANIM)),
+            params => match keeper(params) {
+                Some(k) => self.init_skeleton(play, k.object, k.skel, k.anim),
+                None => self.init_kokiri_shopkeeper(play),
+            },
         };
         if !ok {
             return;
@@ -835,21 +965,9 @@ impl EnOssan {
     /// `EnOssan_InitKokiriShopkeeper`: `object_km1`'s skeleton playing
     /// `object_masterkokiri_Anim_0004A8` looped, and his fairy.
     fn init_kokiri_shopkeeper(&mut self, play: &mut PlayState) -> bool {
-        let Some(assets) = play.assets.clone() else { return false };
-        let loaded = assets.skeleton("object_km1", "gKm1Skel").and_then(|s| Ok((s, assets.animation("object_masterkokiri", "object_masterkokiri_Anim_0004A8")?)));
-        let (skeleton, anim) = match loaded {
-            Ok(x) => x,
-            Err(e) => {
-                log::error!("En_Ossan: {e:#}");
-                self.actor.kill();
-                return false;
-            }
-        };
-        let mut skel = SkelAnimeStd::init_flex(skeleton.limbs.len(), None);
-        let last = anim.last_frame();
-        skel.change(anim, 1.0, 0.0, last, ANIMMODE_LOOP, 0.0);
-        self.skel = Some(skel);
-        self.skeleton = Some(skeleton);
+        if !self.init_skeleton(play, "object_km1", "gKm1Skel", ("object_masterkokiri", "object_masterkokiri_Anim_0004A8")) {
+            return false;
+        }
         let pos = self.actor.world_pos;
         if let Err(e) = play.actor_spawn_as_child(&mut self.actor, ACTOR_EN_ELF, pos, [0; 3], FAIRY_KOKIRI) {
             log::debug!("En_Ossan's fairy: {e:?}");
@@ -857,12 +975,12 @@ impl EnOssan {
         true
     }
 
-    /// `EnOssan_InitZoraShopkeeper`: `object_zo`'s `gZoraSkel` playing
-    /// `object_masterzoora`'s `gZoraShopkeeperAnim` looped (read with segment 6 on
-    /// `object_masterzoora`: the pack's animations need none).
-    fn init_zora_shopkeeper(&mut self, play: &mut PlayState) -> bool {
+    /// `EnOssan_InitZoraShopkeeper`, `EnOssan_InitGoronShopkeeper` and the others: the skeleton
+    /// playing its one animation looped (the two read with segment 6 on the animation's object:
+    /// the pack's animations need none).
+    fn init_skeleton(&mut self, play: &mut PlayState, object: &str, skel: &str, anim: (&str, &str)) -> bool {
         let Some(assets) = play.assets.clone() else { return false };
-        let loaded = assets.skeleton(ZORA_OBJECT, ZORA_SKEL).and_then(|s| Ok((s, assets.animation(ZORA_ANIM_OBJECT, ZORA_ANIM)?)));
+        let loaded = assets.skeleton(object, skel).and_then(|s| Ok((s, assets.animation(anim.0, anim.1)?)));
         let (skeleton, anim) = match loaded {
             Ok(x) => x,
             Err(e) => {
@@ -1081,9 +1199,9 @@ impl EnOssan {
             let s = &play.save;
             // schema: ITEMGETINF_38, ITEMGETINF_39, ITEMGETINF_3A, ITEMGETINF_3B
             if [ITEMGETINF_38, ITEMGETINF_39, ITEMGETINF_3A, ITEMGETINF_3B].iter().all(|&f| s.get_item_get_inf(f)) {
-                play.continue_textbox(0x70AD); // schema: not ported (the Happy Mask Shop's: only the Kokiri shopkeeper is)
+                play.continue_textbox(0x70AD);
             } else {
-                play.continue_textbox(0x70A2); // schema: not ported (the Happy Mask Shop's: only the Kokiri shopkeeper is)
+                play.continue_textbox(0x70A2);
             }
         } else {
             play.continue_textbox(0x83);
@@ -1188,14 +1306,14 @@ impl EnOssan {
     fn try_payback_mask(&mut self, play: &mut PlayState) {
         let price = MASK_PAYMENT_PRICE[(self.happy_mask_shop_state as usize).min(3)];
         if play.save.rupees < price {
-            play.continue_textbox(0x70A8); // schema: not ported (the Happy Mask Shop's: only the Kokiri shopkeeper is)
+            play.continue_textbox(0x70A8);
             self.happy_mask_shopkeeper_eye_idx = 1;
             self.happy_mask_shop_state = OSSAN_HAPPY_STATE_ANGRY;
         } else {
             oot_game::item::rupees_change_by(&mut play.save, -price);
             if self.happy_mask_shop_state == OSSAN_HAPPY_STATE_REQUEST_PAYMENT_BUNNY_HOOD {
                 play.save.set_event_chk_inf(EVENTCHKINF_PAID_BACK_BUNNY_HOOD);
-                play.continue_textbox(0x70A9); // schema: not ported (the Happy Mask Shop's: only the Kokiri shopkeeper is)
+                play.continue_textbox(0x70A9);
                 self.happy_mask_shop_state = OSSAN_HAPPY_STATE_ALL_MASKS_SOLD;
                 return;
             }
@@ -1205,7 +1323,7 @@ impl EnOssan {
                 OSSAN_HAPPY_STATE_REQUEST_PAYMENT_SKULL_MASK => play.save.set_event_chk_inf(EVENTCHKINF_PAID_BACK_SKULL_MASK),
                 _ => {}
             }
-            play.continue_textbox(0x70A7); // schema: not ported (the Happy Mask Shop's: only the Kokiri shopkeeper is)
+            play.continue_textbox(0x70A7);
             self.happy_mask_shop_state = OSSAN_HAPPY_STATE_NONE;
         }
         self.state_flag = OSSAN_STATE_START_CONVERSATION;
@@ -1226,7 +1344,7 @@ impl EnOssan {
             play.audio.play_sfx_centered(NA_SE_SY_MESSAGE_PASS);
             match self.happy_mask_shop_state {
                 OSSAN_HAPPY_STATE_ALL_MASKS_SOLD => {
-                    play.continue_textbox(0x70AA); // schema: not ported (the Happy Mask Shop's: only the Kokiri shopkeeper is)
+                    play.continue_textbox(0x70AA);
                     self.state_flag = OSSAN_STATE_LEND_MASK_OF_TRUTH;
                     return;
                 }
@@ -1470,7 +1588,7 @@ impl EnOssan {
         let a = self.camera_face_angle;
         self.update_camera_direction(play, a);
         if self.camera_face_angle == 0.0 {
-            play.continue_textbox(0x3010); // schema: not ported (the Goron shop's: only the Kokiri shopkeeper is)
+            play.continue_textbox(0x3010);
             self.state_flag = OSSAN_STATE_WAIT_FOR_DISPLAY_ONLY_BOMB_DIALOG;
         }
     }
@@ -1567,7 +1685,7 @@ impl EnOssan {
         let Some((result, _)) = self.selected_can_buy(play) else { return };
         match result {
             CANBUY_RESULT_SUCCESS_FANFARE => {
-                play.continue_textbox(0x9C); // schema: not ported (Lon Lon Milk, Talon's and Ingo's: only the Kokiri shopkeeper is)
+                play.continue_textbox(0x9C);
                 self.state_flag = OSSAN_STATE_GIVE_LON_LON_MILK;
                 self.draw_cursor = 0;
             }
@@ -1783,7 +1901,7 @@ impl EnOssan {
                 self.selected_restock(play);
                 if temp_params == Some(SI_MASK_OF_TRUTH) && !play.save.get_item_get_inf(ITEMGETINF_3F) {
                     play.save.set_item_get_inf(ITEMGETINF_3F);
-                    play.continue_textbox(0x70AB); // schema: not ported (the Happy Mask Shop's: only the Kokiri shopkeeper is)
+                    play.continue_textbox(0x70AB);
                     self.happy_mask_shop_state = OSSAN_HAPPY_STATE_BORROWED_FIRST_MASK;
                     self.update_shop_offerings(play);
                     self.state_flag = OSSAN_STATE_START_CONVERSATION;
@@ -1854,7 +1972,7 @@ impl EnOssan {
     fn state_21(&mut self, play: &mut PlayState) {
         if play.message_state() == TEXT_STATE_DONE_HAS_NEXT && play.message_should_advance() {
             self.state_flag = OSSAN_STATE_22;
-            play.continue_textbox(0x3012); // schema: not ported (the Goron shop's, unreachable: only the Kokiri shopkeeper is)
+            play.continue_textbox(0x3012);
             play.save.set_inf_table(INFTABLE_FC);
         }
     }
@@ -1884,7 +2002,7 @@ impl EnOssan {
 
     /// `EnOssan_SetStateGiveDiscountDialog`.
     fn set_state_give_discount_dialog(&mut self, play: &mut PlayState) {
-        play.continue_textbox(0x71B2); // schema: not ported (the Hylian Shield's discount, the Kokiri shop doesn't sell it: only the Kokiri shopkeeper is)
+        play.continue_textbox(0x71B2);
         self.state_flag = OSSAN_STATE_DISCOUNT_DIALOG;
     }
 
@@ -2199,8 +2317,8 @@ impl ActorImpl for EnOssan {
         rs.angles = vec![self.head_rot];
         rs
     }
-    /// `EnOssan_DrawKokiriShopkeeper`, `EnOssan_DrawZoraShopkeeper`: the shopkeeper, then the
-    /// cursor and the stick prompts (`EnOssan_DrawCursor`, `EnOssan_DrawStickDirectionPrompts`)
+    /// `EnOssan_DrawKokiriShopkeeper`, `EnOssan_DrawZoraShopkeeper` and the others: the shopkeeper,
+    /// then the cursor and the stick prompts (`EnOssan_DrawCursor`, `EnOssan_DrawStickDirectionPrompts`)
     /// into the overlay.
     fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         let (Some(skeleton), Some(joints)) = (&self.skeleton, &rs.joints) else { return };
@@ -2209,18 +2327,24 @@ impl ActorImpl for EnOssan {
         }
         let m = oot_game::play::actor_draw_matrix(rs);
         let eye = rs.switches[rs::EYE] as usize;
-        let (bake, bones) = if TYPE.get(self.actor.params) == OSSAN_TYPE_ZORA {
-            // EnOssan_OverrideLimbDrawZoraShopkeeper: the head's x by headRot.
+        // EnOssan_OverrideLimbDrawZoraShopkeeper, _DefaultShopkeeper: the head's x by headRot.
+        let head_turned = |head: usize| {
             let head_rot = rs.angles.first().copied().unwrap_or(0);
-            let bones = skeleton.pose_override(&joints.rot, |limb, _pos, rot| {
-                if limb == ZORA_LIMB_HEAD {
+            skeleton.pose_override(&joints.rot, |limb, _pos, rot| {
+                if limb == head {
                     rot[0] = rot[0].wrapping_add(head_rot);
                 }
                 glam::Mat4::IDENTITY
-            });
-            (zora_bake(eye), bones)
-        } else {
-            (kokiri_bake(eye), skeleton.pose(&eng_anim::anim::JointTable { rot: joints.rot.clone(), face: 0 }))
+            })
+        };
+        let still = || skeleton.pose(&eng_anim::anim::JointTable { rot: joints.rot.clone(), face: 0 });
+        let params = TYPE.get(self.actor.params);
+        let (bake, bones) = match keeper(params) {
+            Some(k) if params == OSSAN_TYPE_MASK => (keeper_bake(k.object, self.happy_mask_shopkeeper_eye_idx.min(1) as usize), still()),
+            Some(k) if k.object == "object_ossan" => (keeper_bake(k.object, eye), head_turned(BAZAAR_LIMB_HEAD)),
+            Some(k) => (keeper_bake(k.object, eye), still()),
+            None if params == OSSAN_TYPE_ZORA => (zora_bake(eye), head_turned(ZORA_LIMB_HEAD)),
+            None => (kokiri_bake(eye), still()),
         };
         out.opa.push(DrawCmd { mesh: MeshKey::named(keys::bake(&bake)), transform: m, bones, params: Default::default() });
         let v = &rs.values;

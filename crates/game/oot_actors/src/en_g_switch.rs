@@ -21,9 +21,7 @@
 //!   (`En_Syateki_Itm`, its `parent`) set it up; hit, a burst of 20 small rupees and the gallery's
 //!   count up; missed, the gallery told.
 //!
-//! The whole overlay is ported. Not ported: `En_Syateki_Itm` (the shooting gallery, Phase 20): its
-//! writes (`targetState[index]`, `hitCount`) are logged and its rupees' set-up fields (`colorIdx`,
-//! `moveMode`, `index`, `delayTimer`, `targetPos`) stay as the init leaves them. The tracker's
+//! The whole overlay is ported. The tracker's
 //! debug cube (`BREG(0)`) and `BREG(8)`'s forced hits aren't (the registers are 0). @bug (game):
 //! the rupees' burst passes binary angles to `Matrix_RotateY`/`_RotateX`, which take radians (the
 //! yaw anywhere in ±32767 radians, the pitch about -13000); its spins too (15 to 25 radians a
@@ -52,6 +50,8 @@ use eng_gfx::{DrawCmd, MeshKey};
 use eng_math::{approach_f, cos_s, sin_s};
 use eng_collision::math3d::Cylinder16;
 
+use crate::en_syateki_itm::{ENSYATEKIHIT_HIT, ENSYATEKIHIT_MISS, EnSyatekiItm};
+
 /// `ACTOR_EN_G_SWITCH` (`actor_table.h`: 0x0117).
 pub const ACTOR_EN_G_SWITCH: i16 = 0x0117;
 
@@ -78,8 +78,7 @@ pub const EN_GSWITCH_EFFECT_COUNT: usize = 100;
 
 /// `NA_SE_EV_FIVE_COUNT_LUPY` (`environmentbank_table.h`: 0x28E8).
 pub const NA_SE_EV_FIVE_COUNT_LUPY: u16 = 0x28E8;
-/// `NA_SE_EV_HIT_SOUND` (`environmentbank_table.h`: 0x28D3).
-pub const NA_SE_EV_HIT_SOUND: u16 = 0x28D3;
+pub use oot_game::audio::sfx::NA_SE_EV_HIT_SOUND;
 /// `NA_SE_EV_POT_BROKEN` (`environmentbank_table.h`: 0x2887).
 pub const NA_SE_EV_POT_BROKEN: u16 = 0x2887;
 
@@ -452,11 +451,16 @@ impl EnGSwitch {
         }
     }
 
-    /// `((EnSyatekiItm*)this->actor.parent)->targetState[this->index] = state` when the gallery
-    /// is there: `En_Syateki_Itm` isn't ported.
-    fn tell_gallery(&self, play: &PlayState, what: &str) {
-        if self.actor.parent.is_some_and(|h| play.actors.actor(h).is_some()) {
-            log::warn!("En_G_Switch: the gallery's targetState[{}] = {what}: En_Syateki_Itm isn't ported", self.index);
+    /// `(EnSyatekiItm*)this->actor.parent`, while the gallery's there.
+    fn gallery<'a>(&self, play: &'a mut PlayState) -> Option<&'a mut EnSyatekiItm> {
+        play.actors.downcast_mut::<EnSyatekiItm>(self.actor.parent?).filter(|g| !g.actor.killed)
+    }
+
+    /// `gallery->targetState[this->index] = ENSYATEKIHIT_MISS`.
+    fn tell_gallery_missed(&self, play: &mut PlayState) {
+        let i = self.index as usize;
+        if let Some(gallery) = self.gallery(play) {
+            gallery.target_state[i] = ENSYATEKIHIT_MISS;
         }
     }
 
@@ -475,21 +479,21 @@ impl EnGSwitch {
                 if self.actor.velocity.y < 0.0 && self.actor.world_pos.y < self.actor.home_pos.y - 50.0 {
                     self.actor.velocity.y = 0.0;
                     self.actor.gravity = 0.0;
-                    self.tell_gallery(play, "ENSYATEKIHIT_MISS");
+                    self.tell_gallery_missed(play);
                     self.actor.kill();
                 }
             }
             GSWITCH_LEFT => {
                 self.actor.update_pos();
                 if self.actor.velocity.x < 0.0 && self.actor.world_pos.x < self.target_pos.x {
-                    self.tell_gallery(play, "ENSYATEKIHIT_MISS");
+                    self.tell_gallery_missed(play);
                     self.actor.kill();
                 }
             }
             GSWITCH_RIGHT => {
                 self.actor.update_pos();
                 if self.actor.world_pos.x > self.target_pos.x {
-                    self.tell_gallery(play, "ENSYATEKIHIT_MISS");
+                    self.tell_gallery_missed(play);
                     self.actor.kill();
                 }
             }
@@ -512,7 +516,7 @@ impl EnGSwitch {
                             approach_f(&mut p.x, home.x, 0.3, 30.0);
                             approach_f(&mut p.y, home.y, 0.3, 30.0);
                         } else {
-                            self.tell_gallery(play, "ENSYATEKIHIT_MISS");
+                            self.tell_gallery_missed(play);
                             self.actor.kill();
                         }
                     }
@@ -523,8 +527,10 @@ impl EnGSwitch {
         // BREG(8): 0.
         if self.collider.base.ac_flags & AC_HIT != 0 {
             self.collider.base.ac_flags &= !AC_HIT;
-            if self.actor.parent.is_some_and(|h| play.actors.actor(h).is_some()) {
-                log::warn!("En_G_Switch: the gallery's hitCount++, targetState[{}] = ENSYATEKIHIT_HIT: En_Syateki_Itm isn't ported", self.index);
+            let i = self.index as usize;
+            if let Some(gallery) = self.gallery(play) {
+                gallery.hit_count += 1;
+                gallery.target_state[i] = ENSYATEKIHIT_HIT;
                 play.audio.play_sfx_centered(NA_SE_EV_HIT_SOUND);
                 play.audio.play_sfx_centered(NA_SE_SY_GET_RUPY);
                 self.break_(play);

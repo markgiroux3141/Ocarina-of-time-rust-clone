@@ -12,7 +12,7 @@
 //! head and torso turns are drawn by `EnHeishi_OverrideLimbDraw`. The skeleton is a bake
 //! (docs/adr/0012-actor-bakes.md).
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId`: no masks yet, so none).
+//! With a mask on, its text (`MASK_REACTION_SET_HEISHI4_1` in Kakariko, `_2` in the market).
 //!
 //! Params: `type` bits 0 to 7 (`Heishi4Type`: 0 Kakariko's entrance, 4 Impa's house, 7 the dying
 //! guard, 8 Castle Town by night; any other has no action); bits 8 to 15 unused (`unk_27C`, read
@@ -277,10 +277,20 @@ impl EnHeishi4 {
         self.skel.change(anim, 1.0, 0.0, frames, ANIMMODE_LOOP, -10.0);
     }
 
-    /// `reactionOffset`: the mask reaction set for the type (no masks: never read).
-    fn mask_reaction_text(&self) -> u16 {
-        // MaskReaction_GetTextId(play, sMaskReactionSets[reactionOffset]): no masks, so 0.
-        0
+    /// `MaskReaction_GetTextId(play, sMaskReactionSets[reactionOffset])`: the type's set.
+    fn mask_reaction_text(&self, play: &PlayState) -> u16 {
+        use oot_game::face_reaction::*;
+        /// `sMaskReactionSets`.
+        const MASK_REACTION_SETS: [usize; 2] = [MASK_REACTION_SET_HEISHI4_1, MASK_REACTION_SET_HEISHI4_2];
+        let mut reaction_offset = self.ty as i32 - 4;
+        if reaction_offset < 0 {
+            reaction_offset = 0;
+        }
+        if reaction_offset >= 3 {
+            reaction_offset = 1;
+        }
+        // @bug (game) a type 6 (no `Heishi4Type`) reads past the two sets: none here.
+        MASK_REACTION_SETS.get(reaction_offset as usize).map_or(0, |&set| mask_reaction_get_text_id(play, set))
     }
 
     /// `func_80A56328`.
@@ -292,7 +302,7 @@ impl EnHeishi4 {
     /// `func_80A563BC`: Kakariko's guards' text.
     fn kakariko_text(&mut self, play: &PlayState) {
         self.unk_2b4 = 0;
-        let mask = self.mask_reaction_text();
+        let mask = self.mask_reaction_text(play);
         if mask != 0 {
             self.actor.text_id = mask;
             self.unk_2b4 = 1;
@@ -337,7 +347,7 @@ impl EnHeishi4 {
     /// `func_80A56614`: the market's guards' text.
     fn market_night_text(&mut self, play: &PlayState) {
         self.unk_2b4 = 0;
-        let mask = self.mask_reaction_text();
+        let mask = self.mask_reaction_text(play);
         if mask != 0 {
             self.actor.text_id = mask;
             self.unk_2b4 = 1;
@@ -436,7 +446,7 @@ impl EnHeishi4 {
         self.skel.update();
         let kakariko = self.ty == HEISHI4_AT_KAKARIKO_ENTRANCE || self.ty == HEISHI4_AT_IMPAS_HOUSE;
         let market = self.ty == HEISHI4_AT_MARKET_NIGHT;
-        if self.mask_reaction_text() != 0 {
+        if self.mask_reaction_text(play) != 0 {
             if self.unk_2b4 == 0 {
                 if kakariko {
                     self.action = Action::KakarikoText;

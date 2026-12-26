@@ -61,7 +61,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     flags: &[],
     todo: false,
     objects: &[],
-    texts: &[TextLine::new(TEXT_FOLLOW_ME).cond("Link within 200 of its first point with the Lens on").note("the one who's come so far may follow it")],
+    texts: &[
+        TextLine::new(TEXT_FOLLOW_ME).cond("Link within 200 of its first point with the Lens on").note("the one who's come so far may follow it"),
+        TextLine::new(0x065C).cond("C-Up while it's targeted").note("Navi: a Poe: it doesn't spook easily"),
+    ],
 };
 
 /// `sColliderCylinderInit`.

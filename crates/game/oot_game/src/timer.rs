@@ -16,8 +16,8 @@
 //! `Interface_Draw`'s function statics and `sEnvHazardActive` is the file's: they outlive the play
 //! state (`PlayState::reinit` carries them).
 //!
-//! In horseback archery (`gSaveContext.minigameState` 1) they stand. `play->shootingGalleryStatus`
-//! isn't ported: it reads as 0, which lets the timers run.
+//! In horseback archery (`gSaveContext.minigameState` 1) they stand, and while
+//! `play->shootingGalleryStatus` is above 1.
 
 use crate::interface::{CLOCK_ICON, digit_sprite};
 use crate::play::PlayState;
@@ -53,7 +53,7 @@ const MARATHON_TIME_LIMIT: i16 = 240;
 /// `PLAYER_STATE2_24` (the ocarina out).
 const PLAYER_STATE2_24: u32 = 1 << 24;
 /// `SCENE_BOMBCHU_BOWLING_ALLEY` (`scene_table.h`: 0x4B).
-const SCENE_BOMBCHU_BOWLING_ALLEY: u16 = 0x4B;
+pub const SCENE_BOMBCHU_BOWLING_ALLEY: u16 = 0x4B;
 /// `eventInf[EVENTINF_INDEX_HORSES]`'s Ingo race bits the sub timer's respawn clears
 /// (`EVENTINF_INGO_RACE_STATE_MASK` 0xF, `EVENTINF_MASK` of `_HORSETYPE` 4, `_LOST_ONCE` 5,
 /// `_SECOND_RACE` 6 and `_0F` 0xF).
@@ -143,6 +143,7 @@ impl PlayState {
             && self.game_over_ctx.state == crate::game_over::GAMEOVER_INACTIVE
             && self.msg_ctx.msg_mode == crate::message::MSGMODE_NONE
             && self.save.minigame_state != 1
+            && self.shooting_gallery_status <= 1
             && state2 & PLAYER_STATE2_24 == 0
             && self.transition.trigger == crate::transition::TRANS_TRIGGER_OFF
             && self.transition.mode == crate::transition::TRANS_MODE_OFF

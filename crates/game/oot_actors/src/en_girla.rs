@@ -425,13 +425,6 @@ const GI_BOTTLE_BIG_POE: i16 = 0x70;
 const ITEM_BOMBS_10: u8 = 0x8F;
 const ITEM_BOMBS_20: u8 = 0x90;
 const ITEM_TUNIC_GORON: u8 = 0x42;
-const ITEM_MASK_SPOOKY: u8 = 0x25;
-const ITEM_MASK_SKULL: u8 = 0x26;
-const ITEM_MASK_BUNNY_HOOD: u8 = 0x27;
-const ITEM_MASK_TRUTH: u8 = 0x28;
-const ITEM_MASK_GORON: u8 = 0x29;
-const ITEM_MASK_ZORA: u8 = 0x2A;
-const ITEM_MASK_GERUDO: u8 = 0x2B;
 
 // `ITEMGETINF_*` (`save.h`): the bit numbers.
 const ITEMGETINF_TALON_BOTTLE: u16 = 0x02;

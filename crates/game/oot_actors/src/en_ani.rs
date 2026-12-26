@@ -22,9 +22,8 @@
 //! turned by the tracking (`EnAni_OverrideLimbDraw`) and the focus at (800, 500, 0) in it
 //! (`EnAni_PostLimbDraw`). From a baked mesh per eye (docs/adr/0012-actor-bakes.md).
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId` with
-//! `MASK_REACTION_SET_KAKARIKO_ROOF_MAN`: no masks yet, so none). The circle shadow (36) is the
-//! shape's (`ActorShape_Init`'s, drawn by `Actor_Draw`; the knockback takes it away).
+//! A child with a mask on hears its text (`MaskReaction_GetTextId` with
+//! `MASK_REACTION_SET_KAKARIKO_ROOF_MAN`). The circle shadow (36) is the shape's (`ActorShape_Init`'s, drawn by `Actor_Draw`; the knockback takes it away).
 //!
 //! Params: none (Kakariko places him with 0).
 //! Flags: reads and sets ITEMGETINF_15 (the piece of heart given); reads EVENTCHKINF_2F (an
@@ -289,8 +288,10 @@ impl EnAni {
 
     /// `func_809B064C`: a child's idle.
     fn child_idle(&mut self, play: &mut PlayState) {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_KAKARIKO_ROOF_MAN): no masks, so 0.
-        let text_id = if !play.save.is_day() { TEXT_CHILD_NIGHT } else { TEXT_CHILD_DAY };
+        let mut text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_KAKARIKO_ROOF_MAN);
+        if text_id == 0 {
+            text_id = if !play.save.is_day() { TEXT_CHILD_NIGHT } else { TEXT_CHILD_DAY };
+        }
         let yaw_diff = self.yaw_diff();
         if process_talk_request(&mut self.actor) {
             self.action = match self.actor.text_id {

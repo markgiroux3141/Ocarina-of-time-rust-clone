@@ -43,8 +43,8 @@
 //! bakes (pass and hand, docs/adr/0012-actor-bakes.md). The circle shadow (12, at her alpha) is
 //! the shape's (`ActorShape_Init`'s, drawn by `Actor_Draw`).
 //!
-//! The whole overlay is ported. `MaskReaction_GetTextId(play, MASK_REACTION_SET_SARIA)` gives 0 (no
-//! masks yet); `Actor_UpdateAlphaByDistance` is the module's own (its cutscene distance, a
+//! The whole overlay is ported. With a mask on, its text (`MASK_REACTION_SET_SARIA`);
+//! `Actor_UpdateAlphaByDistance` is the module's own (its cutscene distance, a
 //! quarter of the camera's, isn't in `oot_game::npc`'s).
 //!
 //! Params: none (her placements' are all 0; what she does is the scene's, the save's and the
@@ -126,8 +126,12 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     objects: &[],
     // `EnSa_GetTextId`, by the save alone; but she's only there in Kokiri Forest, her house and
     // the Sacred Forest Meadow (`EnSa_GetType`: killed in any other scene, a custom level's
-    // too). The mask reactions aren't ported.
+    // too).
     texts: &[
+        TextLine::new(0x715A).cond("Link wearing the Keaton Mask, the Bunny Hood or the Goron Mask").note("that makes me feel happy"),
+        TextLine::new(0x7159).cond("Link wearing the Skull Mask").note("I saw one like it in the Lost Woods"),
+        TextLine::new(0x715B).cond("Link wearing the Spooky Mask or the Mask of Truth").note("it makes me feel sad"),
+        TextLine::new(0x7158).cond("Link wearing the Zora Mask or the Gerudo Mask").note("a cool mask, a little scary"),
         TextLine::new(0x10AD).cond("with Saria's Song").note("play my song to talk to me"),
         TextLine::new(0x1048).cond("with the Kokiri Emerald, once she's been talked to").note("friends forever"),
         TextLine::new(0x1047).cond("with the Kokiri Emerald, the first time").note("you're safe!"),
@@ -431,8 +435,7 @@ fn update_text_state(play: &PlayState, message_index: &mut u8, prev_text_state: 
 /// and 0x1001).
 pub fn get_text_id(play: &PlayState, message_index: &mut u8, prev_text_state: &mut u8) -> u16 {
     let s = &play.save;
-    // MaskReaction_GetTextId(play, MASK_REACTION_SET_SARIA): no masks, so 0.
-    let text_id = 0u16;
+    let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_SARIA);
     if text_id != 0 {
         return text_id;
     }

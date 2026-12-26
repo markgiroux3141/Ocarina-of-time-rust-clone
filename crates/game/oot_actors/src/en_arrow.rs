@@ -190,7 +190,7 @@ pub struct EnArrow {
     pub unk_210: Vec3,
     /// `unk_21C`: 3 behind it (as drawn): where a lit arrow's flame burns.
     pub unk_21c: Vec3,
-    /// `effectIndex`: the trail's (`TOTAL_EFFECT_COUNT`: `EffectBlure` isn't ported).
+    /// `effectIndex`: the trail's (`TOTAL_EFFECT_COUNT`: none).
     pub effect_index: usize,
     pub weapon_info: WeaponInfo,
     /// `timer`: the frames left flying, or stuck.

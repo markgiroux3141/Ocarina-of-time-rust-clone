@@ -14,6 +14,8 @@ struct Globals {
     // A tool's cut (Renderer::set_clip): nothing where dot(xyz, world position) > w is drawn;
     // zero xyz cuts nothing.
     clip: vec4<f32>,
+    // The combiner's noise: x its seed (the game's frame), y the game's rows to a row of the target.
+    noise: vec4<f32>,
 };
 
 struct Material {
@@ -124,6 +126,21 @@ fn vs_main(v: VIn) -> VOut {
     return o;
 }
 
+// The RDP's noise at this pixel: 3 random bits and a half, one value for red, green and blue, as the
+// combiner's nine-bit input takes it (from 384/256 up it's negative). In the game's own pixels, and
+// from the frame's number: the same picture for the same frame.
+var<private> noise: f32 = 0.0;
+
+fn rdp_noise(pos: vec2<f32>) -> f32 {
+    let p = vec2<u32>(pos * g.noise.y);
+    var h = p.x * 0x9E3779B1u ^ p.y * 0x85EBCA77u ^ u32(g.noise.x) * 0xC2B2AE3Du;
+    h = (h ^ (h >> 15u)) * 0x2C1B3C6Du;
+    h = (h ^ (h >> 12u)) * 0x297A2D39u;
+    h = h ^ (h >> 15u);
+    let v = (f32(h & 7u) * 64.0 + 32.0) / 256.0;
+    return select(v, v - 2.0, v >= 1.5);
+}
+
 fn csel(i: u32, comb: vec4<f32>, a: vec4<f32>, b: vec4<f32>, shade: vec4<f32>) -> vec3<f32> {
     switch i {
         case 0u: { return comb.rgb; }
@@ -133,6 +150,7 @@ fn csel(i: u32, comb: vec4<f32>, a: vec4<f32>, b: vec4<f32>, shade: vec4<f32>) -
         case 4u: { return shade.rgb; }
         case 5u: { return m.env.rgb; }
         case 6u: { return vec3<f32>(1.0); }
+        case 8u: { return vec3<f32>(noise); }
         case 12u: { return vec3<f32>(comb.a); }
         case 13u: { return vec3<f32>(a.a); }
         case 14u: { return vec3<f32>(b.a); }
@@ -173,6 +191,7 @@ fn fs_main(i: VOut) -> @location(0) vec4<f32> {
     // Always sample (unbound slots get a white texture) to stay in uniform control flow.
     let a = textureSample(t0, s0, i.uv0);
     let b = textureSample(t1, s1, i.uv1);
+    noise = rdp_noise(i.clip.xy);
     var c = run_cycle(m.sel[0], m.sel[1], vec4<f32>(0.0), a, b, i.shade);
     if (m.flags.y != 0u) {
         c = run_cycle(m.sel[2], m.sel[3], c, a, b, i.shade);

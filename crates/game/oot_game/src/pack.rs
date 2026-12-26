@@ -25,7 +25,7 @@ use crate::player_lib::{Age, LinkFaces, LinkVariant, PlayerRules};
 use crate::scene::{RoomData, SceneData, SceneTable};
 
 /// Bumped whenever a record type or the set of records changes.
-pub const FORMAT_VERSION: u32 = 45;
+pub const FORMAT_VERSION: u32 = 46;
 /// The importer that writes game packs, and the version of its output.
 pub const IMPORTER: &str = "oot_import";
 pub const IMPORTER_VERSION: u32 = 1;
@@ -68,6 +68,8 @@ pub mod keys {
     /// `map::MapTables`: `gMapDataTable`, `gMapMarkDataTable`, `gPauseMapMarkDataTable` and
     /// `map_48x85_static`.
     pub const MAP: &str = "table/map";
+    /// `kaleido::equipment::KaleidoTables`: Link's poses on the pause menu's equipment page.
+    pub const KALEIDO: &str = "table/kaleido";
     /// `file_select::FileSelectTables`: `ovl_file_choose`'s vertices and keyboard.
     pub const FILE_SELECT: &str = "table/file_select";
     /// `cutscene::CutsceneTables`: `sEntranceCutsceneTable` and every script's key.
@@ -220,6 +222,12 @@ pub enum BakeSegment {
     /// An RGBA32 image of a ROM file (`pixels` long at `offset`), greyed by
     /// `crate::kaleido::gray_out_texture_rgba32` (the pause menu's wrong-age item icons).
     GrayRgba32 { file: String, offset: u32, pixels: u32 },
+    /// A CI8 image of a ROM file (`pixels` long at `offset`) as RGBA16, through the palette at `tlut`
+    /// (the pause menu's world map).
+    Ci8 { file: String, offset: u32, tlut: u32, pixels: u32 },
+    /// An I8 image a draw builds from a table of `u16`s in a ROM file (`count` of them at `offset`,
+    /// `En_Kanban`'s `sShadowTexFlags`): 0xFF where the entry is one of `values`, else 0.
+    U16Mask { file: String, offset: u32, count: u32, values: Vec<u16> },
     /// Data the draw code builds (a skybox's `roomVtx`).
     Bytes(Vec<u8>),
     /// A matrix the draw computes every frame (`gSPSegment(seg, MATRIX_FINALIZE(...))`, loaded by
@@ -513,6 +521,10 @@ impl GamePack {
 
     pub fn map_tables(&self) -> Result<crate::map::MapTables> {
         self.assets.get(keys::MAP)
+    }
+
+    pub fn kaleido_tables(&self) -> Result<crate::kaleido::equipment::KaleidoTables> {
+        self.assets.get(keys::KALEIDO)
     }
 
     pub fn file_select_tables(&self) -> Result<crate::file_select::FileSelectTables> {

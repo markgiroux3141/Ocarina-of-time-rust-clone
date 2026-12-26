@@ -412,6 +412,10 @@ fn every_quad_of_the_map_page_is_baked_and_covers_its_whole_texture() {
         assert!(baked.contains(&(q.tex, q.cc)), "{:?} under {:?} isn't baked", q.tex, q.cc);
         let key = oot_game::pack::keys::bake(&oot_game::kaleido::gfx::bake_name(q.tex, q.cc));
         assert!(pack.assets.try_get::<eng_gfx::DrawList>(&key).ok().flatten().is_some(), "{key} isn't in the pack");
+        // (Link's picture, on the page beside: its strips are fragments, tests/pause.rs.)
+        if matches!(q.tex, KTex::PlayerImage(_)) {
+            continue;
+        }
         let v = q.resolve(cursor);
         let (w, h) = q.tex.size();
         assert_eq!((v[1].tc[0] as u32, v[2].tc[1] as u32), (w * 32, h * 32), "{:?}", q.tex);

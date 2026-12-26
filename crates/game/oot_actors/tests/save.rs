@@ -21,6 +21,7 @@ use oot_game::camera::CAM_ID_MAIN;
 use oot_game::collision_check::HIT_SPECIAL_EFFECT_NONE;
 use oot_game::interface::{BTN_DISABLED, BTN_ENABLED};
 use oot_game::item::*;
+use oot_game::kaleido::equipment::PAUSE_EQUIP_PLAYER_FRAG_HEIGHT;
 use oot_game::kaleido::gfx::{Cc, KTex};
 use oot_game::kaleido::*;
 use oot_game::play::{PlayState, scripted_input};
@@ -285,7 +286,9 @@ fn every_quad_of_the_save_prompt_is_baked() {
         kinds.insert((q.tex, q.cc));
         let v = q.resolve(cursor);
         let (w, h) = q.tex.size();
-        assert_eq!((v[1].tc[0] as u32, v[2].tc[1] as u32), (w * 32, h * 32), "{:?}", q.tex);
+        // Link's picture is in strips of its rows; everything else whole.
+        let bottom = if let KTex::PlayerImage(i) = q.tex { (h - i as u32 * PAUSE_EQUIP_PLAYER_FRAG_HEIGHT).min(PAUSE_EQUIP_PLAYER_FRAG_HEIGHT) } else { h };
+        assert_eq!((v[1].tc[0] as u32, v[2].tc[1] as u32), (w * 32, bottom * 32), "{:?}", q.tex);
     }
     assert!(kinds.contains(&(KTex::PageBg("gPauseSave10ENGTex"), Cc::ModulateIa)));
     for (t, c) in kinds {

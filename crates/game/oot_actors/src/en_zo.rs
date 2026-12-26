@@ -180,10 +180,7 @@ pub const NPC_TRACKING_NONE: i16 = 1;
 pub const NPC_TRACKING_HEAD_AND_TORSO: i16 = 2;
 pub const NPC_TRACKING_FULL_BODY: i16 = 4;
 
-/// `MASK_REACTION_SET_ZORA` (`face_reaction.h`: 0x1D).
-const MASK_REACTION_SET_ZORA: usize = 0x1D;
-/// `sMaskReactionSetTextIds[MASK_REACTION_SET_ZORA]` (`z_face_reaction.c`), by `PLAYER_MASK_*`.
-const MASK_REACTION_ZORA: [u16; 9] = [0x0000, 0x7188, 0x7188, 0x7189, 0x7188, 0x7189, 0x718B, 0x718A, 0x7189];
+use oot_game::face_reaction::{mask_reaction_get_text_id, MASK_REACTION_SET_ZORA};
 
 /// `EnZoEffectType`.
 pub const ENZO_EFFECT_NONE: u8 = 0;
@@ -375,17 +372,6 @@ fn decr(x: &mut i16) -> i16 {
 
 fn player(play: &PlayState) -> Option<&Player> {
     play.player.and_then(|h| play.actors.downcast::<Player>(h))
-}
-
-// shared: MaskReaction_GetTextId
-/// `MaskReaction_GetTextId(play, MASK_REACTION_SET_ZORA)` (`z_face_reaction.c`):
-/// `sMaskReactionSetTextIds[set][Player_GetMask]`, the Zoras' row.
-fn mask_reaction_get_text_id(play: &PlayState, set: usize) -> u16 {
-    let mask = player(play).map_or(0, |p| p.current_mask) as usize;
-    match set {
-        MASK_REACTION_SET_ZORA => MASK_REACTION_ZORA.get(mask).copied().unwrap_or(0),
-        _ => 0,
-    }
 }
 
 /// `EnZo_GetTextId`: a mask's reaction, else by type and the story; 0x4006 by default.
@@ -1072,6 +1058,5 @@ mod tests {
         let b = bakes();
         assert_eq!(b.len(), 3 * 2 + 3);
         assert!(b.iter().any(|m| m.name == bake_name(2, true)));
-        assert_eq!(MASK_REACTION_ZORA[6], 0x718B);
     }
 }

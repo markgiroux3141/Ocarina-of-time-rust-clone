@@ -7,7 +7,7 @@
 //! tick, and at its end clear the flag and close (`NA_SE_EV_METALDOOR_CLOSE`,
 //! `NA_SE_EV_STONE_BOUND`).
 //!
-//! The whole overlay is ported but the rumble (`Rumble_Request`, BACKLOG #115).
+//! The whole overlay is ported.
 //!
 //! The original's: the Water Temple's rooms 0 (0x1153), 2 (0x0FCE, 0x0FFC), 3 (0x1FE7), 8 (0x129B)
 //! and 21 (0x117A).
@@ -150,7 +150,7 @@ impl BgMizuShutter {
         } else {
             smooth_step_to_f(&mut self.max_speed, 20.0, 1.0, 3.0, 0.1);
             if self.step(self.closed_pos, self.max_speed) {
-                // not ported: Rumble_Request(xyzDistToPlayerSq, 120, 20, 10).
+                play.rumble.request(self.actor.xyz_dist_to_player_sq, 120, 20, 10);
                 audio_play_actor_sfx2(play, NA_SE_EV_STONE_BOUND);
                 self.action = Action::WaitForSwitch;
             }

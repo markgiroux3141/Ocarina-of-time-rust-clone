@@ -12,7 +12,7 @@
 //! - A new day (`nextDayTime`, after the Sun's Song or the night's end) counts the days and
 //!   hatches the eggs (`PlayState::play_init_next_day_time`, `Environment_PlayTimeBasedSequence`).
 //! - The Sun's Song's part of `Interface_Update` (`PlayState::interface_update_suns_song`):
-//!   reached only once the song is played (`Oceff_Spot`, not ported) or a cutscene starts it.
+//!   reached only once the song is played (`Oceff_Spot`) or a cutscene starts it.
 
 use eng_math::{cos_s, sin_s};
 use glam::Vec3;

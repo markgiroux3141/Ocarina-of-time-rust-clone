@@ -8,8 +8,8 @@
 //!   6's cue 2: the medallion over Link (`Demo_Effect` 0xB), given again.
 //! - **2, the sages' magic** (the trials, sealing Ganon): hidden but for channel 4's cue 4, fading in
 //!   over 10 frames (`NA_SE_SY_WHITE_OUT_T`), her eyes lowered at `gSariaSealGanonAnim`'s frame 32,
-//!   out again when the cue is over, her ball of light left (`Demo_6K` 4: a placeholder until Phase
-//!   19). The debug build starts her over as the script ends (`func_8098E554`).
+//!   out again when the cue is over, her ball of light left (`Demo_6K` 4).
+//!   The debug build starts her over as the script ends (`func_8098E554`).
 //! - **3, unused**: standing.
 //! - **4, the credits**: channel 4's cues 7 (placed and faded in, sitting), 8 (down at Darunia) and 9
 //!   (up again, then ahead).

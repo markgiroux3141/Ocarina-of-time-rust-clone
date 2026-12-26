@@ -4,18 +4,24 @@
 //! (`unk_170`, `unk_174`), flashes (`NA_SE_EV_TRE_BOX_FLASH`) past its frame 30, and goes at
 //! the animation's end.
 //!
-//! Its logic is ported; its draw isn't (a curve skeleton, `SkelCurve_Draw`, with
-//! `gTreasureChestCurveSkel`): the frame count the draw would read is kept (`SkelCurve_Update`'s
-//! `curFrame`), the curves' joints aren't evaluated.
+//! Drawn while it plays, a curve skeleton (`gTreasureChestCurveSkel`, `oot_game::skel_curve`)
+//! whose five parts are translucent, their texture scrolling: limb 1 at `unk_170`'s alpha, the
+//! others at `unk_174`'s. The whole overlay is ported.
 //!
 //! Params: none (`En_Box` spawns it with 0xFFFF, read by nothing).
 //! Flags: none.
 
+use std::sync::Arc;
+
+use eng_gfx::{DrawCmd, DrawParams, MeshKey, SegmentValues};
 use oot_game::actor::{ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor};
 use oot_game::actor_ctx::{ACTORCAT_ITEMACTION, ActorImpl, ActorProfile, cur_sfx_pos};
 use oot_game::audio::sfx::{NA_SE_EV_TRE_BOX_FLASH, SfxF32, SfxS8};
-use oot_game::play::PlayState;
-use oot_game::play_scene::R_UPDATE_RATE;
+use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
+use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
+use oot_game::scene_table::gfx_two_tex_scroll;
+use oot_game::skel_curve::{CurveAnimation, SkelCurve};
+use oot_game::sys_matrix::MtxF;
 
 use crate::en_box::EnBox;
 
@@ -38,29 +44,46 @@ pub enum Action {
     Animate,
 }
 
-/// `SkelCurve`'s frame counter (`curFrame`, `endFrame`, `playSpeed`).
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub struct SkelCurveFrames {
-    pub cur_frame: f32,
-    pub end_frame: f32,
-    pub play_speed: f32,
+/// `sAnimations`, by `linkAge`.
+const ANIMATIONS: [&str; 2] = ["gTreasureChestCurveAnim_4B60", "gTreasureChestCurveAnim_4F70"];
+
+/// `gTreasureChestCurveSkel`'s limbs with a list, each its translucent one (the XMLs name none of
+/// them: 0x59D0, 0x5C48, 0x5B80, 0x5D10 and 0x5AB8 in the object), and its bake.
+const LIMBS: [(usize, &str, &str); 5] = [
+    (1, "object_box_Vtx_005990+0x40", "Demo_Tre_Lgt/limb1"),
+    (4, "object_box_Vtx_005990+0x2B8", "Demo_Tre_Lgt/limb4"),
+    (7, "object_box_Vtx_005990+0x1F0", "Demo_Tre_Lgt/limb7"),
+    (10, "object_box_Vtx_005990+0x380", "Demo_Tre_Lgt/limb10"),
+    (13, "object_box_Vtx_005990+0x128", "Demo_Tre_Lgt/limb13"),
+];
+
+/// The bakes' own segment for the draw's colours.
+const SEG_COLOR: u8 = 0x0A;
+
+/// `DemoTreLgt_OverrideLimbDraw`'s scroll on segment 8.
+fn scroll(frames: u32) -> Vec<(u32, u32)> {
+    gfx_two_tex_scroll(0, frames.wrapping_mul(2) % 256, 0, 64, 32, 1, frames.wrapping_mul(2).wrapping_neg() % 256, 0, 64, 32)
 }
 
-impl SkelCurveFrames {
-    /// `SkelCurve_Update`'s frame step: true once past the end (held there).
-    fn update(&mut self) -> bool {
-        self.cur_frame += self.play_speed * R_UPDATE_RATE as f32 * 0.5;
-        if (self.play_speed >= 0.0 && self.cur_frame > self.end_frame) || (self.play_speed < 0.0 && self.cur_frame < self.end_frame) {
-            self.cur_frame = self.end_frame;
-            return true;
-        }
-        false
-    }
+/// `DemoTreLgt_Draw`'s: the limbs' lists, prim (0, 0x80, 255, 255, 180, alpha) and env
+/// (200, 255, 0, 0) before them.
+pub fn bakes() -> Vec<MeshBake> {
+    let colors = BakeSegment::Dynamic(vec![(0xFA00_0080, 0xFFFF_B4FF), (0xFB00_0000, 0xC8FF_0000), (0xDF00_0000, 0)]);
+    LIMBS
+        .iter()
+        .map(|&(_, dl, name)| MeshBake {
+            name: name.into(),
+            object: PROFILE.object.into(),
+            segments: vec![(SEG_COLOR, colors.clone()), (8, BakeSegment::Dynamic(scroll(0)))],
+            prelude: vec![SEG_COLOR],
+            body: BakeBody::DLists(vec![(PROFILE.object.into(), dl.into())]),
+        })
+        .collect()
 }
 
 pub struct DemoTreLgt {
     pub actor: Actor,
-    pub skel_curve: SkelCurveFrames,
+    pub skel_curve: SkelCurve,
     pub action: Action,
     /// `unk_170`, `unk_174`: the two parts' alphas.
     pub unk_170: u32,
@@ -69,9 +92,26 @@ pub struct DemoTreLgt {
 }
 
 impl DemoTreLgt {
-    /// `DemoTreLgt_Init` (`SkelCurve_Init` starts at frame 0).
-    pub fn init(actor: Actor, _play: &mut PlayState) -> Box<dyn ActorImpl> {
-        Box::new(DemoTreLgt { actor, skel_curve: SkelCurveFrames::default(), action: Action::Wait, unk_170: 255, unk_174: 255, status: 0 })
+    /// `DemoTreLgt_Init`.
+    pub fn init(actor: Actor, play: &mut PlayState) -> Box<dyn ActorImpl> {
+        let mut skel_curve = SkelCurve::default();
+        if let Some(a) = &play.assets {
+            match a.pack.curve_skeleton(PROFILE.object, "gTreasureChestCurveSkel") {
+                Ok(skel) => {
+                    skel_curve.init(Arc::new(skel));
+                }
+                Err(e) => log::error!("Demo_Tre_Lgt: {e:#}"),
+            }
+        }
+        Box::new(DemoTreLgt { actor, skel_curve, action: Action::Wait, unk_170: 255, unk_174: 255, status: 0 })
+    }
+
+    /// `sAnimations[linkAge]`.
+    fn animation(play: &PlayState) -> Arc<CurveAnimation> {
+        let name = ANIMATIONS[if play.save.adult { 0 } else { 1 }];
+        let anim = play.assets.as_ref().and_then(|a| a.pack.curve_animation(PROFILE.object, name).map_err(|e| log::error!("Demo_Tre_Lgt: {e:#}")).ok());
+        // (Without the pack: no curves, the frames still count.)
+        Arc::new(anim.unwrap_or(CurveAnimation { knot_counts: Vec::new(), interpolation_data: Vec::new(), constant_data: Vec::new(), unk_0c: 0, frame_count: 0 }))
     }
 
     fn info(play: &PlayState) -> [f32; 4] {
@@ -91,9 +131,8 @@ impl DemoTreLgt {
     fn func_809937b4(&mut self, play: &mut PlayState, current_frame: f32) {
         self.action = Action::Animate;
         let i = Self::info(play);
-        // SkelCurve_SetAnim(skelCurve, sAnimations[linkAge], 1.0f, endFrame + unk_08, currentFrame, 1.0f).
-        self.skel_curve = SkelCurveFrames { cur_frame: current_frame, end_frame: i[1] + i[2], play_speed: 1.0 };
-        self.skel_curve.update();
+        self.skel_curve.set_anim(Self::animation(play), 1.0, i[1] + i[2], current_frame, 1.0);
+        self.skel_curve.update(play.r_update_rate as i32);
     }
 
     /// `func_80993848`: the alphas by the frame, the flash once past frame 30, and the end.
@@ -119,7 +158,7 @@ impl DemoTreLgt {
             let pos = cur_sfx_pos(play);
             play.audio.play_sfx_general(NA_SE_EV_TRE_BOX_FLASH, pos, 4, SfxF32::One, SfxF32::One, SfxS8::Zero);
         }
-        if self.skel_curve.update() {
+        if self.skel_curve.update(play.r_update_rate as i32) {
             self.actor.kill();
         }
     }
@@ -141,6 +180,36 @@ impl ActorImpl for DemoTreLgt {
         match self.action {
             Action::Wait => self.func_8099375c(play),
             Action::Animate => self.func_80993848(play),
+        }
+    }
+
+    /// `DemoTreLgt_Destroy`.
+    fn destroy(&mut self, _play: &mut PlayState) {
+        self.skel_curve.destroy();
+    }
+
+    fn render_state(&self) -> RenderState {
+        RenderState::of(&self.actor)
+    }
+
+    /// `DemoTreLgt_Draw`: the curve skeleton at level of detail 1, `DemoTreLgt_OverrideLimbDraw`'s
+    /// scroll and prim colour before each limb.
+    /// @bug (game): the override returns nothing; what `v0` holds happens to be true, so the limbs draw.
+    fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
+        if self.action != Action::Animate {
+            return;
+        }
+        let mut sc = self.skel_curve.clone();
+        for d in sc.draw(MtxF::from_mat4(actor_draw_matrix(rs)), 1, &mut |_, _| true, &mut |_, _| {}) {
+            let Some(&(_, _, bake)) = LIMBS.iter().find(|l| l.0 == d.limb && d.list == 1) else {
+                log::warn!("Demo_Tre_Lgt: limb {} list {} has no bake", d.limb, d.list);
+                continue;
+            };
+            let alpha = if d.limb == 1 { self.unk_170 } else { self.unk_174 };
+            let mut sv = SegmentValues::default();
+            sv.read(8, &scroll(play.state_frames));
+            sv.prim[SEG_COLOR as usize] = Some([255, 255, 180, alpha as u8]);
+            out.xlu.push(DrawCmd { mesh: MeshKey::named(keys::bake(bake)), transform: d.mtx.to_mat4(), bones: Vec::new(), params: DrawParams { segments: Some(sv), ..Default::default() } });
         }
     }
 

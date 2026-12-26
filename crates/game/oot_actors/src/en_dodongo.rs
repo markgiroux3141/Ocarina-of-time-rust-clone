@@ -51,8 +51,8 @@
 //!
 //! @bug (game) (the C's comment): `EnDodongo_SwallowBomb` writes `((EnBombf*)parent)->timer` for
 //! any explosive that isn't an `En_Bom`; a Bombchu (`En_Bom_Chu`, params 0) is one, and the write
-//! lands past its end, in the next arena node's pointers: massive memory corruption. No Bombchu is
-//! ported: a non-`En_Bombf` here is moved to the mouth and its write logged.
+//! lands past its end, in the next arena node's pointers: massive memory corruption. There's no arena
+//! to corrupt here: the Bombchu is moved to the mouth and the write logged.
 //!
 //! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Dodongo's
 //! Cavern: room 4's 0xFFFF (×3).
@@ -70,7 +70,7 @@ use eng_math::{cos_s, sin_s, smooth_step_to_f, smooth_step_to_s, vec3f_yaw};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_EXPLOSIVE, ActorHandle, ActorImpl, ActorProfile, actor_spawn_floor_dust_ring, audio_play_actor_sfx2, audio_play_actor_sfx_at};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_GOMA_JR_FREEZE, NA_SE_IT_BOMB_EXPLOSION, NA_SE_PL_BODY_HIT, SFX_FLAG};
 use oot_game::collision_check::*;
 use oot_game::effect::EffectInit;
@@ -122,7 +122,15 @@ pub const PARAMS: Field = Field::whole(
 );
 
 /// En_Dodongo's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[PARAMS], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[PARAMS],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x060D).cond("C-Up while it's targeted").note("Navi: a Dodongo: its fiery breath"),
+    ],
+};
 
 // The sounds (`include/tables/sfx/enemybank_table.h`).
 /// `NA_SE_EN_DODO_J_WALK` (0x3800).
@@ -691,8 +699,8 @@ impl EnDodongo {
                 } else if let Some(a) = play.actors.actor_mut(h) {
                     a.world_pos = mouth;
                     // @bug (game): a Bombchu's `timer` (0x1F8) is past its end: the C corrupts
-                    // the next arena node. Not ported (no Bombchu is).
-                    log::warn!("En_Dodongo: ((EnBombf*)parent)->timer++ on a non-En_Bombf explosive (id {:#06x}): not ported", a.id);
+                    // the next arena node. Only logged.
+                    log::warn!("En_Dodongo: ((EnBombf*)parent)->timer++ on a non-En_Bombf explosive (id {:#06x})", a.id);
                 }
             }
             None => {}

@@ -78,7 +78,7 @@ use eng_math::{cos_s, sin_s, smooth_step_to_f, step_to_f};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_DODO_M_GND, NA_SE_EN_GOMA_JR_FREEZE, SFX_FLAG};
 use oot_game::collision_check::*;
 use oot_game::pack::{BakeBody, BakeSegment, LimbOverride, MeshBake, keys};
@@ -126,7 +126,15 @@ pub const STATE: Field = Field::whole(
 );
 
 /// En_Vali's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[STATE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[STATE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0618).cond("C-Up while it's targeted").note("Navi: a Bari: it electrocutes"),
+    ],
+};
 
 // The sounds (`include/tables/sfx/enemybank_table.h`).
 /// `NA_SE_EN_BARI_SPLIT` (0x3887).

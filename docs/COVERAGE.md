@@ -7,7 +7,7 @@ are [ROADMAP.md](ROADMAP.md)'s; each scene's layers are assigned in the script's
 first phase whose scenes place it. "Gaps noted": its module docs say something is left out
 (a placeholder spawned, a part not ported, a call logged); BACKLOG.md has the details.
 
-**Actor overlays:** 429 in the table, 399 ported (93%). Placed in the game's scenes: 348, 335 of them ported. Only spawned (by actors, items, songs, cutscenes): 81, 63 ported.
+**Actor overlays:** 429 in the table, 429 ported (100%). Placed in the game's scenes: 348, 348 of them ported. Only spawned (by actors, items, songs, cutscenes): 81, 81 ported.
 
 ## By phase
 
@@ -28,12 +28,12 @@ first phase whose scenes place it. "Gaps noted": its module docs say something i
 | 16: The Ice Cavern and the Water Temple (GAME-16) | built, hand test owed | 23 | 23 | - |
 | 17: The Bottom of the Well and the Shadow Temple (GAME-17) | built, hand test owed | 16 | 16 | - |
 | 18: The desert: Gerudo Valley, the fortress, the Spirit Temple (GAME-18) | built, hand test owed | 38 | 38 | - |
-| 19: Ganon's Castle and the ending (GAME-19) | built, hand test owed | 22 | 21 | `En_Bom_Bowl_Man` |
-| 20: Breadth: shops, games, side quests, the pause menu in full | planned | 14 | 2 | `Bg_Bom_Guard`, `Bg_Bowl_Wall`, `En_Changer`, `En_Dnt_Demo`, `En_Gb`, `En_Guest`, `En_Hs`, `En_Mm`, `En_Syateki_Itm`, `En_Takara_Man`, `En_Torch`, `Fishing` |
+| 19: Ganon's Castle and the ending (GAME-19) | built, hand test owed | 22 | 22 | - |
+| 20: Breadth: shops, games, side quests, the pause menu in full (GAME-20) | built, hand test owed | 14 | 14 | - |
 
 ## Ported with gaps noted
 
-`Bg_Ddan_Kd`, `Bg_Dodoago`, `Bg_Gnd_Darkmeiro`, `Bg_Gnd_Iceblock`, `Bg_Haka_Water`, `Bg_Ice_Shelter`, `Bg_Relay_Objects`, `Bg_Spot16_Bombstone`, `Bg_Treemouth`, `Boss_Dodongo`, `Boss_Fd2`, `Boss_Ganon`, `Boss_Ganon2`, `Boss_Ganondrof`, `Boss_Goma`, `Boss_Mo`, `Boss_Sst`, `Boss_Tw`, `Boss_Va`, `Demo_Kankyo`, `Demo_Sa`, `Door_Shutter`, `Eff_Dust`, `En_A_Obj`, `En_Ani`, `En_Bom`, `En_Bombf`, `En_Box`, `En_Cs`, `En_Daiku`, `En_Daiku_Kakariko`, `En_Dnt_Nomal`, `En_Dodojr`, `En_Dodongo`, `En_Door`, `En_Elf`, `En_Encount1`, `En_Ex_Item`, `En_Ex_Ruppy`, `En_Fhg_Fire`, `En_Fire_Rock`, `En_Fu`, `En_G_Switch`, `En_GirlA`, `En_Go2`, `En_Hata`, `En_Heishi4`, `En_Horse_Game_Check`, `En_Hs2`, `En_Hy`, `En_Ishi`, `En_Item00`, `En_Kakasi2`, `En_Kanban`, `En_Ko`, `En_Light`, `En_M_Thunder`, `En_Ma1`, `En_Ma3`, `En_Mag`, `En_Mb`, `En_Md`, `En_Mk`, `En_Ms`, `En_Mu`, `En_Niw_Lady`, `En_Ossan`, `En_Part`, `En_Po_Desert`, `En_Po_Field`, `En_Po_Relay`, `En_Poh`, `En_Rd`, `En_Rl`, `En_Rr`, `En_Si`, `En_Ssh`, `En_Sw`, `En_Tana`, `En_Test`, `En_Tg`, `En_Tite`, `En_Tk`, `En_Toryo`, `En_Viewer`, `En_Weather_Tag`, `En_Wf`, `En_Wonder_Item`, `En_Wonder_Talk`, `En_Zf`, `Item_B_Heart`, `Item_Etcetera`, `Obj_Bean`, `Obj_Bombiwa`, `Obj_Elevator`, `Obj_Hsblock`, `Obj_Ice_Poly`, `Obj_Kibako2`, `Obj_Switch`, `Obj_Syokudai`, `Object_Kankyo`, `Player`
+`Bg_Dodoago`, `Bg_Gnd_Darkmeiro`, `Bg_Gnd_Iceblock`, `Bg_Haka_Water`, `Bg_Ice_Shelter`, `Bg_Spot16_Bombstone`, `Boss_Dodongo`, `Boss_Fd2`, `Boss_Ganon`, `Boss_Ganondrof`, `Boss_Mo`, `Boss_Tw`, `Demo_Kankyo`, `Eff_Dust`, `En_A_Obj`, `En_Bom`, `En_Bom_Bowl_Man`, `En_Bom_Bowl_Pit`, `En_Bombf`, `En_Changer`, `En_Clear_Tag`, `En_Daiku`, `En_Dodongo`, `En_Encount1`, `En_Fire_Rock`, `En_GirlA`, `En_Hata`, `En_Horse_Game_Check`, `En_Kakasi2`, `En_Ma3`, `En_Mag`, `En_Ms`, `En_Niw_Lady`, `En_Ossan`, `En_Part`, `En_Po_Desert`, `En_Po_Field`, `En_Sw`, `En_Syateki_Itm`, `En_Syateki_Man`, `En_Tana`, `En_Wall_Tubo`, `En_Weather_Tag`, `En_Wonder_Talk`, `Fishing`, `Item_Etcetera`, `Obj_Bean`, `Obj_Elevator`, `Obj_Ice_Poly`, `Player`
 
 ## Only spawned
 
@@ -48,7 +48,7 @@ each comes with its spawner.
 | `Arrow_Light` | ported |
 | `Bg_Jya_Haheniron` | ported |
 | `Bg_Mori_Hashigo` | ported |
-| `Bg_Pushbox` | not yet |
+| `Bg_Pushbox` | ported |
 | `Bg_Spot18_Futa` | ported |
 | `Bg_Sst_Floor` | ported |
 | `Bg_Vb_Sima` | ported |
@@ -58,59 +58,59 @@ each comes with its spawner.
 | `Eff_Dust` | ported, gaps noted |
 | `En_Anubice` | ported |
 | `En_Anubice_Fire` | ported |
-| `En_Arow_Trap` | not yet |
+| `En_Arow_Trap` | ported |
 | `En_Arrow` | ported |
 | `En_Attack_Niw` | ported |
 | `En_Bdfire` | ported |
 | `En_Bigokuta` | ported |
-| `En_Bird` | not yet |
+| `En_Bird` | ported |
 | `En_Bom` | ported, gaps noted |
-| `En_Bom_Bowl_Pit` | not yet |
-| `En_Bom_Chu` | not yet |
+| `En_Bom_Bowl_Pit` | ported, gaps noted |
+| `En_Bom_Chu` | ported |
 | `En_Boom` | ported |
 | `En_Butte` | ported |
-| `En_Clear_Tag` | not yet |
+| `En_Clear_Tag` | ported, gaps noted |
 | `En_Dns` | ported |
-| `En_Dnt_Jiji` | not yet |
+| `En_Dnt_Jiji` | ported |
 | `En_Dy_Extra` | ported |
-| `En_Ex_Item` | ported, gaps noted |
-| `En_Ex_Ruppy` | ported, gaps noted |
+| `En_Ex_Item` | ported |
+| `En_Ex_Ruppy` | ported |
 | `En_Fd_Fire` | ported |
-| `En_Fhg_Fire` | ported, gaps noted |
+| `En_Fhg_Fire` | ported |
 | `En_Fw` | ported |
 | `En_Ganon_Mant` | ported |
 | `En_Ganon_Organ` | ported |
 | `En_Ge3` | ported |
 | `En_GirlA` | ported, gaps noted |
-| `En_Go` | not yet |
+| `En_Go` | ported |
 | `En_Horse_Ganon` | ported |
 | `En_Horse_Zelda` | ported |
 | `En_Insect` | ported |
 | `En_Jsjutan` | ported |
-| `En_Lightbox` | not yet |
+| `En_Lightbox` | ported |
 | `En_M_Fire1` | ported |
-| `En_M_Thunder` | ported, gaps noted |
+| `En_M_Thunder` | ported |
 | `En_Nutsball` | ported |
-| `En_Nwc` | not yet |
-| `En_OE2` | not yet |
+| `En_Nwc` | ported |
+| `En_OE2` | ported |
 | `En_Okarina_Effect` | ported |
 | `En_Part` | ported, gaps noted |
 | `En_Po_Sisters` | ported |
-| `En_Pu_box` | not yet |
+| `En_Pu_box` | ported |
 | `En_Reeba` | ported |
-| `En_Scene_Change` | not yet |
-| `En_Sda` | not yet |
-| `En_Si` | ported, gaps noted |
+| `En_Scene_Change` | ported |
+| `En_Sda` | ported |
+| `En_Si` | ported |
 | `En_Skb` | ported |
 | `En_Skjneedle` | ported |
-| `En_Syateki_Man` | not yet |
+| `En_Syateki_Man` | ported, gaps noted |
 | `En_Torch2` | ported |
-| `En_Vase` | not yet |
+| `En_Vase` | ported |
 | `En_Vb_Ball` | ported |
-| `En_Wall_Tubo` | not yet |
+| `En_Wall_Tubo` | ported, gaps noted |
 | `En_fHG` | ported |
-| `Item_B_Heart` | ported, gaps noted |
-| `Item_Inbox` | not yet |
+| `Item_B_Heart` | ported |
+| `Item_Inbox` | ported |
 | `Magic_Dark` | ported |
 | `Magic_Fire` | ported |
 | `Magic_Wind` | ported |
@@ -136,11 +136,11 @@ each comes with its spawner.
 | `spot04` (KOKIRI_FOREST) | 3, 14, 19 | `SDC_KOKIRI_FOREST (ported)` | 33 | 33 |
 | `kokiri_shop` (KOKIRI_SHOP) | 4, 20 | `SDC_DEFAULT (ported)` | 4 | 4 |
 | `ydan` (DEKU_TREE) | 6 | `SDC_DEKU_TREE (ported)` | 22 | 22 |
-| `ydan_boss` (DEKU_TREE_BOSS) | 6 | `SDC_DEKU_TREE_BOSS` | 3 | 3 |
+| `ydan_boss` (DEKU_TREE_BOSS) | 6 | `SDC_DEKU_TREE_BOSS (ported)` | 3 | 3 |
 | `hiral_demo` (CUTSCENE_MAP) | 7, 12 | `SDC_DEFAULT (ported)` | 3 | 3 |
-| `spot00` (HYRULE_FIELD) | 7, 8, 11, 13, 19, 20 | `SDC_HYRULE_FIELD (ported)` | 25 | 24 |
+| `spot00` (HYRULE_FIELD) | 7, 8, 11, 13, 19, 20 | `SDC_HYRULE_FIELD (ported)` | 25 | 25 |
 | `spot09` (GERUDO_VALLEY) | 7, 18 | `SDC_GERUDO_VALLEY (ported)` | 28 | 28 |
-| `spot10` (LOST_WOODS) | 7, 9, 14 | `SDC_LOST_WOODS (ported)` | 25 | 24 |
+| `spot10` (LOST_WOODS) | 7, 9, 14 | `SDC_LOST_WOODS (ported)` | 25 | 25 |
 | `spot16` (DEATH_MOUNTAIN_TRAIL) | 7, 10, 15, 19 | `SDC_DEATH_MOUNTAIN_TRAIL (ported)` | 35 | 35 |
 | `entra` (MARKET_ENTRANCE_DAY) | 8 | `SDC_DEFAULT (ported)` | 3 | 3 |
 | `entra_n` (MARKET_ENTRANCE_NIGHT) | 8 | `SDC_DEFAULT (ported)` | 3 | 3 |
@@ -165,7 +165,7 @@ each comes with its spawner.
 | `hairal_niwa_n` (CASTLE_COURTYARD_GUARDS_NIGHT) | 8 | `SDC_CASTLE_COURTYARD_GUARDS (ported)` | 1 | 1 |
 | `hakasitarelay` (WINDMILL_AND_DAMPES_GRAVE) | 8, 14 | `SDC_GRAVE_EXIT_LIGHT_SHINING (ported)` | 15 | 15 |
 | `nakaniwa` (CASTLE_COURTYARD_ZELDA) | 8, 19 | `SDC_CALM_WATER (ported)` | 9 | 9 |
-| `miharigoya` (MARKET_GUARD_HOUSE) | 8, 20 | `SDC_MARKET_GUARD_HOUSE (ported)` | 6 | 5 |
+| `miharigoya` (MARKET_GUARD_HOUSE) | 8, 20 | `SDC_MARKET_GUARD_HOUSE (ported)` | 6 | 6 |
 | `kinsuta` (HOUSE_OF_SKULLTULA) | 8, 20 | `SDC_DEFAULT (ported)` | 3 | 3 |
 | `spot01` (KAKARIKO_VILLAGE) | 8, 15, 17 | `SDC_KAKARIKO_VILLAGE (ported)` | 39 | 39 |
 | `spot02` (GRAVEYARD) | 8, 14, 17 | `SDC_DEFAULT (ported)` | 30 | 30 |
@@ -173,7 +173,7 @@ each comes with its spawner.
 | `malon_stable` (STABLE) | 9, 13 | `SDC_DEFAULT (ported)` | 6 | 6 |
 | `souko` (LON_LON_BUILDINGS) | 9, 13 | `SDC_LON_LON_BUILDINGS (ported)` | 8 | 8 |
 | `spot05` (SACRED_FOREST_MEADOW) | 9, 14 | `SDC_CALM_WATER (ported)` | 16 | 16 |
-| `spot20` (LON_LON_RANCH) | 9, 13, 19 | `SDC_LON_LON_RANCH (ported)` | 37 | 35 |
+| `spot20` (LON_LON_RANCH) | 9, 13, 19 | `SDC_LON_LON_RANCH (ported)` | 37 | 37 |
 | `ddan` (DODONGOS_CAVERN) | 10 | `SDC_DODONGOS_CAVERN (ported)` | 30 | 30 |
 | `ddan_boss` (DODONGOS_CAVERN_BOSS) | 10 | `SDC_DEFAULT (ported)` | 6 | 6 |
 | `daiyousei_izumi` (GREAT_FAIRYS_FOUNTAIN_MAGIC) | 10, 15, 19 | `SDC_GREAT_FAIRYS_FOUNTAIN (ported)` | 4 | 4 |
@@ -216,16 +216,16 @@ each comes with its spawner.
 | `ganon_final` (GANONS_TOWER_COLLAPSE_EXTERIOR) | 19 | `SDC_GANONS_TOWER_COLLAPSE_EXTERIOR (ported)` | 4 | 4 |
 | `ganon_demo` (GANON_BOSS) | 19 | `SDC_OUTSIDE_GANONS_CASTLE (ported)` | 5 | 5 |
 | `ganon_tou` (OUTSIDE_GANONS_CASTLE) | 19 | `SDC_OUTSIDE_GANONS_CASTLE (ported)` | 8 | 8 |
-| `takaraya` (TREASURE_BOX_SHOP) | 20 | `SDC_DEFAULT (ported)` | 5 | 3 |
+| `takaraya` (TREASURE_BOX_SHOP) | 20 | `SDC_DEFAULT (ported)` | 5 | 5 |
 | `shop1` (BAZAAR) | 20 | `SDC_DEFAULT (ported)` | 4 | 4 |
 | `golon` (GORON_SHOP) | 20 | `SDC_DEFAULT (ported)` | 2 | 2 |
 | `zoora` (ZORA_SHOP) | 20 | `SDC_DEFAULT (ported)` | 3 | 3 |
 | `alley_shop` (POTION_SHOP_MARKET) | 20 | `SDC_DEFAULT (ported)` | 3 | 3 |
 | `night_shop` (BOMBCHU_SHOP) | 20 | `SDC_DEFAULT (ported)` | 2 | 2 |
-| `face_shop` (HAPPY_MASK_SHOP) | 20 | `SDC_DEFAULT (ported)` | 4 | 3 |
+| `face_shop` (HAPPY_MASK_SHOP) | 20 | `SDC_DEFAULT (ported)` | 4 | 4 |
 | `yousei_izumi_yoko` (GREAT_FAIRYS_FOUNTAIN_SPELLS) | 20 | `SDC_GREAT_FAIRYS_FOUNTAIN (ported)` | 3 | 3 |
-| `kakusiana` (GROTTOS) | 20 | `SDC_GROTTOS (ported)` | 24 | 22 |
-| `syatekijyou` (SHOOTING_GALLERY) | 20 | `SDC_SHOOTING_GALLERY` | 5 | 4 |
-| `turibori` (FISHING_POND) | 20 | `SDC_FISHING_POND` | 2 | 1 |
-| `bowling` (BOMBCHU_BOWLING_ALLEY) | 20 | `SDC_BOMBCHU_BOWLING_ALLEY` | 5 | 2 |
-| `mahouya` (POTION_SHOP_GRANNY) | 20 | `SDC_POTION_SHOP_GRANNY` | 3 | 3 |
+| `kakusiana` (GROTTOS) | 20 | `SDC_GROTTOS (ported)` | 24 | 24 |
+| `syatekijyou` (SHOOTING_GALLERY) | 20 | `SDC_SHOOTING_GALLERY (ported)` | 5 | 5 |
+| `turibori` (FISHING_POND) | 20 | `SDC_FISHING_POND (ported)` | 2 | 2 |
+| `bowling` (BOMBCHU_BOWLING_ALLEY) | 20 | `SDC_BOMBCHU_BOWLING_ALLEY (ported)` | 5 | 5 |
+| `mahouya` (POTION_SHOP_GRANNY) | 20 | `SDC_POTION_SHOP_GRANNY (ported)` | 3 | 3 |

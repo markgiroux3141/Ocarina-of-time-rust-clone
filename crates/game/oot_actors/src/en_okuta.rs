@@ -71,7 +71,7 @@ use eng_math::{approach_f, approach_s, smooth_step_to_s, step_to_f};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_PROP, ActorImpl, ActorProfile, PLAYER_STATE1_28, PLAYER_STATE1_29, PLAYER_STATE1_DEAD, PLAYER_STATE1_TALKING, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_NUTS_THROW, NA_SE_EN_OCTAROCK_ROCK};
 use oot_game::collision_check::*;
 use oot_game::pack::keys;
@@ -106,7 +106,15 @@ pub const TYPE: Field = Field::params("type", 0, 8, Kind::Named(&[(0, "octorok")
 pub const NUM_SHOTS: Field = Field::params("numShots", 8, 8, Kind::Range(0, 255), "the rocks it shoots in a row (0 and 0xFF: one)");
 
 /// En_Okuta's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE, NUM_SHOTS], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE, NUM_SHOTS],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0642).cond("C-Up while it's targeted").note("Navi: an Octorok: bounce its rocks back"),
+    ],
+};
 
 /// The two types (`params`: the Octorok's 0, the rock `EnOkuta_SpawnProjectile` spawns, 0x10).
 pub const TYPE_OCTOROK: i16 = 0;

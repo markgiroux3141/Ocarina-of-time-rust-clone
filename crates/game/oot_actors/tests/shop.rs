@@ -1,6 +1,6 @@
 //! The Kokiri shop (`kokiri_shop_scene`): `En_Ossan` (params 0, `OSSAN_TYPE_KOKIRI`), its
-//! `En_GirlA` shelf items on the `En_Tana` shelves, and the pause menu's equipping stand-in in
-//! the play frame (`KaleidoSetup_Update`).
+//! `En_GirlA` shelf items on the `En_Tana` shelves, and the pause menu opened
+//! from the shop (`KaleidoSetup_Update`).
 //!
 //! Expected values from the C:
 //! - `EnOssan_InitActionFunc`: the shopkeeper 33 in front of his placement (0, 0, -59), scale
@@ -324,8 +324,8 @@ fn the_left_shelf_and_back() {
 #[test]
 fn start_opens_the_pause_menu_but_not_with_a_message_up() {
     use oot_game::kaleido::{PAUSE_MAIN_STATE_IDLE, PAUSE_STATE_MAIN, PAUSE_STATE_OFF};
-    // KaleidoSetup_Update, only with msgMode MSGMODE_NONE (z_play.c). The menu's resume runs the
-    // equipment page's stand-in.
+    // KaleidoSetup_Update, only with msgMode MSGMODE_NONE (z_play.c). Opening and closing it puts
+    // nothing on.
     let Some(mut s) = Shop::enter(0, |sv| {
         item_give(sv, None, ITEM_SHIELD_DEKU);
         item_give(sv, None, ITEM_SWORD_KOKIRI);
@@ -340,13 +340,10 @@ fn start_opens_the_pause_menu_but_not_with_a_message_up() {
     s.press(PadState { button: BTN_START, ..NONE });
     assert_ne!(s.w.pause_ctx.state, PAUSE_STATE_OFF);
     s.until(80, |s| s.w.pause_ctx.state == PAUSE_STATE_MAIN && s.w.pause_ctx.main_state == PAUSE_MAIN_STATE_IDLE);
-    assert_eq!(s.w.save.cur_equip_value(EQUIP_TYPE_SHIELD), EQUIP_VALUE_SHIELD_NONE, "not while the menu's open");
     s.press(PadState { button: BTN_START, ..NONE });
     s.until(40, |s| s.w.pause_ctx.state == PAUSE_STATE_OFF);
-    assert_eq!(s.w.save.cur_equip_value(EQUIP_TYPE_SHIELD), EQUIP_VALUE_SHIELD_DEKU);
-    assert_eq!(s.w.save.cur_equip_value(EQUIP_TYPE_SWORD), EQUIP_VALUE_SWORD_KOKIRI);
-    assert_eq!(s.w.save.equips.button_items[0], ITEM_SWORD_KOKIRI);
-    assert_eq!(s.w.player().current_shield, 1);
+    assert_eq!(s.w.save.cur_equip_value(EQUIP_TYPE_SHIELD), EQUIP_VALUE_SHIELD_NONE);
+    assert_eq!(s.w.save.cur_equip_value(EQUIP_TYPE_SWORD), 0);
 }
 
 #[test]

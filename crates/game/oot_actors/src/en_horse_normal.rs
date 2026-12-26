@@ -47,9 +47,7 @@
 //!
 //! The whole overlay is ported (`D_80A6D428`, `D_80A6D470`, two unused path tables, aren't).
 //! The horse's own shadow (20) is the shape's (`ActorShape_Init`'s `ActorShadow_DrawHorse`, drawn by
-//! `Actor_Draw`). The sounds the C plays at positions of its own (`unk_204`: `projectedPos` 120 up; the clone's
-//! `unk_1E8` and `unk_1F4`) play at the actor's `projectedPos` (the port's sound positions are
-//! the actors', the sources' and the effects').
+//! `Actor_Draw`).
 //!
 //! Params: `path` bits 0 to 3 (`PARAMS_GET_U(params, 0, 4)`: the scene layer's path; 15 none;
 //! read only with 0x10 in bits 4 to 7), `params & 0xF0` bits 4 to 7 (0x10 with a path: it gallops
@@ -288,6 +286,11 @@ pub struct EnHorseNormal {
     pub waypoint: i32,
     anims: Vec<Anim>,
 }
+
+/// `SfxPos::ActorVec`'s indices: `unk_204`, `unk_1E8`, `unk_1F4`.
+const SFX_VEC_204: u8 = 0;
+const SFX_VEC_1E8: u8 = 1;
+const SFX_VEC_1F4: u8 = 2;
 
 impl EnHorseNormal {
     /// `EnHorseNormal_Init`.
@@ -529,10 +532,16 @@ impl EnHorseNormal {
         }
     }
 
-    /// `SFX_PLAY_AT_POS(&this->unk_204, sfx)`: at the actor's `projectedPos` (the port has no
-    /// sound position of an actor's own; `unk_204` is it 120 up).
+    /// `SFX_PLAY_AT_POS` at one of the horse's own positions (`SFX_VEC_*`).
+    fn sfx_at(play: &mut PlayState, vec: u8, sfx: u16) {
+        if let Some(me) = play.cur_actor {
+            play.audio.play_sfx_at_pos(oot_game::audio::sfx::SfxPos::ActorVec(me, vec), sfx);
+        }
+    }
+
+    /// `SFX_PLAY_AT_POS(&this->unk_204, sfx)`.
     fn sfx_at_unk_204(play: &mut PlayState, sfx: u16) {
-        audio_play_actor_sfx2(play, sfx);
+        Self::sfx_at(play, SFX_VEC_204, sfx);
     }
 
     /// The voice of a new animation (the whinny's groan, the rearing's neigh) or the run.
@@ -743,19 +752,18 @@ impl EnHorseNormal {
         self.unk_1e8 = (play.view_proj * clone_pos.extend(1.0)).truncate();
         self.unk_1f4 = self.unk_1e8;
         self.unk_1f4.y += 120.0;
-        // At unk_1E8 and unk_1F4: the actor's projectedPos here (see `sfx_at_unk_204`).
         if self.animation_idx == 0 && cur_frame > 28.0 && self.unk_1e4 & 8 == 0 {
             self.unk_1e4 |= 8;
-            audio_play_actor_sfx2(play, NA_SE_EV_HORSE_SANDDUST);
+            Self::sfx_at(play, SFX_VEC_1E8, NA_SE_EV_HORSE_SANDDUST);
         } else if self.animation_idx == 3 && cur_frame > 25.0 && self.unk_1e4 & 0x10 == 0 {
             self.unk_1e4 |= 0x10;
-            audio_play_actor_sfx2(play, NA_SE_EV_HORSE_LAND2);
+            Self::sfx_at(play, SFX_VEC_1E8, NA_SE_EV_HORSE_LAND2);
         } else if self.animation_idx == 3 && self.unk_1e4 & 0x20 != 0 {
             self.unk_1e4 &= !0x20;
-            audio_play_actor_sfx2(play, NA_SE_EV_HORSE_NEIGH);
+            Self::sfx_at(play, SFX_VEC_1F4, NA_SE_EV_HORSE_NEIGH);
         } else if self.animation_idx == 1 && self.unk_1e4 & 0x20 != 0 {
             self.unk_1e4 &= !0x20;
-            audio_play_actor_sfx2(play, NA_SE_EV_HORSE_GROAN);
+            Self::sfx_at(play, SFX_VEC_1F4, NA_SE_EV_HORSE_GROAN);
         }
     }
 
@@ -814,6 +822,14 @@ impl ActorImpl for EnHorseNormal {
     /// `EnHorseNormal_Draw`'s state: the pitch (`func_80A6C8E0`), the post-draw
     /// (`EnHorseNormal_PostDraw`: the head's sphere on limb 11 by `Skin_GetLimbPos`, for OC), and
     /// the clone's sounds (`func_80A6CC88`) and its cylinder at its place (OC).
+    fn sfx_pos(&self, i: u8) -> Vec3 {
+        match i {
+            SFX_VEC_204 => self.unk_204,
+            SFX_VEC_1E8 => self.unk_1e8,
+            _ => self.unk_1f4,
+        }
+    }
+
     fn draw_update(&mut self, play: &mut PlayState) {
         // @bug (game): `sceneId != SCENE_LON_LON_RANCH || sceneId != SCENE_STABLE` always holds.
         self.func_80a6c8e0(play);

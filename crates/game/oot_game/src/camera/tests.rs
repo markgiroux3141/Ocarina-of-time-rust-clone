@@ -319,3 +319,65 @@ fn camera_battle1_lets_go_when_the_target_is_gone() {
     assert_eq!(c.target, None);
     assert_eq!(c.mode, CAM_MODE_Z_PARALLEL);
 }
+
+#[test]
+fn camera_normal2_looks_at_the_tower_from_outside() {
+    let Some(d) = data() else { return };
+    // Link runs round a tower at the origin (no bg camera here: bgCamFuncData's position 0), 500 out.
+    let mut p = player();
+    p.pos = Vec3::new(0.0, 0.0, 500.0);
+    let mut c = GameCamera::new(&d, &p);
+    c.change_setting(&d, 0x12);
+    assert_eq!(d.mode(0x12, CAM_MODE_NORMAL).unwrap().func, "CAM_FUNC_NORM2");
+    for i in 1..=600 {
+        let a = i as f32 * 5.0 / 500.0;
+        p.pos = Vec3::new(500.0 * a.sin(), 0.0, 500.0 * a.cos());
+        p.shape_yaw = (a * 32768.0 / std::f32::consts::PI) as i32 as i16;
+        p.shape_yaw = p.shape_yaw.wrapping_add(0x4000);
+        p.world_yaw = p.shape_yaw;
+        update(&mut c, &d, &p, Vec3::ZERO);
+    }
+    // sSetTowerClimbModeNormalData: eased to within 60 degrees of straight out from the tower (a
+    // camera behind him would be 90 off), 120 to 280 (of his height, by yNormal) from what it looks at.
+    let out = diff_to_sph_geo(Vec3::new(0.0, p.pos.y, 0.0), c.at);
+    let eye = diff_to_sph_geo(c.at, c.eye);
+    assert!((eye.yaw.wrapping_sub(out.yaw) as i32).abs() <= cam_deg_to_binang(60.0) as i32 + 0x800, "{:#x} {:#x}", eye.yaw, out.yaw);
+    let k = 0.01 * p.height() * y_normal(&d, p.height());
+    assert!((120.0 * k - 1.0..=280.0 * k + 1.0).contains(&eye.r), "{}", eye.r);
+}
+
+#[test]
+fn camera_parallel3_stays_where_it_is() {
+    let Some(d) = data() else { return };
+    let mut p = player();
+    let mut c = camera(&d, CAM_MODE_NORMAL, Vec3::new(0.0, 300.0, -200.0));
+    // CAM_SET_FOREST_BIRDS_EYE's talk mode.
+    c.change_setting(&d, 0x27);
+    c.change_mode_flags(&d, CAM_MODE_TALK, 1);
+    assert_eq!(d.mode(c.setting, c.mode).unwrap().func, "CAM_FUNC_PARA3");
+    let (eye, at) = (c.eye, c.at);
+    for i in 0..20 {
+        p.pos.x = i as f32 * 5.0;
+        update(&mut c, &d, &p, Vec3::ZERO);
+    }
+    assert_eq!((c.eye, c.at), (eye, at));
+}
+
+#[test]
+fn camera_normal1_draws_in_with_a_heart_left() {
+    let Some(d) = data() else { return };
+    let p = player();
+    // Camera_Normal1: the fov 0.8 of the mode's at 16 health or less.
+    let fov = |health: i16| {
+        let mut c = camera(&d, CAM_MODE_NORMAL, Vec3::new(0.0, 80.0, -150.0));
+        for _ in 0..300 {
+            update_with(&mut c, &d, &p, Vec3::ZERO, None, health);
+        }
+        let target = d.value((c.setting, CAM_MODE_NORMAL), 7) as f32;
+        (c.fov, target)
+    };
+    let (full, target) = fov(0x30);
+    assert!((full - target).abs() <= 1.0, "{full} {target}");
+    let (low, target) = fov(16);
+    assert!((low - target * 0.8).abs() <= 1.0, "{low} {target}");
+}

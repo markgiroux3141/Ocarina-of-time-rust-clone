@@ -17,7 +17,7 @@
 //!
 //! The whole overlay is ported, without the debug ROM's register checks (`kREG(1)` and on, all 0; the
 //! positions and angles the draws and the shake read from registers are 0 too, so the eight shakes are
-//! one). The controller's rumble isn't (BACKLOG #115).
+//! one).
 //!
 //! Params: `piece` (whole: 0, 1, 2, 5, 6, 7, 23 or 24; any other is gone at once).
 //! Flags: none; it reads the cutscene's cues and frame.
@@ -239,9 +239,10 @@ fn func_8097e454(play: &mut PlayState, spawner_pos: Vec3, velocity: Vec3, accel:
     }
 }
 
-/// `DemoGt_PlayEarthquakeSfx` (and `DemoGt_Rumble`: BACKLOG #115).
+/// `DemoGt_PlayEarthquakeSfx` and `DemoGt_Rumble`.
 fn play_earthquake_sfx(play: &mut PlayState) {
     play.audio.play_sfx_centered(NA_SE_EV_EARTHQUAKE - SFX_FLAG);
+    play.rumble.request(0.0, 50, 10, 5);
 }
 
 /// `func_8097E704`.

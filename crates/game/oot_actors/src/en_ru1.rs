@@ -320,10 +320,7 @@ const SURFACE_SFX_OFFSET_JABU: u16 = 3;
 const NPC_TRACKING_HEAD_AND_TORSO: i16 = 2;
 const NPC_TRACKING_FULL_BODY: i16 = 4;
 
-/// `MASK_REACTION_SET_RUTO` (`face_reaction.h`: 0x1F).
-const MASK_REACTION_SET_RUTO: usize = 0x1F;
-/// `sMaskReactionSetTextIds[MASK_REACTION_SET_RUTO]` (`z_face_reaction.c`), by `PLAYER_MASK_*`.
-const MASK_REACTION_RUTO: [u16; 9] = [0x0000, 0x7190, 0x7190, 0x7191, 0x7192, 0x7191, 0x7193, 0x7190, 0x7191];
+use oot_game::face_reaction::{mask_reaction_get_text_id, MASK_REACTION_SET_RUTO};
 
 /// The debug registers `kREG(n)` (0: they start zeroed).
 const KREG: i32 = 0;
@@ -521,16 +518,6 @@ fn sfx(play: &mut PlayState, id: u16) {
 fn sfx_at_player(play: &mut PlayState, id: u16) {
     let pos = play.player.map(SfxPos::Actor).unwrap_or(SfxPos::Default);
     play.audio.play_sfx_at_pos(pos, id);
-}
-
-// shared: MaskReaction_GetTextId (z_face_reaction.c), as en_du.rs and en_diving_game.rs have it.
-/// `MaskReaction_GetTextId`: `sMaskReactionSetTextIds[set][Player_GetMask]`, here Ruto's row.
-fn mask_reaction_get_text_id(play: &PlayState, set: usize) -> u16 {
-    let mask = player(play).map_or(0, |p| p.current_mask) as usize;
-    match set {
-        MASK_REACTION_SET_RUTO => MASK_REACTION_RUTO.get(mask).copied().unwrap_or(0),
-        _ => 0,
-    }
 }
 
 /// `CsCmdActorCue`'s start position.

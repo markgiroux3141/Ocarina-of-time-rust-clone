@@ -189,11 +189,11 @@ if /i "%~1"=="fortress" (
     shift
 ) else if /i "%~1"=="lift" (
     set "door=ENTR_SPIRIT_TEMPLE_0"
-    set "args=--preset spirit-mirror --room 25 --at=60,1613,-800,-32768"
+    set "args=--preset spirit-mirror --room 25 --at=60,1633,-1090,-32768"
     shift
 ) else if /i "%~1"=="bossdoor" (
     set "door=ENTR_SPIRIT_TEMPLE_0"
-    set "args=--preset spirit-mirror --room 28 --at=60,1007,-1900,-32768"
+    set "args=--preset spirit-mirror --room 5 --switch 4 --switch 0x17 --at=60,1017,-1740,-32768"
     shift
 ) else if /i "%~1"=="naknuckle" (
     set "door=ENTR_SPIRIT_TEMPLE_BOSS_0"

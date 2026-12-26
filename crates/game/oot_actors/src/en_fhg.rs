@@ -42,7 +42,7 @@ use eng_math::{approach_f, approach_s, approach_zero_f, sin_s};
 use glam::Vec3;
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_BG, ActorImpl, ActorProfile, audio_play_actor_sfx2};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, TextLine};
 use oot_game::audio::bgm::{seq_cmd1, start_seq};
 use oot_game::audio::sfx::*;
 use oot_game::audio::{NA_BGM_BOSS, NA_BGM_OPENING_GANON, SEQ_PLAYER_BGM_MAIN};
@@ -118,7 +118,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x061A).cond("C-Up while it's targeted").note("Navi: Phantom Ganon: answer his magic"),
+    ],
 };
 
 /// `sPaintings`: each painting's place around the room's centre and its yaw.

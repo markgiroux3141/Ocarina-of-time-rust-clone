@@ -41,7 +41,7 @@ PHASES = {
     17: ("The Bottom of the Well and the Shadow Temple (GAME-17)", "built, hand test owed"),
     18: ("The desert: Gerudo Valley, the fortress, the Spirit Temple (GAME-18)", "built, hand test owed"),
     19: ("Ganon's Castle and the ending (GAME-19)", "built, hand test owed"),
-    20: ("Breadth: shops, games, side quests, the pause menu in full", "planned"),
+    20: ("Breadth: shops, games, side quests, the pause menu in full (GAME-20)", "built, hand test owed"),
 }
 
 # Scene file -> (child layers' phase, adult layers' phase, cutscene layers' phase), and
@@ -207,8 +207,9 @@ def main():
     if unknown:
         raise SystemExit(f"scenes with no phase in SCENES: {unknown}")
 
-    ported = set(c["ported"])
     overlays = [o["name"] for o in c["overlays"]]
+    # Without the sandbox's own target dummy, which the game's table doesn't have.
+    ported = set(c["ported"]) & set(overlays)
     first = {}  # actor -> phase
     where = defaultdict(set)  # actor -> scenes
     scene_rows = []

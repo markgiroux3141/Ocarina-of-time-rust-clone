@@ -8,7 +8,7 @@
 //! - **Else**: it blows itself 400 along its facing and back, 60 frames a way (a sine), 20 between, on
 //!   a trail of fireballs behind it (two spheres, 4 of fire damage), bobbing 10. `NA_SE_EV_FIRE_PILLAR`.
 //!
-//! The whole overlay is ported but the rumble (`Rumble_Request`).
+//! The whole overlay is ported.
 //!
 //! The original's: the Fire Temple's room 1 (four that sink, three that fly).
 //!
@@ -125,7 +125,7 @@ impl BgHidanSima {
             self.actor.world_pos.z = self.actor.home_pos.z;
         }
         if self.timer % 4 == 0 {
-            // not ported: Rumble_Request(xyzDistToPlayerSq, 180, 10, 100).
+            play.rumble.request(self.actor.xyz_dist_to_player_sq, 180, 10, 100);
             audio_play_actor_sfx2(play, NA_SE_EV_BLOCK_SHAKE);
         }
     }

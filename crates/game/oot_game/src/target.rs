@@ -29,6 +29,7 @@ pub use crate::actor::{ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_HOSTILE, ACTOR_F
 use eng_gfx::{DrawCmd, DrawLists, DrawParams, MeshKey, SegmentValues};
 
 use crate::actor::Actor;
+use crate::surface::SurfaceType;
 use crate::actor_ctx::{ActorContext, ActorHandle};
 use crate::pack::{BakeBody, BakeSegment, MeshBake, keys};
 
@@ -301,6 +302,25 @@ fn on_screen(view_proj: Mat4, a: &Actor) -> bool {
     sx > -20 && sx < 340 && sy > -160 && sy < 400
 }
 
+/// `sAttentionCategorySearchOrder`: the first three, then the others if none of those has a candidate.
+const CATEGORY_SEARCH_ORDER: [usize; 12] = {
+    use crate::actor_ctx::*;
+    [
+        ACTORCAT_BOSS,
+        ACTORCAT_ENEMY,
+        ACTORCAT_BG,
+        ACTORCAT_EXPLOSIVE,
+        ACTORCAT_NPC,
+        ACTORCAT_ITEMACTION,
+        ACTORCAT_CHEST,
+        ACTORCAT_SWITCH,
+        ACTORCAT_PROP,
+        ACTORCAT_MISC,
+        ACTORCAT_DOOR,
+        ACTORCAT_SWITCH,
+    ]
+};
+
 /// `Attention_Update`, called with the actor Player keeps targeted; the lock's sounds.
 pub fn update(ctx: &mut TargetCtx, actors: &ActorContext, f: &TargetFrame, audio: &mut crate::audio::GameAudio) {
     use crate::audio::sfx::{NA_SE_SY_LOCK_OFF, NA_SE_SY_LOCK_ON, NA_SE_SY_LOCK_ON_HUMAN};
@@ -316,9 +336,9 @@ pub fn update(ctx: &mut TargetCtx, actors: &ActorContext, f: &TargetFrame, audio
     }
     let mut candidate = None;
     if !(f.player_target.is_some() && f.player_stick_dir == 2) {
-        // Attention_FindActor → Attention_FindActorInCategory over the actors, in list order; in
-        // a cutscene mode (Player_InCsMode) it searches nothing (no arrow, Navi over no actor) and
-        // leaves bgmEnemy as it was.
+        // Attention_FindActor → Attention_FindActorInCategory over the categories; in a cutscene mode
+        // (Player_InCsMode) it searches nothing (no arrow, Navi over no actor) and leaves
+        // bgmEnemy as it was.
         let mut best = f32::MAX;
         let mut best_prio: Option<(u8, ActorHandle)> = None;
         // sBgmEnemyDistSq: the nearest hostile enemy within 500, the locked one too.
@@ -326,7 +346,14 @@ pub fn update(ctx: &mut TargetCtx, actors: &ActorContext, f: &TargetFrame, audio
             ctx.bgm_enemy = None;
         }
         let mut bgm_enemy_dist_sq = f32::MAX;
-        for h in actors.all().into_iter().filter(|_| !f.player_in_cs_mode) {
+        let mut searching_the_rest = false;
+        let categories = if f.player_in_cs_mode { &[][..] } else { &CATEGORY_SEARCH_ORDER[..] };
+        for (i, h) in categories.iter().enumerate().flat_map(|(i, &c)| actors.category(c).iter().map(move |&h| (i, h))) {
+            // A boss, an enemy or a Bg actor found: the other categories aren't searched.
+            if i >= 3 && candidate.is_some() && !searching_the_rest {
+                break;
+            }
+            searching_the_rest |= i >= 3;
             let Some(a) = actors.actor(h) else { continue };
             if h == f.player || a.killed || a.flags & ACTOR_FLAG_ATTENTION_ENABLED == 0 {
                 continue;
@@ -339,11 +366,11 @@ pub fn update(ctx: &mut TargetCtx, actors: &ActorContext, f: &TargetFrame, audio
                 continue;
             }
             let var = weighted_dist(a, f.player_target.is_some(), f.player_shape_yaw);
-            let visible = f
-                .col
-                .check_line(bgcheck::IGNORE_CAMERA, bgcheck::IGNORE_NONE, f.player_focus, a.focus_pos, 1.0, bgcheck::CHECK_WALL | bgcheck::CHECK_FLOOR | bgcheck::CHECK_CEILING | bgcheck::CHECK_ONE_FACE | bgcheck::CHECK_DYNA)
-                .is_none();
-            if var < best && in_range(f.ranges, a, var) && on_screen(f.view_proj, a) && visible {
+            let visible = || {
+                f.col.check_line(bgcheck::IGNORE_CAMERA, bgcheck::IGNORE_NONE, f.player_focus, a.focus_pos, 1.0, bgcheck::CHECK_WALL | bgcheck::CHECK_FLOOR | bgcheck::CHECK_CEILING | bgcheck::CHECK_ONE_FACE | bgcheck::CHECK_DYNA)
+                    .is_none_or(|(_, poly)| f.col.is_ignored_by_projectiles(poly))
+            };
+            if var < best && in_range(f.ranges, a, var) && on_screen(f.view_proj, a) && visible() {
                 if a.target_priority != 0 {
                     if best_prio.is_none_or(|(p, _)| a.target_priority < p) {
                         best_prio = Some((a.target_priority, h));

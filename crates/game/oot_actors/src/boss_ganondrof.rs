@@ -172,7 +172,11 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[TextLine::new(TEXT_DEATH).cond("at his death, as the warp opens under him").note("Ganondorf: you beat only my phantom")],
+    texts: &[
+        TextLine::new(TEXT_DEATH).cond("at his death, as the warp opens under him").note("Ganondorf: you beat only my phantom"),
+        TextLine::new(0x061A).cond("C-Up while it's targeted").note("Navi: Phantom Ganon: answer his magic"),
+        TextLine::new(0x062B).cond("C-Up while it's targeted").note("Navi: Phantom Ganon: as he comes out of a picture"),
+    ],
 };
 
 const COLLIDER_INIT: ColliderInit = ColliderInit {

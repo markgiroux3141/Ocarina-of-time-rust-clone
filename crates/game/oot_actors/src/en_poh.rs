@@ -78,12 +78,7 @@
 //! scrolling flame (`Gfx_TwoTexScroll`). Bakes (docs/adr/0012-actor-bakes.md): the bodies opaque
 //! and translucent (with the lantern's limb nulled, and Flat's head), the lanterns and the souls.
 //!
-//! The whole overlay is ported. Not ported (the framework's): the light's glow
-//! (`Lights_GlowCheck`, `drawGlow`) and the point lights' shading (`Lights_BindAll`'s lights
-//! aren't drawn); a Poe's lantern's fragments (`EffectSsHahen` with `gPoeLanternDL`) spawn and
-//! fall but draw nothing: the importer keeps a skeleton's limb lists only in the skeleton's mesh,
-//! and `gPoeLanternDL` is limb 18's (a composer's, `gPoeComposerLanternDL`, isn't a limb's: they
-//! draw). The circle shadow (30, at the light's alpha) is the shape's (`ActorShape_Init`'s, drawn by
+//! The whole overlay is ported. The circle shadow (30, at the light's alpha) is the shape's (`ActorShape_Init`'s, drawn by
 //! `Actor_Draw`; gone with the soul).
 //!
 //! Params: `params` the whole params as an `s16` (0 `EN_POH_NORMAL`, the placed ones; 1
@@ -156,6 +151,8 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(TEXT_COMPOSER_OTHER_ANSWERED).when("params", &[2, 3]).cond("only his brother heard out").note("you again? a little more of our tale"),
         TextLine::new(TEXT_COMPOSER_YES_FIRST).when("params", &[2, 3]).cond("answered Yes to hearing it again, neither brother heard out").note("the composer brothers' tale"),
         TextLine::new(TEXT_COMPOSER_YES_AGAIN).when("params", &[2, 3]).cond("answered Yes to hearing it again, a brother heard out").note("the songs of sun and moon; the royal tombstone"),
+        TextLine::new(0x0643).cond("C-Up while it's targeted").note("Navi: the graveyard's Poe: it hides when looked at"),
+        TextLine::new(0x0644).cond("C-Up while it's targeted").note("Navi: a Poe: it hides when looked at"),
     ],
 };
 

@@ -207,9 +207,7 @@ pub const NA_SE_SY_FOUND: u16 = 0x482C;
 pub const PLAYER_CSACTION_1: u8 = 1;
 pub const PLAYER_CSACTION_95: u8 = 95;
 
-/// `MASK_REACTION_SET_GERUDO_WHITE`'s row of `sMaskReactionSetTextIds` (`z_face_reaction.c`), by
-/// `Player_GetMask`.
-pub const MASK_REACTION_GERUDO_WHITE: [u16; 9] = [0x0000, 0x719D, 0x719C, 0x719E, 0x719D, 0x719D, 0x719C, 0x719F, 0x719E];
+use oot_game::face_reaction::{mask_reaction_get_text_id, MASK_REACTION_SET_GERUDO_WHITE};
 
 /// `ATTENTION_RANGE_3`, `ATTENTION_RANGE_6`.
 const ATTENTION_RANGE_3: u8 = 3;
@@ -357,13 +355,6 @@ fn player(play: &PlayState) -> Option<&Player> {
 /// `Message_CloseTextbox` (`z_message.c`), as the other modules write it inline.
 fn message_close_textbox(play: &mut PlayState) {
     play.with_msg(|m, f| m.close_textbox(f.audio));
-}
-
-// shared: MaskReaction_GetTextId
-/// `MaskReaction_GetTextId(play, MASK_REACTION_SET_GERUDO_WHITE)` (`z_face_reaction.c`).
-fn mask_reaction_get_text_id(play: &PlayState) -> u16 {
-    let mask = player(play).map_or(0, |p| p.current_mask) as usize;
-    MASK_REACTION_GERUDO_WHITE.get(mask).copied().unwrap_or(0)
 }
 
 /// `EnGe1_CheckAllCarpentersRescued` (`GET_EVENTCHKINF_CARPENTERS_ALL_RESCUED`).
@@ -649,7 +640,7 @@ impl EnGe1 {
 
     /// `EnGe1_GetReaction_ValleyFloor`.
     fn get_reaction_valley_floor(&mut self, play: &mut PlayState) {
-        let text_id = match mask_reaction_get_text_id(play) {
+        let text_id = match mask_reaction_get_text_id(play, MASK_REACTION_SET_GERUDO_WHITE) {
             0 => 0x6019,
             t => t,
         };
@@ -743,7 +734,7 @@ impl EnGe1 {
 
     /// `EnGe1_GetReaction_GateGuard`.
     fn get_reaction_gate_guard(&mut self, play: &mut PlayState) {
-        let text_id = match mask_reaction_get_text_id(play) {
+        let text_id = match mask_reaction_get_text_id(play, MASK_REACTION_SET_GERUDO_WHITE) {
             0 => 0x6069,
             t => t,
         };

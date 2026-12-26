@@ -28,9 +28,7 @@
 //! switch flag too, lighting one sets its flag with the attention cutscene, and a timed torch put
 //! out by water keeps its flag.
 //!
-//! The whole overlay is ported. Not reached yet: a normal arrow through the flame (`En_Arrow` is
-//! ported, but a child shoots only seeds; the bow comes with Phase 14). The light's glow sprite
-//! (`Lights_GlowCheck`) isn't ported for any actor.
+//! The whole overlay is ported.
 //!
 //! Params: `switchFlag` bits 0 to 5 (`PARAMS_GET_U(params, 0, 6)`); `torchCount` bits 6 to 9
 //! (`PARAMS_GET_U(params, 6, 4)`: 0 a lone torch; else the timed torches lit at once that set the
@@ -228,13 +226,13 @@ fn set_player_unk_860(play: &mut PlayState, v: i16) {
 
 /// `arrow->actor.params = 0; arrow->collider.elem.atDmgInfo.dmgFlags = DMG_ARROW_FIRE`: a normal
 /// arrow through a lit flame becomes a fire arrow. `En_Arrow`'s `collider` (a quad) is its
-/// collider 0. Not reached until the bow (a child's seeds aren't arrows).
+/// collider 0.
 fn en_arrow_set_fire(play: &mut PlayState, h: ActorHandle) {
     let Some(a) = play.actors.get_mut(h) else { return };
     a.base_mut().params = 0;
     match a.collider_mut(0) {
         Some(ColliderMut::Quad(c)) => c.info.at_dmg_info.dmg_flags = DMG_ARROW_FIRE,
-        _ => log::debug!("Obj_Syokudai: En_Arrow's collider isn't ported"),
+        _ => log::debug!("Obj_Syokudai: En_Arrow without its collider"),
     }
 }
 

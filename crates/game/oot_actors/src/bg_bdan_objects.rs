@@ -34,7 +34,7 @@
 //!   falls 400 over 50 frames (by `cos`, `NA_SE_EV_BUYOSTAND_FALL`, `NA_SE_EV_BUYOSTAND_STOP_U`),
 //!   the main camera copied from the active one; with the flag set it starts down.
 //!
-//! The whole overlay is ported but the rumble (`Rumble_Request`). `BgBdanObjects_GetProperty` and
+//! The whole overlay is ported. `BgBdanObjects_GetProperty` and
 //! `_SetProperty` are `En_Ru1`'s (milestone 5).
 //!
 //! Jabu-Jabu (Master Quest) places four: 0x1F00 (room 6, the platform, flag 0x1F), 0xFF01 (room 1,
@@ -345,7 +345,7 @@ impl BgBdanObjects {
                 let me = self.cam_actor(play);
                 play.onepoint_cutscene_init(3070, -99, me, CAM_ID_MAIN);
                 Self::place_player(play, Vec3::new(-1130.0, -1025.0, -3300.0), None);
-                // not ported: Rumble_Request(0.0f, 255, 20, 150).
+                play.rumble.request(0.0, 255, 20, 150);
             }
         } else if self.timer != 0 {
             self.timer -= 1;
@@ -368,13 +368,13 @@ impl BgBdanObjects {
             self.action = Action::OctoPlatformWaitForRutoToAdvanceCutscene;
             self.timer = 30;
             self.set_property(play, JABU_OBJECTS_SET_PROP_CAM_SETTING_DUNGEON0);
-            // not ported: Rumble_Request(0.0f, 255, 20, 150).
+            play.rumble.request(0.0, 255, 20, 150);
         } else {
             if self.timer != 0 {
                 self.timer -= 1;
             }
             if self.timer == 0 {
-                // not ported: Rumble_Request(0.0f, 120, 20, 10).
+                play.rumble.request(0.0, 120, 20, 10);
                 self.timer = 11;
             }
             self.actor.play_sfx_flagged(NA_SE_EV_BUYOSTAND_RISING - SFX_FLAG);
@@ -430,14 +430,14 @@ impl BgBdanObjects {
             self.action = Action::OctoPlatformWaitForBigOctoToStartBattle;
             play.onepoint_cutscene_init(3080, -99, child_cam, CAM_ID_MAIN);
             Self::place_player(play, Vec3::new(-1130.0, -1025.0, -3500.0), Some(0x7530));
-            // not ported: Rumble_Request(0.0f, 255, 30, 150).
+            play.rumble.request(0.0, 255, 30, 150);
         } else {
             self.actor.play_sfx_flagged(NA_SE_EV_BUYOSTAND_FALL - SFX_FLAG);
             if self.timer != 0 {
                 self.timer -= 1;
             }
             if self.timer == 0 {
-                // not ported: Rumble_Request(0.0f, 120, 20, 10).
+                play.rumble.request(0.0, 120, 20, 10);
                 self.timer = 11;
             }
             let y = self.actor.world_pos.y + 140.0;

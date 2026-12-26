@@ -30,8 +30,6 @@
 //!
 //! **@bug (game)**, kept: with no fairy by Link the intro never goes past its look at her (`unk_39C` 28).
 //!
-//! Left out: the rumbles (`Rumble_Override`, `Actor_RequestQuakeAndRumble`'s half).
-//!
 //! Zelda (`En_Zl3` 1, `sZelda`) is moved and told what to do by `boss_ganon2_cs`'s `zelda_*`; she reads
 //! `unk_324`. `Demo_Gj` reads `unk_314`.
 //!
@@ -153,6 +151,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(0x70D7).cond("Zelda, as he's first down"),
         TextLine::new(0x70D8).cond("Zelda, holding him in her light"),
         TextLine::new(0x70D9).cond("Zelda, as he dies"),
+        TextLine::new(0x063E).cond("C-Up while it's targeted").note("Navi: Ganon: really no idea"),
     ],
 };
 
@@ -555,7 +554,7 @@ impl BossGanon2 {
             actor_spawn_floor_dust_ring(play, &self.actor, self.unk_1dc, 25.0, arg3 as i32, 8.0, 500, 10, true);
         }
         self.sfx(play, NA_SE_EN_MGANON_WALK);
-        play.actor_request_quake_and_rumble(2, 10);
+        play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 2, 10);
     }
 
     // --- The fight's helpers.
@@ -583,6 +582,7 @@ impl BossGanon2 {
                     gj.unk_26c = way;
                     gj.kill_flag = true;
                 }
+                play.rumble.set_override(0.0, 150, 20, 50);
                 self.unk_392 = 6;
                 return;
             }
@@ -1125,7 +1125,7 @@ impl ActorImpl for BossGanon2 {
             self.actor.update_bg_check_info(&play.col, 60.0, 60.0, 100.0, UPDBGCHECKINFO_FLAG_0 | UPDBGCHECKINFO_FLAG_2);
             if self.actor.bg_check_flags & BGCHECKFLAG_GROUND != 0 {
                 if self.actor.velocity.y < -5.0 {
-                    play.actor_request_quake_and_rumble(5, 20);
+                    play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 5, 20);
                     play.audio.play_sfx_centered(NA_SE_IT_BOMB_EXPLOSION);
                 }
                 self.actor.velocity.y = 0.0;

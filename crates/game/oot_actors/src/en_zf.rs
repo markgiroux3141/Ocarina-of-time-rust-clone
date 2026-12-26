@@ -52,8 +52,7 @@
 //! ice. The feet shadow (90, at `shadowAlpha`) is the shape's (`ActorShape_Init`'s
 //! `ActorShadow_DrawFeet`, drawn by `Actor_Draw`); `func_8002EBCC`'s
 //! highlight (segment 7, the sword's shine) is its tile at a fixed place, the renderer's texgen. `D_80B4A2F8` (segment 8, a
-//! `gSPTexture` with `IREG(0)`, `IREG(1)`) is called by none of the object's lists. Not ported:
-//! the bombchu (`En_Bom_Chu`, the Dinolfos's check of one).
+//! `gSPTexture` with `IREG(0)`, `IREG(1)`) is called by none of the object's lists.
 //!
 //! The original's (the game's since ADR 0099; Master Quest's above are the tests'): Dodongo's
 //! Cavern: room 3's 0x0500, 0x0501, 0x0600, 0x0601.
@@ -76,7 +75,7 @@ use oot_game::actor_ctx::{
     ACTORCAT_ENEMY, ACTORCAT_EXPLOSIVE, ACTORCAT_PROP, ActorHandle, ActorImpl, ActorProfile, actor_find_nearby, actor_is_locked_on, actor_other_is_locked_on,
     actor_spawn_floor_dust_ring, actor_test_floor_in_direction, audio_play_actor_sfx2, enemy_start_finishing_blow, func_800354b4, func_800355b8,
 };
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::audio::sfx::NA_SE_EN_GOMA_JR_FREEZE;
 use oot_game::collision_check::*;
 use oot_game::effect::EffectInit;
@@ -89,8 +88,7 @@ use crate::player::{self, Player};
 
 /// `ACTOR_EN_ZF` (`actor_table.h`: 0x0025).
 pub const ACTOR_EN_ZF: i16 = 0x0025;
-/// `ACTOR_EN_BOM_CHU` (`actor_table.h`: 0x00DA; not ported).
-pub const ACTOR_EN_BOM_CHU: i16 = 0x00DA;
+pub use crate::en_bom_chu::ACTOR_EN_BOM_CHU;
 /// `OBJECT_ZF` (`object_table.h`: 0x001B).
 pub const OBJECT: &str = "object_zf";
 const SKEL_LIZALFOS: &str = "gLizalfosSkel";
@@ -119,7 +117,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     flags: &[FlagUse::new(Flag::Switch("switchFlag")).reads().sets().note("a pair: set at init, it's gone; set at the second's death")],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x060F).cond("C-Up while it's targeted").note("Navi: a Lizalfos: use the shield"),
+        TextLine::new(0x0610).cond("C-Up while it's targeted").note("Navi: a Dinolfos: use the shield"),
+    ],
 };
 
 /// `EnZfType` (`z_en_zf.h`).

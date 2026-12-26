@@ -5,11 +5,18 @@
 //! In the C the `LightInfo` lives in the actor and the node points at it; here the context holds
 //! each node's info and the actor writes it through its node (`LightContext::set_info`).
 //! `Actor_Draw` binds every light of the list at the actor's position (`Lights_BindAll`), the
-//! rooms without a position (only directional lights). The renderer's lights are the scene's
-//! ambient and two directional ones, so what `bind_all` gives isn't drawn yet
-//! (docs/adr/0023-navi-and-the-opening.md).
+//! rooms without a position (only directional lights).
+//!
+//! A glowing light (`LIGHT_POINT_GLOW`) has a halo: `Lights_GlowCheck`, once a frame is drawn,
+//! compares its depth with the frame's at its pixel (`PlayState::glow_probes`, read back by the
+//! renderer), and `Lights_DrawGlow` draws the next frame's halo when nothing was before it.
 
-use glam::Vec3;
+use glam::{Mat4, Vec3};
+
+use crate::play::{DrawOut, PlayState, ViewInfo};
+
+/// `gGlowCircleTextureLoadDL` and `gGlowCircleDL` (baked with the environment's meshes).
+pub const GLOW_BAKE: &str = "Environment/light_glow";
 
 /// `LightType`.
 pub const LIGHT_POINT_NOGLOW: u8 = 0;
@@ -28,15 +35,15 @@ pub struct LightInfo {
     pub y: i16,
     pub z: i16,
     pub color: [u8; 3],
-    /// `drawGlow`, set by `Lights_GlowCheck` for a glowing light in view (not ported).
-    pub draw_glow: u8,
+    /// `drawGlow`, set by `Lights_GlowCheck` for a glowing light in view.
+    pub draw_glow: bool,
     pub radius: i16,
 }
 
 impl LightInfo {
     /// `Lights_PointSetInfo`.
     pub fn point(ty: u8, x: i16, y: i16, z: i16, color: [u8; 3], radius: i16) -> LightInfo {
-        LightInfo { ty, x, y, z, color, draw_glow: 0, radius }
+        LightInfo { ty, x, y, z, color, draw_glow: false, radius }
     }
     /// `Lights_PointNoGlowSetInfo`.
     pub fn point_no_glow(x: i16, y: i16, z: i16, color: [u8; 3], radius: i16) -> LightInfo {
@@ -99,13 +106,14 @@ impl LightContext {
     }
 
     /// The actor's write of its `LightInfo` (`Lights_Point*SetInfo` on the struct the node
-    /// points at).
+    /// points at: `drawGlow` is left as it is).
     pub fn set_info(&mut self, node: Option<LightNode>, info: LightInfo) {
         if let Some(LightNode(i)) = node
             && let Some(slot) = self.buf.get_mut(i)
             && slot.is_some()
         {
-            *slot = Some(info);
+            let draw_glow = slot.is_some_and(|l| l.draw_glow);
+            *slot = Some(LightInfo { draw_glow, ..info });
         }
     }
 
@@ -130,6 +138,60 @@ impl LightContext {
             }
         }
         out
+    }
+}
+
+/// A glowing light on the screen: its pixel of the 320x240 screen, and its depth there (0 to 1, the
+/// far plane).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct GlowProbe {
+    light: usize,
+    pub pixel: [i32; 2],
+    pub depth: f32,
+}
+
+impl PlayState {
+    /// `Lights_GlowCheck`'s projections: each glowing light within the screen and more than 1 into
+    /// the view, in the list's order.
+    pub fn glow_probes(&self) -> Vec<GlowProbe> {
+        let v = self.view;
+        let view_proj = eng_math::gu_perspective(v.fov, 4.0 / 3.0, 10.0, 12800.0) * v.look_at();
+        let mut out = Vec::new();
+        for &i in &self.light_ctx.list {
+            let Some(l) = self.light_ctx.buf[i].filter(|l| l.ty == LIGHT_POINT_GLOW) else { continue };
+            // Actor_ProjectPos.
+            let c = view_proj * Vec3::new(l.x as f32, l.y as f32, l.z as f32).extend(1.0);
+            let inv_w = if c.w < 1.0 { 1.0 } else { 1.0 / c.w };
+            let (x, y) = (c.x * inv_w, c.y * inv_w);
+            if c.z > 1.0 && x.abs() < 1.0 && y.abs() < 1.0 {
+                out.push(GlowProbe { light: i, pixel: [(x * 160.0 + 160.0) as i32, (y * -120.0 + 120.0) as i32], depth: (c.z * inv_w + 1.0) * 0.5 });
+            }
+        }
+        out
+    }
+
+    /// `Lights_GlowCheck`: a glowing light nearer than what the frame has at its pixel (`depths`, in
+    /// `glow_probes`' order) gets its halo; one off the screen or hidden loses it.
+    pub fn lights_glow_check(&mut self, depths: &[f32]) {
+        let probes = self.glow_probes();
+        for i in self.light_ctx.list.clone() {
+            let glows = probes.iter().zip(depths).any(|(p, &d)| p.light == i && p.depth < d);
+            if let Some(l) = self.light_ctx.buf[i].as_mut().filter(|l| l.ty == LIGHT_POINT_GLOW) {
+                l.draw_glow = glows;
+            }
+        }
+    }
+
+    /// `Lights_DrawGlow`: each halo on the billboard at its light, its scale by the radius squared,
+    /// its colour at alpha 50.
+    pub fn lights_draw_glow(&self, view: &ViewInfo, out: &mut DrawOut) {
+        for l in self.light_ctx.lights().filter(|l| l.ty == LIGHT_POINT_GLOW && l.draw_glow) {
+            let scale = l.radius as f32 * l.radius as f32 * 0.000_002_6;
+            let at = Mat4::from_translation(Vec3::new(l.x as f32, l.y as f32, l.z as f32)) * Mat4::from_scale(Vec3::splat(scale)) * view.billboard;
+            let mut c = crate::env_draw::colored(GLOW_BAKE, Mat4::IDENTITY, [l.color[0], l.color[1], l.color[2], 50], None);
+            c.bones = vec![at];
+            out.xlu.push(c);
+        }
     }
 }
 

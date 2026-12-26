@@ -25,8 +25,6 @@
 //!
 //! The circle shadow (24) is the shape's (`ActorShape_Init`'s, drawn by `Actor_Draw`), at his alpha.
 //!
-//! Not ported: his fairy (`En_Elf`, `FAIRY_KOKIRI`: a placeholder).
-//!
 //! Params: `ENMD_GET_PATH_INDEX` bits 8 to 15 (his path, walked away along and stood at the end
 //! of; 0xFF `ENMD_PATH_NONE`). Where he is and what he does is the scene's (Kokiri Forest, his
 //! house, the Lost Woods) and the story's.
@@ -83,7 +81,8 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     todo: false,
     objects: &[],
     // `EnMd_GetTextId`: every line is a scene's (Kokiri Forest, his house, the Lost Woods), so in
-    // a custom level he says nothing. The mask reactions aren't ported.
+    // a custom level he says nothing. In the forest a mask's text
+    // (`MASK_REACTION_SET_MIDO`) comes first.
     texts: &[
         TextLine::new(0x1045).cond("only in Kokiri Forest, with the Kokiri Emerald").note("what did you do to the Deku Tree?"),
         TextLine::new(0x1034).cond("only in Kokiri Forest, once he's let Link by").note("I'll never accept you"),
@@ -592,7 +591,7 @@ impl EnMd {
         let dz = p.z - self.actor.world_pos.z;
         // Math_FAtan2F(pathDiffX, pathDiffZ) * (65536.0f / (2 * M_PI)), a double product
         // truncated to s16.
-        let yaw = (oot_game::camera::f_atan2f(dx, dz) as f64 * (65536.0 / (2.0 * std::f64::consts::PI))) as i32 as i16;
+        let yaw = eng_math::rad_to_binang(oot_game::camera::f_atan2f(dx, dz));
         smooth_step_to_s(&mut self.actor.world_rot.y, yaw, 4, 4000, 1);
         if dx * dx + dz * dz < 100.0 {
             self.waypoint += 1;
@@ -786,7 +785,10 @@ fn en_md_get_text(play: &PlayState, message_entry: &mut u8, message_state: &mut 
     let s = &play.save;
     match play.scene_id {
         SCENE_KOKIRI_FOREST => {
-            // MaskReaction_GetTextId(play, 0x11): 0 without a mask.
+            let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_MIDO);
+            if text_id != 0 {
+                return text_id;
+            }
             *message_entry = 0;
             *message_state = TEXT_STATE_NONE;
             if s.check_quest_item(QUEST_KOKIRI_EMERALD) {

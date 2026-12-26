@@ -21,6 +21,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use gilrs::ff::{BaseEffect, BaseEffectType, Effect, EffectBuilder, Repeat, Replay, Ticks};
 use gilrs::{Axis, Button, EventType, GamepadId, Gilrs, GilrsBuilder};
 
 use crate::pad::*;
@@ -226,6 +227,9 @@ pub struct Pads {
     /// Raw events since the last `take_events` (for the device probe / calibration).
     events: Vec<String>,
     pub log_events: bool,
+    /// The active pad's motor, `None` when it has none.
+    motor: Option<Effect>,
+    motor_strength: u8,
 }
 
 impl Pads {
@@ -241,6 +245,8 @@ impl Pads {
             raw_axes: HashMap::new(),
             events: Vec::new(),
             log_events: std::env::var_os("OOT_PAD_DEBUG").is_some(),
+            motor: None,
+            motor_strength: 0,
         };
         let first = p.gilrs.gamepads().next().map(|(id, _)| id);
         if let Some(id) = first {
@@ -258,6 +264,47 @@ impl Pads {
         self.active = Some(id);
         self.raw_buttons.clear();
         self.raw_axes.clear();
+        self.motor = self.find_motor(id);
+        self.motor_strength = 0;
+    }
+
+    /// Both motors at full, without an end: [`Pads::rumble`] sets the gain.
+    fn find_motor(&mut self, id: GamepadId) -> Option<Effect> {
+        if !self.gilrs.gamepad(id).is_ff_supported() {
+            return None;
+        }
+        let long = Replay { play_for: Ticks::from_ms(1000), ..Default::default() };
+        let full = |kind| BaseEffect { kind, scheduling: long, ..Default::default() };
+        let effect = EffectBuilder::new()
+            .add_effect(full(BaseEffectType::Strong { magnitude: u16::MAX }))
+            .add_effect(full(BaseEffectType::Weak { magnitude: u16::MAX }))
+            .repeat(Repeat::Infinitely)
+            .gamepads(&[id])
+            .gain(0.0)
+            .finish(&mut self.gilrs);
+        effect.inspect_err(|e| log::warn!("[pad] no rumble: {e}")).ok()
+    }
+
+    /// The active pad has a motor.
+    pub fn has_motor(&self) -> bool {
+        self.motor.is_some()
+    }
+
+    /// The motor's strength from now on, 0 to 255 (0 is off). Does nothing without a motor.
+    pub fn rumble(&mut self, strength: u8) {
+        if strength == self.motor_strength {
+            return;
+        }
+        let Some(motor) = &self.motor else { return };
+        let sent = match (self.motor_strength, strength) {
+            (_, 0) => motor.stop(),
+            (0, s) => motor.set_gain(s as f32 / 255.0).and_then(|()| motor.play()),
+            (_, s) => motor.set_gain(s as f32 / 255.0),
+        };
+        if let Err(e) = sent {
+            log::warn!("[pad] rumble: {e}");
+        }
+        self.motor_strength = strength;
     }
 
     pub fn devices(&self) -> Vec<DeviceInfo> {
@@ -300,6 +347,8 @@ impl Pads {
                 EventType::Disconnected => {
                     if mine {
                         self.active = None;
+                        self.motor = None;
+                        self.motor_strength = 0;
                         let next = self.gilrs.gamepads().find(|(_, g)| g.is_connected()).map(|(id, _)| id);
                         if let Some(n) = next {
                             self.activate(n);

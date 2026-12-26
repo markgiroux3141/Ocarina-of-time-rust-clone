@@ -42,8 +42,6 @@
 //! Its draw puts its circle shadow down itself (`func_80033C30`, 0.25, at its alpha:
 //! `oot_game::shadow::func_80033c30`); the shape has none (`ActorShape_Init(.., NULL, 0)`).
 //!
-//! Not ported here: `Rumble_Request` (no rumble).
-//!
 //! Params: `type` bits 0 to 7, signed (`EnRdType`: -3 a Gibdo rising out of its coffin, -2 a
 //! Gibdo, -1 a ReDead that never mourns, 0 one that doesn't mourn while walking, 1 a ReDead, 2 one
 //! crying, 3 an invisible one (`ACTOR_FLAG_REACT_TO_LENS`)); -1 and up use `gRedeadSkel`, the
@@ -62,7 +60,7 @@ use eng_math::{cos_s, sin_s, smooth_step_to_f, smooth_step_to_s, vec3f_yaw};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_PROP, ActorHandle, ActorImpl, ActorProfile, audio_play_actor_sfx_at, audio_play_actor_sfx2};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::audio::sfx::NA_SE_VO_LI_DAMAGE_S;
 use oot_game::clock::SUNSSONG_INACTIVE;
 use oot_game::collision_check::*;
@@ -130,7 +128,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x062A).cond("C-Up while it's targeted").note("Navi: a ReDead: tap any button"),
+        TextLine::new(0x062D).cond("C-Up while it's targeted").note("Navi: a Gibdo: tap any button"),
+    ],
 };
 
 // The sounds (`include/tables/sfx/enemybank_table.h`; none in `oot_game::audio::sfx` yet).
@@ -694,7 +695,7 @@ impl EnRd {
                         if let Some(me) = play.cur_actor {
                             player::player_set_auto_lock_on_actor(play, me);
                         }
-                        // Rumble_Request(xzDistToPlayer, 255, 20, 150): no rumble.
+                        play.rumble.request(self.actor.xz_dist_to_player, 255, 20, 150);
                     }
                     self.player_stun_wait_timer = 60;
                     audio_play_actor_sfx2(play, NA_SE_EN_REDEAD_AIM);
@@ -835,7 +836,7 @@ impl EnRd {
             }
             self.grab_state += 1;
             player::play_damage_player(play, -8);
-            // Rumble_Request(xzDistToPlayer, 255, 1, 12): no rumble.
+            play.rumble.request(self.actor.xz_dist_to_player, 255, 1, 12);
             self.grab_damage_timer = 20;
             state = REDEAD_GRAB_START; // FALLTHROUGH
         }
@@ -870,7 +871,7 @@ impl EnRd {
                 self.grab_damage_timer = self.grab_damage_timer.wrapping_sub(1);
                 if self.grab_damage_timer == 0 {
                     player::play_damage_player(play, -8);
-                    // Rumble_Request(xzDistToPlayer, 240, 1, 12): no rumble.
+                    play.rumble.request(self.actor.xz_dist_to_player, 240, 1, 12);
                     self.grab_damage_timer = 20;
                     // Player_PlaySfx(player, NA_SE_VO_LI_DAMAGE_S + ageProperties->unk_92).
                     audio_play_actor_sfx_at(play, p.h, NA_SE_VO_LI_DAMAGE_S.wrapping_add(p.unk_92));
@@ -914,7 +915,7 @@ impl EnRd {
                 if let Some(h) = play.player {
                     Self::set_player_freeze_timer(play, h, 60);
                 }
-                // Rumble_Request(xzDistToPlayer, 255, 20, 150): no rumble.
+                play.rumble.request(self.actor.xz_dist_to_player, 255, 20, 150);
                 if let Some(me) = play.cur_actor {
                     player::player_set_auto_lock_on_actor(play, me);
                 }

@@ -44,7 +44,7 @@ use eng_math::{binang_to_rad, cos_s, f2s, sin_s, smooth_step_to_f, smooth_step_t
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_EXPLOSIVE, ActorHandle, ActorImpl, ActorProfile, actor_get_collided_explosive, actor_spawn_floor_dust_ring, audio_play_actor_sfx2, math_cos_f, math_sin_f};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_DODO_M_GND, NA_SE_EN_GOMA_JR_FREEZE, SFX_FLAG};
 use oot_game::collision_check::*;
 use oot_game::effect::EffectInit;
@@ -113,7 +113,18 @@ pub const BIG_PATH: Field = Field::params("params >> 12", 12, 4, Kind::PathIndex
 pub const HIGH: Field = Field::params("params >> 8 (unread)", 8, 8, Kind::Unused, "nothing: the game's are 0xFF").when(W, &[0xFE, 0xFF]);
 
 /// En_Bb's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE, PATH, BOB, BIG_PATH, HIGH], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE, PATH, BOB, BIG_PATH, HIGH],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x061C).cond("C-Up while it's targeted").note("Navi: a Blue Bubble: the shield"),
+        TextLine::new(0x061D).cond("C-Up while it's targeted").note("Navi: a White Bubble: when it stops"),
+        TextLine::new(0x061E).cond("C-Up while it's targeted").note("Navi: a Green Bubble: when its fire vanishes"),
+        TextLine::new(0x0624).cond("C-Up while it's targeted").note("Navi: a Red Bubble: the shield"),
+    ],
+};
 
 /// `NAVI_ENEMY_BLUE_BUBBLE`, `_WHITE_BUBBLE`, `_GREEN_BUBBLE`, `_RED_BUBBLE` (`actor.h`).
 pub const NAVI_ENEMY_BLUE_BUBBLE: u8 = 0x1C;

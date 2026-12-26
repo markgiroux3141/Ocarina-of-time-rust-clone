@@ -67,8 +67,7 @@
 //! `gEffFire1DL`. Bakes (docs/adr/0012-actor-bakes.md): the bodies opaque and translucent (limb 7
 //! nulled), the lantern, the two souls and the flame.
 //!
-//! The whole overlay is ported. Not ported (the framework's, as `En_Poh`'s): the light's glow
-//! and the point lights' shading (BACKLOG #80); the lantern's fragments draw nothing if its list
+//! The whole overlay is ported. Not ported (the framework's, as `En_Poh`'s): the lantern's fragments draw nothing if its list
 //! is only a limb's (BACKLOG #81).
 //!
 //! @bug (game): `EnPoField_SetupFlee` sets `actionFunc` to `EnPoField_Flee` before it checks
@@ -142,6 +141,8 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(TEXT_BIG_POE_BOTTLED).cond("a Big Poe's soul, answered Yes, with an empty bottle").note("you caught a Big Poe! (its place's switch flag set)"),
         TextLine::new(TEXT_POE_NO_BOTTLE).cond("answered Yes, with no empty bottle").note("no empty bottle"),
         TextLine::new(TEXT_POE_NO).cond("answered No").note("you let it go"),
+        TextLine::new(0x065A).cond("C-Up while it's targeted").note("Navi: a Big Poe: it moves fast"),
+        TextLine::new(0x065C).cond("C-Up while it's targeted").note("Navi: a Poe: it doesn't spook easily"),
     ],
 };
 

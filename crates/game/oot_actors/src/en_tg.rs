@@ -7,7 +7,7 @@
 //! (segment 8) and her shirt white (segment 9); the focus 800 up his head (limb 9,
 //! `EnTg_PostLimbDraw`). From a baked mesh (docs/adr/0012-actor-bakes.md).
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId`: no masks yet, so none).
+//! With a mask on, its text (`MASK_REACTION_SET_DANCING_COUPLE`).
 //!
 //! Params: none (the data places 0; the market's texts flip bit 0, `params ^= 1`, and nothing
 //! reads it).
@@ -141,7 +141,10 @@ impl EnTg {
 
     /// `EnTg_GetTextId`.
     pub fn get_text_id(play: &PlayState, next_dialogue: u8) -> u16 {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_DANCING_COUPLE): no masks, so 0.
+        let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_DANCING_COUPLE);
+        if text_id != 0 {
+            return text_id;
+        }
         let odd = next_dialogue % 2 != 0;
         if play.scene_id == SCENE_KAKARIKO_VILLAGE {
             if odd { 0x5089 } else { 0x508A }

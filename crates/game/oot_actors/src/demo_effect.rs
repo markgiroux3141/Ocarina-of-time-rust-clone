@@ -20,8 +20,7 @@
 //!
 //! The draws' changes to the actor (the god lights' turn, the light's flicker, the blue orb's
 //! spin, a medal's first frame, the vertex writes) are made once per game frame in `draw_update`;
-//! their sounds in `draw_sfx`. Not drawn, as elsewhere: the sparkles
-//! (`EffectSsKiraKira_SpawnDispersed`, whose and whose callers' `Rand` calls are made), the
+//! their sounds in `draw_sfx`. Not drawn, as elsewhere: the
 //! look-at the jewels' and the Triforce's texgen read (`func_8002EBCC`, `func_8002ED80`: the
 //! renderer's texgen reads the view).
 //!
@@ -820,13 +819,11 @@ impl DemoEffect {
     fn medal_sparkle(&self, play: &mut PlayState, is_small_spawner: bool) {
         if !is_small_spawner || play.gameplay_frames & 1 == 0 {
             let r = &mut play.rand;
-            if is_small_spawner {
-                let (_vx, _vz) = (r.zero_one() - 0.5, r.zero_one() - 0.5);
-            } else {
-                let (_vx, _vz) = ((r.zero_one() - 0.5) * 2.0, (r.zero_one() - 0.5) * 2.0);
-            }
-            let _pos = Vec3::new(r.centered_float(10.0), r.centered_float(10.0), r.centered_float(10.0)) + self.actor.world_pos;
-            kira_kira_spawn_dispersed(play);
+            let spread = if is_small_spawner { 1.0 } else { 2.0 };
+            let velocity = Vec3::new((r.zero_one() - 0.5) * spread, 0.0, (r.zero_one() - 0.5) * spread);
+            let pos = Vec3::new(r.centered_float(10.0), r.centered_float(10.0), r.centered_float(10.0)) + self.actor.world_pos;
+            // The env colour's alpha is never set in the C; 0 here.
+            play.with_ss(|ss| ss.kirakira_spawn_dispersed(pos, velocity, Vec3::new(0.0, -0.1, 0.0), [255, 255, 255, 0], [255, 255, 100, 0], 1000, 16));
         }
     }
 
@@ -1387,11 +1384,12 @@ impl DemoEffect {
 
     /// `DemoEffect_JewelSparkle`.
     fn jewel_sparkle(&self, play: &mut PlayState, spawner_count: i32) {
-        let _colors = S_JEWEL_SPARKLE_COLORS[(self.u.jewel_type() - DEMO_EFFECT_JEWEL_KOKIRI) as usize];
+        let [prim, env] = S_JEWEL_SPARKLE_COLORS[(self.u.jewel_type() - DEMO_EFFECT_JEWEL_KOKIRI) as usize].map(|c| [c[0], c[1], c[2], 0]);
+        let pos = self.actor.world_pos;
         for _ in 0..spawner_count {
             let r = &mut play.rand;
-            let (_vx, _vz) = ((r.zero_one() - 0.5) * 1.5, (r.zero_one() - 0.5) * 1.5);
-            kira_kira_spawn_dispersed(play);
+            let velocity = Vec3::new((r.zero_one() - 0.5) * 1.5, 0.0, (r.zero_one() - 0.5) * 1.5);
+            play.with_ss(|ss| ss.kirakira_spawn_dispersed(pos, velocity, Vec3::new(0.0, -0.1, 0.0), prim, env, 3000, 16));
         }
     }
 
@@ -1537,13 +1535,6 @@ fn math_atan2f(y: f32, x: f32) -> f32 {
 fn interpolate_cs_frames(play: &PlayState, cue: &CsCmdActorCue) -> f32 {
     let w = oot_game::env::lerp_weight(cue.end_frame, cue.start_frame, play.cs_ctx.frames);
     if w > 1.0 { 1.0 } else { w }
-}
-
-/// `EffectSsKiraKira_SpawnDispersed`: not ported (`Effect_Ss_KiraKira`); its three `Rand` calls
-/// (the velocity's and the acceleration's y, the yaw) are made.
-fn kira_kira_spawn_dispersed(play: &mut PlayState) {
-    let r = &mut play.rand;
-    let (_vy, _ay, _yaw) = (r.zero_one(), r.zero_one(), r.zero_one());
 }
 
 /// The time warp's curve skeleton and animation (`gTimeWarpSkel`, `gTimeWarpAnim`), read once.

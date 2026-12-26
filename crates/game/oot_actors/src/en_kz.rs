@@ -162,10 +162,7 @@ pub const NPC_TALK_STATE_IDLE: i16 = 0;
 pub const NPC_TALK_STATE_TALKING: i16 = 1;
 pub const NPC_TALK_STATE_ACTION: i16 = 2;
 
-/// `MASK_REACTION_SET_KING_ZORA` (`face_reaction.h`: 0x1E).
-const MASK_REACTION_SET_KING_ZORA: usize = 0x1E;
-/// `sMaskReactionSetTextIds[MASK_REACTION_SET_KING_ZORA]` (`z_face_reaction.c`), by `PLAYER_MASK_*`.
-const MASK_REACTION_KING_ZORA: [u16; 9] = [0x0000, 0x718C, 0x718C, 0x718D, 0x718C, 0x718E, 0x718F, 0x718D, 0x718C];
+use oot_game::face_reaction::{mask_reaction_get_text_id, MASK_REACTION_SET_KING_ZORA};
 
 /// `sCylinderInit`.
 const CYLINDER_INIT: ColliderCylinderInit = ColliderCylinderInit {
@@ -285,17 +282,6 @@ fn player(play: &PlayState) -> Option<&Player> {
 fn player_mut(play: &mut PlayState) -> Option<&mut Player> {
     let h = play.player?;
     play.actors.downcast_mut::<Player>(h)
-}
-
-// shared: MaskReaction_GetTextId
-/// `MaskReaction_GetTextId(play, MASK_REACTION_SET_KING_ZORA)` (`z_face_reaction.c`):
-/// `sMaskReactionSetTextIds[set][Player_GetMask]`, his row.
-fn mask_reaction_get_text_id(play: &PlayState, set: usize) -> u16 {
-    let mask = player(play).map_or(0, |p| p.current_mask) as usize;
-    match set {
-        MASK_REACTION_SET_KING_ZORA => MASK_REACTION_KING_ZORA.get(mask).copied().unwrap_or(0),
-        _ => 0,
-    }
 }
 
 /// `EnKz_GetTextIdChild`: 0x402B with the Sapphire, 0x401C once he has the letter, else 0x401A
@@ -802,10 +788,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_mask_reactions_are_king_zoras_row() {
-        // PLAYER_MASK_ZORA (6): 0x718F; PLAYER_MASK_GORON (5): 0x718E.
-        assert_eq!(MASK_REACTION_KING_ZORA[6], 0x718F);
-        assert_eq!(MASK_REACTION_KING_ZORA[5], 0x718E);
+    fn the_bakes_are_three() {
         assert_eq!(bakes().len(), 3);
     }
 }

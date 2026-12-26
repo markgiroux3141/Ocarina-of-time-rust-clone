@@ -289,7 +289,7 @@ impl FileSelect<'_> {
     fn confirm_file(&mut self) {
         if self.pressed(BTN_START) || self.pressed(BTN_A) {
             if self.fs.confirm_button_index == FS_BTN_CONFIRM_YES {
-                // (Rumble_Request: no rumble.)
+                self.rumble.request(300.0, 180, 20, 100);
                 self.sfx(NA_SE_SY_FSEL_DECIDE_L);
                 self.fs.select_mode = SM_FADE_OUT;
                 self.audio.func_800f6964(0xF);

@@ -28,7 +28,7 @@
 //! sets `INFTABLE_176` after text 0x6061 and `INFTABLE_178` after 0x6064, texts these carpenters
 //! never say (theirs are 0x50xx, a mask's 0x71xx): the flags are never set here.
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId`: no masks yet, so none).
+//! With a mask on, its text (`MASK_REACTION_SET_CARPENTER_1` to `_4` by type).
 //!
 //! Params: `type` bits 0 to 1 (`ENDAIKUKAKARIKO_GET_TYPE`: 0 Ichiro, 1 Sabooro, 2 Jiro, 3 Shiro:
 //! the trousers' colour, the head, `initFlags`, the texts); `pathIndex` bits 8 to 15
@@ -397,10 +397,8 @@ impl EnDaikuKakariko {
         talk_state
     }
 
-    /// The text `EnDaikuKakariko_HandleTalking` picks.
+    /// The text `EnDaikuKakariko_HandleTalking` picks without a mask on.
     pub fn text_id(&self) -> u16 {
-        // MaskReaction_GetTextId(play, sMaskReactionSets[type]) (MASK_REACTION_SET_CARPENTER_1
-        // to _4): no masks, so 0.
         match self.ty() {
             0 => {
                 if self.flags & 8 != 0 {
@@ -444,7 +442,11 @@ impl EnDaikuKakariko {
             if (0..=SCREEN_WIDTH).contains(&screen_x) && (0..=SCREEN_HEIGHT).contains(&screen_y) && self.talk_state == 0 {
                 let a = self.actor.clone();
                 if offer_talk(play, &a, 100.0) {
-                    self.actor.text_id = self.text_id();
+                    // sMaskReactionSets[type]: MASK_REACTION_SET_CARPENTER_1 to _4.
+                    self.actor.text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_CARPENTER_1 + self.ty() as usize);
+                    if self.actor.text_id == 0 {
+                        self.actor.text_id = self.text_id();
+                    }
                 }
             }
         }

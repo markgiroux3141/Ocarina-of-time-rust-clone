@@ -54,8 +54,6 @@
 //! His circle shadow is the shape's (`ActorShape_Init`'s, drawn by `Actor_Draw`; the death shrinks
 //! `shape.shadowScale`).
 //!
-//! Not ported: the rumble (`Rumble_Override`, logged).
-//!
 //! **@bug (game)**, kept: his profile's id is `ACTOR_EN_DODONGO` (0x12), so his actor's `id` is the
 //! Dodongo's; the decay reads `D_808C7000[256]` past the table's 254 entries (the padding's two
 //! zeros at 254 and 255, then the collider data's first byte, 3), so its last step writes again
@@ -77,7 +75,7 @@ use eng_math::{cos_s, sin_s, smooth_step_to_f, smooth_step_to_s, vec3f_yaw};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_BOSS, ACTORCAT_EXPLOSIVE, ActorImpl, ActorProfile, actor_spawn_floor_dust_ring, audio_play_actor_sfx2, enemy_start_finishing_blow, func_80033480};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::audio::bgm::{seq_cmd1, start_seq};
 use oot_game::audio::sfx::*;
 use oot_game::audio::{NA_BGM_BOSS_CLEAR, NA_BGM_FIRE_BOSS, SEQ_PLAYER_BGM_MAIN};
@@ -126,7 +124,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x060C).cond("C-Up while it's targeted").note("Navi: King Dodongo: give it a shock"),
+    ],
 };
 
 /// `NAVI_ENEMY_KING_DODONGO` (`actor.h`).
@@ -442,10 +442,7 @@ fn last(a: &Option<Anim>) -> f32 {
     a.as_ref().map(|a| a.last_frame()).unwrap_or(0.0)
 }
 
-/// `RAD_TO_BINANG` (`(s16)(radians * (0x8000 / M_PI))`, truncated).
-fn rad_to_binang(r: f32) -> i16 {
-    (r * (32768.0 / std::f32::consts::PI)) as i32 as i16
-}
+use eng_math::rad_to_binang;
 
 pub struct BossDodongo {
     pub actor: Actor,
@@ -1051,7 +1048,7 @@ impl BossDodongo {
             self.action = Action::LayDown;
             audio_play_actor_sfx2(play, NA_SE_IT_BOMB_EXPLOSION);
             audio_play_actor_sfx2(play, NA_SE_EN_DODO_K_DAMAGE);
-            play.actor_request_quake_and_rumble(4, 10);
+            play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 4, 10);
             self.health -= 2;
             // Make sure not to die from the bomb explosion.
             if self.health <= 0 {
@@ -1156,10 +1153,10 @@ impl BossDodongo {
                     audio_play_actor_sfx2(play, NA_SE_EN_DODO_K_WALK);
                 }
                 if self.sub_cam_id == SUB_CAM_ID_DONE {
-                    play.actor_request_quake_and_rumble(4, 10);
+                    play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 4, 10);
                 } else {
                     self.unk_1b6 = 10;
-                    log::debug!("Boss_Dodongo: Rumble_Override(0, 180, 20, 100) not ported");
+                    play.rumble.set_override(0.0, 180, 20, 100);
                 }
             }
         }
@@ -1256,7 +1253,7 @@ impl BossDodongo {
                 play.camera_request_quake(CAM_ID_MAIN, 6, 8);
                 let w = self.actor.world_pos;
                 func_80033480(play, Vec3::new(w.x, w.y + 60.0, w.z), 250.0, 40, 800, 10, 0);
-                play.actor_request_quake_and_rumble(6, 15);
+                play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 6, 15);
             } else {
                 self.actor.velocity.y = 15.0;
                 audio_play_actor_sfx2(play, NA_SE_EN_DODO_K_COLI2);

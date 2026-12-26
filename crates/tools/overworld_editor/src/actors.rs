@@ -170,6 +170,7 @@ pub const NAMES: &[(&str, &str, Group)] = &[
     ("En_Honotrap", "Fire eye trap", Group::Enemy),
     ("Obj_Mure", "Fish, bugs or butterflies", Group::Effect),
     ("En_Fish", "Fish", Group::Effect),
+    ("Fishing", "Fishing pond's owner", Group::Character),
     ("En_Wonder_Talk", "Spot to check", Group::Trigger),
     ("Bg_Toki_Hikari", "Temple of Time windows", Group::SetPiece),
     ("Bg_Toki_Swd", "Master Sword in its pedestal", Group::SetPiece),
@@ -332,6 +333,23 @@ pub const NAMES: &[(&str, &str, Group)] = &[
     ("En_Horse_Normal", "Horse", Group::Character),
     ("En_Bom", "Bomb", Group::Item),
     ("En_Bombf", "Bomb Flower", Group::Object),
+    ("En_Changer", "Treasure Box Shop Chests", Group::SetPiece),
+    ("En_Mm", "Running Man", Group::Character),
+    ("En_Dnt_Demo", "Forest Stage", Group::SetPiece),
+    ("En_Dnt_Jiji", "Forest Stage leader", Group::Character),
+    ("En_Guest", "Mask Shop customer", Group::Character),
+    ("En_Hs", "Grog", Group::Character),
+    ("En_Torch", "Grotto chest", Group::SetPiece),
+    ("En_Gb", "Poe Collector", Group::Character),
+    ("En_Takara_Man", "Treasure Box Shop Man", Group::Character),
+    ("En_Syateki_Man", "Shooting Gallery Man", Group::Character),
+    ("En_Syateki_Itm", "Shooting Gallery", Group::SetPiece),
+    ("En_Wall_Tubo", "Bombchu Bowling Target", Group::SetPiece),
+    ("Bg_Bom_Guard", "Bombchu Bowling Fence", Group::SetPiece),
+    ("Bg_Bowl_Wall", "Bombchu Bowling Wall", Group::SetPiece),
+    ("En_Bom_Bowl_Pit", "Bombchu Bowling Hole", Group::SetPiece),
+    ("En_Bom_Bowl_Man", "Bombchu Bowling Shopkeeper", Group::Character),
+    ("En_Bom_Chu", "Bombchu", Group::Item),
     ("En_Tite", "Tektite", Group::Enemy),
     ("Bg_Spot18_Obj", "Goron statue", Group::SetPiece),
     ("Bg_Spot18_Shutter", "Darunia's door", Group::SetPiece),
@@ -340,6 +358,19 @@ pub const NAMES: &[(&str, &str, Group)] = &[
     ("Bg_Spot16_Bombstone", "Cavern's boulder", Group::SetPiece),
     ("En_Hata", "Flagpole", Group::Object),
     ("En_Go2", "Goron", Group::Character),
+    ("En_Go", "Goron (older ones)", Group::Character),
+    ("En_Clear_Tag", "Arwing", Group::Enemy),
+    ("En_Sda", "Link's own-shaped shadow", Group::Effect),
+    ("En_Nwc", "Sixteen cucco chicks", Group::Character),
+    ("En_Bird", "Brown bird", Group::Character),
+    ("En_Lightbox", "Stone block to throw", Group::Object),
+    ("En_Pu_box", "Stone block to push", Group::Object),
+    ("Bg_Pushbox", "Push box (crashes the game)", Group::Object),
+    ("En_Scene_Change", "Nothing (En_Scene_Change)", Group::Trigger),
+    ("Item_Inbox", "Get-item model, unlit", Group::Item),
+    ("En_Arow_Trap", "Arrow trap (invisible)", Group::Trigger),
+    ("En_OE2", "Nothing (En_OE2)", Group::Trigger),
+    ("En_Vase", "Vase (scenery)", Group::Object),
     ("Bg_Spot18_Basket", "Goron City's urn", Group::SetPiece),
     ("Bg_Spot18_Futa", "Urn's lid", Group::SetPiece),
     ("En_Gm", "Medigoron", Group::Character),
@@ -478,11 +509,17 @@ pub const NAMES: &[(&str, &str, Group)] = &[
     ("En_Xc", "Sheik", Group::Character),
 ];
 
+/// The actors whose profile carries another id than their row of `actor_table.h`.
+const ROWS: [(&str, i16); 6] = [("Boss_Dodongo", 0x27), ("En_Goma", 0x2B), ("En_Bdfire", 0x30), ("En_Fhg_Fire", 0x6D), ("En_Heishi1", 0x8F), ("En_Vb_Ball", 0xAD)];
+
 /// An actor the editor can place.
 #[derive(Clone)]
 pub struct Entry {
     pub name: &'static str,
+    /// The actor table's row the game spawns it from.
     pub id: i16,
+    /// The id its profile carries, when it's another (the C's own slips: King Dodongo's says Dodongo).
+    pub profile_id: Option<i16>,
     pub label: String,
     pub group: Group,
     /// Its profile's object file (`gameplay_keep` for one that needs none of its own).
@@ -573,7 +610,8 @@ impl Catalogue {
             .map(|p: &ActorProfile| {
                 let (label, group) = names.get(p.name).map_or_else(|| (p.name.replace('_', " "), Group::Object), |&(l, g)| (l.to_string(), g));
                 let (about, params_doc, flags_doc) = module_docs(root, p.name);
-                Entry { name: p.name, id: p.id, label, group, object: p.object, schema: p.schema, about, params_doc, flags_doc }
+                let id = ROWS.iter().find(|r| r.0 == p.name).map_or(p.id, |r| r.1);
+                Entry { name: p.name, id, profile_id: (id != p.id).then_some(p.id), label, group, object: p.object, schema: p.schema, about, params_doc, flags_doc }
             })
             .collect();
         let by_name = entries.iter().enumerate().map(|(i, e)| (e.name, i)).collect();

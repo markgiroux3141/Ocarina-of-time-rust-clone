@@ -31,8 +31,6 @@
 //! Her circle shadow is the shape's (`ActorShape_Init`'s, drawn by `Actor_Draw`; her death takes
 //! its scale to 0).
 //!
-//! Not ported: the rumble (`Rumble_Override`, logged).
-//!
 //! Params: unused (the data's 0xFFFF).
 //! Flags: reads EVENTCHKINF_BEGAN_GOHMA_BATTLE (set: a second try, the intro cut short) and sets
 //! it as the fight starts; reads the room's clear flag (set: beaten, the warp and the heart
@@ -47,7 +45,7 @@ use eng_math::{approach_f, approach_s, approach_zero_f, atan2_s, cos_s, sin_s, s
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_BOSS, ActorImpl, ActorProfile, actor_spawn_floor_dust_ring, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::event_chk_inf;
 use oot_game::audio::bgm::{seq_cmd1, start_seq};
 use oot_game::audio::sfx::*;
@@ -92,7 +90,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x0601).cond("C-Up while it's targeted").note("Navi: Gohma: its eye is vulnerable when it's red"),
+    ],
 };
 
 /// `WARP_DUNGEON_CHILD` (`DoorWarp1Type`).
@@ -681,11 +681,6 @@ impl BossGoma {
         play.player_set_cs_action_with_halted_actors(me, mode);
     }
 
-    /// `Rumble_Override`: not ported.
-    fn rumble(strength: u8) {
-        log::debug!("Boss_Goma: Rumble_Override({strength}) not ported");
-    }
-
     /// `BossGoma_PlayEffectsAndSfx`: dust under her right (`arg2` 0, 1, 3) and left (0, 2, 3)
     /// claws, and her landing's or her step's sound.
     fn play_effects_and_sfx(&mut self, play: &mut PlayState, arg2: i16, amount_minus1: i16) {
@@ -1126,7 +1121,7 @@ impl BossGoma {
                     self.current_anim_frame_count = last(&self.anims.initial_landing);
                     self.play_effects_and_sfx(play, 0, 5);
                     self.frames_until_next_action = 15;
-                    Self::rumble(200);
+                    play.rumble.set_override(0.0, 200, 20, 20);
                 }
             }
             130 => {
@@ -1207,7 +1202,7 @@ impl BossGoma {
         approach_s(&mut self.actor.shape_rot.x, 0, 2, 0xBB8);
         if self.skel.on_frame(107.0) {
             self.play_effects_and_sfx(play, 0, 8);
-            Self::rumble(150);
+            play.rumble.set_override(0.0, 150, 20, 20);
         }
         self.visual_state = VISUALSTATE_DEFEATED;
         self.eye_state = EYESTATE_IRIS_NO_FOLLOW_NO_IFRAMES;
@@ -1452,7 +1447,7 @@ impl BossGoma {
                 }
                 if self.skel.on_frame(10.0) {
                     self.play_effects_and_sfx(play, 3, 5);
-                    play.actor_request_quake_and_rumble(5, 15);
+                    play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 5, 15);
                 }
                 if self.skel.on_frame(last(&self.anims.attack)) {
                     self.action_state = 1;
@@ -1551,7 +1546,7 @@ impl BossGoma {
             self.setup_floor_land();
             self.actor.velocity.y = 0.0;
             self.play_effects_and_sfx(play, 0, 8);
-            play.actor_request_quake_and_rumble(5, 15);
+            play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 5, 15);
         }
     }
 
@@ -1566,7 +1561,7 @@ impl BossGoma {
             self.setup_floor_land_struck_down();
             self.actor.velocity.y = 0.0;
             self.play_effects_and_sfx(play, 0, 8);
-            play.actor_request_quake_and_rumble(10, 15);
+            play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 10, 15);
             audio_play_actor_sfx2(play, NA_SE_EN_GOMA_DAM1);
         }
     }
@@ -1860,7 +1855,7 @@ impl BossGoma {
                 self.sfx_faint_timer = 100;
                 self.frames_until_next_action = if dmg_flags & DMG_DEKU_NUT != 0 { 40 } else { 90 };
                 self.timer = 4;
-                play.actor_request_quake_and_rumble(4, 12);
+                play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 4, 12);
             }
         }
     }

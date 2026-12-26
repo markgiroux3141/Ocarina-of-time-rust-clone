@@ -53,7 +53,7 @@ if /i "%~1"=="city" (
     set "args=--preset fire-hammer --room 5 --at=1560,2800,-600,8192"
     shift
 ) else if /i "%~1"=="wall" (
-    set "args=--preset fire-hammer --room 16 --at=700,2940,190,16384"
+    set "args=--preset fire-hammer --room 16 --at=603,2960,-190,16384"
     shift
 ) else if /i "%~1"=="maze" (
     set "args=--preset fire-hammer --room 10 --at=-1100,2800,-120,-20000"
@@ -62,7 +62,7 @@ if /i "%~1"=="city" (
     set "args=--preset fire-hammer --room 10 --at=-1530,2800,-240,8192"
     shift
 ) else if /i "%~1"=="pillar" (
-    set "args=--preset fire-hammer --room 13 --at=-1900,4400,0,-16384"
+    set "args=--preset fire-hammer --room 13 --at=-1785,4640,640,-16384"
     shift
 ) else if /i "%~1"=="steps" (
     set "args=--preset fire-hammer --room 14 --at=-2200,4180,-880,16384"

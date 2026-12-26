@@ -11,7 +11,7 @@
 //! block's sound and dust; the last one rings `NA_SE_SY_CORRECT_CHIME`. With the flag set at init the
 //! stairs are down.
 //!
-//! The whole overlay is ported but the rumble (`Rumble_Request`). @bug (game): steps 2 to 5 never
+//! The whole overlay is ported. @bug (game): steps 2 to 5 never
 //! reach the action that does nothing (`func_80888A58` ends in itself): they go on falling and being
 //! put back.
 //!
@@ -293,7 +293,7 @@ impl BgHidanHamstep {
                 if self.unk_244 == 1 {
                     Self::quake(play, 0, 0, 500, 20);
                     audio_play_actor_sfx2(play, NA_SE_EV_BLOCK_BOUND);
-                    // not ported: Rumble_Request(xyzDistToPlayerSq, 255, 20, 150).
+                    play.rumble.request(self.actor.xyz_dist_to_player_sq, 255, 20, 150);
                     self.func_80888638(play);
                 }
             }
@@ -338,7 +338,7 @@ impl BgHidanHamstep {
                 if self.unk_244 == 1 {
                     Self::quake(play, 20, 1, 0, 7);
                     audio_play_actor_sfx2(play, NA_SE_EV_BLOCK_BOUND);
-                    // not ported: Rumble_Request(SQ(100.0f), 255, 20, 150).
+                    play.rumble.request(10000.0, 255, 20, 150);
                     Self::func_808884c8(play, self.actor.world_pos, self.actor.shape_rot.y);
                     // OOT_VERSION >= PAL_1_0.
                     if self.step() == 5 {

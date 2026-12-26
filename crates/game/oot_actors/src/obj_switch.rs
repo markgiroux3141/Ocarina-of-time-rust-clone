@@ -22,10 +22,9 @@
 //! waits for the camera to look at it (`func_8005B198`: the switch category) or 100 frames before
 //! it moves (`cooldownOn`, `cooldownTimer`).
 //!
-//! The whole overlay is ported. Not ported: the rumble (`Rumble_Request`, for no actor), and `Obj_Ice_Poly`, which a frozen
-//! switch spawns as a placeholder: the ice would hold the switch (its parent's `freezeTimer` at
-//! 40 a frame) until it melts, so here a frozen switch goes off on its second frame (the frozen
-//! flag reads as a hit). The crystal's highlight (`func_8002ED80` with 0: only the
+//! The whole overlay is ported. A frozen
+//! switch spawns `Obj_Ice_Poly`, whose ice holds the switch (its parent's `freezeTimer` at
+//! 40 a frame) until it melts. The crystal's highlight (`func_8002ED80` with 0: only the
 //! look-at for the texgen, which the renderer takes from the view) is the renderer's.
 //!
 //! Params: `type` bits 0 to 2 (`OBJSWITCH_TYPE`, `ObjSwitchType`: 0 floor, 1 rusty floor, 2 eye,
@@ -690,7 +689,7 @@ impl ObjSwitch {
             if self.actor.scale.y <= FLOOR_DOWN_SCALE_Y {
                 self.floor_down_init();
                 audio_play_actor_sfx2(play, NA_SE_EV_FOOT_SWITCH);
-                // Rumble_Request(xyzDistToPlayerSq, 120, 20, 10): not ported.
+                play.rumble.request(self.actor.xyz_dist_to_player_sq, 120, 20, 10);
             }
         }
     }
@@ -750,7 +749,7 @@ impl ObjSwitch {
             if self.actor.scale.y >= FLOOR_UP_SCALE_Y {
                 self.floor_up_init();
                 audio_play_actor_sfx2(play, NA_SE_EV_FOOT_SWITCH);
-                // A toggle's Rumble_Request(xyzDistToPlayerSq, 120, 20, 10): not ported.
+                play.rumble.request(self.actor.xyz_dist_to_player_sq, 120, 20, 10);
             }
         }
     }

@@ -106,6 +106,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(0x10DE).cond("answered Yes, the item not usable yet").note("so sorry! you can't buy that right now"),
         TextLine::new(0x10A7).cond("answered Yes, a sale").note("thank you very much! (the item offered)"),
         TextLine::new(0x10A4).cond("answered No").note("yikes! I'm going home then"),
+        TextLine::new(0x064E).cond("C-Up while it's targeted").note("Navi: a Business Scrub: it hides"),
     ],
 };
 

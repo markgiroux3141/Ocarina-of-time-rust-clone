@@ -20,7 +20,7 @@
 //! their size by how fast they fall; a quake on the main camera by the same strength, and
 //! `NA_SE_EV_PILLAR_SINK`. Down, its switch flag set. With the flag set at init it starts down.
 //!
-//! The whole overlay is ported. Not ported: `Rumble_Request` (BACKLOG #60, logged). The dust's
+//! The whole overlay is ported. The dust's
 //! and sparkles' z offsets are added in world space whatever the stairs' yaw, as in the C (room 2's
 //! stairs face -x and run along +z), and their height is 20 over the stairs' `floorHeight`, which
 //! nothing sets for a BG actor: 0, room 2's floor.
@@ -213,8 +213,7 @@ impl BgDdanKd {
         let mut velocity = Vec3::new(0.0, 5.0, 0.0);
         let accel = Vec3::new(0.0, -0.45, 0.0);
         smooth_step_to_f(&mut self.actor.speed_xz, 4.0, 0.5, 0.025, 0.0);
-        // Rumble_Request(500.0f, 120, 20, 10): no rumble (BACKLOG #60).
-        log::trace!("Bg_Ddan_Kd: Rumble_Request(500, 120, 20, 10) not ported");
+        play.rumble.request(500.0, 120, 20, 10);
         let target = self.actor.home_pos.y - FALL;
         let speed = self.actor.speed_xz;
         if smooth_step_to_f(&mut self.actor.world_pos.y, target, 0.075, speed, 0.0075) == 0.0 {

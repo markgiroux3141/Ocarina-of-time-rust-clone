@@ -5,8 +5,6 @@
 //! flag 0x1F, so it isn't spawned again. Drawn opaque, or translucent while a `Door_Warp1` is
 //! further from the camera than it (the warp's rays seen through it).
 //!
-//! Not ported: the culling volume (`cullingVolumeDistance` and the rest: no actor culls).
-//!
 //! Params: none (the bosses spawn it with 0).
 //! Flags: reads collectible flag 0x1F (set: gone at init) and sets it when Link takes it.
 

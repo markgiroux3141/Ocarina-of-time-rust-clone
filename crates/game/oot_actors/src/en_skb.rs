@@ -37,7 +37,7 @@ use eng_math::{smooth_step_to_f, smooth_step_to_s};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, audio_play_actor_sfx2, math_cos_f, math_sin_f};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::*;
 use oot_game::collision_check::*;
 use oot_game::effect::hahen::HAHEN_OBJECT_DEFAULT;
@@ -60,7 +60,15 @@ pub const PROFILE: ActorProfile =
 pub const SIZE: Field = Field::whole("params", Kind::Range(0, 0x7FFF), "its size: scale (params × 0.1 + 1) × 0.01, larger spheres and reach");
 
 /// En_Skb's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[SIZE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[SIZE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0655).cond("C-Up while it's targeted").note("Navi: a Stalchild: attack it repeatedly"),
+    ],
+};
 
 /// `NAVI_ENEMY_STALCHILD` (`actor.h`: 0x55).
 const NAVI_ENEMY_STALCHILD: u8 = 0x55;

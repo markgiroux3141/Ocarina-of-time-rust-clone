@@ -11,7 +11,8 @@
 //! vertices' colours (`DrawParams::vertex_colors`) and the draw's prim and env colours.
 //!
 //! Every quad the menu draws covers its whole texture (its vertices' texture coordinates are
-//! the texture's size), so the baked texture coordinates are the C's.
+//! the texture's size), so the baked texture coordinates are the C's. Link's picture on the
+//! equipment page is the exception: its strips' coordinates are fragments of the portrait's.
 //!
 //! **The pause map's rooms** (`KaleidoScope_DrawDungeonMap`) are CI4 textures the menu writes in
 //! RAM (`mapSegment`, recoloured by `KaleidoScope_OverridePalIndexCI4`) and draws through a
@@ -37,6 +38,7 @@
 use eng_gfx::{DrawCmd, DrawParams, MeshKey, SegmentValues};
 use glam::{Mat4, Vec3};
 
+use super::equipment::{PAUSE_EQUIP_PLAYER_FRAG_HEIGHT, PAUSE_EQUIP_PLAYER_FRAGS, PAUSE_EQUIP_PLAYER_HEIGHT, PAUSE_EQUIP_PLAYER_WIDTH};
 use crate::gbi::{Dl, G_IM_FMT_I, G_IM_FMT_IA, G_IM_FMT_RGBA, G_IM_SIZ_4B, G_IM_SIZ_8B, G_IM_SIZ_16B, G_IM_SIZ_32B, G_TX_CLAMP, G_TX_WRAP, ac, cc_ab, cc_c, cc_d};
 use crate::pack::{MeshBake, keys};
 use crate::sprite::{Load, Quad, SEG_COLOR, SEG_TILE, SpriteBake, TexSrc, Tile1};
@@ -140,9 +142,35 @@ pub enum KTex {
     /// `sMapMarkInfoTable[i]`'s texture (`parameter_static`): `gMapChestIconTex` (RGBA16 8x8),
     /// `gMapBossIconTex` (IA8 8x8).
     MapMark(u8),
+    /// `gSongNoteTex` (`icon_item_static`, IA8 16x24).
+    SongNote,
+    /// `gHeartPieceIcon1Tex` to `gHeartPieceIcon3Tex` (`icon_item_static`, IA8 48x48).
+    HeartPieces(u8),
+    /// `sOcarinaBtnTextures[OCARINA_BTN_*]` (`parameter_static`, IA8 16x16).
+    OcarinaBtn(u8),
+    /// `gCounterDigit0Tex + 8 * 16 * n` (`parameter_static`, I8 8x16).
+    CounterDigit(u8),
+    /// The world map's strips (`gWorldMapImageTex`, `icon_item_field_static`, CI8 216x128 with
+    /// `gWorldMapImageTLUT`, 9 rows each, the last one 2), point sampled.
+    WorldMapImage(u8),
+    /// `cloudTexs[i]` (I4), `gWorldMapAreaBox1Tex` to `8` (IA4, point sampled), `gWorldMapDotTex` and
+    /// `gWorldMapArrowTex` (IA8 8x8): `icon_item_field_static`.
+    WorldMapCloud(u8),
+    WorldMapAreaBox(u8),
+    WorldMapDot,
+    WorldMapArrow,
+    /// A world map point's name and an area's (`map_name_static`, English: IA4 128x16, IA8 80x32).
+    PointName(u16),
+    PositionName(u8),
+    /// `gPauseCurrentPositionENGTex` (`icon_item_nes_static`, I4 64x8).
+    CurrentPosition,
     /// A floor's room map (`map_48x85_static`, CI4 48x85), point sampled: the bake has the file's
     /// first map, the draw its own texels (`KQuad::image`).
     RoomMap,
+    /// A 64x32 strip of the equipment page's Link (`KaleidoScope_DrawEquipmentImage`, RGBA16, the last
+    /// one 16 high), point sampled and clamped: the bake has other texels of the picture's size, the
+    /// draw the frame's portrait (`DrawParams::portrait`).
+    PlayerImage(u8),
     /// `gPromptCursorLeftDL`'s and `gPromptCursorRightDL`'s `gPausePromptCursorTex`
     /// (`icon_item_static`, I4 48x48).
     PromptCursor,
@@ -182,7 +210,20 @@ impl KTex {
             KTex::DungeonMap(s) => format!("dungeon/{s}"),
             KTex::Icon24(s) => format!("icon24/{s}"),
             KTex::MapMark(i) => format!("map_mark/{i}"),
+            KTex::SongNote => "song_note".into(),
+            KTex::HeartPieces(i) => format!("heart_pieces/{i}"),
+            KTex::OcarinaBtn(i) => format!("ocarina_btn/{i}"),
+            KTex::CounterDigit(d) => format!("counter/{d}"),
+            KTex::WorldMapImage(i) => format!("world_map/{i}"),
+            KTex::WorldMapCloud(i) => format!("world_map/cloud_{i}"),
+            KTex::WorldMapAreaBox(i) => format!("world_map/box_{i}"),
+            KTex::WorldMapDot => "world_map/dot".into(),
+            KTex::WorldMapArrow => "world_map/arrow".into(),
+            KTex::PointName(i) => format!("point_name/{i}"),
+            KTex::PositionName(i) => format!("position_name/{i}"),
+            KTex::CurrentPosition => "current_position".into(),
             KTex::RoomMap => "room_map".into(),
+            KTex::PlayerImage(i) => format!("player_image/{i}"),
             KTex::PromptCursor => "prompt_cursor".into(),
             KTex::ContinuePlaying => "continue_playing".into(),
             KTex::Title(s) => format!("title/{s}"),
@@ -224,8 +265,37 @@ impl KTex {
                 // gDPLoadTextureBlock_Runtime(..., G_TX_NOMIRROR | G_TX_WRAP, ..., G_TX_NOMASK, ...).
                 if i == 0 { (sym("parameter_static", "gMapChestIconTex"), Load::new(G_IM_FMT_RGBA, G_IM_SIZ_16B, 8, 8, G_TX_WRAP)) } else { (sym("parameter_static", "gMapBossIconTex"), ia8(8, 8)) }
             }
+            KTex::SongNote => (sym("icon_item_static", "gSongNoteTex"), ia8(16, 24)),
+            KTex::HeartPieces(i) => (sym("icon_item_static", ["gHeartPieceIcon1Tex", "gHeartPieceIcon2Tex", "gHeartPieceIcon3Tex"][i as usize]), ia8(48, 48)),
+            KTex::OcarinaBtn(i) => {
+                const BTN: [&str; 5] = ["gOcarinaBtnIconATex", "gOcarinaBtnIconCDownTex", "gOcarinaBtnIconCRightTex", "gOcarinaBtnIconCLeftTex", "gOcarinaBtnIconCUpTex"];
+                (sym("parameter_static", BTN[i as usize]), ia8(16, 16))
+            }
+            KTex::CounterDigit(d) => (sym("parameter_static", &format!("gCounterDigit{d}Tex")), Load::new(G_IM_FMT_I, G_IM_SIZ_8B, 8, 16, G_TX_WRAP)),
+            KTex::WorldMapImage(i) => {
+                // CI8 through the TLUT, which is RGBA16: the same texels. 128 % 9 rows in the last.
+                let h = if i == 14 { 2 } else { 9 };
+                let src = TexSrc::Ci8 { file: "icon_item_field_static".into(), offset: i as u32 * 216 * 9, tlut: WORLD_MAP_IMAGE_TLUT, pixels: 216 * h };
+                (src, Load::new(G_IM_FMT_RGBA, G_IM_SIZ_16B, 216, h, G_TX_WRAP))
+            }
+            KTex::WorldMapCloud(i) => {
+                let (s, w, h) = super::world_map::CLOUD_TEXS[i as usize];
+                (sym("icon_item_field_static", s), Load::new(G_IM_FMT_I, G_IM_SIZ_4B, w, h, G_TX_WRAP))
+            }
+            KTex::WorldMapAreaBox(i) => {
+                let (w, h) = super::world_map::AREA_BOX_SIZES[i as usize - 1];
+                (sym("icon_item_field_static", &format!("gWorldMapAreaBox{i}Tex")), ia4(w, h))
+            }
+            KTex::WorldMapDot => (sym("icon_item_field_static", "gWorldMapDotTex"), ia8(8, 8)),
+            KTex::WorldMapArrow => (sym("icon_item_field_static", "gWorldMapArrowTex"), ia8(8, 8)),
+            // MAP_NAME_TEX1_SIZE each, LANGUAGE_ENG's first; the areas' MAP_NAME_TEX2_SIZE after the 36.
+            KTex::PointName(i) => (TexSrc::File { file: "map_name_static".into(), offset: i as u32 * 0x400 }, ia4(128, 16)),
+            KTex::PositionName(i) => (TexSrc::File { file: "map_name_static".into(), offset: 36 * 0x400 + i as u32 * 0xA00 }, ia8(80, 32)),
+            KTex::CurrentPosition => (sym("icon_item_nes_static", "gPauseCurrentPositionENGTex"), Load::new(G_IM_FMT_I, G_IM_SIZ_4B, 64, 8, G_TX_WRAP)),
             // The texels the draw gives it: as the XML has them (i4, "no real palette").
             KTex::RoomMap => (TexSrc::File { file: "map_48x85_static".into(), offset: 0 }, Load::new(G_IM_FMT_I, G_IM_SIZ_4B, 48, 85, G_TX_WRAP)),
+            // Any 64x112 texels, for the picture's size.
+            KTex::PlayerImage(_) => (TexSrc::File { file: "map_48x85_static".into(), offset: 0 }, Load::new(G_IM_FMT_I, G_IM_SIZ_4B, PAUSE_EQUIP_PLAYER_WIDTH, PAUSE_EQUIP_PLAYER_HEIGHT, G_TX_CLAMP)),
             KTex::PromptCursor => (sym("icon_item_static", "gPausePromptCursorTex"), Load::new(G_IM_FMT_I, G_IM_SIZ_4B, 48, 48, G_TX_WRAP)),
             KTex::ContinuePlaying => (sym("icon_item_gameover_static", "gContinuePlayingENGTex"), ia8(152, 16)),
             KTex::Title(s) => (sym("title_static", s), crate::file_select::draw::title_tex_load(s)),
@@ -252,6 +322,8 @@ impl KTex {
     }
 }
 
+/// `gWorldMapImageTLUT` in `icon_item_field_static`.
+const WORLD_MAP_IMAGE_TLUT: u32 = 0x6C00;
 /// `ITEM_NAME_TEX_WIDTH`, `ITEM_NAME_TEX_HEIGHT`, `ITEM_NAME_TEX_SIZE` (`item_name_static.h`).
 pub const ITEM_NAME_TEX_WIDTH: u32 = 128;
 pub const ITEM_NAME_TEX_HEIGHT: u32 = 16;
@@ -449,7 +521,7 @@ impl KQuad {
         let mut sv = SegmentValues::default();
         sv.prim[SEG_COLOR as usize] = Some(self.prim);
         sv.env[SEG_COLOR as usize] = Some(self.env);
-        let params = DrawParams { segments: Some(sv), vertex_colors: Some(MESH_ORDER.iter().map(|&k| v[k].cn).collect()), image: self.image.clone(), ..Default::default() };
+        let params = DrawParams { segments: Some(sv), vertex_colors: Some(MESH_ORDER.iter().map(|&k| v[k].cn).collect()), image: self.image.clone(), portrait: matches!(self.tex, KTex::PlayerImage(_)), ..Default::default() };
         DrawCmd { mesh: MeshKey::named(keys::bake(&bake_name(self.tex, self.cc))), transform: self.mtx * quad_transform(&v), bones: Vec::new(), params }
     }
 }
@@ -524,14 +596,15 @@ fn setup_42(cc: Cc) -> Dl {
     d
 }
 
-/// The last item with an icon the menu can draw: the grid's items and the bows with magic
-/// arrows a magic arrow's equip turns into (`ITEM_BOW_LIGHT`).
-const LAST_MENU_ICON: u8 = crate::item::ITEM_BOW_LIGHT;
+/// The last item with an icon the menu can draw: the grid's items, the bows with magic arrows a
+/// magic arrow's equip turns into, and the equipment page's (`ITEM_GIANTS_KNIFE`, whose icon is
+/// `gItemIconBrokenGiantsKnifeTex`).
+const LAST_MENU_ICON: u8 = crate::item::ITEM_GIANTS_KNIFE;
 /// `item_name_static`'s English names (123).
 pub const ITEM_NAME_COUNT: u16 = 123;
 
-/// Every texture and combiner the menu draws (the item page, the dungeon map page and its marks,
-/// the frame, the game over's prompt, the HUD's flying icon).
+/// Every texture and combiner the menu draws (the item, equipment, quest status and map pages, the
+/// dungeon map's marks, the frame, the game over's prompt, the HUD's flying icon).
 pub fn bake_list() -> Vec<(KTex, Cc)> {
     let mut v = Vec::new();
     for page in super::scope::PAGE_BGS {
@@ -549,6 +622,15 @@ pub fn bake_list() -> Vec<(KTex, Cc)> {
         }
     }
     v.push((KTex::EquippedOutline, Cc::ModulateIaPrim));
+    // The equipment page's outlines (under its background's combiner) and Link's picture.
+    v.push((KTex::EquippedOutline, Cc::ModulateIa));
+    v.extend((0..PAUSE_EQUIP_PLAYER_FRAGS).map(|i| (KTex::PlayerImage(i), Cc::ModulateIaPrim)));
+    // The quest status page (KaleidoScope_DrawQuestStatus).
+    v.extend([&super::collect::MEDALLION_TEXS[..], &super::collect::STONE_TEXS, &super::collect::AGONY_TEXS].into_iter().flatten().map(|&s| (KTex::Icon24(s), Cc::PrimEnvTexel)));
+    v.push((KTex::SongNote, Cc::PrimEnvTexel));
+    v.extend((0..3).map(|i| (KTex::HeartPieces(i), Cc::PrimEnvTexel)));
+    v.extend((0..5).map(|i| (KTex::OcarinaBtn(i), Cc::ModulateIaPrim)));
+    v.extend((0..10).map(|d| (KTex::CounterDigit(d), Cc::PrimEnvTexel)));
     v.extend((0..10).map(|d| (KTex::AmmoDigit(d), Cc::PrimEnvTexel)));
     v.extend((0..4).map(|i| (KTex::Cursor(i), Cc::PrimEnvTexel)));
     v.extend([(KTex::InfoPanelBg(0), Cc::ModulateIaPrim), (KTex::InfoPanelBg(1), Cc::ModulateIaPrim), (KTex::LButton, Cc::ModulateIaPrim), (KTex::RButton, Cc::ModulateIaPrim)]);
@@ -569,6 +651,14 @@ pub fn bake_list() -> Vec<(KTex, Cc)> {
     for cc in [Cc::ModulateIaPrim, Cc::PrimEnvTexel] {
         v.extend([(KTex::MapMark(0), cc), (KTex::MapMark(1), cc)]);
     }
+    // The world map page (KaleidoScope_DrawWorldMap), its points' names and the Gold Skulltula beside
+    // them (the quest status page's).
+    v.extend((0..super::scope::WORLD_MAP_IMAGE_FRAG_NUM as u8).map(|i| (KTex::WorldMapImage(i), Cc::ModulateIa)));
+    v.extend((0..16).map(|i| (KTex::WorldMapCloud(i), Cc::PrimTexelAlpha)));
+    v.extend((1..=8).map(|i| (KTex::WorldMapAreaBox(i), Cc::ModulateIaPrim)));
+    v.extend([(KTex::WorldMapDot, Cc::PrimEnvTexel), (KTex::WorldMapArrow, Cc::ModulateIaPrim), (KTex::CurrentPosition, Cc::PrimTexelAlpha)]);
+    v.extend((0..super::WORLD_MAP_POINT_MAX as u16).map(|i| (KTex::PointName(i), Cc::PrimEnvTexel)));
+    v.extend((0..super::world_map::WORLD_MAP_AREA_MAX).map(|i| (KTex::PositionName(i), Cc::PrimEnvTexel)));
     // The game over's and the save prompt's page (their tiles are with the pages').
     let (msg, w) = super::scope::SAVE_PROMPT_MESSAGE;
     v.push((KTex::Label(msg, w), Cc::ModulateIa));
@@ -589,14 +679,22 @@ pub fn mesh_bakes() -> Vec<MeshBake> {
     bakes().iter().map(|b| b.mesh_bake()).chain(game_over_bakes()).chain(crate::file_select::draw::mesh_bakes()).collect()
 }
 
-/// The bake for a texture under a combiner: its load as the C's, the unit quad. The room maps
-/// are point sampled (`gDPSetTextureFilter(G_TF_POINT)` around their draw).
+/// The bake for a texture under a combiner: its load as the C's, the unit quad. The room maps,
+/// the world map and its box are point sampled (`gDPSetTextureFilter(G_TF_POINT)` around their draw).
 pub fn sprite_bake(tex: KTex, cc: Cc) -> SpriteBake {
     let (src, load) = tex.source();
     let (s, t) = (load.width as i32 * 32, load.height as i32 * 32);
-    let vtx = [([0, 0, 0], [0, 0]), ([1, 0, 0], [s, 0]), ([0, -1, 0], [0, t]), ([1, -1, 0], [s, t])];
+    let mut vtx = [([0, 0, 0], [0, 0]), ([1, 0, 0], [s, 0]), ([0, -1, 0], [0, t]), ([1, -1, 0], [s, t])];
+    if let KTex::PlayerImage(i) = tex {
+        // The strip's rows of the whole picture.
+        let t0 = i as u32 * PAUSE_EQUIP_PLAYER_FRAG_HEIGHT;
+        let t1 = (t0 + PAUSE_EQUIP_PLAYER_FRAG_HEIGHT).min(PAUSE_EQUIP_PLAYER_HEIGHT);
+        for (v, t) in vtx.iter_mut().zip([t0, t0, t1, t1]) {
+            v.1[1] = t as i32 * 32;
+        }
+    }
     let mut setup = setup_42(cc);
-    if tex == KTex::RoomMap {
+    if matches!(tex, KTex::RoomMap | KTex::PlayerImage(_) | KTex::WorldMapImage(_) | KTex::WorldMapAreaBox(_)) {
         // G_MDSFT_TEXTFILT (12), 2 bits: G_TF_POINT (0).
         setup.othermode_h(12, 2, 0);
     }

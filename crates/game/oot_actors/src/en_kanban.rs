@@ -13,8 +13,10 @@
 //! A hammer's blow on the floor (`actorCtx.unk_02`) within 100 throws a piece on the ground up
 //! again, as a bomb does.
 //!
-//! Not ported: the shadow (a texture the draw builds from the parts every frame), and the dust and
-//! water effects.
+//! Its shadow is `sShadowDL`, a quad on the floor under it, in a 32×32 image the C fills every
+//! frame: a texel is set when one of its parts (`sShadowTexFlags`) is still there. Here each group
+//! of texels with the same parts is a baked image of its own, drawn when one of its parts is; a
+//! whole sign draws one (ADR 0012).
 //!
 //! Params: the whole `params` the sign's text, `params | 0x300` (`ENKANBAN_FISHING` 0x300: the
 //! fishing pond's, 0x409D for a child, 0x4090 for an adult); `ENKANBAN_PIECE` (0xFFDD) is a
@@ -26,6 +28,7 @@ use eng_gfx::{DrawCmd, MeshKey, SegmentValues};
 use eng_math::{approach_f, approach_s, approach_zero_f, binang_to_rad, cos_s, sin_s};
 use glam::{Mat4, Vec3};
 use oot_game::actor::{ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_UPDATE_CULLING_DISABLED, ACTOR_FLAG_UPDATE_DURING_OCARINA, Actor, UPDBGCHECKINFO_FLAG_0, UPDBGCHECKINFO_FLAG_2, BGCHECKFLAG_GROUND, BGCHECKFLAG_WALL, BGCHECKFLAG_WATER_TOUCH};
+use oot_game::env::clock_time;
 use oot_game::actor_ctx::{ACTORCAT_EXPLOSIVE, ACTORCAT_PROP, ActorHandle, ActorImpl, ActorProfile, audio_play_actor_sfx2};
 use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EV_BOMB_DROP_WATER, NA_SE_EV_WOODPLATE_BOUND, NA_SE_IT_SWORD_STRIKE};
@@ -194,6 +197,17 @@ const CUT_ANGLES: [f32; 6] = [0.50 * std::f32::consts::PI, 0.0, 0.50 * std::f32:
 /// The segment of the cut mark's colours (the draw's `gDPSetPrimColor` / `gDPSetEnvColor`).
 const CUT_MARK_COLOR_SEGMENT: u8 = 0x0E;
 
+/// The segment the shadow's list reads its image from (`gSPSegment(POLY_XLU_DISP++, 0x08, ..)`), and
+/// its prim colour's.
+const SHADOW_TEX_SEGMENT: u8 = 8;
+const SHADOW_COLOR_SEGMENT: u8 = 0x0F;
+/// `sShadowTexFlags` in the overlay's file (gc-eu-dbg), and its values that aren't 0: the parts a texel
+/// is the shadow of.
+const SHADOW_TEX_FLAGS: u32 = 0x275C;
+const SHADOW_GROUPS: [u16; 22] = [
+    0x001, 0x002, 0x004, 0x008, 0x010, 0x020, 0x040, 0x080, 0x100, 0x400, 0x101, 0x102, 0x108, 0x140, 0x204, 0x210, 0x220, 0x280, 0x301, 0x340, 0x620, 0x680,
+];
+
 /// The meshes the draw needs (docs/adr/0012-actor-bakes.md): `EnKanban_Draw` runs
 /// `object_kanban_DL_000C30` (the material) before the whole sign or its parts, and the cut
 /// mark with its colours set by the draw.
@@ -222,6 +236,20 @@ pub fn bakes() -> Vec<MeshBake> {
         prelude: vec![CUT_MARK_COLOR_SEGMENT],
         body: BakeBody::DLists(vec![dl("object_kanban", "object_kanban_DL_001630")]),
     });
+    let shadow = |name: String, values: Vec<u16>| MeshBake {
+        name,
+        object: "object_kanban".into(),
+        segments: vec![
+            (SHADOW_COLOR_SEGMENT, BakeSegment::DynamicColor { env: false, prim: true }),
+            (SHADOW_TEX_SEGMENT, BakeSegment::U16Mask { file: "ovl_En_Kanban".into(), offset: SHADOW_TEX_FLAGS, count: 0x400, values }),
+        ],
+        prelude: vec![SHADOW_COLOR_SEGMENT],
+        body: BakeBody::DLists(vec![dl("ovl_En_Kanban", "sShadowDL")]),
+    };
+    v.push(shadow("En_Kanban/shadow".into(), SHADOW_GROUPS.to_vec()));
+    for g in SHADOW_GROUPS {
+        v.push(shadow(format!("En_Kanban/shadow_{g:03x}"), vec![g]));
+    }
     v
 }
 
@@ -813,6 +841,54 @@ impl EnKanban {
     }
 }
 
+impl EnKanban {
+    /// `EnKanban_Draw`'s shadow: within 400 of the view, until a piece has come to rest
+    /// (`bounceX`, `bounceZ`), darkest at noon.
+    fn draw_shadow(&self, rs: &RenderState, play: &PlayState, out: &mut DrawOut) {
+        let z = self.actor.projected_pos.z;
+        if !(z <= 400.0 && z > 0.0 && self.actor.floor_height > -3000.0) || (self.bounce_x == 0 && self.bounce_z == 0) {
+            return;
+        }
+        let mut day_time = play.save.day_time;
+        if day_time >= clock_time(12, 0) as u16 {
+            day_time = 0xFFFF - day_time;
+        }
+        let mut alpha = day_time as f32 * 0.00275 + 10.0;
+        if z > 300.0 {
+            alpha *= (400.0 - z) * 0.01;
+        }
+        let sign = self.action_state == ENKANBAN_SIGN;
+        let z_shift = if sign && !play.save.adult { 0.0 } else { ((rs.pos.y - self.actor.floor_height) * -50.0) / 100.0 };
+        let r = binang_to_rad;
+        let tilt = if sign { Mat4::from_rotation_x(-std::f32::consts::PI / 5.0) } else { Mat4::IDENTITY };
+        let m = Mat4::from_translation(Vec3::new(rs.pos.x, self.actor.floor_height, rs.pos.z + z_shift))
+            * Mat4::from_rotation_x(rs.values[rs::FLOOR_X])
+            * Mat4::from_rotation_z(rs.values[rs::FLOOR_Z])
+            * Mat4::from_scale(Vec3::new(rs.scale.x, 0.0, rs.scale.z))
+            * tilt
+            * Mat4::from_rotation_y(r(rs.rot[1]))
+            * Mat4::from_rotation_x(r(rs.rot[0]))
+            * Mat4::from_rotation_x(r(rs.angles[rs::SPIN_X]))
+            * Mat4::from_rotation_y(r(rs.angles[rs::SPIN_Z]))
+            * Mat4::from_translation(self.offset);
+        let mut sv = SegmentValues::default();
+        sv.prim[SHADOW_COLOR_SEGMENT as usize] = Some([0, 0, 0, alpha as i32 as i8 as u8]);
+        let push = |out: &mut DrawOut, name: String| {
+            let mut cmd = DrawCmd::new(MeshKey::named(keys::bake(&name)), m);
+            cmd.params.segments = Some(sv.clone());
+            out.xlu.push(cmd);
+        };
+        let part_flags = rs.switches[rs::PART_FLAGS] as u16;
+        if part_flags == 0xFFFF {
+            push(out, "En_Kanban/shadow".into());
+        } else {
+            for g in SHADOW_GROUPS.iter().filter(|&&g| g & part_flags != 0) {
+                push(out, format!("En_Kanban/shadow_{g:03x}"));
+            }
+        }
+    }
+}
+
 impl ActorImpl for EnKanban {
     fn name(&self) -> &'static str {
         PROFILE.name
@@ -849,8 +925,8 @@ impl ActorImpl for EnKanban {
         rs.switches = vec![self.part_flags as u32, self.action_state as u32, self.cut_type as u32];
         rs
     }
-    /// `EnKanban_Draw` (without the shadow).
-    fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
+    /// `EnKanban_Draw`.
+    fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         if rs.switches.len() < 3 || rs.values.len() < 3 || rs.angles.len() < 2 {
             // A render state from before the init (`Uninit`).
             return;
@@ -866,6 +942,7 @@ impl ActorImpl for EnKanban {
         };
         if rs.switches[rs::ACTION_STATE] as u8 != ENKANBAN_SIGN {
             parts(self.piece_matrix(rs), out);
+            self.draw_shadow(rs, play, out);
             return;
         }
         let m = oot_game::play::actor_draw_matrix(rs) * Mat4::from_translation(Vec3::new(0.0, 0.0, -100.0));
@@ -889,6 +966,7 @@ impl ActorImpl for EnKanban {
             cmd.params.segments = Some(sv);
             out.xlu.push(cmd);
         }
+        self.draw_shadow(rs, play, out);
     }
     /// `EnKanban_Destroy`: the sign's collider.
     fn collider_mut(&mut self, id: u8) -> Option<ColliderMut<'_>> {

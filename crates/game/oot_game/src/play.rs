@@ -324,6 +324,8 @@ pub struct PlayState {
     /// `z_quake.c`'s request table (`crate::quake`): code segment statics, carried over scene
     /// changes.
     pub quake: crate::quake::QuakeStatics,
+    /// `sRumbleMgr`: the controller's rumble (`Rumble_Init`, each game state's own).
+    pub rumble: crate::rumble::RumbleMgr,
     /// `play->view`'s eye, at and fovy: what the active camera's last `Camera_Update` set
     /// (`View_LookAt`), which one-point cutscenes start from.
     pub view: crate::camera::CamView,
@@ -457,12 +459,14 @@ pub struct PlayState {
     /// (`reinit` carries it over).
     pub trans_fade_flash_alpha_step: i16,
     /// `shootingGalleryStatus`: 0 outside the shooting gallery's game, its arrows left and one
-    /// while it's on (the gallery itself isn't ported: only `En_Syateki_Niw` reads it).
+    /// while it's on (`func_8008EF44`), -10 up to 0 as it ends (Player's `Player_Action_8084FA54`).
     pub shooting_gallery_status: i8,
+    /// `bombchuBowlingStatus`: 0 outside the Bombchu Bowling Alley's game, its Bombchus left while
+    /// it's on (`En_Bom_Bowl_Man`), -1 with none left.
+    pub bombchu_bowling_status: i8,
     /// `haltAllActors`: the actors frozen (`Actor_UpdateAll` skipped).
     pub halt_all_actors: bool,
-    /// `pauseCtx`: the game over menu's stand-in (`crate::kaleido`; the pause menu itself isn't
-    /// ported).
+    /// `pauseCtx`: the pause and game over menus' (`crate::kaleido`).
     pub pause_ctx: crate::kaleido::PauseContext,
     /// `gameOverCtx` (`crate::game_over`), and `z_game_over.c`'s `sGameOverTimer`.
     pub game_over_ctx: crate::game_over::GameOverContext,
@@ -548,6 +552,7 @@ impl PlayState {
             cam_globals: CameraGlobals::main_init(),
             onepoint: crate::onepoint::OnePointStatics::new(&data.camera.onepoint),
             quake: Default::default(),
+            rumble: Default::default(),
             view,
             letterbox: Letterbox::new(),
             camera_kind: CameraKind::Game,
@@ -611,6 +616,7 @@ impl PlayState {
             transition_fade_flash: Default::default(),
             trans_fade_flash_alpha_step: 0,
             shooting_gallery_status: 0,
+            bombchu_bowling_status: 0,
             halt_all_actors: false,
             pause_ctx: Default::default(),
             game_over_ctx: Default::default(),
@@ -734,6 +740,17 @@ impl PlayState {
         self.col.water_surface_all_hack(x, y, z, self.col.water_room)
     }
 
+    /// `sceneId == SCENE_BOMBCHU_BOWLING_ALLEY && Flags_GetSwitch(play, 0x38)`: the Bombchu Bowling
+    /// Alley's game on, its `bombchuBowlingStatus`.
+    pub fn bombchu_bowling_game(&self) -> Option<i8> {
+        (self.scene_id == crate::timer::SCENE_BOMBCHU_BOWLING_ALLEY && self.flags.get_switch(0x38)).then_some(self.bombchu_bowling_status)
+    }
+
+    /// `func_8008EF44` (`z_player_lib.c`): the shooting gallery's game on with `ammo` shots.
+    pub fn func_8008ef44(&mut self, ammo: i32) {
+        self.shooting_gallery_status = (ammo + 1) as i8;
+    }
+
     /// Switches between the game camera and the follow camera.
     pub fn toggle_camera(&mut self) {
         self.camera_kind = match self.camera_kind {
@@ -759,6 +776,14 @@ impl PlayState {
     }
 
     /// Runs one game frame with the input accumulated since the last one.
+    /// `Actor_SetClosestSecretDistance`: a secret the Stone of Agony feels.
+    pub fn actor_set_closest_secret_distance(&mut self, actor: &Actor) {
+        let dist_sq = actor.xyz_dist_to_player_sq;
+        if let Some(p) = self.player.and_then(|h| self.actors.get_mut(h)).and_then(|p| p.as_player_mut()) {
+            p.set_closest_secret(dist_sq);
+        }
+    }
+
     pub fn tick(&mut self) {
         let input = self.pad.request();
         self.tick_with(input);
@@ -882,9 +907,13 @@ impl PlayState {
             self.kaleido_setup_update();
         }
         let is_paused = self.pause_ctx.is_paused();
+        if is_paused {
+            self.rumble.update_enabled = false;
+        }
         if !is_paused {
             self.gameplay_frames += 1;
-            // (Rumble_SetUpdateEnabled.) An enemy's finishing blow (Enemy_StartFinishingBlow)
+            self.rumble.update_enabled = true;
+            // An enemy's finishing blow (Enemy_StartFinishingBlow)
             // stops the frame for four frames, flashing the screen on the odd ones.
             let flash = self.actors.freeze_flash_timer;
             if flash != 0 {
@@ -944,6 +973,9 @@ impl PlayState {
         // Environment_Update: its body only with no pause menu (z_kankyo.c: pauseCtx->state
         // PAUSE_STATE_OFF): the rain, the time of day's music, the clock (crate::clock), the
         // lights.
+        if !matches!(self.save.game_mode, crate::save::GAMEMODE_NORMAL | crate::save::GAMEMODE_END_CREDITS) {
+            self.rumble.clear_requests();
+        }
         if self.assets.is_some() && self.pause_ctx.state == crate::kaleido::PAUSE_STATE_OFF {
             // The sky's turn (not while paused: the pause menu's state is off here).
             self.skybox_ctx.turn();
@@ -1086,8 +1118,11 @@ impl PlayState {
         // Play_DrawOverlayElements (not on the frame the pause background is saved): the pause
         // menu's draw, then Message_Draw, then GameOver_FadeInLights.
         if !self.kaleido_scope_draw_update() {
-            // Interface_Draw's timers (crate::timer), before Message_Draw.
+            // Interface_Draw's minimap (its L button: crate::map), C-Up prompt and timers
+            // (crate::timer), before Message_Draw.
             if self.interface_drawn() {
+                self.minimap_draw_update();
+                self.interface_draw_c_up_update();
                 self.interface_draw_timers();
             }
             self.with_msg(|m, f| m.draw_update(f));
@@ -1115,6 +1150,10 @@ impl PlayState {
         // R_UPDATE_RATE retraces, the audio side's to run (cfb->updateRate).
         self.audio_update();
         self.audio.update_rate = self.r_update_rate;
+        // Rumble_Update, on every retrace of the frame.
+        for _ in 0..self.r_update_rate.max(1) {
+            self.rumble.update();
+        }
         if let Some(next) = self.next_state.take() {
             // GameState_Destroy: AudioMgr_StopAllSfx, Audio_Update again, then the next
             // state's init (Play_Init).
@@ -1176,20 +1215,6 @@ impl PlayState {
                 self.actors.put_back(h, a);
             }
         }
-    }
-
-    /// The equipment page's stand-in (docs/adr/0021, docs/adr/0047): what's owned and unworn
-    /// goes on (`SaveContext::equip_owned_unworn`), then `Player_SetEquipmentData` as the menu's
-    /// resume runs it. Returns whether anything was equipped.
-    pub fn equip_owned_unworn_stand_in(&mut self) -> bool {
-        if !self.save.equip_owned_unworn() {
-            return false;
-        }
-        let (data, save) = (self.data.clone(), self.save.clone());
-        if let Some(p) = self.player.and_then(|h| self.actors.get_mut(h)).and_then(|p| p.as_player_mut()) {
-            p.set_equipment_data(&data, &save);
-        }
-        true
     }
 
     /// `Play_Update`'s cameras: every camera but the active one (`nextCamId`), then that one,
@@ -1471,6 +1496,18 @@ impl PlayState {
         self.interface_ctx.initialised && self.save.game_mode == crate::save::GAMEMODE_NORMAL
     }
 
+    /// The C-Up prompt's step in `Interface_DrawItemButtons`, with what it reads of play. (Its
+    /// `Player_GetEnvironmentalHazard` has no text left to open: `Interface_Update` called it.)
+    fn interface_draw_c_up_update(&mut self) {
+        let shown = !self.pause_ctx.is_paused() && self.cs_ctx.state == crate::cutscene::CS_STATE_IDLE;
+        let dimmed = self.interface_ctx.navi_calling && shown && {
+            let (state1, state2) = self.player.and_then(|h| self.actors.get(h)).and_then(|p| p.as_player()).map(|pi| (pi.state_flags1(), pi.state_flags2())).unwrap_or((0, 0));
+            // PLAYER_STATE2_CRAWLING (1 << 18).
+            state1 & PLAYER_STATE1_21 != 0 || self.player_get_environmental_hazard() == PLAYER_ENV_HAZARD_UNDERWATER_FREE || state2 & (1 << 18) != 0
+        };
+        self.interface_ctx.draw_c_up_update(&self.save, shown, dimmed);
+    }
+
     /// `Interface_Update` with this frame's view of play.
     fn interface_update(&mut self) {
         let (state1, state2) = self.player.and_then(|h| self.actors.get(h)).and_then(|p| p.as_player()).map(|pi| (pi.state_flags1(), pi.state_flags2())).unwrap_or((0, 0));
@@ -1479,6 +1516,8 @@ impl PlayState {
             msg_none: self.msg_ctx.msg_mode == crate::message::MSGMODE_NONE,
             climbing: state1 & PLAYER_STATE1_21 != 0,
             state2_18: state2 & (1 << 18) != 0,
+            shooting_gallery_status: self.shooting_gallery_status,
+            bombchu_bowling: self.bombchu_bowling_game(),
             riding: state1 & (1 << 23) != 0,
             in_transition_mode: self.transition.mode != TRANS_MODE_OFF,
             no_transition: self.transition.trigger == crate::transition::TRANS_TRIGGER_OFF && self.transition.mode == TRANS_MODE_OFF,
@@ -1795,7 +1834,12 @@ impl PlayState {
                 if let Some(s) = &mut rs.shadow
                     && s.draw == crate::shadow::ShadowDraw::Feet
                 {
-                    s.feet_floor = Some(s.feet_pos.map(|f| crate::shadow::floor_under(&self.col, f + Vec3::Y * 50.0)));
+                    let floors = s.feet_pos.map(|f| crate::shadow::floor_under(&self.col, f + Vec3::Y * 50.0));
+                    s.feet_floor = Some(floors);
+                    let b = a.base_mut();
+                    if b.world_pos.y - b.floor_height < 200.0 {
+                        b.shape_feet_floor_flag = crate::shadow::feet_floor_flag(s.feet_pos, [floors[0].0, floors[1].0], b.bg_check_flags);
+                    }
                 }
                 if lens { &mut lens_actors } else { &mut actors }.push((h, rs));
                 a.base_mut().teleported = false;
@@ -1937,12 +1981,13 @@ impl PlayState {
         }
         // Actor_DrawFaroresWindPointer (run in the game frame).
         out.xlu.extend(self.farores_wind.draws.iter().cloned());
-        // After Actor_DrawAll: the lens flare (crate::env_draw); and the pixel under the sun
-        // whose depth Environment_GraphCallback reads once the frame is drawn.
+        self.lights_draw_glow(view, out);
+        // After Actor_DrawAll: the lens flare (crate::env_draw); and the pixels under the sun and
+        // the glowing lights whose depths Environment_GraphCallback reads once the frame is drawn.
         if self.assets.is_some() && !self.pause_bg_ready() {
             self.draw_lens_flares(view, out);
             let [x, y] = self.env_statics.sun_depth_test;
-            out.depth_probe = Some([x as i32, y as i32]);
+            out.depth_probes = std::iter::once([x as i32, y as i32]).chain(self.glow_probes().iter().map(|p| p.pixel)).collect();
         }
         let draw_scene = !self.pause_bg_ready();
         if draw_scene {
@@ -1956,6 +2001,7 @@ impl PlayState {
         out.pause = self.kaleido_draw_cmds();
         if !out.pause.is_empty() {
             out.pause_view = Some(crate::kaleido::gfx::PAUSE_VIEW);
+            out.portrait = self.kaleido_player_portrait();
         }
         // Play_Draw's cover elements: a circle transition (OVERLAY_DISP, after the menu's
         // POLY_OPA_DISP, under the HUD), in the pause pass with its own view; the two never
@@ -1972,6 +2018,7 @@ impl PlayState {
         if self.interface_drawn() {
             let mut sprites = Vec::new();
             self.interface_ctx.draw_hud_1(&self.save, &mut sprites);
+            self.minimap_draw(&mut sprites);
             out.overlay_2d.extend(sprites.iter().map(|s| s.draw_cmd()));
         }
         if draw_scene && self.save.game_mode == crate::save::GAMEMODE_NORMAL {
@@ -1991,6 +2038,7 @@ impl PlayState {
         // `viewProjectionMtxF`) and its prerendered pictures stop at its edges, so a wider target
         // shows that middle and black beside it (ADR 0059).
         out.pillarbox = true;
+        out.noise_seed = self.state_frames;
         // The fills, where Play_Draw draws them (the transition's under the overlay's HUD and
         // message box); over the saved pause background, the ones it was saved with.
         let (env, fade) = match self.pause_ctx.bg_fills {

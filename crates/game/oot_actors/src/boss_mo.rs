@@ -224,7 +224,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[TextLine::new(TEXT_INTRO).cond("60 frames into the room, before the intro").note("Navi: something in the water")],
+    texts: &[
+        TextLine::new(TEXT_INTRO).cond("60 frames into the room, before the intro").note("Navi: something in the water"),
+        TextLine::new(0x0625).cond("C-Up while it's targeted").note("Navi: Morpha: pull out its nucleus"),
+    ],
 };
 
 /// `sFlatWidth`: the rings' widths as the water gathers at the ceiling.
@@ -707,7 +710,11 @@ impl BossMo {
                 let hard = self.timers[0] <= 40;
                 if self.sfx_timer % if hard { 16 } else { 32 } == 0 {
                     Self::wave_sfx(play, me);
-                    // Rumble_Request(0, 100, 5, 2), or (0, 160, 5, 4): no rumble here.
+                    if hard {
+                        play.rumble.request(0.0, 160, 5, 4);
+                    } else {
+                        play.rumble.request(0.0, 100, 5, 2);
+                    }
                     if let Some(h) = play.player {
                         let voice = with_player(play, |p| p.age.climb.unk_92);
                         player_play_sfx(play, h, NA_SE_VO_LI_FREEZE.wrapping_add(voice));

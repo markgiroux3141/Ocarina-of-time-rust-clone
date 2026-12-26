@@ -254,7 +254,7 @@ impl FileSelect<'_> {
         self.fs.name_box_alpha[file] = 200;
         self.fs.name_alpha[file] = 200;
         self.fs.connector_alpha[file] = 255;
-        // (Rumble_Request: no rumble.)
+        self.rumble.request(300.0, 180, 20, 100);
     }
 
     /// The name entry's or the options' things sliding in; whether they're there.

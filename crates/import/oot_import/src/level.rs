@@ -586,6 +586,8 @@ pub fn scene(level: &Level, lights: EnvLights, child: bool) -> SceneState {
         transition_actors: vec![],
         paths: vec![],
         scene_cam_type: 0,
+        // WORLD_MAP_AREA_MAX: a level of the editor's is nowhere on the map.
+        world_map_area: oot_game::kaleido::world_map::WORLD_MAP_AREA_MAX,
         sound: None,
         cutscene: None,
         rooms: vec![level.room.file.clone()],

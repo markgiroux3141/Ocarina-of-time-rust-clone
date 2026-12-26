@@ -39,7 +39,7 @@ use eng_math::{cos_s, sin_s, smooth_step_to_f, smooth_step_to_s, vec3f_pitch, ve
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, actor_find_nearby, audio_play_actor_sfx2, func_80033480};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::collision_check::*;
 use oot_game::pack::{BakeBody, MeshBake, keys};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
@@ -71,7 +71,15 @@ pub const PROFILE: ActorProfile = ActorProfile {
 pub const UNUSED: Field = Field::whole("params", Kind::Unused, "not read");
 
 /// En_Dha's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[UNUSED], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[UNUSED],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x062E).cond("C-Up while it's targeted").note("Navi: Dead Hand's hands: tap any button"),
+    ],
+};
 
 /// `NAVI_ENEMY_DEAD_HANDS_HAND` (`actor.h`: 0x2E).
 pub const NAVI_ENEMY_DEAD_HANDS_HAND: u8 = 0x2E;

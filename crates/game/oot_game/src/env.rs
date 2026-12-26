@@ -8,8 +8,8 @@
 //! blend, a time-based config's change, the `adj*` adjustments, the rain's drops, and with
 //! `EnvStatics` the lightning (`gLightningStrike`, `sLightningBolts`). The time the lights read
 //! is the save's (`dayTime`, `skyboxTime`), which `crate::clock` advances (GAME-06 milestone 3).
-//! Not modelled: the weather's light configs at `Play_Init` (`retainWeatherMode`), and the debug
-//! register overrides (`R_ENV_DISABLE_DBG` is true, so the computed values are used).
+//! Not modelled: the debug register overrides (`R_ENV_DISABLE_DBG` is true, so the computed values
+//! are used).
 
 use eng_math::{cos_s, sin_s};
 
@@ -283,6 +283,9 @@ pub const SKYBOX_DMA_TEXTURE2_DONE: u8 = 12;
 pub const SKYBOX_DMA_TLUT2_START: u8 = 13;
 /// `WEATHER_MODE_*` (`environment.h`).
 pub const WEATHER_MODE_CLEAR: u8 = 0;
+pub const WEATHER_MODE_CLOUDY_CONFIG3: u8 = 1;
+pub const WEATHER_MODE_CLOUDY_CONFIG2: u8 = 2;
+pub const WEATHER_MODE_SNOW: u8 = 3;
 pub const WEATHER_MODE_RAIN: u8 = 4;
 pub const WEATHER_MODE_HEAVY_RAIN: u8 = 5;
 
@@ -308,8 +311,7 @@ pub struct EnvCtx {
     pub change_light_enabled: bool,
     pub change_light_timer: u16,
     pub change_duration: u16,
-    /// `skyboxConfig`, `changeSkyboxNextConfig`, `changeSkyboxState`, `changeSkyboxTimer`
-    /// (kept; the skybox change isn't drawn).
+    /// `skyboxConfig`, `changeSkyboxNextConfig`, `changeSkyboxState`, `changeSkyboxTimer`.
     pub skybox_config: u8,
     pub change_skybox_next_config: u8,
     pub change_skybox_state: u8,
@@ -444,6 +446,34 @@ impl EnvCtx {
             skybox_dma_state: SKYBOX_DMA_INACTIVE,
             storm_state: STORM_STATE_OFF,
             skybox_dma: None,
+        }
+    }
+
+    /// `Environment_Init`'s kept weather (`retainWeatherMode`, outside the cutscene layers; the
+    /// sky's config is `Play_Init`'s here): the lights of `weather_mode` from the first frame,
+    /// and under the normal sky its snow or rain at full.
+    pub fn retain_weather(&mut self, weather_mode: u8, skybox_id: u8) {
+        let config = match weather_mode {
+            WEATHER_MODE_CLOUDY_CONFIG3 => 3,
+            WEATHER_MODE_HEAVY_RAIN => 4,
+            // WEATHER_MODE_CLOUDY_CONFIG2, _SNOW, _RAIN.
+            _ => 2,
+        };
+        self.light_config = config;
+        self.change_light_next_config = config;
+        if skybox_id == crate::skybox::SKYBOX_NORMAL_SKY {
+            match weather_mode {
+                WEATHER_MODE_SNOW => {
+                    self.precipitation[PRECIP_SNOW_MAX] = 64;
+                    self.precipitation[PRECIP_SNOW_CUR] = 64;
+                }
+                WEATHER_MODE_RAIN | WEATHER_MODE_HEAVY_RAIN => {
+                    let n = if weather_mode == WEATHER_MODE_RAIN { 20 } else { 30 };
+                    self.precipitation[PRECIP_RAIN_MAX] = n;
+                    self.precipitation[PRECIP_RAIN_CUR] = n;
+                }
+                _ => {}
+            }
         }
     }
 

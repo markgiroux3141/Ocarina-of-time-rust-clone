@@ -456,9 +456,13 @@ impl ActorImpl for EnWood02 {
         } else if TYPE.get(self.actor.params) < 0x17 {
             // A bush: Link walking through it (on foot within 20, or riding within 60).
             if self.unk_14c >= -1 {
-                let speed = play.player.and_then(|h| play.actors.get(h)).and_then(|p| p.as_player()).map(|p| p.speed_xz()).unwrap_or(0.0);
-                // (rideActor: Epona isn't ported.)
-                if self.actor.xyz_dist_to_player_sq.sqrt() < 20.0 && speed != 0.0 {
+                let player = play.player.and_then(|h| play.actors.get(h)).and_then(|p| p.as_player());
+                let dist = self.actor.xyz_dist_to_player_sq.sqrt();
+                let walked = match player.and_then(|p| p.ride_actor()) {
+                    None => dist < 20.0 && player.is_some_and(|p| p.speed_xz() != 0.0),
+                    Some(r) => dist < 60.0 && play.actors.actor(r).is_some_and(|r| r.speed_xz != 0.0),
+                };
+                if walked {
                     if self.unk_14c >= 0 && self.unk_14c < 0x64 {
                         let pos = self.actor.world_pos;
                         crate::en_item00::item_drop_collectible_random(play, Some(&self.actor), pos, (self.unk_14c * 16) | (0x8000u16 as i16));

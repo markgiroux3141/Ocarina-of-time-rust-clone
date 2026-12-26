@@ -49,8 +49,8 @@
 //! `EnMb_ClubUpdateAttackCollider`, `EnMb_PostLimbDraw` and `EnMb_Draw` in `draw_update`: the
 //! spear's quad and the front triangles from the actor's matrix, the club's quad from its left
 //! hand, the club's feet for its shadow, the body parts for the ice). The version followed is
-//! gc-eu-mq-dbg's (`OOT_VERSION >= NTSC_1_2`). Not ported: `Rumble_Request` (the controller's,
-//! BACKLOG #60, logged). The draw is a skeleton bake each (`gEnMbSpearSkel`, `gEnMbClubSkel`) after
+//! gc-eu-mq-dbg's (`OOT_VERSION >= NTSC_1_2`).
+//! The draw is a skeleton bake each (`gEnMbSpearSkel`, `gEnMbClubSkel`) after
 //! `Gfx_SetupDL_25Opa`. A Deku nut, fire or light magic gives `ENMB_DMG_REACT_FREEZE`, which
 //! `EnMb_CheckColliding` passes over and which only skips `EnMb_Update`'s action and movement on
 //! the frame of the hit (the reaction is the frame's).
@@ -73,7 +73,7 @@ use oot_game::actor_ctx::{
     ACTORCAT_ENEMY, ActorImpl, ActorProfile, actor_set_player_knockback_large_no_damage, actor_spawn_floor_dust_ring, actor_test_floor_in_direction, audio_play_actor_sfx_at,
     audio_play_actor_sfx2, func_80033480,
 };
-use oot_game::actor_schema::{ActorSchema, Field, Kind, Source};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, Source, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_GOMA_JR_FREEZE, NA_SE_PL_BODY_HIT};
 use oot_game::camera::CAM_ID_MAIN;
 use oot_game::collision_check::*;
@@ -109,7 +109,16 @@ pub const PARAMS_LOW: Field = Field::params("params & 0xFF", 0, 8, Kind::Unused,
 pub const ROT_Z: Field = Field::rot("shape.rot.z", Source::RotZ, 0, 16, Kind::Rotation, "its roll as placed (drawn so)");
 
 /// En_Mb's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[PARAMS, PATH, PARAMS_LOW, ROT_Z], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[PARAMS, PATH, PARAMS_LOW, ROT_Z],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x064A).cond("C-Up while it's targeted").note("Navi: a Moblin (unwritten: the text is its own number)"),
+        TextLine::new(0x064B).cond("C-Up while it's targeted").note("Navi: a Moblin with a club (unwritten: the text is its own number)"),
+    ],
+};
 
 /// `EnMbType`.
 pub const ENMB_TYPE_SPEAR_GUARD: i16 = -1;
@@ -1133,7 +1142,7 @@ impl EnMb {
                 let mut eff_spawn_pos = self.eff_spawn_pos;
                 eff_spawn_pos.y = self.actor.floor_height;
                 audio_play_actor_sfx2(play, NA_SE_EN_MONBLIN_HAM_LAND);
-                log::trace!("En_Mb: Rumble_Request(xzDistToPlayer, 255, 20, 150) not ported");
+                play.rumble.request(self.actor.xz_dist_to_player, 255, 20, 150);
                 play.with_ss(|s| s.blast_spawn_white_shockwave(eff_spawn_pos, eff_white_shockwave_dynamics, eff_white_shockwave_dynamics));
                 func_80033480(play, eff_spawn_pos, 2.0, 3, 0x12C, 0xB4, 1);
                 play.camera_request_quake(CAM_ID_MAIN, 25, 5);
@@ -1268,7 +1277,7 @@ impl EnMb {
             if self.timer3 != 0 {
                 self.change(|a| &a.club_stand_up, 1.0, 0.0, None, ANIMMODE_ONCE, 0.0);
                 self.timer3 = 0;
-                log::trace!("En_Mb: Rumble_Request(xzDistToPlayer, 255, 20, 150) not ported");
+                play.rumble.request(self.actor.xz_dist_to_player, 255, 20, 150);
                 play.camera_request_quake(CAM_ID_MAIN, 25, 5);
             } else {
                 self.setup_club_wait_player_near(play);
@@ -1318,7 +1327,7 @@ impl EnMb {
                 self.actor.kill();
             }
         } else if self.skel.cur_frame as i32 == 15 || self.skel.cur_frame as i32 == 22 {
-            log::trace!("En_Mb: Rumble_Request(xzDistToPlayer, 255, 20, 150) not ported");
+            play.rumble.request(self.actor.xz_dist_to_player, 255, 20, 150);
             actor_spawn_floor_dust_ring(play, &self.actor, eff_pos, 50.0, 10, 3.0, 400, 60, false);
             audio_play_actor_sfx2(play, NA_SE_EN_RIZA_DOWN);
             play.camera_request_quake(CAM_ID_MAIN, 25, 5);

@@ -337,7 +337,7 @@ fn check_sword(step: Step, w: &PlayState, run: &Playthrough, saw_enter: bool, sa
         }
         Step::Chest => {
             // func_8084DFF4: text 0xA4 and Item_Give(ITEM_SWORD_KOKIRI), which only owns it
-            // (equipment bit 0): B stays empty until the pause menu (its stand-in). The chest's
+            // (equipment bit 0): B stays empty until the pause menu's page. The chest's
             // treasure flag 0. Before it, on the porch, Saria's greeting's 0x1001
             // (gKokiriForestSariaGreetingCs: a new save's first walk out of the house).
             assert_eq!(run.texts, [0x1001, 0xA4]);
@@ -509,8 +509,7 @@ fn check_mido_shop(step: Step, w: &PlayState, run: &Playthrough, hidden_while_br
         }
         Step::Chest => assert_eq!(w.save.inventory.equipment, 0x1101),
         Step::SwordOn => {
-            // The stand-in equips it as the pause menu does: Inventory_ChangeEquipment, and B the
-            // sword.
+            // The equipment page's A: Inventory_ChangeEquipment, and B the sword.
             assert_eq!(w.save.cur_equip_value(EQUIP_TYPE_SWORD), EQUIP_VALUE_SWORD_KOKIRI);
             assert_eq!(w.save.equips.button_items[0], ITEM_SWORD_KOKIRI);
         }

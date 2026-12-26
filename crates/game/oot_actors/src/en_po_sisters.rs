@@ -51,7 +51,7 @@ use eng_math::{approach_f, binang_to_rad, cos_s, scaled_step_to_s, sin_s, step_t
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_PROP, ActorHandle, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EV_FLAME_IGNITION, NA_SE_EV_TORCH, NA_SE_SY_CORRECT_CHIME, SFX_FLAG};
 use oot_game::camera::CAM_ID_MAIN;
 use oot_game::collision_check::*;
@@ -120,7 +120,12 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x0650).cond("C-Up while it's targeted").note("Navi: Meg: which one is the real one?"),
+        TextLine::new(0x0651).cond("C-Up while it's targeted").note("Navi: Joelle: when she appears"),
+        TextLine::new(0x0652).cond("C-Up while it's targeted").note("Navi: Beth: when she appears"),
+        TextLine::new(0x0653).cond("C-Up while it's targeted").note("Navi: Amy: when she appears"),
+    ],
 };
 
 /// `En_Po_Sisters_Profile`.

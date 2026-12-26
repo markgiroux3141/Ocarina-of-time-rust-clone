@@ -852,8 +852,10 @@ impl EnNb {
             self.action = Action::InDialogAfter;
         } else {
             self.set_attention(true);
-            // MaskReaction_GetTextId(play, MASK_REACTION_SET_NABOORU): no masks, so 0 (BACKLOG #39).
-            self.actor.text_id = 0x6026;
+            self.actor.text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_NABOORU);
+            if self.actor.text_id == 0 {
+                self.actor.text_id = 0x6026;
+            }
             offer_talk_default(play, &self.actor);
         }
     }

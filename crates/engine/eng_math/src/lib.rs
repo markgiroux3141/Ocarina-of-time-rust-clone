@@ -327,8 +327,10 @@ pub fn binang_to_rad(a: i16) -> f32 {
     a as f32 * (std::f32::consts::PI / 32768.0)
 }
 
+/// `RAD_TO_BINANG` (`z_math.h`): `(s16)(s32)(radians * (0x8000 / M_PI))`, truncated; `M_PI` is a
+/// float literal, so the product is a float's.
 pub fn rad_to_binang(r: f32) -> i16 {
-    (r * (32768.0 / std::f32::consts::PI)).round() as i32 as i16
+    (r * (32768.0 / std::f32::consts::PI)) as i32 as i16
 }
 
 /// `IS_ZERO` (`z_math.h`).

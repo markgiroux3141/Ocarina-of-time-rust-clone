@@ -136,7 +136,7 @@ CASES = [
     # pieces, the room flashing blue).
     ("gohma", S, ["--entrance", "ENTR_DEKU_TREE_BOSS_0", "--child", "--preset", "deku-tree-gohma", "--script", "gohma", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("gohma_title", S, ["--entrance", "ENTR_DEKU_TREE_BOSS_0", "--child", "--preset", "deku-tree-gohma", "--script", "gohma", "--frames", "560", "--screenshot", "{shot}"]),
-    ("gohma_decay", S, ["--entrance", "ENTR_DEKU_TREE_BOSS_0", "--child", "--preset", "deku-tree-gohma", "--script", "gohma", "--frames", "1430", "--screenshot", "{shot}"]),
+    ("gohma_decay", S, ["--entrance", "ENTR_DEKU_TREE_BOSS_0", "--child", "--preset", "deku-tree-gohma", "--script", "gohma", "--frames", "1419", "--screenshot", "{shot}"]),
     # GAME-05 milestone 6b: Queen Gohma's cleared room, before the blue warp she leaves: into it,
     # the float, the white fade out with the Kokiri Emerald, Kokiri Forest by blue warp and the
     # Deku Tree's emerald cutscene, part 1, to its terminator: the trace and the end; then the run
@@ -194,15 +194,15 @@ CASES = [
     # run home (by night now), two crates pushed into the moat, up them and through the drain into
     # the guards' courtyard (its circle, CIRCLE(WAVE, BLACK, FAST), opening).
     ("castle", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("castle_talon", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "3260", "--screenshot", "{shot}"]),
-    ("castle_crate", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "4371", "--screenshot", "{shot}"]),
-    ("castle_drain", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "4990", "--screenshot", "{shot}"]),
-    ("castle_wave", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "5067", "--screenshot", "{shot}"]),
+    ("castle_talon", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "3267", "--screenshot", "{shot}"]),
+    ("castle_crate", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "4378", "--screenshot", "{shot}"]),
+    ("castle_drain", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "4997", "--screenshot", "{shot}"]),
+    ("castle_wave", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-cucco", "--script", "castle", "--frames", "5074", "--screenshot", "{shot}"]),
     # The same, caught (castle-egg): "Hey you!" (0x702D), the starburst circle shutting and the
     # throw-out by the gate (ENTR_HYRULE_CASTLE_4) opening.
     ("castle_caught", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-egg", "--script", "castle-caught", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("castle_caught_shut", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-egg", "--script", "castle-caught", "--frames", "1434", "--screenshot", "{shot}"]),
-    ("castle_caught_open", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-egg", "--script", "castle-caught", "--frames", "1460", "--screenshot", "{shot}"]),
+    ("castle_caught_shut", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-egg", "--script", "castle-caught", "--frames", "1439", "--screenshot", "{shot}"]),
+    ("castle_caught_open", S, ["--entrance", "ENTR_HYRULE_CASTLE_0", "--child", "--preset", "castle-egg", "--script", "castle-caught", "--frames", "1465", "--screenshot", "{shot}"]),
     # GAME-07 milestone 3: the ocarina in Hyrule Field at 18:30 (ocarina-songs): Saria's Song (Navi
     # calls, Saria talks), the Sun's Song (the clock run to dawn), and the Song of Storms at the
     # fairy spot (Shot_Sun's fairy); then the run cut at frame 95 (the staff's notes), 140 (Saria's
@@ -219,51 +219,51 @@ CASES = [
     # 12200 (the letter), 13300 (Impa's lesson) and 14200 (Impa in the field).
     ("zelda", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("zelda_patrols", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--frames", "900", "--screenshot", "{shot}"]),
-    ("zelda_talk", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--frames", "7100", "--screenshot", "{shot}"]),
-    ("zelda_ganondorf", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--frames", "10600", "--screenshot", "{shot}"]),
-    ("zelda_letter", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--frames", "12200", "--screenshot", "{shot}"]),
-    ("zelda_lullaby", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--frames", "13300", "--screenshot", "{shot}"]),
-    ("zelda_impa", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--frames", "14200", "--screenshot", "{shot}"]),
+    ("zelda_talk", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--frames", "4204", "--screenshot", "{shot}"]),
+    ("zelda_ganondorf", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--frames", "7704", "--screenshot", "{shot}"]),
+    ("zelda_letter", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--frames", "9304", "--screenshot", "{shot}"]),
+    ("zelda_lullaby", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--frames", "10404", "--screenshot", "{shot}"]),
+    ("zelda_impa", S, ["--entrance", "ENTR_CASTLE_COURTYARD_GUARDS_DAY_0", "--child", "--preset", "castle-courtyard", "--script", "zelda", "--frames", "11304", "--screenshot", "{shot}"]),
     # GAME-07 milestone 5: Kakariko (Route::Kakariko): its intro, three cuccos carried to Anju's pen
     # (the third glided off the low roof), the letter shown to the gate guard and the gate opened.
     ("kakariko", S, ["--entrance", "ENTR_KAKARIKO_VILLAGE_0", "--child", "--preset", "kakariko-letter", "--script", "kakariko", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("kakariko_carry", S, ["--entrance", "ENTR_KAKARIKO_VILLAGE_0", "--child", "--preset", "kakariko-letter", "--script", "kakariko", "--frames", "600", "--screenshot", "{shot}"]),
-    ("kakariko_throw", S, ["--entrance", "ENTR_KAKARIKO_VILLAGE_0", "--child", "--preset", "kakariko-letter", "--script", "kakariko", "--frames", "908", "--screenshot", "{shot}"]),
-    ("kakariko_glide", S, ["--entrance", "ENTR_KAKARIKO_VILLAGE_0", "--child", "--preset", "kakariko-letter", "--script", "kakariko", "--frames", "2140", "--screenshot", "{shot}"]),
-    ("kakariko_gate", S, ["--entrance", "ENTR_KAKARIKO_VILLAGE_0", "--child", "--preset", "kakariko-letter", "--script", "kakariko", "--frames", "4000", "--screenshot", "{shot}"]),
+    ("kakariko_carry", S, ["--entrance", "ENTR_KAKARIKO_VILLAGE_0", "--child", "--preset", "kakariko-letter", "--script", "kakariko", "--frames", "569", "--screenshot", "{shot}"]),
+    ("kakariko_throw", S, ["--entrance", "ENTR_KAKARIKO_VILLAGE_0", "--child", "--preset", "kakariko-letter", "--script", "kakariko", "--frames", "891", "--screenshot", "{shot}"]),
+    ("kakariko_glide", S, ["--entrance", "ENTR_KAKARIKO_VILLAGE_0", "--child", "--preset", "kakariko-letter", "--script", "kakariko", "--frames", "2261", "--screenshot", "{shot}"]),
+    ("kakariko_gate", S, ["--entrance", "ENTR_KAKARIKO_VILLAGE_0", "--child", "--preset", "kakariko-letter", "--script", "kakariko", "--frames", "4123", "--screenshot", "{shot}"]),
     # GAME-07 milestone 6: the graveyard (Route::Graveyard) at 18:30: its intro, a dig with Dampé, the
     # lullaby at the royal tomb (its gravestone blown up), the tomb's Keese and door, past the ReDeads
     # to the wall, the Sun's Song taught and its chain back, the song at the ReDeads.
     ("graveyard", S, ["--entrance", "ENTR_GRAVEYARD_0", "--child", "--preset", "graveyard-lullaby", "--time", "18:30", "--script", "graveyard", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("graveyard_dig", S, ["--entrance", "ENTR_GRAVEYARD_0", "--child", "--preset", "graveyard-lullaby", "--time", "18:30", "--script", "graveyard", "--frames", "880", "--screenshot", "{shot}"]),
-    ("graveyard_tomb", S, ["--entrance", "ENTR_GRAVEYARD_0", "--child", "--preset", "graveyard-lullaby", "--time", "18:30", "--script", "graveyard", "--frames", "1950", "--screenshot", "{shot}"]),
-    ("graveyard_keese", S, ["--entrance", "ENTR_GRAVEYARD_0", "--child", "--preset", "graveyard-lullaby", "--time", "18:30", "--script", "graveyard", "--frames", "3300", "--screenshot", "{shot}"]),
-    ("graveyard_lesson", S, ["--entrance", "ENTR_GRAVEYARD_0", "--child", "--preset", "graveyard-lullaby", "--time", "18:30", "--script", "graveyard", "--frames", "5600", "--screenshot", "{shot}"]),
+    ("graveyard_dig", S, ["--entrance", "ENTR_GRAVEYARD_0", "--child", "--preset", "graveyard-lullaby", "--time", "18:30", "--script", "graveyard", "--frames", "858", "--screenshot", "{shot}"]),
+    ("graveyard_tomb", S, ["--entrance", "ENTR_GRAVEYARD_0", "--child", "--preset", "graveyard-lullaby", "--time", "18:30", "--script", "graveyard", "--frames", "1920", "--screenshot", "{shot}"]),
+    ("graveyard_keese", S, ["--entrance", "ENTR_GRAVEYARD_0", "--child", "--preset", "graveyard-lullaby", "--time", "18:30", "--script", "graveyard", "--frames", "3405", "--screenshot", "{shot}"]),
+    ("graveyard_lesson", S, ["--entrance", "ENTR_GRAVEYARD_0", "--child", "--preset", "graveyard-lullaby", "--time", "18:30", "--script", "graveyard", "--frames", "6060", "--screenshot", "{shot}"]),
     # GAME-08 milestone 1: the meadow (Route::Meadow) from the Lost Woods' entrance with the letter: the
     # owl, the woods' right turns, the Wolfos killed and its gate sunk, three Mad Scrubs bounced and
     # killed, the maze and the ramp, Saria's lesson and Saria's Song.
     ("meadow", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "graveyard-sun", "--script", "meadow", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("meadow_woods", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "graveyard-sun", "--script", "meadow", "--frames", "1300", "--screenshot", "{shot}"]),
-    ("meadow_wolfos", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "graveyard-sun", "--script", "meadow", "--frames", "2600", "--screenshot", "{shot}"]),
-    ("meadow_scrub", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "graveyard-sun", "--script", "meadow", "--frames", "3850", "--screenshot", "{shot}"]),
-    ("meadow_saria", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "graveyard-sun", "--script", "meadow", "--frames", "5700", "--screenshot", "{shot}"]),
+    ("meadow_wolfos", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "graveyard-sun", "--script", "meadow", "--frames", "2601", "--screenshot", "{shot}"]),
+    ("meadow_scrub", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "graveyard-sun", "--script", "meadow", "--frames", "3446", "--screenshot", "{shot}"]),
+    ("meadow_saria", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "graveyard-sun", "--script", "meadow", "--frames", "4949", "--screenshot", "{shot}"]),
     # GAME-08 milestone 2: the Lost Woods' Skull Kids and target scrub (Route::LostWoods) with Saria's
     # Song and the slingshot: Saria's Song on room 9's stump (his "You know Saria's Song"), the
     # target's bullseye (the score's 100), the target scrub up in its camera (4140), the memory
     # game's staff with the two Skull Kids on their stumps, and the third round's heart piece.
     ("lost_woods", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "meadow-saria", "--script", "lost-woods", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("lost_woods_stump", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "meadow-saria", "--script", "lost-woods", "--frames", "480", "--screenshot", "{shot}"]),
-    ("lost_woods_target", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "meadow-saria", "--script", "lost-woods", "--frames", "1090", "--screenshot", "{shot}"]),
-    ("lost_woods_scrub", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "meadow-saria", "--script", "lost-woods", "--frames", "1320", "--screenshot", "{shot}"]),
-    ("lost_woods_game", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "meadow-saria", "--script", "lost-woods", "--frames", "2000", "--screenshot", "{shot}"]),
+    ("lost_woods_target", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "meadow-saria", "--script", "lost-woods", "--frames", "1089", "--screenshot", "{shot}"]),
+    ("lost_woods_scrub", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "meadow-saria", "--script", "lost-woods", "--frames", "1319", "--screenshot", "{shot}"]),
+    ("lost_woods_game", S, ["--entrance", "ENTR_LOST_WOODS_0", "--child", "--preset", "meadow-saria", "--script", "lost-woods", "--frames", "1999", "--screenshot", "{shot}"]),
     # GAME-08 milestone 3, step (a): Lon Lon Ranch.
     ("ranch", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "lost-woods-games", "--script", "ranch", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("ranch_malon", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "lost-woods-games", "--script", "ranch", "--frames", "880", "--screenshot", "{shot}"]),
     ("ranch_song", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "lost-woods-games", "--script", "ranch", "--frames", "2000", "--screenshot", "{shot}"]),
     ("ranch_foal", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "lost-woods-games", "--script", "ranch", "--frames", "2290", "--screenshot", "{shot}"]),
     # GAME-08 milestone 3, step (b): Talon's house.
-    ("ranch_cucco_game", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "lost-woods-games", "--script", "ranch", "--frames", "4700", "--screenshot", "{shot}"]),
-    ("ranch_milk", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "lost-woods-games", "--script", "ranch", "--frames", "5600", "--screenshot", "{shot}"]),
+    ("ranch_cucco_game", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "lost-woods-games", "--script", "ranch", "--frames", "4743", "--screenshot", "{shot}"]),
+    ("ranch_milk", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "lost-woods-games", "--script", "ranch", "--frames", "5623", "--screenshot", "{shot}"]),
     # GAME-09 milestone 1: Dodongo's Cavern's entrance with the bracelet and bombs (cavern-bombs):
     # the west Bomb Flower carried to the entrance wall, its blast, the cavern's opening; a bomb
     # out of the bag by the east flower.
@@ -280,15 +280,15 @@ CASES = [
     ("darunia_door", S, ["--entrance", "ENTR_GORON_CITY_2", "--child", "--preset", "ranch-epona", "--script", "darunia", "--frames", "300", "--screenshot", "{shot}"]),
     ("darunia_dance", S, ["--entrance", "ENTR_GORON_CITY_2", "--child", "--preset", "ranch-epona", "--script", "darunia", "--frames", "1300", "--screenshot", "{shot}"]),
     ("boulder", S, ["--entrance", "ENTR_DEATH_MOUNTAIN_TRAIL_1", "--child", "--preset", "goron-bracelet", "--script", "boulder", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("boulder_throw", S, ["--entrance", "ENTR_DEATH_MOUNTAIN_TRAIL_1", "--child", "--preset", "goron-bracelet", "--script", "boulder", "--frames", "110", "--screenshot", "{shot}"]),
-    ("boulder_blast", S, ["--entrance", "ENTR_DEATH_MOUNTAIN_TRAIL_1", "--child", "--preset", "goron-bracelet", "--script", "boulder", "--frames", "200", "--screenshot", "{shot}"]),
+    ("boulder_throw", S, ["--entrance", "ENTR_DEATH_MOUNTAIN_TRAIL_1", "--child", "--preset", "goron-bracelet", "--script", "boulder", "--frames", "118", "--screenshot", "{shot}"]),
+    ("boulder_blast", S, ["--entrance", "ENTR_DEATH_MOUNTAIN_TRAIL_1", "--child", "--preset", "goron-bracelet", "--script", "boulder", "--frames", "208", "--screenshot", "{shot}"]),
     # GAME-09 milestone 3: Dodongo's Cavern's runs, each a debug start. The island's flower, the pit's boulder and the
     # shortcut pillar to the upper level (cavern-lobby), the ride; the bomb bag's chest
     # (cavern-loop); the skull's eyes and jaw from the bridge (cavern-bomb-bag), the jaw opening;
     # the gravestone, door 20 and the fall to King Dodongo (cavern-jaw), the pull. And the sword's
     # trail (EffectBlure) mid-slash on the course.
     ("cavern_pillar", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-lobby", "--script", "pillar", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("cavern_pillar_ride", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-lobby", "--script", "pillar", "--frames", "700", "--screenshot", "{shot}"]),
+    ("cavern_pillar_ride", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-lobby", "--script", "pillar", "--frames", "709", "--screenshot", "{shot}"]),
     ("cavern_bomb_bag", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-loop", "--script", "bomb-bag", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("cavern_skull", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-bomb-bag", "--script", "skull", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("cavern_skull_jaw", M, ["--entrance", "ENTR_DODONGOS_CAVERN_0", "--child", "--preset", "cavern-bomb-bag", "--script", "skull", "--frames", "360", "--screenshot", "{shot}"]),
@@ -329,7 +329,7 @@ CASES = [
     # GAME-10 milestone 1: the bottle run (Zora's Domain's shallows): the milk drunk, a fish caught, let out.
     ("bottle", S, ["--entrance", "ENTR_ZORAS_DOMAIN_0", "--child", "--preset", "zora-bottle", "--script", "bottle", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("bottle_drink", S, ["--entrance", "ENTR_ZORAS_DOMAIN_0", "--child", "--preset", "zora-bottle", "--script", "bottle", "--frames", "90", "--screenshot", "{shot}"]),
-    ("bottle_catch", S, ["--entrance", "ENTR_ZORAS_DOMAIN_0", "--child", "--preset", "zora-bottle", "--script", "bottle", "--frames", "560", "--screenshot", "{shot}"]),
+    ("bottle_catch", S, ["--entrance", "ENTR_ZORAS_DOMAIN_0", "--child", "--preset", "zora-bottle", "--script", "bottle", "--frames", "577", "--screenshot", "{shot}"]),
     # GAME-10 milestones 2 and 3: the lullaby at Zora's River's falls into the Domain; Ruto's letter
     # to King Zora; a fish for Lord Jabu-Jabu.
     ("zoras_river", S, ["--entrance", "ENTR_ZORAS_RIVER_2", "--child", "--preset", "fairy-magic", "--script", "zoras-river", "--trace", "{trace}", "--screenshot", "{shot}"]),
@@ -387,7 +387,7 @@ CASES = [
     # GAME-11 milestone 1: the Master Sword pulled (the child holding it in the cutscene, the adult's
     # arrival) and put back (the adult on the pedestal, the child's arrival).
     ("master_sword_pull", S, ["--entrance", "ENTR_TEMPLE_OF_TIME_0", "--child", "--preset", "master-sword", "--script", "master-sword-pull", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("master_sword_pull_cs", S, ["--entrance", "ENTR_TEMPLE_OF_TIME_0", "--child", "--preset", "master-sword", "--script", "master-sword-pull", "--frames", "140", "--screenshot", "{shot}"]),
+    ("master_sword_pull_cs", S, ["--entrance", "ENTR_TEMPLE_OF_TIME_0", "--child", "--preset", "master-sword", "--script", "master-sword-pull", "--frames", "142", "--screenshot", "{shot}"]),
     ("master_sword_back", S, ["--entrance", "ENTR_TEMPLE_OF_TIME_2", "--child", "--preset", "master-sword-adult", "--script", "master-sword-back", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("master_sword_back_adult", S, ["--entrance", "ENTR_TEMPLE_OF_TIME_2", "--child", "--preset", "master-sword-adult", "--script", "master-sword-back", "--frames", "112", "--screenshot", "{shot}"]),
     # GAME-11 milestone 2: the Door of Time to the Chamber of the Sages and out (five runs chained by
@@ -414,13 +414,13 @@ CASES = [
     ("prelude_warp_white", S, ["--entrance", "ENTR_HYRULE_FIELD_7", "--child", "--preset", "prelude-learned", "--script", "prelude-warp", "--frames", "240", "--screenshot", "{shot}"]),
     # GAME-12 milestone 1: riding Epona.
     ("ride_epona", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "adult-awake", "--script", "ride-epona", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("ride_epona_jump", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "adult-awake", "--script", "ride-epona", "--frames", "594", "--screenshot", "{shot}"]),
+    ("ride_epona_jump", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "adult-awake", "--script", "ride-epona", "--frames", "583", "--screenshot", "{shot}"]),
     ("field_ride", S, ["--entrance", "ENTR_HYRULE_FIELD_6", "--child", "--preset", "epona", "--script", "field-ride", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("field_ride_ramp", S, ["--entrance", "ENTR_HYRULE_FIELD_6", "--child", "--preset", "epona", "--script", "field-ride", "--frames", "480", "--screenshot", "{shot}"]),
     # GAME-12 milestone 2: Ingo, the rental and the races.
     ("ingo_rental", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "adult-awake", "--script", "ingo-rental", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("ingo_race", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "ingo-rental", "--script", "ingo-race", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("ingo_race_intro", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "ingo-rental", "--script", "ingo-race", "--frames", "1000", "--screenshot", "{shot}"]),
+    ("ingo_race_intro", S, ["--entrance", "ENTR_LON_LON_RANCH_0", "--child", "--preset", "ingo-rental", "--script", "ingo-race", "--frames", "978", "--screenshot", "{shot}"]),
     ("ingo_lost", S, ["--entrance", "ENTR_LON_LON_RANCH_8", "--child", "--preset", "ingo-race-lost", "--script", "ingo-lost", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("ingo_won", S, ["--entrance", "ENTR_LON_LON_RANCH_7", "--child", "--preset", "ingo-first-win", "--script", "ingo-won", "--trace", "{trace}", "--screenshot", "{shot}"]),
     # GAME-12 milestone 3: Epona won and out.
@@ -531,8 +531,8 @@ CASES = [
     ("fire_medallion_given", S, ["--entrance", "ENTR_FIRE_TEMPLE_BOSS_0", "--child", "--preset", "fire-boss-beaten", "--script", "fire-medallion", "--frames", "2000", "--screenshot", "{shot}"]),
     # GAME-16: the Ice Cavern and the Water Temple.
     ("serenade", S, ["--entrance", "ENTR_ICE_CAVERN_0", "--child", "--preset", "ice-cavern", "--script", "serenade", "--trace", "{trace}", "--screenshot", "{shot}"]),
-    ("serenade_sheik", S, ["--entrance", "ENTR_ICE_CAVERN_0", "--child", "--preset", "ice-cavern", "--script", "serenade", "--frames", "700", "--screenshot", "{shot}"]),
-    ("serenade_duet", S, ["--entrance", "ENTR_ICE_CAVERN_0", "--child", "--preset", "ice-cavern", "--script", "serenade", "--frames", "2100", "--screenshot", "{shot}"]),
+    ("serenade_sheik", S, ["--entrance", "ENTR_ICE_CAVERN_0", "--child", "--preset", "ice-cavern", "--script", "serenade", "--frames", "702", "--screenshot", "{shot}"]),
+    ("serenade_duet", S, ["--entrance", "ENTR_ICE_CAVERN_0", "--child", "--preset", "ice-cavern", "--script", "serenade", "--frames", "2102", "--screenshot", "{shot}"]),
     ("serenade_warp", S, ["--entrance", "ENTR_HYRULE_FIELD_7", "--child", "--preset", "water-temple", "--script", "serenade-warp", "--trace", "{trace}", "--screenshot", "{shot}"]),
     ("ice_entrance", S, ["--entrance", "ENTR_ICE_CAVERN_0", "--child", "--preset", "ice-cavern", "--script", "still", "--frames", "70", "--screenshot", "{shot}"]),
     ("ice_freezards", S, ["--entrance", "ENTR_ICE_CAVERN_0", "--child", "--preset", "ice-cavern", "--room", "1", "--at=0,-10,1400,-32768", "--script", "still", "--frames", "70", "--screenshot", "{shot}"]),
@@ -571,7 +571,7 @@ CASES = [
     ("shadow_spikes_lens", S, ["--entrance", "ENTR_SHADOW_TEMPLE_0", "--child", "--preset", "shadow-temple", "--room", "11", "--at=2478,-1343,1500,-32768", "--frames", "100", "--script", "pad:n40,c1,n80", "--screenshot", "{shot}"]),
     ("shadow_ship", S, ["--entrance", "ENTR_SHADOW_TEMPLE_0", "--child", "--preset", "shadow-temple", "--room", "21", "--at=4388,-1363,-1500,24576", "--switch", "0x38", "--frames", "230", "--script", "still", "--screenshot", "{shot}"]),
     ("shadow_ship_sunk", S, ["--entrance", "ENTR_SHADOW_TEMPLE_0", "--child", "--preset", "shadow-temple", "--room", "21", "--at=4388,-1363,-1500,24576", "--switch", "0x38", "--frames", "500", "--script", "still", "--screenshot", "{shot}"]),
-    ("shadow_statue", S, ["--entrance", "ENTR_SHADOW_TEMPLE_0", "--child", "--preset", "shadow-temple", "--room", "21", "--at=-2350,-1363,-1350,0", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
+    ("shadow_statue", S, ["--entrance", "ENTR_SHADOW_TEMPLE_0", "--child", "--preset", "shadow-temple", "--room", "21", "--at=-2315,-1343,-1470,0", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("shadow_coffins", S, ["--entrance", "ENTR_SHADOW_TEMPLE_0", "--child", "--preset", "shadow-temple", "--room", "12", "--at=-5150,-1363,-1586,-16384", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("shadow_dead_hand", S, ["--entrance", "ENTR_SHADOW_TEMPLE_0", "--child", "--preset", "shadow-temple", "--room", "4", "--at=-2424,-63,-150,-32768", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("well_lens_off", S, ["--entrance", "ENTR_BOTTOM_OF_THE_WELL_0", "--child", "--preset", "well-lens", "--at=0,0,100,-32768", "--frames", "100", "--script", "still", "--screenshot", "{shot}"]),
@@ -605,16 +605,16 @@ CASES = [
     ("hideout", S, ["--entrance", "ENTR_THIEVES_HIDEOUT_0", "--child", "--preset", "gerudo-card", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("training_ground", S, ["--entrance", "ENTR_GERUDO_TRAINING_GROUND_0", "--child", "--preset", "gerudo-card", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("training_eye", S, ["--entrance", "ENTR_GERUDO_TRAINING_GROUND_0", "--child", "--preset", "gerudo-card", "--room", "4", "--at=-700,239,-2747,16384", "--view=-400,260,-2747,-77,0,-2747", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
-    ("spirit_megami", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-mirror", "--room", "5", "--at=60,973,-900,-32768", "--switch", "0x17", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
-    ("spirit_mirrors", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-mirror", "--room", "26", "--at=-200,1743,-100,-24576", "--switch", "0x29", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
-    ("spirit_mirror_beam", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-mirror", "--room", "25", "--at=60,1613,-800,-32768", "--switch", "0x29", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
+    ("spirit_megami", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-mirror", "--room", "5", "--at=60,993,-1040,-32768", "--switch", "0x17", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
+    ("spirit_mirrors", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-mirror", "--room", "26", "--at=-100,1743,-830,24576", "--switch", "0x29", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
+    ("spirit_mirror_beam", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-mirror", "--room", "25", "--at=60,1633,-1090,-32768", "--switch", "0x29", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("spirit_cobra", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-mirror", "--room", "18", "--at=2045,843,-100,-32768", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("spirit_goroiwa", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-mirror", "--room", "8", "--at=-1600,843,-180,16384", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("spirit_iron_knuckle", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-mirror", "--room", "10", "--at=-1800,1003,1474,16384", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("spirit_anubis", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-mirror", "--room", "17", "--at=1389,843,-112,-16384", "--frames", "120", "--script", "still", "--screenshot", "{shot}"]),
     ("spirit_sun", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-child", "--room", "4", "--at=-1000,480,-700,-32768", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("spirit_sun_lit", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-child", "--room", "4", "--at=-1000,480,-700,-32768", "--switch", "0x23", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
-    ("spirit_lift", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-child", "--room", "6", "--at=340,413,-300,-32768", "--switch", "9", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
+    ("spirit_lift", S, ["--entrance", "ENTR_SPIRIT_TEMPLE_0", "--child", "--preset", "spirit-child", "--room", "6", "--at=0,463,-61,-32768", "--switch", "9", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("colossus_leevers", S, ["--entrance", "ENTR_DESERT_COLOSSUS_0", "--child", "--preset", "gerudo-card", "--frames", "730", "--script", "still", "--screenshot", "{shot}"]),
     ("tent_running_man", S, ["--entrance", "ENTR_CARPENTERS_TENT_0", "--child", "--preset", "gerudo-card", "--at=-60,0,-80,-30000", "--frames", "60", "--script", "still", "--screenshot", "{shot}"]),
     ("training_ice_trap", S, ["--entrance", "ENTR_GERUDO_TRAINING_GROUND_0", "--child", "--preset", "gerudo-card", "--room", "10", "--at=-1652,209,-3994,-27671", "--frames", "110", "--script", "pad:n20,a1,n400", "--screenshot", "{shot}"]),
@@ -673,6 +673,26 @@ CASES = [
                               "--anims", "link_fighter_normal_kiru,link_fighter_defense_wait"]),
     ("viewer_link_walk6", V, ["--screenshot", "{shot}", "--anim", "link_normal_walk", "--frame", "6"]),
     ("viewer_tock_sheet", V, ["--subject", "tock", "--sheet", "{shot}"]),
+    # GAME-20: breadth (stills): the town's games, the masks, the shops, the side quests, the beans, the pond.
+    ("town_bowling", S, ["--entrance", "ENTR_BOMBCHU_BOWLING_ALLEY_0", "--child", "--preset", "town-games", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("town_gallery", S, ["--entrance", "ENTR_SHOOTING_GALLERY_0", "--child", "--preset", "town-games", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("town_gallery_adult", S, ["--entrance", "ENTR_SHOOTING_GALLERY_1", "--child", "--preset", "adult-gallery", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("town_treasure_shop", S, ["--entrance", "ENTR_TREASURE_BOX_SHOP_0", "--child", "--preset", "town-games", "--time", "20:30", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("mask_shop", S, ["--entrance", "ENTR_HAPPY_MASK_SHOP_0", "--child", "--preset", "mask-shop", "--script", "still", "--frames", "70", "--screenshot", "{shot}"]),
+    ("mask_shop_sold", S, ["--entrance", "ENTR_HAPPY_MASK_SHOP_0", "--child", "--preset", "mask-sold", "--script", "still", "--frames", "70", "--screenshot", "{shot}"]),
+    ("mask_field_night", S, ["--entrance", "ENTR_HYRULE_FIELD_0", "--child", "--preset", "masks", "--time", "20:30", "--script", "still", "--frames", "70", "--screenshot", "{shot}"]),
+    ("forest_stage", S, ["--entrance", "ENTR_GROTTOS_12", "--child", "--preset", "masks", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("shop_bazaar", S, ["--entrance", "ENTR_BAZAAR_0", "--child", "--preset", "town-games", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("shop_potion", S, ["--entrance", "ENTR_POTION_SHOP_MARKET_0", "--child", "--preset", "town-games", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("shop_bombchu", S, ["--entrance", "ENTR_BOMBCHU_SHOP_0", "--child", "--preset", "town-games", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("shop_goron", S, ["--entrance", "ENTR_GORON_SHOP_0", "--child", "--preset", "town-games", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("shop_zora", S, ["--entrance", "ENTR_ZORA_SHOP_0", "--child", "--preset", "town-games", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("quest_grog", S, ["--entrance", "ENTR_LOST_WOODS_2", "--child", "--preset", "side-quests", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("quest_poes", S, ["--entrance", "ENTR_MARKET_GUARD_HOUSE_0", "--child", "--preset", "side-quests", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("beans_river", S, ["--entrance", "ENTR_ZORAS_RIVER_0", "--child", "--preset", "beans", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("beans_woods", S, ["--entrance", "ENTR_LOST_WOODS_2", "--child", "--preset", "beanstalks", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("pond_child", S, ["--entrance", "ENTR_FISHING_POND_0", "--child", "--preset", "fishing", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
+    ("pond_adult", S, ["--entrance", "ENTR_FISHING_POND_0", "--child", "--preset", "fishing-adult", "--script", "still", "--frames", "110", "--screenshot", "{shot}"]),
 ]
 
 

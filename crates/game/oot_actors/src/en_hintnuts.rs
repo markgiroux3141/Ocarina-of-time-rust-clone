@@ -80,10 +80,13 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     objects: &[],
     // `Actor_SetTextWithPrefix`: the scene's prefix | `baseTextId`; a custom level's prefix is 0,
     // so there its text is `baseTextId` itself (0: it doesn't talk).
-    texts: &[TextLine::field(0x0000, "baseTextId")
+    texts: &[
+        TextLine::field(0x0000, "baseTextId")
         .when("params", &[0, 3])
         .cond("caught after its own nut knocked it out (the puzzle's third: the last, in order); the scene's prefix or-ed in: 0x1000 in the Deku Tree, 0 in a custom level")
-        .note("its hint")],
+        .note("its hint"),
+        TextLine::new(0x060A).cond("C-Up while it's targeted").note("Navi: a Deku Scrub: bounce its nuts back"),
+    ],
 };
 
 /// The flower's params (`0xA` in the C).

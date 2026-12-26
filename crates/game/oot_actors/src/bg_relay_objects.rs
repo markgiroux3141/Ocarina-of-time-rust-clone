@@ -18,9 +18,9 @@
 //! nothing.
 //!
 //! As the last door shuts in room 4 the race's timer stops (`gSaveContext.timerState =
-//! TIMER_STATE_UP_FREEZE`; `En_Po_Relay`, Dampé, starts it: Phase 14).
+//! TIMER_STATE_UP_FREEZE`; `En_Po_Relay`, Dampé, starts it).
 //!
-//! Not ported here: `Rumble_Request` (no rumble).
+//! The whole overlay is ported.
 //!
 //! Params: `switchFlag` bits 0 to 5 (a door's switch flag; in room 0, less 0x33, the room it's
 //! for; the gear doesn't read it); bits 6 and 7 unused (set in the gear's 0xFF); `type` bits 8
@@ -228,7 +228,7 @@ impl BgRelayObjects {
     fn func_808a9234(&mut self, play: &mut PlayState) {
         self.actor.velocity.y += self.actor.gravity;
         if step_to_f(&mut self.actor.world_pos.y, self.actor.home_pos.y, self.actor.velocity.y) {
-            // Rumble_Request(xyzDistToPlayerSq, 180, 20, 100): no rumble.
+            play.rumble.request(self.actor.xyz_dist_to_player_sq, 180, 20, 100);
             audio_play_actor_sfx2(play, NA_SE_EV_STONE_BOUND);
             let cur_room = play.room_ctx.cur.num as i32;
             if self.unk_169 as i32 != cur_room {

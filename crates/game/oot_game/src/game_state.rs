@@ -120,7 +120,7 @@ impl PlayState {
         let Some(mut fs) = self.file_select.take() else { return };
         self.input = input;
         if let Some(assets) = self.assets.clone() {
-            FileSelect { fs: &mut fs, save: &mut self.save, sram: &mut self.sram, audio: &mut self.audio, input, tables: &assets.file_select }.main();
+            FileSelect { fs: &mut fs, save: &mut self.save, sram: &mut self.sram, audio: &mut self.audio, rumble: &mut self.rumble, input, tables: &assets.file_select }.main();
         }
         if !fs.running {
             self.next_state = Some(NextGameState::Play);

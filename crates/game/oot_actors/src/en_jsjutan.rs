@@ -8,8 +8,7 @@
 //! each, darker toward noon. It's a floor to stand on (`sCol`), 60 in front of the merchant and 5 under him.
 //!
 //! The whole overlay is ported. `unk_174`, which would have the carpet fall and fade, is set by nothing. The
-//! ending's part (type 1; layer 8 of Lon Lon Ranch, `En_Mk` and `En_Ms` weighing on it) is spawned by nothing
-//! before Phase 19. The C keeps the vertices in the overlay, shared by every carpet; here each has its own.
+//! ending's part is type 1 (layer 8 of Lon Lon Ranch, `En_Mk` and `En_Ms` weighing on it). The C keeps the vertices in the overlay, shared by every carpet; here each has its own.
 //!
 //! Params: `type` (`params`: 0 the merchant's, placed in front of him; 1 the ending's, under its parent).
 //! Flags: none.

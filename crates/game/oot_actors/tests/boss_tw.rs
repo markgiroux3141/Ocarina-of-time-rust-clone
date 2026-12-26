@@ -342,7 +342,9 @@ fn the_intro_runs_whole() {
 fn a_second_try_has_no_intro() {
     let Some(a) = assets() else { return };
     let (w, b) = fight(&a, EQUIP_VALUE_SHIELD_HYLIAN);
-    assert_eq!([b.kotake, b.koume, b.twinrova].map(|h| tw(&w, h).action), [Action::FlyTo, Action::FlyTo, Action::Wait]);
+    // Each flies to a pillar picked at random; the one it's at already, and it turns to him.
+    assert!([b.kotake, b.koume].iter().all(|&h| matches!(tw(&w, h).action, Action::FlyTo | Action::TurnToPlayer)));
+    assert_eq!(tw(&w, b.twinrova).action, Action::Wait);
     // From (-600, 400, 0) and (600, 400, 0), at up to 10 a frame.
     for (h, x) in [(b.kotake, -600.0), (b.koume, 600.0)] {
         assert!(tw(&w, h).actor.world_pos.distance(Vec3::new(x, 400.0, 0.0)) < 5.0 && tw(&w, h).visible);
@@ -723,6 +725,7 @@ fn a_shot_at_them_sets_them_spinning() {
     let (mut w, b) = fight(&a, EQUIP_VALUE_SHIELD_HYLIAN);
     w.place_player(MIDDLE, 0);
     idle(&mut w, 1);
+    tw_mut(&mut w, b.koume).action = Action::FlyTo;
     let shoot = |w: &mut PlayState, h: ActorHandle, off: i16| {
         let yaw = w.actors.actor(h).unwrap().yaw_towards_player.wrapping_add(-0x8000).wrapping_add(off);
         let p = w.player_mut();
@@ -731,7 +734,7 @@ fn a_shot_at_them_sets_them_spinning() {
     };
     // Facing 0x1000 off her, no.
     shoot(&mut w, b.koume, 0x1000);
-    assert_eq!(tw(&w, b.koume).action, Action::FlyTo);
+    assert_ne!(tw(&w, b.koume).action, Action::Spin);
     shoot(&mut w, b.koume, 0);
     let t = tw(&w, b.koume);
     assert_eq!((t.action, t.timers[0], t.collider.base.col_type, t.collider.dim.radius), (Action::Spin, 20, cc::COL_MATERIAL_METAL, 90));

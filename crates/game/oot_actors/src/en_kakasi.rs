@@ -86,7 +86,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
 };
 
 // shared: `ACTOR_FLAG_HOOKSHOT_PULLS_PLAYER`, missing from `oot_game::actor`.
-/// `ACTOR_FLAG_HOOKSHOT_PULLS_PLAYER` (`actor.h`: 1 << 10; the hookshot isn't ported).
+/// `ACTOR_FLAG_HOOKSHOT_PULLS_PLAYER` (`actor.h`: 1 << 10).
 pub const ACTOR_FLAG_HOOKSHOT_PULLS_PLAYER: u32 = 1 << 10;
 /// `ATTENTION_RANGE_6` (`actor.h`).
 pub const ATTENTION_RANGE_6: u8 = 6;

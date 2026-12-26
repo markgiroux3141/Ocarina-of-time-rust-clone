@@ -53,7 +53,7 @@ use eng_math::{approach_f, approach_s, approach_zero_f, cos_s, f2s, sin_s};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_BOSS, ActorHandle, ActorImpl, ActorProfile, actor_set_player_knockback_large, cur_sfx_pos};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::audio::bgm::start_seq;
 use oot_game::audio::sfx::*;
 use oot_game::audio::{NA_BGM_BOSS_CLEAR, NA_BGM_FIRE_BOSS, SEQ_PLAYER_BGM_MAIN};
@@ -186,7 +186,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[oot_game::actor_schema::ObjectNeed::new("object_fd2").note("his other form (Boss_Fd2)")],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x0621).cond("C-Up while it's targeted").note("Navi: Volvagia: no known weak point"),
+    ],
 };
 
 /// `sHoleLocations`: the nine holes, three by three.

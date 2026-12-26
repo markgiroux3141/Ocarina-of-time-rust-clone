@@ -34,8 +34,7 @@
 //! or the blue textures on segments 8 to 10 (two bakes), the circle shadow (70) the shape's
 //! (`ActorShape_Init`'s, drawn by `Actor_Draw`);
 //! `draw_update` (`EnTite_PostLimbDraw`) puts its sphere, its feet (2800 along limbs 8, 13, 18 and
-//! 23) and the body break's pieces, and spawns the ice chunks. Nothing sets the hammer's `unk_02`
-//! yet (the hammer isn't ported).
+//! 23) and the body break's pieces, and spawns the ice chunks.
 //!
 //! Params: `params` whole, the type (`EnTiteType`: -2 `TEKTITE_BLUE`, walks on water, 4 health;
 //! -1 `TEKTITE_RED`, 2 health; another value is a red one whose parts are `En_Part` kind
@@ -52,7 +51,7 @@ use eng_math::{smooth_step_to_f, smooth_step_to_s, vec3f_yaw};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, actor_spawn_floor_dust_ring, audio_play_actor_sfx2, audio_play_actor_sfx_at, func_80033480, func_800355b8, func_800359b8};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_DODO_M_GND, NA_SE_EN_GOMA_JR_FREEZE, NA_SE_PL_BODY_HIT};
 use oot_game::collision_check::*;
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
@@ -75,7 +74,16 @@ pub const PROFILE: ActorProfile =
 pub const TYPE: Field = Field::whole("params", Kind::Named(&[(-2, "TEKTITE_BLUE"), (-1, "TEKTITE_RED")]), "blue (walks on water, 4 health) or red (2 health)");
 
 /// En_Tite's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0645).cond("C-Up while it's targeted").note("Navi: a Red Tektite: lock on as it jumps"),
+        TextLine::new(0x0646).cond("C-Up while it's targeted").note("Navi: a Blue Tektite: lure it onto the land"),
+    ],
+};
 
 /// `EnTiteType` (`z_en_tite.h`).
 pub const TEKTITE_BLUE: i16 = -2;

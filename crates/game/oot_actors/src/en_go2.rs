@@ -63,8 +63,7 @@
 //!   `EnGo2_GoronFireGenericGetTextId`) and walks out along his path before a camera of his own
 //!   (`EnGo2_GoronFireGenericAction`, `NA_BGM_APPEAR`), some through an iron door.
 //!
-//! **Not ported:** the mask reactions (`MaskReaction_GetTextId(play, MASK_REACTION_SET_GORON)`:
-//! no masks yet, so none).
+//! With a mask on, every one of them says its text (`MASK_REACTION_SET_GORON`).
 //!
 //! Faithful bugs: Link the Goron's stop in `EnGo2_SlowRolling` waits for `EnGo2_Orient` to return
 //! 2, which it never does; a type over 0xD would read past the data tables (killed here).
@@ -314,7 +313,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
 };
 
 /// `QUEST_MEDALLION_FIRE` (`item.h`: 0x01).
-const QUEST_MEDALLION_FIRE: u32 = 0x01;
+pub(crate) const QUEST_MEDALLION_FIRE: u32 = 0x01;
 // `GetItemID` (`item.h`).
 pub const GI_PRESCRIPTION: i16 = 0x23;
 pub const GI_CLAIM_CHECK: i16 = 0x26;
@@ -323,17 +322,17 @@ pub const GI_BOMB_BAG_40: i16 = 0x34;
 pub const GI_SWORD_BIGGORON: i16 = 0x57;
 /// `ITEM_TRADE_ADULT` (`item.h`: `ITEM_POCKET_EGG`), `ITEM_BROKEN_GORONS_SWORD` (0x33),
 /// `ITEM_EYE_DROPS` (0x36).
-const ITEM_TRADE_ADULT: u8 = ITEM_POCKET_EGG;
-const ITEM_BROKEN_GORONS_SWORD: u8 = 0x33;
-const ITEM_PRESCRIPTION: u8 = 0x34;
-const ITEM_EYE_DROPS: u8 = 0x36;
+pub(crate) const ITEM_TRADE_ADULT: u8 = ITEM_POCKET_EGG;
+pub(crate) const ITEM_BROKEN_GORONS_SWORD: u8 = 0x33;
+pub(crate) const ITEM_PRESCRIPTION: u8 = 0x34;
+pub(crate) const ITEM_EYE_DROPS: u8 = 0x36;
 // `ExchangeItemID` (`item.h`).
 pub const EXCH_ITEM_BROKEN_GORONS_SWORD: u8 = 0x0B;
 pub const EXCH_ITEM_EYE_DROPS: u8 = 0x0E;
 pub const EXCH_ITEM_CLAIM_CHECK: u8 = 0x0F;
 /// `CAM_SET_DUNGEON1`, `CAM_SET_DIRECTED_YAW`, `CAM_STATE_CHECK_BG` (`camera.h`).
 const CAM_SET_DUNGEON1: i16 = 0x04;
-const CAM_SET_DIRECTED_YAW: i16 = 0x3F;
+pub(crate) const CAM_SET_DIRECTED_YAW: i16 = 0x3F;
 const CAM_STATE_CHECK_BG: i16 = 1 << 2;
 /// `PLAYER_CSACTION_7`, `PLAYER_CSACTION_8` (`player.h`): Link let go, and held.
 const PLAYER_CSACTION_7: u8 = 7;
@@ -343,8 +342,8 @@ pub const NA_BGM_APPEAR: u16 = 0x51;
 
 // Sound effects (`include/tables/sfx/enemybank_table.h`), besides `oot_game::audio::sfx`'s.
 const NA_SE_EN_GOLON_LAND_BIG: u16 = 0x3879;
-const NA_SE_EN_GOLON_WAKE_UP: u16 = 0x38FC;
-const NA_SE_EN_GOLON_SIT_DOWN: u16 = 0x38FD;
+pub const NA_SE_EN_GOLON_WAKE_UP: u16 = 0x38FC;
+pub const NA_SE_EN_GOLON_SIT_DOWN: u16 = 0x38FD;
 const NA_SE_EN_GOLON_EYE_BIG: u16 = 0x391C;
 const NA_SE_EN_GOLON_GOOD_BIG: u16 = 0x391D;
 pub const NA_SE_EN_GOLON_CRY: u16 = 0x39EB;
@@ -367,9 +366,9 @@ const FIDGET_AMPLITUDE: f32 = 200.0;
 /// The joint tables' size (`jointTable[18]`: the skeleton's 17 limbs and the root).
 pub const GORON_LIMB_MAX: usize = 18;
 /// `EnGo2_OverrideLimbDraw`'s limbs (1-based): the head, the chest, the swaying ones.
-const LIMB_HEAD: usize = 17;
+pub(crate) const LIMB_HEAD: usize = 17;
 const LIMB_CHEST: usize = 10;
-const SWAY_LIMBS: [usize; 3] = [10, 11, 14];
+pub(crate) const SWAY_LIMBS: [usize; 3] = [10, 11, 14];
 
 /// `EN_GO2_EFFECT_COUNT`.
 pub const EN_GO2_EFFECT_COUNT: usize = 10;
@@ -615,6 +614,56 @@ pub struct EnGoEffect {
     pub accel: Vec3,
 }
 
+/// `EnGo2_SpawnEffectDust` (`EnGo_SpawnEffectDust`): the first free puff.
+pub(crate) fn spawn_effect_dust(effects: &mut [EnGoEffect], pos: Vec3, velocity: Vec3, accel: Vec3, initial_timer: u8, scale: f32, scale_step: f32) {
+    if let Some(e) = effects.iter_mut().find(|e| e.type_ != 1) {
+        e.scale = scale;
+        e.scale_step = scale_step;
+        e.timer = initial_timer;
+        e.initial_timer = initial_timer;
+        e.type_ = 1;
+        e.pos = pos;
+        e.accel = accel;
+        e.velocity = velocity;
+    }
+}
+
+/// `EnGo2_UpdateEffects` (`EnGo_UpdateEffects`; from the draw): each puff drifts, grows and runs out.
+pub(crate) fn update_effects(effects: &mut [EnGoEffect], play: &mut PlayState) {
+    for e in effects.iter_mut() {
+        if e.type_ == 0 {
+            continue;
+        }
+        e.timer = e.timer.wrapping_sub(1);
+        if e.timer == 0 {
+            e.type_ = 0;
+        }
+        e.accel.x = (play.rand.zero_one() * 0.4) - 0.2;
+        let random_number = play.rand.zero_one() * 0.4;
+        e.accel.z = random_number - 0.2;
+        e.pos += e.velocity;
+        e.velocity.x += e.accel.x;
+        e.velocity.y += e.accel.y;
+        e.velocity.z += random_number - 0.2;
+        e.scale += e.scale_step;
+    }
+}
+
+/// `EnGo2_DrawEffects` (`EnGo_DrawEffects`): each puff facing the camera, its alpha and dust frame by the time it
+/// has left.
+pub(crate) fn draw_effects(effects: &[EnGoEffect], view: &ViewInfo, out: &mut DrawOut) {
+    for e in effects.iter().filter(|e| e.type_ != 0) {
+        let alpha = (e.timer as f32 * (255.0 / e.initial_timer as f32)) as i32 as i16;
+        let index = (e.timer as f32 * (8.0 / e.initial_timer as f32)) as i32 as i16;
+        let m = oot_game::draw::replace_rotation(Mat4::from_translation(e.pos), view.billboard) * Mat4::from_scale(Vec3::new(e.scale, e.scale, 1.0));
+        let mut sv = SegmentValues::default();
+        sv.prim[SEG_DUST_COLOR as usize] = Some([DUST_PRIM[0], DUST_PRIM[1], DUST_PRIM[2], alpha as u8]);
+        sv.env[SEG_DUST_COLOR as usize] = Some(DUST_ENV);
+        let index = (index.max(0) as usize).min(DUST_TEXTURES.len() - 1);
+        out.xlu.push(DrawCmd { mesh: MeshKey::named(keys::bake(&dust_bake_name(index))), transform: m, bones: Vec::new(), params: DrawParams { segments: Some(sv), ..Default::default() } });
+    }
+}
+
 /// `actionFunc`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
@@ -744,7 +793,7 @@ pub struct EnGo2 {
 }
 
 /// `DECR(x)`: down to 0, the new value.
-fn decr(x: &mut i16) -> i16 {
+pub(crate) fn decr(x: &mut i16) -> i16 {
     if *x != 0 {
         *x -= 1;
     }
@@ -758,7 +807,10 @@ fn adult_with_fire_medallion(play: &PlayState) -> bool {
 
 /// `EnGo2_GetTextId` (`Npc_UpdateTalking`'s first callback): by type.
 fn get_text_id(play: &PlayState, actor: &Actor, ctx: &mut TalkCtx) -> u16 {
-    // MaskReaction_GetTextId(play, MASK_REACTION_SET_GORON): no masks, so 0.
+    let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_GORON);
+    if text_id != 0 {
+        return text_id;
+    }
     let s = &play.save;
     match ctx.ty {
         // EnGo2_GetTextIdGoronCityRollingBig.
@@ -906,7 +958,7 @@ fn get_text_id(play: &PlayState, actor: &Actor, ctx: &mut TalkCtx) -> u16 {
 }
 
 /// `Message_CloseTextbox`.
-fn close_textbox(play: &mut PlayState) {
+pub(crate) fn close_textbox(play: &mut PlayState) {
     play.with_msg(|m, f| m.close_textbox(f.audio));
 }
 
@@ -1313,41 +1365,6 @@ impl EnGo2 {
         self.skel.on_frame(self.skel.end_frame)
     }
 
-    /// `EnGo2_SpawnEffectDust`: the first free puff.
-    fn spawn_effect_dust(&mut self, pos: Vec3, velocity: Vec3, accel: Vec3, initial_timer: u8, scale: f32, scale_step: f32) {
-        if let Some(e) = self.effects.iter_mut().find(|e| e.type_ != 1) {
-            e.scale = scale;
-            e.scale_step = scale_step;
-            e.timer = initial_timer;
-            e.initial_timer = initial_timer;
-            e.type_ = 1;
-            e.pos = pos;
-            e.accel = accel;
-            e.velocity = velocity;
-        }
-    }
-
-    /// `EnGo2_UpdateEffects` (from `EnGo2_Draw`): each puff drifts, grows and runs out.
-    fn update_effects(&mut self, play: &mut PlayState) {
-        for e in self.effects.iter_mut() {
-            if e.type_ == 0 {
-                continue;
-            }
-            e.timer = e.timer.wrapping_sub(1);
-            if e.timer == 0 {
-                e.type_ = 0;
-            }
-            e.accel.x = (play.rand.zero_one() * 0.4) - 0.2;
-            let random_number = play.rand.zero_one() * 0.4;
-            e.accel.z = random_number - 0.2;
-            e.pos += e.velocity;
-            e.velocity.x += e.accel.x;
-            e.velocity.y += e.accel.y;
-            e.velocity.z += random_number - 0.2;
-            e.scale += e.scale_step;
-        }
-    }
-
     /// `EnGo2_SpawnDust`: `numDustEffects + 1` puffs round him at `radius` on the floor, from a
     /// random angle.
     #[allow(clippy::too_many_arguments)]
@@ -1363,7 +1380,7 @@ impl EnGo2 {
             accel.y += play.rand.zero_one() * y_accel;
             pos.x = (sin_s(angle) * radius) + self.actor.world_pos.x;
             pos.z = (cos_s(angle) * radius) + self.actor.world_pos.z;
-            self.spawn_effect_dust(pos, velocity, accel, initial_timer, scale, scale_step);
+            spawn_effect_dust(&mut self.effects, pos, velocity, accel, initial_timer, scale, scale_step);
             angle = angle.wrapping_add((0x10000 / num_dust_effects) as i16);
             i -= 1;
         }
@@ -2392,7 +2409,7 @@ impl EnGo2 {
 
     /// The limb matrices `EnGo2_Draw` draws the skeleton with: `EnGo2_OverrideLimbDraw`'s head and
     /// chest turns and the sway of limbs 10, 11 and 14 (`sway`: limb, y angle, z angle).
-    fn pose(skeleton: &Skeleton, joints: &[[i16; 3]], head: [i16; 2], torso: [i16; 2], sway: &[(usize, i16, i16)]) -> Vec<Mat4> {
+    pub(crate) fn pose(skeleton: &Skeleton, joints: &[[i16; 3]], head: [i16; 2], torso: [i16; 2], sway: &[(usize, i16, i16)]) -> Vec<Mat4> {
         // BINANG_TO_RAD_ALT.
         let r = binang_to_rad;
         skeleton.pose_override(joints, |limb, _pos, rot| {
@@ -2413,7 +2430,7 @@ impl EnGo2 {
         })
     }
 
-    fn sway_of(y: &[i16; GORON_LIMB_MAX], z: &[i16; GORON_LIMB_MAX]) -> [(usize, i16, i16); 3] {
+    pub(crate) fn sway_of(y: &[i16; GORON_LIMB_MAX], z: &[i16; GORON_LIMB_MAX]) -> [(usize, i16, i16); 3] {
         SWAY_LIMBS.map(|l| (l, y[l], z[l]))
     }
 
@@ -2426,21 +2443,6 @@ impl EnGo2 {
             rs::ROLLING
         } else {
             rs::SKELETON
-        }
-    }
-
-    /// `EnGo2_DrawEffects`: each puff facing the camera, its alpha and dust frame by the time it
-    /// has left.
-    fn draw_effects(&self, view: &ViewInfo, out: &mut DrawOut) {
-        for e in self.effects.iter().filter(|e| e.type_ != 0) {
-            let alpha = (e.timer as f32 * (255.0 / e.initial_timer as f32)) as i32 as i16;
-            let index = (e.timer as f32 * (8.0 / e.initial_timer as f32)) as i32 as i16;
-            let m = oot_game::draw::replace_rotation(Mat4::from_translation(e.pos), view.billboard) * Mat4::from_scale(Vec3::new(e.scale, e.scale, 1.0));
-            let mut sv = SegmentValues::default();
-            sv.prim[SEG_DUST_COLOR as usize] = Some([DUST_PRIM[0], DUST_PRIM[1], DUST_PRIM[2], alpha as u8]);
-            sv.env[SEG_DUST_COLOR as usize] = Some(DUST_ENV);
-            let index = (index.max(0) as usize).min(DUST_TEXTURES.len() - 1);
-            out.xlu.push(DrawCmd { mesh: MeshKey::named(keys::bake(&dust_bake_name(index))), transform: m, bones: Vec::new(), params: DrawParams { segments: Some(sv), ..Default::default() } });
         }
     }
 }
@@ -2511,7 +2513,7 @@ impl ActorImpl for EnGo2 {
     /// What `EnGo2_Draw` changes: the dust (`EnGo2_UpdateEffects`), the focus (the curled and
     /// rolling lists' origin; `EnGo2_PostLimbDraw`'s 600 along the head), the roll's spin.
     fn draw_update(&mut self, play: &mut PlayState) {
-        self.update_effects(play);
+        update_effects(&mut self.effects, play);
         let speed_xz = if self.action == Action::ReverseRolling { 0.0 } else { self.actor.speed_xz };
         self.roll_angle = play.state_frames.wrapping_mul(((speed_xz as i32 as i16 as i32) * 1400) as u32) as i16;
         let m = actor_draw_matrix(&RenderState::of(&self.actor));
@@ -2538,7 +2540,7 @@ impl ActorImpl for EnGo2 {
     /// `EnGo2_Draw`: the dust, then curled, rolling or the skeleton (`Gfx_SetupDL_25Opa`, the eyes
     /// on 8, the mouth on 9).
     fn draw(&self, rs: &RenderState, _play: &PlayState, view: &ViewInfo, out: &mut DrawOut) {
-        self.draw_effects(view, out);
+        draw_effects(&self.effects, view, out);
         let Some(joints) = &rs.joints else { return };
         if rs.angles.len() < rs::ANGLES || rs.switches.len() < rs::SWITCHES {
             return;

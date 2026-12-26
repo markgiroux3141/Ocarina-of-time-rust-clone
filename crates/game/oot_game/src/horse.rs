@@ -73,6 +73,8 @@ pub const EVENTCHKINF_EPONA_OBTAINED: u16 = 0x18;
 /// `R_DEBUG_FORCE_EPONA_OBTAINED` (`regs.h`: `DREG(1)`): the debug registers start zeroed.
 pub const R_DEBUG_FORCE_EPONA_OBTAINED: i16 = 0;
 
+/// `INGO_RACE_STATE_HORSE_RENTAL_PERIOD` (`save.h`): Ingo's ten rupees are paid, the minute runs.
+pub const INGO_RACE_STATE_HORSE_RENTAL_PERIOD: u16 = 1;
 /// `INGO_RACE_STATE_TRAPPED_WIN_EPONA` (`save.h`): Epona won, Ingo shuts Link in the ranch.
 pub const INGO_RACE_STATE_TRAPPED_WIN_EPONA: u16 = 6;
 /// `INGO_RACE_STATE_PLAYER_LOSE`, `INGO_RACE_STATE_FIRST_WIN` (`save.h`'s `IngoRaceState`: 3, 4).

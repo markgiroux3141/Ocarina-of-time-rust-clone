@@ -29,7 +29,7 @@ use eng_math::{cos_s, sin_s, smooth_step_to_f, smooth_step_to_s};
 use glam::Vec3;
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_BOSS, ActorHandle, ActorImpl, ActorProfile, actor_is_locked_on, enemy_start_finishing_blow, func_80033684, func_800354b4};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::*;
 use oot_game::collision_check::*;
 use oot_game::magic::MAGIC_STATE_METER_FLASH_1;
@@ -60,7 +60,15 @@ pub const PROFILE: ActorProfile = ActorProfile {
 pub const UNUSED: Field = Field::whole("params", Kind::Unused, "not read");
 
 /// En_Torch2's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[UNUSED], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[UNUSED],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0626).cond("C-Up while it's targeted").note("Navi: Dark Link: conquer yourself"),
+    ],
+};
 
 /// `sDamageTable`.
 pub static S_DAMAGE_TABLE: DamageTable = DamageTable {

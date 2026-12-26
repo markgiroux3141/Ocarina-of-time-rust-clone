@@ -80,6 +80,7 @@ impl MeshCache {
             list.push(Instance { model: r.upload(device, queue, &d), posed: None, lights: Vec::new(), fog: None, vertex_colors: None, image: None, texture_images: Vec::new(), cull_front: false });
         }
         let inst = &mut list[n];
+        r.set_portrait(device, &mut inst.model, cmd.params.portrait);
         if inst.posed.as_ref().is_none_or(|(t, b)| *t != cmd.transform || *b != cmd.bones) {
             inst.model.pose(&cmd.bones, cmd.transform);
             inst.posed = Some((cmd.transform, cmd.bones.clone()));
@@ -136,6 +137,18 @@ impl Renderer {
         let mut order_pause: Vec<(&MeshKey, usize)> = Vec::new();
         let mut ortho_pause: Vec<bool> = Vec::new();
         let mut opa_models = 0;
+        // The portrait first: its target is what the frame's draws bind.
+        let mut portrait_order: Vec<(&MeshKey, usize)> = Vec::new();
+        if let Some(p) = &lists.portrait {
+            self.prepare_portrait(device, p.width, p.height);
+            for cmd in &p.cmds {
+                let n = uses.entry(&cmd.mesh).or_default();
+                if cache.prepare(self, device, queue, source, cmd, *n) {
+                    portrait_order.push((&cmd.mesh, *n));
+                }
+                *n += 1;
+            }
+        }
         let n_opa = lists.opa.len();
         // 0: the 3D lists, 1: the pause menu's, 2: the overlay's.
         let all = lists.ordered().map(|c| (c, 0)).chain(lists.pause.iter().map(|c| (c, 1))).chain(lists.overlay_2d.iter().map(|c| (c, 2)));
@@ -160,6 +173,10 @@ impl Renderer {
         let models: Vec<&GpuModel> = order.iter().map(|(k, n)| &cache.meshes[*k][*n].model).collect();
         let models_2d: Vec<&GpuModel> = order_2d.iter().map(|(k, n)| &cache.meshes[*k][*n].model).collect();
         let models_pause: Vec<&GpuModel> = order_pause.iter().map(|(k, n)| &cache.meshes[*k][*n].model).collect();
+        if let Some(p) = &lists.portrait {
+            let models: Vec<&GpuModel> = portrait_order.iter().map(|(k, n)| &cache.meshes[*k][*n].model).collect();
+            self.render_portrait(queue, encoder, p, &models);
+        }
         let overlay: Vec<LineVertex> = lists.overlay.iter().map(|p| LineVertex { pos: p.pos.to_array(), color: p.color }).collect();
         if n_opa >= lists.opa.len() + lists.xlu.len() + lists.pause.len() + lists.overlay_2d.len() {
             opa_models = order.len();
@@ -171,13 +188,14 @@ impl Renderer {
             pause_ortho: &ortho_pause,
             letterbox_rows: lists.letterbox_rows,
             pillarbox: lists.pillarbox,
+            noise_seed: lists.noise_seed,
             ortho_models: &ortho,
             opa_models,
             opa_fill: lists.opa_fill,
             xlu_fill: lists.xlu_fill,
             overlay_fill: lists.overlay_fill,
             vis_mono: lists.vis_mono,
-            depth_probe: lists.depth_probe,
+            depth_probes: lists.depth_probes.clone(),
             distortion: lists.distortion,
         };
         self.render_screen(device, queue, encoder, target, &models, camera, light, world_lines, &overlay, clear, &screen);

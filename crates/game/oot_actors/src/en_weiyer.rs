@@ -68,7 +68,7 @@ use eng_math::{scaled_step_to_s, smooth_step_to_s, step_to_f};
 use glam::Vec3;
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::ActorSchema;
+use oot_game::actor_schema::{ActorSchema, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_DODO_M_GND, NA_SE_EN_GOMA_JR_FREEZE};
 use oot_game::collision_check::*;
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo};
@@ -86,7 +86,15 @@ pub const PROFILE: ActorProfile = ActorProfile { id: ACTOR_EN_WEIYER, name: "En_
 
 /// En_Weiyer's configuration (docs/adr/0066-the-actor-schema.md): it reads nothing of its
 /// placement.
-pub const SCHEMA: ActorSchema = ActorSchema::NONE;
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0619).cond("C-Up while it's targeted").note("Navi: a Stinger: before it flies into you"),
+    ],
+};
 
 /// `COLLECTIBLE_DROP_RANDOM_PARAMS(COLLECTIBLE_DROP_TABLE_14, false)` (`z_en_item00.h`: the table
 /// × 16).

@@ -36,7 +36,7 @@ use eng_math::{approach_f, approach_s, cos_s, sin_s, smooth_step_to_s, step_to_f
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_PROP, ActorHandle, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::*;
 use oot_game::collision_check::*;
 use oot_game::effect::hahen::HAHEN_OBJECT_DEFAULT;
@@ -58,7 +58,15 @@ pub const PARAMS: Field = Field::params("params", 0, 8, Kind::Named(&[(0, "a Mad
 pub const SHOTS_PER_ROUND: Field = Field::params("shotsPerRound", 8, 8, Kind::Range(0, 0xFF), "the nuts it spits a round (0 and 0xFF: 1)");
 
 /// En_Dekunuts' configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[PARAMS, SHOTS_PER_ROUND], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[PARAMS, SHOTS_PER_ROUND],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x064D).cond("C-Up while it's targeted").note("Navi: a Mad Scrub: it hides"),
+    ],
+};
 
 /// `DEKUNUTS_FLOWER`: the flower's params.
 pub const DEKUNUTS_FLOWER: i16 = 10;

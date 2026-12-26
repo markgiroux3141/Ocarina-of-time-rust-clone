@@ -15,26 +15,25 @@
 //! - **Closing** (Start): the pages turn away, then `PAUSE_STATE_RESUME_GAMEPLAY` restores the
 //!   buttons and the HUD, runs `Player_SetEquipmentData` and the game's 20 frames a second.
 //!
-//! The pages: the item page whole (`item`), the dungeon map page whole (`map`, with its marks:
-//! `lmap_mark`); the world map's contents and the equipment and quest status pages' contents log
-//! what they'd do (their backgrounds are drawn). B opens the save prompt, whose Yes writes the
+//! The pages: the item page (`item`), the equipment page (`equipment`), the quest
+//! status page (`collect`) and the map page (in a dungeon `map`, with its marks: `lmap_mark`;
+//! elsewhere `world_map`), whole. B opens the save prompt, whose Yes writes the
 //! save to the SRAM (`crate::sram`, docs/adr/0049-saving.md). The game over's states and screens
 //! are this module's too (docs/adr/0032, docs/adr/0048-the-pause-map-and-the-game-over.md).
-//!
-//! **Not in the C: the equipment page's stand-in.** Its A button equips swords, shields, tunics
-//! and boots (`KaleidoScope_DrawEquipment`, logged); in its place the menu's resume puts on what's
-//! owned and unworn (`SaveContext::equip_owned_unworn`, docs/adr/0021).
 //!
 //! **The overlay's statics** (`KaleidoStatics`): `KaleidoManager_LoadOvl` loads
 //! `ovl_kaleido_scope` from the ROM whenever the menu (or the game over) starts its update, so
 //! its statics start from their initial values each time; the `PauseContext` and the REGs
 //! (`PauseRegs`) live on.
 
+pub mod collect;
+pub mod equipment;
 pub mod gfx;
 pub mod item;
 pub mod lmap_mark;
 pub mod map;
 pub mod scope;
+pub mod world_map;
 #[cfg(test)]
 mod tests;
 
@@ -198,6 +197,16 @@ pub struct PauseRegs {
     pub prompt_cursor_alpha: i16,
     pub prompt_cursor_alpha_state: i16,
     pub prompt_cursor_alpha_timer: i16,
+    /// `R_PAUSE_SONG_OCA_BTN_Y` (`VREG(21..25)`: 0): the heights of a song's notes on the quest status
+    /// page, by `OCARINA_BTN_*`, which sets them when the cursor's on a song.
+    pub song_oca_btn_y: [i16; 5],
+    /// `R_PAUSE_QUEST_MEDALLION_SHINE_TIME` (`ZREG(61..64)`): the medallions' phases' frames.
+    ///
+    /// @bug (game): `ZREG(62)` and `ZREG(63)` are also `R_C_UP_BTN_X` and `_Y`, set after them
+    /// (`C_UP_BUTTON_X` 254, `C_UP_BUTTON_Y` 16).
+    pub quest_medallion_shine_time: [i16; 4],
+    /// `ZREG(24..27)` (20, 4, 20, 10): the pieces of heart's phases' frames.
+    pub zreg24: [i16; 4],
 }
 
 impl Default for PauseRegs {
@@ -241,6 +250,9 @@ impl Default for PauseRegs {
             prompt_cursor_alpha: 100,
             prompt_cursor_alpha_state: 0,
             prompt_cursor_alpha_timer: 10,
+            song_oca_btn_y: [0; 5],
+            quest_medallion_shine_time: [1, 254, 16, 20],
+            zreg24: [20, 4, 20, 10],
         }
     }
 }
@@ -274,6 +286,12 @@ pub struct KaleidoStatics {
     pub equip_anim_timer: i16,
     pub equip_move_timer: i16,
     pub d_8082a488: i16,
+    /// `KaleidoScope_DrawEquipment`'s `sEquipTimer`: the frames until the page takes input again.
+    pub equip_timer: i16,
+    /// `KaleidoScope_DrawQuestStatus`'.
+    pub quest: collect::QuestStatics,
+    /// `KaleidoScope_DrawWorldMap`'.
+    pub world_map: world_map::WorldMapStatics,
     /// `KaleidoScope_Update`'s `sMainStateAfterSongPlayerPlayingDone`, `sDelayTimer` (10),
     /// `D_8082B260`.
     pub main_state_after_song_player_playing_done: u16,
@@ -292,8 +310,6 @@ pub struct KaleidoStatics {
     pub map_bg_pulse_b: i16,
     pub map_bg_pulse_timer: u16,
     pub map_bg_pulse_stage: u16,
-    /// Not in the C: which pages' unported contents were logged since the overlay loaded.
-    pub logged: u32,
 }
 
 impl Default for KaleidoStatics {
@@ -314,6 +330,9 @@ impl Default for KaleidoStatics {
             equip_anim_timer: 0,
             equip_move_timer: 10,
             d_8082a488: 0,
+            equip_timer: 0,
+            quest: collect::QuestStatics::default(),
+            world_map: world_map::WorldMapStatics::default(),
             main_state_after_song_player_playing_done: PAUSE_MAIN_STATE_IDLE,
             delay_timer: 10,
             d_8082b260: 0,
@@ -326,7 +345,6 @@ impl Default for KaleidoStatics {
             map_bg_pulse_b: 140 / 8,
             map_bg_pulse_timer: 20,
             map_bg_pulse_stage: 0,
-            logged: 0,
         }
     }
 }
@@ -406,6 +424,9 @@ pub struct PauseContext {
     pub quest_vtx: Vec<Vtx>,
     pub cursor_vtx: Vec<Vtx>,
     pub prompt_page_vtx: Vec<Vtx>,
+    /// `playerSegment`'s picture (`PAUSE_PLAYER_SEGMENT_RENDER_TEXTURE`): Link as he was when it was
+    /// last drawn.
+    pub player_image: Option<equipment::PausePlayer>,
     /// The menu's draw this frame (`KaleidoScope_Draw`), drawn by `PlayState::draw`.
     pub gfx: KaleidoGfx,
 }
@@ -477,6 +498,7 @@ impl Default for PauseContext {
             quest_vtx: Vec::new(),
             cursor_vtx: vec![Vtx::default(); 5 * 4],
             prompt_page_vtx: Vec::new(),
+            player_image: None,
             gfx: KaleidoGfx::default(),
         }
     }
@@ -502,14 +524,6 @@ impl PauseContext {
     /// `IS_PAUSE_STATE_GAMEOVER`.
     pub fn is_game_over(&self) -> bool {
         (PAUSE_STATE_GAME_OVER_START..=PAUSE_STATE_GAME_OVER_FINISH).contains(&self.state)
-    }
-
-    /// Logs a page's unported part once per opening (`bit` its flag).
-    fn log_once(&mut self, bit: u32, what: &str) {
-        if self.statics.logged & (1 << bit) == 0 {
-            self.statics.logged |= 1 << bit;
-            log::info!("{what}");
-        }
     }
 }
 
@@ -610,8 +624,7 @@ impl PlayState {
     pub(crate) fn kaleido_setup_update(&mut self) {
         use crate::transition::{TRANS_MODE_OFF, TRANS_TRIGGER_OFF};
         use eng_input::pad::{BTN_CUP, BTN_L, BTN_START};
-        // (shootingGalleryStatus <= 1: no shooting gallery is ported. The Bombchu Bowling Alley's
-        // switch 0x38: its scene isn't.)
+        // Not in the shooting gallery's or the Bombchu Bowling Alley's game (its switch 0x38).
         if !(!self.pause_ctx.is_paused()
             && self.save.magic_state != crate::magic::MAGIC_STATE_STEP_CAPACITY
             && self.save.magic_state != crate::magic::MAGIC_STATE_FILL
@@ -620,7 +633,9 @@ impl PlayState {
             && self.transition.mode == TRANS_MODE_OFF
             && self.save.cutscene_index < CS_INDEX_0
             && self.save.next_cutscene_index < CS_INDEX_0
-            && !self.play_in_cs_mode())
+            && !self.play_in_cs_mode()
+            && self.shooting_gallery_status <= 1
+            && self.bombchu_bowling_game().is_none())
         {
             return;
         }

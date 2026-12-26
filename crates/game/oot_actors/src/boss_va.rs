@@ -57,8 +57,8 @@
 //! points the limb draws compute (`effectPos`, `armTip`, `zapNeckPos`, `zapHeadPos`, `unk_1D8`),
 //! the spheres and the lightning quads are set in `draw_update`.
 //!
-//! Not ported: `func_80026A6C` and `func_80026860` around a stunned Bari's shadow (the scene's fog
-//! and the blue filter's put back for it): the shadow is drawn without the filter's fog.
+//! `func_80026A6C` and `func_80026860` around a stunned Bari's shadow (the scene's fog, then the
+//! blue filter's back): the shadow is drawn without the filter's fog.
 //!
 //! **@bug (game)**, kept: the Bari's flex skeleton is set up as a normal one (`SkelAnime_Init`,
 //! drawn by `SkelAnime_DrawOpa`: its standard limbs draw the same); `invincibilityTimer` (an `s8`)
@@ -82,7 +82,7 @@ use eng_math::{cos_s, scaled_step_to_s, sin_s, smooth_step_to_f, smooth_step_to_
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_BOSS, ACTORCAT_MISC, ActorHandle, ActorImpl, ActorProfile, actor_set_player_knockback_large_no_damage, audio_play_actor_sfx_at, audio_play_actor_sfx2, enemy_start_finishing_blow, math_sin_f};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::audio::bgm::{seq_cmd1, start_seq};
 use oot_game::audio::sfx::*;
 use oot_game::audio::{NA_BGM_BOSS, NA_BGM_BOSS_CLEAR, SEQ_PLAYER_BGM_MAIN};
@@ -238,7 +238,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x0614).cond("C-Up while it's targeted").note("Navi: Barinade: aim for its body"),
+    ],
 };
 
 /// The overlay's statics (its `.data` and `.bss`), shared by every instance.
@@ -3528,7 +3530,7 @@ impl ActorImpl for BossVa {
                 out.xlu.push(draw_cmd(BAKE_BARI_GLOW, w.to_mat4(), Vec::new(), Some(sv)));
             }
             out.xlu.push(draw_cmd(BAKE_BARI, model_m, b, None));
-            // not ported: func_80026A6C before the shadow and func_80026860 after it (a stunned
+            // func_80026A6C before the shadow and func_80026860 after it: it has no filter (a stunned
             // Bari's XLU fog: the scene's for the shadow, the blue filter's back).
             // func_80033C30: its circle shadow, 9 over it, 0.4.
             let pos = rs.pos + Vec3::new(0.0, 9.0, 0.0);

@@ -50,6 +50,11 @@ struct Cli {
     /// script's start; works in scenes too.
     #[arg(long, value_delimiter = ',', allow_hyphen_values = true)]
     at: Vec<f32>,
+    /// With --entrance: also spawn an actor, its object loaded first: `id,params,x,y,z,yaw` (the id
+    /// and the params in decimal or 0x hex, the yaw in binary angle units), after --room and --at.
+    /// Can be given more than once.
+    #[arg(long, allow_hyphen_values = true)]
+    spawn_actor: Vec<String>,
     /// With --entrance: after entering, change to this room as walking into it would (a debug
     /// start, the game's --room), before --at.
     #[arg(long)]
@@ -101,7 +106,7 @@ struct Cli {
     /// --preset deku-tree-slingshot-owned `pause` (GAME-05 5b's run: the pause menu, the slingshot
     /// onto C-Right, the map page, closed), and with any items `pause-pages` (the menu opened, its
     /// pages turned right four times, closed). Or `pad:` and steps typed in, each its held
-    /// buttons and its frames (`pad:n10,u28,zd4,a1`): u d l r the stick, z a b, s for R, x c v the C buttons, n nothing.
+    /// buttons and its frames (`pad:n10,u28,zd4,a1`): u d l r the stick, z a b, s for R, x c v the C buttons, m Start, q L, n nothing.
     #[arg(long, default_value = "run-roll")]
     script: String,
     /// Headless: one screenshot after the script, from the chase camera.
@@ -395,6 +400,8 @@ fn script(name: &str) -> Result<(Vec<PadState>, Option<(Vec3, i16)>)> {
                         'x' => p.button |= eng_input::pad::BTN_CLEFT,
                         'c' => p.button |= eng_input::pad::BTN_CDOWN,
                         'v' => p.button |= eng_input::pad::BTN_CRIGHT,
+                        'm' => p.button |= eng_input::pad::BTN_START,
+                        'q' => p.button |= eng_input::pad::BTN_L,
                         'n' => {}
                         c => panic!("--script {name}: no pad letter {c:?}"),
                     }
@@ -593,7 +600,33 @@ fn script_play(a: &Assets, cli: &Cli) -> Result<PlayState> {
             w = new_play_at(a, cli.child, Vec3::new(x, y, z), yaw as i32 as i16, false);
         }
     }
+    for s in &cli.spawn_actor {
+        spawn_actor(&mut w, s)?;
+    }
     Ok(w)
+}
+
+/// `--spawn-actor`: `Actor_Spawn` of `id,params,x,y,z,yaw`, its object spawned first when the scene
+/// hasn't got it.
+fn spawn_actor(w: &mut PlayState, arg: &str) -> Result<()> {
+    let int = |s: &str| -> Result<i64> {
+        let (neg, digits) = s.trim().strip_prefix('-').map_or((false, s.trim()), |d| (true, d));
+        let v = digits.strip_prefix("0x").map_or_else(|| digits.parse(), |h| i64::from_str_radix(h, 16))?;
+        Ok(if neg { -v } else { v })
+    };
+    let parts: Vec<&str> = arg.split(',').collect();
+    let [id, params, x, y, z, yaw] = parts[..] else { anyhow::bail!("--spawn-actor takes id,params,x,y,z,yaw: {arg}") };
+    let id = int(id)? as i16;
+    let object = w.assets.as_ref().and_then(|a| a.actors.get(id)?.init.as_ref()).map(|i| i.object_id);
+    let Some(object) = object else { anyhow::bail!("--spawn-actor: no actor {id:#x} (it needs --entrance)") };
+    if w.object_ctx.get_index(object).is_none() {
+        w.object_ctx.spawn(object);
+    }
+    let pos = Vec3::new(x.trim().parse()?, y.trim().parse()?, z.trim().parse()?);
+    if let Err(e) = w.actor_spawn(id, pos, [0, int(yaw)? as i16, 0], int(params)? as i16) {
+        anyhow::bail!("--spawn-actor: {arg}: {e:?}");
+    }
+    Ok(())
 }
 
 /// The audio side of a headless run, with what each player played by frame.
@@ -849,17 +882,18 @@ fn headless(cli: &Cli) -> Result<()> {
     } else {
         None
     };
-    // The sun's depth (Environment_GraphCallback) for the screenshots' lens flares: a frame
-    // whose flares read it is drawn small for the depth alone (the flares are draws only: the
-    // run's trace is the same without).
+    // The depths Environment_GraphCallback reads, for the screenshots' lens flares and lights' halos:
+    // a frame whose flares read the sun's, or the one before a shot with a glowing light, is drawn
+    // small for the depths alone (they're draws only: the run's trace is the same without).
     let shooting = cli.screenshot.is_some();
     let probe_target = Target::new(&device, 320, 240);
-    let (w, snaps, trace) = {
+    let (mut w, snaps, trace) = {
         let w = script_play(&a, cli)?;
         run_script(w, cli, audio.as_mut(), &mut |w, frame, snap| {
-            if shooting && !w.env_draw.lens_flares.is_empty() {
-                let depth = draw_frame(&mut r, &device, &queue, &probe_target, &mut a, &mut scene, w, snap, false);
-                w.environment_graph_callback(depth);
+            let glows = shots.iter().any(|(f, _)| *f == frame + 1) && !w.glow_probes().is_empty();
+            if shooting && (!w.env_draw.lens_flares.is_empty() || glows) {
+                let depths = draw_frame(&mut r, &device, &queue, &probe_target, &mut a, &mut scene, w, snap, false);
+                w.environment_graph_callback(&depths.unwrap_or_default());
             }
             if let Some(k) = shots.iter().position(|(f, _)| *f == frame) {
                 let (_, p) = shots.remove(k);
@@ -887,6 +921,10 @@ fn headless(cli: &Cli) -> Result<()> {
         println!("{} ({} frames)", p.display(), trace.len());
     }
     if let Some(p) = &cli.screenshot {
+        if !w.glow_probes().is_empty() {
+            let depths = draw_frame(&mut r, &device, &queue, &probe_target, &mut a, &mut scene, &w, snaps.last().unwrap(), false);
+            w.environment_graph_callback(&depths.unwrap_or_default());
+        }
         let t = Target::new(&device, cli.width, cli.height);
         draw_frame(&mut r, &device, &queue, &t, &mut a, &mut scene, &w, snaps.last().unwrap(), cli.wire);
         let px = t.read_rgba(&device, &queue)?;

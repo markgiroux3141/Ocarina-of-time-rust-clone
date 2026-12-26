@@ -13,7 +13,7 @@
 //! - **The jaw** (`BgDodoago_OpenJaw`): the unlit eye's glow up 5 a frame to 255 (`sTimer` down a
 //!   frame meanwhile), then: eleven puffs of dust under its mouth on the frame `sTimer` is 108
 //!   (`func_80033480`), four sparkles from each eye a frame (`EffectSsKiraKira_SpawnSmall`), the
-//!   rumble (`Rumble_Request`, logged), and the jaw down to 0x1333 (`Math_SmoothStepToS`, the scale
+//!   rumble (`Rumble_Request`), and the jaw down to 0x1333 (`Math_SmoothStepToS`, the scale
 //!   from 110 shrinking by 3 a frame to 10) with `NA_SE_EV_STONE_STATUE_OPEN`; done,
 //!   `NA_SE_EV_STONE_BOUND`. With its flag set at init it's open (0x1333), both eyes at 255.
 //! - **Before the entrance wall breaks** (`EVENTCHKINF_B0`) its colliders aren't registered and
@@ -29,7 +29,7 @@
 //!   (`sFirstExplosiveFlag`, never set back; the statics reset only when the overlay is loaded
 //!   again: `Actor_FreeOverlay` as the last skull goes).
 //!
-//! The whole overlay is ported. Not ported: `Rumble_Request` (BACKLOG #60, logged). @bug (game):
+//! The whole overlay is ported. @bug (game):
 //! the dust under the jaw needs `sTimer` to pass 108 while the jaw opens, which it does only while
 //! the skull has a `parent` (a bomb caught or the first explosive, `sTimer` counting up); with
 //! the catcher let go first (`sTimer` frozen past 108) the jaw opens with no dust. @bug (game): a
@@ -358,8 +358,7 @@ impl BgDodoago {
         Self::spawn_sparkles(Vec3::new(p.x + 200.0, p.y - 20.0, p.z + 100.0), play);
         Self::spawn_sparkles(Vec3::new(p.x - 200.0, p.y - 20.0, p.z + 100.0), play);
         step_to_s(&mut self.state, 100, 3);
-        // Rumble_Request(500.0f, 120, 20, 10): no rumble (BACKLOG #60).
-        log::trace!("Bg_Dodoago: Rumble_Request(500, 120, 20, 10) not ported");
+        play.rumble.request(500.0, 120, 20, 10);
         if smooth_step_to_s(&mut self.actor.shape_rot.x, JAW_OPEN, 110 - self.state, 0x3E8, 0x32) == 0 {
             self.action = Action::DoNothing;
             audio_play_actor_sfx2(play, NA_SE_EV_STONE_BOUND);

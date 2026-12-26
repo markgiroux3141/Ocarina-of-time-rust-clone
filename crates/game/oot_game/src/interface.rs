@@ -22,11 +22,6 @@
 //!   item page's icon flying to its C button (`HudPause`).
 //! - **The magic meter** (`crate::magic`): `Magic_Update` in `Interface_Update` (and the meter's
 //!   start), `Magic_DrawMeter` after the rupee counter (`magic_draw_meter`).
-//! - **Not ported:** the minimap, the C-Up Navi prompt,
-//!   the B button's ammo count (only while riding or in a minigame), double defence's hearts.
-//!   `func_80083108`'s
-//!   riding, minigame, fishing, water and horse-race cases, and its item-type restrictions, are
-//!   left out: with nothing on the C buttons they don't change a button's status.
 //!
 //! The HUD is drawn once `Play_Init` has run `Interface_Init` (`initialised`); the sandbox's
 //! scene views keep the spikes' picture without it.
@@ -60,6 +55,7 @@ pub const DO_ACTION_NEXT: u16 = 0x10;
 pub const DO_ACTION_GRAB: u16 = 0x11;
 pub const DO_ACTION_STOP: u16 = 0x12;
 pub const DO_ACTION_PUTAWAY: u16 = 0x13;
+pub const DO_ACTION_REEL: u16 = 0x14;
 /// `DO_ACTION_1` .. `DO_ACTION_8`: the dive depth's digits.
 pub const DO_ACTION_1: u16 = 0x15;
 pub const DO_ACTION_MAX: u16 = 0x1D;
@@ -78,6 +74,9 @@ const A_BUTTON_Y: i16 = 9;
 /// `R_ITEM_BTN_X(i)`, `R_ITEM_BTN_Y(i)`: B, C-left, C-down, C-right.
 const ITEM_BTN_X: [i16; 4] = [160, 227, 249, 271];
 const ITEM_BTN_Y: [i16; 4] = [17, 18, 34, 18];
+/// `C_UP_BUTTON_X`, `C_UP_BUTTON_Y` (`R_C_UP_BTN_X/Y`; `R_C_UP_ICON_X/Y` 7 left of it and 4 below).
+const C_UP_BUTTON_X: i16 = 254;
+const C_UP_BUTTON_Y: i16 = 16;
 /// `R_ITEM_BTN_WIDTH(i)`, `R_ITEM_ICON_WIDTH(i)` (the icons are at `R_ITEM_ICON_X(i)`,
 /// `R_ITEM_ICON_Y(i)`: the buttons' places).
 const ITEM_BTN_WIDTH: [i16; 4] = [29, 27, 27, 27];
@@ -98,9 +97,16 @@ const XREG_21: i32 = 48;
 const XREG_28: i32 = 16;
 const WREG_5: f32 = 3.0;
 
+/// The C-Up prompt's label, "Navi" (`Interface_DrawItemButtons`' `cUpLabelTextures`).
+pub const NAVI_C_UP: &str = "hud/navi_c_up";
+
 /// `HEARTS_PRIM_*`, `HEARTS_ENV_*` (interface.h).
 const HEARTS_PRIM: [i16; 3] = [255, 70, 50];
 const HEARTS_ENV: [i16; 3] = [50, 40, 60];
+/// `HEARTS_DD_PRIM_*`, `HEARTS_DD_ENV_*`: double defence's hearts, beating or not
+/// (`sHeartsDDPrimFactors[0]` and `sHeartsDDEnvFactors[0]` are 0).
+const HEARTS_DD_PRIM: [u8; 3] = [255, 255, 255];
+const HEARTS_DD_ENV: [u8; 3] = [200, 0, 0];
 
 /// `sRestrictionFlags`' entries: what the scene doesn't allow (`Interface_SetSceneRestrictions`).
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -176,10 +182,12 @@ pub struct InterfaceContext {
     pub beating_heart_env: [u8; 3],
     pub restrictions: Restrictions,
     /// `naviCalling` (`Interface_SetNaviCall`), and `z_parameter.c`'s `sCUpInvisible` and
-    /// `sCUpTimer` it resets: the C-Up button's "Navi" prompt (not drawn).
+    /// `sCUpTimer` it resets: the C-Up button's "Navi" prompt.
     pub navi_calling: bool,
     pub c_up_invisible: i16,
     pub c_up_timer: i16,
+    /// Not in the C: the C-Up prompt's alpha this frame (none when it isn't drawn).
+    pub c_up_alpha: Option<i16>,
     /// `sEnvHazard`: the hazard less the tunic that protects from it (the hot room's and the
     /// water's timer: `crate::timer`).
     pub env_hazard: u8,
@@ -198,9 +206,17 @@ pub struct InterfaceContext {
     pub hba_ammo: u16,
     /// Player's `stateFlags1 & PLAYER_STATE1_23` this frame: B's ammo count is drawn.
     pub riding: bool,
+    /// `play->shootingGalleryStatus` this frame: over 1, B's ammo count is drawn, one less than it.
+    pub shooting_gallery_status: i8,
+    /// The Bombchu Bowling Alley's game on (its switch 0x38): `play->bombchuBowlingStatus` this
+    /// frame, B's ammo count.
+    pub bombchu_bowling: Option<i8>,
     /// `unk_244`: a black fill over the screen at this alpha (`Interface_Draw`'s last rectangle),
     /// which the game over menu raises to 255 before the respawn.
     pub unk_244: i16,
+    /// `unk_260`: at the fishing pond, the rod is on B (the pond's owner sets it as the game is
+    /// paid for, and clears it at its end).
+    pub unk_260: u8,
 }
 
 impl Default for InterfaceContext {
@@ -245,10 +261,14 @@ impl Default for InterfaceContext {
             lens_magic_consumption_timer: 0,
             c_up_invisible: 0,
             c_up_timer: 0,
+            c_up_alpha: None,
             unk_23c: 0,
             hba_ammo: 0,
+            shooting_gallery_status: 0,
+            bombchu_bowling: None,
             riding: false,
             unk_244: 0,
+            unk_260: 0,
         }
     }
 }
@@ -262,7 +282,7 @@ pub const HUD_VISIBILITY_ALL_NO_MINIMAP_BY_BTN_STATUS: u16 = 7;
 /// back from `buttonStatus[0]` where a slingshot, bow, bombchu or fishing rod stood in for it
 /// (or B was empty with `infTable[INFTABLE_INDEX_1DX]` clear), the buttons enabled, the HUD to
 /// `HUD_VISIBILITY_ALL_NO_MINIMAP_BY_BTN_STATUS`. (`Interface_LoadItemIcon1` loads nothing: the
-/// HUD draws B's item.) The other flag's callers aren't ported.
+/// HUD draws B's item.) (Nothing calls it with the other flag.)
 pub fn func_80084bf4(save: &mut SaveContext) {
     use crate::item::{ITEM_BOMBCHU, ITEM_BOW, ITEM_FISHING_POLE, ITEM_SLINGSHOT};
     let b = save.equips.button_items[0];
@@ -335,6 +355,10 @@ pub struct IfaceFrame {
     pub state2_18: bool,
     /// Player's `stateFlags1 & PLAYER_STATE1_23`.
     pub riding: bool,
+    /// `play->shootingGalleryStatus`; in the Bombchu Bowling Alley with its switch 0x38 set,
+    /// `play->bombchuBowlingStatus`.
+    pub shooting_gallery_status: i8,
+    pub bombchu_bowling: Option<i8>,
     /// `transitionTrigger == TRANS_TRIGGER_OFF && transitionMode == TRANS_MODE_OFF`.
     pub no_transition: bool,
     /// `transitionMode != TRANS_MODE_OFF`.
@@ -446,6 +470,26 @@ impl InterfaceContext {
             self.c_up_timer = 10;
         } else if navi_call_state == 0x1F && self.navi_calling {
             self.navi_calling = false;
+        }
+    }
+
+    /// `Interface_DrawItemButtons`' C-Up prompt: while Navi calls, unpaused and with no cutscene
+    /// (`shown`), it blinks, 10 frames on and 10 off, at the hearts' alpha, or dimmed where C-Up
+    /// does nothing (`dimmed`: climbing, sinking or crawling).
+    pub fn draw_c_up_update(&mut self, save: &SaveContext, shown: bool, dimmed: bool) {
+        self.c_up_alpha = None;
+        if !self.navi_calling || !shown {
+            return;
+        }
+        if self.c_up_invisible == 0 {
+            // HUD_VISIBILITY_NOTHING, _NOTHING_ALT, _A_HEARTS_MAGIC_FORCE.
+            let hidden = matches!(save.hud_visibility_mode, 1 | 2 | 5);
+            self.c_up_alpha = Some(if hidden { 0 } else if dimmed { 70 } else { self.health_alpha });
+        }
+        self.c_up_timer -= 1;
+        if self.c_up_timer == 0 {
+            self.c_up_invisible ^= 1;
+            self.c_up_timer = 10;
         }
     }
 
@@ -598,19 +642,21 @@ impl InterfaceContext {
     /// B with nothing, or a bow, slingshot or bombchu a minigame put there, gets back what
     /// `buttonStatus[0]` kept, unless B has had no sword since the file began
     /// (`infTable[INFTABLE_INDEX_1DX]`). In or under water (`Player_GetEnvironmentalHazard`, swimming
-    /// included) B and the C buttons are disabled. Riding, the minigames, the fishing pond and the
-    /// Chamber of Sages aren't ported.
+    /// included) B and the C buttons are disabled. At the fishing pond everything is disabled, or
+    /// (`unk_260`) the rod is on B.
     fn func_80083108(&mut self, save: &mut SaveContext, f: &IfaceFrame) {
         use crate::item::*;
         use crate::save::INFTABLE_INDEX_1DX;
-        // (No shooting gallery, bowling alley or fishing pond: Phase 20.)
-        save.force_rising_button_alphas = 0;
-        if !f.msg_none {
+        // Interface_Update's own check, before the call: no message box, but in the bowling alley.
+        if !f.msg_none && f.scene_id != crate::timer::SCENE_BOMBCHU_BOWLING_ALLEY {
             return;
         }
+        save.force_rising_button_alphas = 0;
         // Riding: the bow on B (none without it), the sword kept in buttonStatus[0], the C buttons
-        // disabled; the A and B buttons and the minimap shown, or B alone in horseback archery.
-        if f.riding {
+        // disabled; the A and B buttons and the minimap shown, or B alone in horseback archery. The
+        // shooting gallery's game: the bow or the slingshot, B alone; the bowling alley's, a Bombchu.
+        let gallery = f.shooting_gallery_status > 1;
+        if f.riding || gallery || f.bombchu_bowling.is_some() {
             if save.equips.button_items[0] != ITEM_NONE {
                 save.force_rising_button_alphas = 1;
                 if save.button_status[0] == BTN_DISABLED {
@@ -619,7 +665,15 @@ impl InterfaceContext {
                 let b = save.equips.button_items[0];
                 if b != ITEM_SLINGSHOT && b != ITEM_BOW && b != ITEM_BOMBCHU {
                     save.button_status[0] = b;
-                    save.equips.button_items[0] = if save.inventory.items[SLOT_BOW] == ITEM_NONE { ITEM_NONE } else { ITEM_BOW };
+                    save.equips.button_items[0] = if f.bombchu_bowling.is_some() {
+                        ITEM_BOMBCHU
+                    } else if gallery {
+                        if save.adult { ITEM_BOW } else { ITEM_SLINGSHOT }
+                    } else if save.inventory.items[SLOT_BOW] == ITEM_NONE {
+                        ITEM_NONE
+                    } else {
+                        ITEM_BOW
+                    };
                     save.button_status[1..4].fill(BTN_DISABLED);
                     // HUD_VISIBILITY_A_HEARTS_MAGIC_MINIMAP_FORCE.
                     change_alpha(save, 6);
@@ -627,20 +681,48 @@ impl InterfaceContext {
                 if f.in_transition_mode {
                     // HUD_VISIBILITY_NOTHING.
                     change_alpha(save, 1);
-                } else if save.minigame_state == 1 {
+                } else if save.minigame_state == 1 || gallery || f.bombchu_bowling.is_some() {
                     // HUD_VISIBILITY_B.
                     change_alpha(save, 8);
                 } else {
                     // HUD_VISIBILITY_A_B_MINIMAP.
                     change_alpha(save, 12);
                 }
-            } else {
+            } else if f.riding {
                 change_alpha(save, 12);
             }
             return;
         }
         if f.scene_id == SCENE_CHAMBER_OF_THE_SAGES {
             change_alpha(save, 1);
+            return;
+        }
+        if f.scene_id == crate::play_scene::SCENE_FISHING_POND {
+            // The C: "should likely be set to true".
+            save.force_rising_button_alphas = 2;
+            if self.unk_260 != 0 {
+                if save.equips.button_items[0] != ITEM_FISHING_POLE {
+                    save.button_status[0] = save.equips.button_items[0];
+                    save.equips.button_items[0] = ITEM_FISHING_POLE;
+                    save.hud_visibility_mode = 0;
+                    change_alpha(save, 12);
+                }
+                if save.hud_visibility_mode != 12 {
+                    change_alpha(save, 12);
+                }
+            } else {
+                if save.equips.button_items[0] == ITEM_FISHING_POLE {
+                    save.equips.button_items[0] = save.button_status[0];
+                    save.hud_visibility_mode = 0;
+                } else if save.button_status[0] == BTN_ENABLED {
+                    save.hud_visibility_mode = 0;
+                }
+                save.button_status[..4].fill(BTN_DISABLED);
+                change_alpha(save, 50);
+            }
+            return;
+        }
+        if !f.msg_none {
             return;
         }
         let mut sp28 = false;
@@ -687,6 +769,26 @@ impl InterfaceContext {
                 save.hud_visibility_mode = 0;
                 change_alpha(save, 50);
             }
+            return;
+        }
+        // On foot during Ingo's horse rental: only the ocarinas (riding is above).
+        if crate::horse::ingo_race_state(save) == crate::horse::INGO_RACE_STATE_HORSE_RENTAL_PERIOD {
+            let b = save.equips.button_items[0];
+            if b == ITEM_NONE || b == ITEM_BOW {
+                save.equips.button_items[0] = save.button_status[0];
+            }
+            for i in 1..4 {
+                let c = save.equips.button_items[i];
+                let (from, to) = if c != ITEM_OCARINA_FAIRY && c != ITEM_OCARINA_OF_TIME { (BTN_ENABLED, BTN_DISABLED) } else { (BTN_DISABLED, BTN_ENABLED) };
+                if save.button_status[i] == from {
+                    sp28 = true;
+                }
+                save.button_status[i] = to;
+            }
+            if sp28 {
+                save.hud_visibility_mode = 0;
+            }
+            change_alpha(save, 50);
             return;
         }
         let b = save.equips.button_items[0];
@@ -787,7 +889,7 @@ impl InterfaceContext {
     }
 
     /// `Health_UpdateMeter` for the normal hearts (the burning and drowning colours are
-    /// unused, the normal factors are 0, and double defence isn't kept).
+    /// unused, the normal factors are 0, and double defence's colours are constants).
     fn health_update_meter(&mut self) {
         if self.heart_color_oscillator_direction != 0 {
             self.heart_color_oscillator -= 1;
@@ -816,6 +918,8 @@ impl InterfaceContext {
             return;
         }
         self.riding = f.riding;
+        self.shooting_gallery_status = f.shooting_gallery_status;
+        self.bombchu_bowling = f.bombchu_bowling;
         // The buttons' status, unless paused, in a game over or in a cutscene layer (func_80083108
         // checks the message box itself).
         if !f.paused && f.game_over_inactive && f.button_status {
@@ -857,7 +961,7 @@ impl InterfaceContext {
             }
             _ => {}
         }
-        // (Map_Update: no minimap.)
+        // (Map_Update: PlayState's, crate::map.)
         if save.health_accumulator != 0 {
             save.health_accumulator -= 4;
             save.health += 4;
@@ -1025,7 +1129,7 @@ impl InterfaceContext {
             out.push(Sprite::rect(digit_sprite(digits[FIRST[w] + k] as usize), x, 206.0, x + 8.0, 222.0, prim, None));
         }
         self.magic_draw_meter(save, out);
-        // (Minimap_Draw: not ported.)
+        // (Minimap_Draw: PlayState's, crate::map.)
     }
 
     /// `Magic_DrawMeter`: with a meter (`magicLevel`), under the hearts (one row of them, or two
@@ -1090,7 +1194,13 @@ impl InterfaceContext {
                 out.push(Sprite::rect(do_action_rect_sprite(action), 120.0, 20.0, 168.0, 36.0, Some([255, 255, 255, a]), Some([0, 0, 0, 0])));
             }
         }
-        // (The C-Up prompt with Navi calling.)
+        // Navi calling: the C-Up button, 16 across, and gNaviCUpENGTex, "Navi", 32 by 8 over it.
+        if let Some(a) = self.c_up_alpha {
+            let (x, y) = (C_UP_BUTTON_X as f32, C_UP_BUTTON_Y as f32);
+            out.push(Sprite::rect(BUTTON, x, y, x + 16.0, y + 16.0, Some([C_BTN_COLOR[0], C_BTN_COLOR[1], C_BTN_COLOR[2], a as u8]), None));
+            let (x, y) = (x - 7.0, y + 4.0);
+            out.push(Sprite::rect(NAVI_C_UP, x, y, x + 32.0, y + 8.0, Some([255, 255, 255, a as u8]), Some([0, 0, 0, 0])));
+        }
         // Empty C button arrows.
         for i in 1..4 {
             if save.equips.button_items[i] > 0xF0 {
@@ -1103,8 +1213,15 @@ impl InterfaceContext {
         if !self.unk_1fa {
             if save.equips.button_items[0] != crate::save::ITEM_NONE {
                 item_icon(0, save.equips.button_items[0], self.b_alpha, out);
-                if self.riding {
-                    draw_ammo_count(save, self.hba_ammo, 0, self.b_alpha, out);
+                if self.riding || self.shooting_gallery_status > 1 || self.bombchu_bowling.is_some() {
+                    let game_ammo = if save.minigame_state == 1 {
+                        Some(self.hba_ammo as i16)
+                    } else if self.shooting_gallery_status > 1 {
+                        Some(self.shooting_gallery_status as i16 - 1)
+                    } else {
+                        self.bombchu_bowling.map(|n| (n as i16).max(0))
+                    };
+                    draw_ammo_count(save, game_ammo, 0, self.b_alpha, out);
                 }
             }
         } else if let Some(action) = self.do_action_segment[1] {
@@ -1116,7 +1233,7 @@ impl InterfaceContext {
             let item = save.equips.button_items[i];
             if item < 0xF0 {
                 item_icon(i, item, c_alphas[i - 1], out);
-                draw_ammo_count(save, self.hba_ammo, i, c_alphas[i - 1], out);
+                draw_ammo_count(save, None, i, c_alphas[i - 1], out);
             }
         }
         // The A button, and its label, in the A button's viewport (func_8008A8B8).
@@ -1183,8 +1300,8 @@ impl InterfaceContext {
         }
     }
 
-    /// `Health_DrawMeter` (without double defence): each heart's quarter from `health`, the
-    /// last one beating.
+    /// `Health_DrawMeter`: each heart's quarter from `health`, the last one beating; the first
+    /// `defenseHearts` are double defence's, with their own textures and colours.
     fn health_draw_meter(&self, save: &SaveContext, out: &mut Vec<Sprite>) {
         /// `sHeartTextures` by `health % 16`: full, then quarter, half, three-quarter.
         const HEART_BY_FRACTION: [usize; 16] = [4, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3];
@@ -1198,7 +1315,10 @@ impl InterfaceContext {
         let alpha = self.health_alpha as u8;
         let (mut offset_x, mut offset_y) = (0.0f32, 0.0f32);
         for heart_index in 0..total_heart_count {
-            let (prim, env) = if heart_index == full_heart_count {
+            let double_defense = heart_index < save.inventory.defense_hearts as i16;
+            let (prim, env) = if double_defense {
+                (HEARTS_DD_PRIM, HEARTS_DD_ENV)
+            } else if heart_index == full_heart_count {
                 (self.beating_heart_prim, self.beating_heart_env)
             } else {
                 let p = self.hearts_prim[0];
@@ -1212,6 +1332,7 @@ impl InterfaceContext {
             } else {
                 HEART_EMPTY
             };
+            let tex = if double_defense { HEART_DD + tex } else { tex };
             let prim = Some([prim[0], prim[1], prim[2], alpha]);
             let env = Some([env[0], env[1], env[2], 255]);
             if heart_index != full_heart_count {
@@ -1248,9 +1369,9 @@ fn item_icon(i: usize, item: u8, alpha: i16, out: &mut Vec<Sprite>) {
 
 /// `Interface_DrawAmmoCount`: the ammo of a C button's stick, nut, bomb, bow (or magic arrow),
 /// slingshot, bombchu or bean, in green when full and grey at 0 (white otherwise), the tens only
-/// when there are any. On B in horseback archery, `hbaAmmo` (never green; the shooting gallery's and
-/// the bowling alley's counts are Phase 20's).
-fn draw_ammo_count(save: &SaveContext, hba_ammo: u16, button: usize, alpha: i16, out: &mut Vec<Sprite>) {
+/// when there are any. `game_ammo`: B's in a game, horseback archery's `hbaAmmo`, the shooting
+/// gallery's or the bowling alley's count (never green).
+fn draw_ammo_count(save: &SaveContext, game_ammo: Option<i16>, button: usize, alpha: i16, out: &mut Vec<Sprite>) {
     use crate::item::*;
     let mut i = save.equips.button_items[button];
     if !(i == ITEM_DEKU_STICK || i == ITEM_DEKU_NUT || i == ITEM_BOMB || i == ITEM_BOW || (ITEM_BOW_FIRE..=ITEM_BOW_LIGHT).contains(&i) || i == ITEM_SLINGSHOT || i == ITEM_BOMBCHU || i == ITEM_MAGIC_BEAN) {
@@ -1259,13 +1380,12 @@ fn draw_ammo_count(save: &SaveContext, hba_ammo: u16, button: usize, alpha: i16,
     if (ITEM_BOW_FIRE..=ITEM_BOW_LIGHT).contains(&i) {
         i = ITEM_BOW;
     }
-    let hba = button == 0 && save.minigame_state == 1;
-    let mut ammo = if hba { hba_ammo as i16 } else { save.ammo(i) as i16 };
+    let mut ammo = game_ammo.unwrap_or(save.ammo(i) as i16);
     let a = alpha as u8;
     let mut prim = [255, 255, 255, a];
     let full = |upg: usize| ammo == save.cur_capacity(upg) as i16;
-    if hba {
-        // (hbaAmmo: its first case has no green.)
+    if game_ammo.is_some() {
+        // (The games' counts have no green.)
     } else if (i == ITEM_BOW && full(UPG_QUIVER))
         || (i == ITEM_BOMB && full(UPG_BOMB_BAG))
         || (i == ITEM_SLINGSHOT && full(UPG_BULLET_BAG))
@@ -1380,8 +1500,21 @@ const EMPTY_C: [&str; 3] = ["hud/empty_c_left", "hud/empty_c_down", "hud/empty_c
 const HEART_EMPTY: usize = 0;
 const HEART_FULL: usize = 4;
 /// `gHeartEmptyTex`, `gHeartQuarterTex`, `gHeartHalfTex`, `gHeartThreeQuarterTex`,
-/// `gHeartFullTex` (parameter_static).
-const HEART_TEX: [&str; 5] = ["gHeartEmptyTex", "gHeartQuarterTex", "gHeartHalfTex", "gHeartThreeQuarterTex", "gHeartFullTex"];
+/// `gHeartFullTex` (parameter_static), then double defence's.
+const HEART_TEX: [&str; 10] = [
+    "gHeartEmptyTex",
+    "gHeartQuarterTex",
+    "gHeartHalfTex",
+    "gHeartThreeQuarterTex",
+    "gHeartFullTex",
+    "gDefenseHeartEmptyTex",
+    "gDefenseHeartQuarterTex",
+    "gDefenseHeartHalfTex",
+    "gDefenseHeartThreeQuarterTex",
+    "gDefenseHeartFullTex",
+];
+/// `HEART_TEX`'s first of double defence's.
+const HEART_DD: usize = 5;
 /// The last item with a 32x32 icon at `item * 0x1000` in `icon_item_static` (`gItemIcons`):
 /// `ITEM_FISHING_POLE`.
 pub const LAST_ICON_ITEM: u8 = 0x59;
@@ -1416,7 +1549,7 @@ pub fn do_action_sprite(action: u16) -> String {
 /// G_TT_NONE | G_TL_TILE | G_TD_CLAMP | G_TP_PERSP | G_CYC_1CYCLE | G_PM_NPRIMITIVE,
 /// G_AC_NONE | G_ZS_PIXEL | G_RM_XLU_SURF | G_RM_XLU_SURF2)`,
 /// `gsSPLoadGeometryMode(G_SHADE | G_CULL_BACK | G_SHADING_SMOOTH)`.
-fn setup_dl_42() -> Dl {
+pub(crate) fn setup_dl_42() -> Dl {
     let mut d = Dl::default();
     d.pipe_sync();
     d.0.push((0xD700_0002, 0xFFFF_FFFF));
@@ -1438,6 +1571,9 @@ fn set_cull_back(d: &mut Dl) {
 
 /// `gDPSetCombineLERP(PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, TEXEL0, 0, PRIMITIVE, 0, x2)`.
 const PRIM_ENV_BY_TEXEL: [u32; 8] = [cc_ab::PRIMITIVE, cc_ab::ENVIRONMENT, cc_c::TEXEL0, cc_d::ENVIRONMENT, ac::TEXEL0, ac::ZERO, ac::PRIMITIVE, ac::ZERO];
+/// `gDPSetCombineLERP(ENVIRONMENT, PRIMITIVE, TEXEL0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, x2)`:
+/// double defence's hearts.
+const ENV_PRIM_BY_TEXEL: [u32; 8] = [cc_ab::ENVIRONMENT, cc_ab::PRIMITIVE, cc_c::TEXEL0, cc_d::PRIMITIVE, ac::TEXEL0, ac::ZERO, ac::PRIMITIVE, ac::ZERO];
 /// `gDPSetCombineLERP(0, 0, 0, PRIMITIVE, TEXEL0, 0, PRIMITIVE, 0, x2)`.
 const PRIM_BY_TEXEL_ALPHA: [u32; 8] = [cc_ab::ZERO, cc_ab::ZERO, cc_c::ZERO, cc_d::PRIMITIVE, ac::TEXEL0, ac::ZERO, ac::PRIMITIVE, ac::ZERO];
 /// `gDPSetCombineLERP(PRIMITIVE, ENVIRONMENT, TEXEL0, ENVIRONMENT, 0, 0, 0, PRIMITIVE, x2)`: the
@@ -1453,11 +1589,12 @@ pub fn bakes() -> Vec<SpriteBake> {
     // Health_DrawMeter: Gfx_SetupDL_39Overlay + the prim/env combiner for the hearts; the
     // beating one after Gfx_SetupDL_42Overlay, beatingHeartVtx.
     for (i, t) in HEART_TEX.iter().enumerate() {
+        let combine = if i < HEART_DD { PRIM_ENV_BY_TEXEL } else { ENV_PRIM_BY_TEXEL };
         let mut setup = setup_dl::setup_dl_39();
-        setup.combine_lerp(PRIM_ENV_BY_TEXEL, PRIM_ENV_BY_TEXEL);
+        setup.combine_lerp(combine, combine);
         v.push(SpriteBake { name: heart_sprite(i), tex: param(t), load: ia8(16, 16), setup, prim: true, env: true, quad: Quad::Rect { s: 16, t: 16 } });
         let mut setup = setup_dl_42();
-        setup.combine_lerp(PRIM_ENV_BY_TEXEL, PRIM_ENV_BY_TEXEL);
+        setup.combine_lerp(combine, combine);
         let vtx = [([-8, 8, 0], [0, 0]), ([8, 8, 0], [512, 0]), ([-8, -8, 0], [0, 512]), ([8, -8, 0], [512, 512])];
         v.push(SpriteBake { name: beating_heart_sprite(i), tex: param(t), load: ia8(16, 16), setup, prim: true, env: true, quad: Quad::Vtx(vtx) });
     }
@@ -1536,6 +1673,10 @@ pub fn bakes() -> Vec<SpriteBake> {
     for (name, sym) in EMPTY_C.iter().zip(["gEmptyCLeftArrowTex", "gEmptyCDownArrowTex", "gEmptyCRightArrowTex"]) {
         v.push(button(name, sym));
     }
+    // The C-Up prompt's label: gNaviCUpENGTex, 32x8 IA4, under the prim and env combiner.
+    let mut setup = setup_dl::setup_dl_39();
+    setup.combine_lerp(PRIM_ENV_BY_TEXEL, PRIM_ENV_BY_TEXEL);
+    v.push(SpriteBake { name: NAVI_C_UP.into(), tex: param("gNaviCUpENGTex"), load: Load::new(G_IM_FMT_IA, G_IM_SIZ_4B, 32, 8, G_TX_WRAP), setup, prim: true, env: true, quad: Quad::Rect { s: 32, t: 8 } });
     // Interface_DrawItemIconTexture: icon_item_static's 32x32 RGBA32 icon (G_CC_MODULATERGBA_PRIM,
     // the same combiner as MODULATEIA_PRIM), for every item up to the fishing rod.
     for item in 0..=LAST_ICON_ITEM {
@@ -1620,7 +1761,7 @@ mod tests {
 
     fn frame() -> IfaceFrame {
         // SCENE_KOKIRI_FOREST.
-        IfaceFrame { scene_id: 0x55, msg_none: true, climbing: false, state2_18: false, riding: false, no_transition: true, in_transition_mode: false, dungeon_room: false, in_cs_mode: false, paused: false, game_over_inactive: true, env_hazard: 0, cs_idle: true, player_in_cs_mode: false, fill_sfx: true, button_status: true }
+        IfaceFrame { scene_id: 0x55, msg_none: true, climbing: false, state2_18: false, riding: false, shooting_gallery_status: 0, bombchu_bowling: None, no_transition: true, in_transition_mode: false, dungeon_room: false, in_cs_mode: false, paused: false, game_over_inactive: true, env_hazard: 0, cs_idle: true, player_in_cs_mode: false, fill_sfx: true, button_status: true }
     }
 
     #[test]
@@ -1726,12 +1867,32 @@ mod tests {
         assert_eq!(names, ["hud/heart4", "hud/heart4", "hud/heart_beat2"]);
         // The first heart: centre (30, 26), 5.44 either side, on quarter pixels.
         assert_eq!(out[0].transform, crate::sprite::rect_transform(24.5, 20.5, 35.25, 31.25));
+        // Double defence: the first defenseHearts hearts in its own textures (sDefenseHeartTextures),
+        // HEARTS_DD_PRIM and HEARTS_DD_ENV.
+        s.inventory.defense_hearts = 20;
+        let mut out = Vec::new();
+        c.health_draw_meter(&s, &mut out);
+        let names: Vec<&str> = out.iter().map(|x| x.name.as_str()).collect();
+        assert_eq!(names, ["hud/heart9", "hud/heart9", "hud/heart_beat7"]);
+        assert!(out.iter().all(|x| x.prim == Some([255, 255, 255, 255]) && x.env == Some([200, 0, 0, 255])), "{:?}", out.iter().map(|x| (x.prim, x.env)).collect::<Vec<_>>());
+        s.inventory.defense_hearts = 0;
         // Rupees: the child's wallet shows two digits.
         s.rupees = 7;
         let mut out = Vec::new();
         c.draw_hud_1(&s, &mut out);
         let digits: Vec<&str> = out.iter().filter(|x| x.name.starts_with("hud/digit")).map(|x| x.name.as_str()).collect();
         assert_eq!(digits, ["hud/digit0", "hud/digit7"]);
+    }
+
+    #[test]
+    fn ingos_rental_leaves_only_the_ocarina_on_foot() {
+        let mut s = new_save();
+        let mut c = InterfaceContext::init(&mut s, &InterfaceTables::default(), 0x63);
+        s.event_inf[0] = crate::horse::INGO_RACE_STATE_HORSE_RENTAL_PERIOD;
+        s.equips.button_items = [crate::item::ITEM_SWORD_MASTER, crate::item::ITEM_BOW, crate::item::ITEM_OCARINA_OF_TIME, crate::item::ITEM_BOMB];
+        s.button_status = [BTN_ENABLED; 5];
+        c.update(&mut s, &mut GameAudio::default(), &IfaceFrame { scene_id: 0x63, ..frame() }, &mut false);
+        assert_eq!(s.button_status[1..4], [BTN_DISABLED, BTN_ENABLED, BTN_DISABLED]);
     }
 
     #[test]

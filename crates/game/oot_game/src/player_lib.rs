@@ -228,6 +228,20 @@ impl PlayerRules {
 /// the game's draws don't use 0x0F).
 pub const SEG_TUNIC: u8 = 0x0F;
 
+/// The child's Goron's Bracelet (`Player_DrawImpl`: `gLinkChildGoronBraceletDL` after the
+/// skeleton, its `gSPMatrix` of segment 0x0D's limb matrices putting it on the left forearm).
+pub const BRACELET_BAKE: &str = "Player/bracelet";
+/// The adult's gauntlet plates (`Player_DrawImpl`, strength 2 and up): both forearms' first
+/// plates, then each hand's second (open hand) or third, on the limbs' matrices (segment 0x0D),
+/// by `[left closed * 2 + right closed]`; their env colour (`sGauntletColors`) from
+/// `SEG_GAUNTLET_COLOR`.
+pub const GAUNTLET_BAKES: [&str; 4] = ["Player/gauntlets_open_open", "Player/gauntlets_open_closed", "Player/gauntlets_closed_open", "Player/gauntlets_closed_closed"];
+pub const SEG_GAUNTLET_COLOR: u8 = 0x0E;
+/// `sGauntletColors`: the silver gauntlets', the golden gauntlets'.
+pub const GAUNTLET_COLORS: [[u8; 3]; 2] = [[255, 255, 255], [254, 207, 15]];
+/// `sBootDListGroups`: the iron boots, the hover boots (both feet each, on the limbs' matrices).
+pub const BOOT_BAKES: [&str; 2] = ["Player/boots_iron", "Player/boots_hover"];
+
 /// The equipment state that decides Player's limb display lists.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Loadout {

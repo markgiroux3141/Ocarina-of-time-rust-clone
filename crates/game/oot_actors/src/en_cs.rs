@@ -25,8 +25,7 @@
 //! turned 100 degrees about z); from meshes baked per eye (docs/adr/0012-actor-bakes.md). The
 //! circle shadow (19) is the shape's (`ActorShape_Init`'s, drawn by `Actor_Draw`).
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId(play,
-//! MASK_REACTION_SET_GRAVEYARD_KID)`: 0; BACKLOG #39). Player's `currentMask` is read, so with the
+//! With a mask on, its text (`MaskReaction_GetTextId(play, MASK_REACTION_SET_GRAVEYARD_KID)`); with the
 //! Spooky Mask on he asks for it (0x2023) and the trade follows ([`EnCs::text_id_for`]).
 //!
 //! Params: `path` bits 0 to 7 (the scene path he walks: spot02's 0).
@@ -372,8 +371,8 @@ impl EnCs {
 
     /// `EnCs_GetTextId`.
     pub fn get_text_id(play: &PlayState) -> u16 {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_GRAVEYARD_KID): no masks, so 0.
-        Self::text_id_for(play.save.get_item_get_inf(ITEMGETINF_3A), player_mask(play), 0)
+        let mask_reaction = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_GRAVEYARD_KID);
+        Self::text_id_for(play.save.get_item_get_inf(ITEMGETINF_3A), player_mask(play), mask_reaction)
     }
 
     /// `EnCs_HandleTalking`.

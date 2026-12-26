@@ -19,9 +19,6 @@
 //! The circle shadow (6, 0.6 for the shields and tunics; alpha 180) is the shape's
 //! (`ActorShape_Init`'s, drawn by `Actor_Draw`).
 //!
-//! Not ported: the sparkles (`EffectSsKiraKira`, whose random numbers are still drawn), and the
-//! healing fairy's sound (`EffectSsDeadSound`, an effect).
-//!
 //! Params: bits 0 to 7 the item (`Item00Type`, `ITEM00_*`; the init leaves them alone in
 //! `params`); `collectibleFlag` bits 8 to 13 (`PARAMS_GET_S(params, 8, 6)`: set once collected; set
 //! at init, it's gone); bit 14 unused (the data sets it with a flag byte of 0xFF; the droppers'
@@ -42,6 +39,8 @@ use oot_game::collision_check::*;
 use oot_game::get_item::{actor_has_parent, offer_get_item, offer_get_item_range};
 use oot_game::item::*;
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
+use oot_game::audio::sfx::NA_SE_EV_BUTTERFRY_TO_FAIRY;
+use oot_game::effect::dead_sound::DEADSOUND_REPEAT_MODE_OFF;
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
 
 pub const ACTOR_EN_ITEM00: i16 = 0x0015;
@@ -472,10 +471,9 @@ impl EnItem00 {
             self.actor.shape_rot.y = self.actor.shape_rot.y.wrapping_add(960);
         }
         if play.gameplay_frames & 1 != 0 {
-            // EffectSsKiraKira_SpawnSmall at a random point around it (not drawn).
-            for _ in 0..3 {
-                play.rand.centered_float(10.0);
-            }
+            let r = &mut play.rand;
+            let pos = self.actor.world_pos + Vec3::new(r.centered_float(10.0), r.centered_float(10.0), r.centered_float(10.0));
+            sparkle(play, pos);
         }
         if self.actor.bg_check_flags & (BGCHECKFLAG_GROUND | BGCHECKFLAG_GROUND_TOUCH) != 0 {
             let original_velocity = self.actor.velocity.y;
@@ -518,10 +516,9 @@ impl EnItem00 {
             }
         }
         if play.gameplay_frames & 1 == 0 {
-            // EffectSsKiraKira_SpawnSmall (not drawn).
-            for _ in 0..3 {
-                play.rand.zero_one();
-            }
+            let mut r = || (play.rand.zero_one() - 0.5) * 10.0;
+            let pos = self.actor.world_pos + Vec3::new(r(), r(), r());
+            sparkle(play, pos);
         }
         if self.actor.bg_check_flags & (BGCHECKFLAG_GROUND | BGCHECKFLAG_GROUND_TOUCH) != 0 {
             self.action = Action::Rest;
@@ -868,6 +865,19 @@ fn setup_pop(play: &mut PlayState, h: ActorHandle, vy: f32, yaw: i16) {
     }
 }
 
+/// `EffectSsKiraKira_SpawnSmall` with `sEffectVelocity`, `sEffectAccel`, `sEffectPrimColor` and
+/// `sEffectEnvColor`: a sparkle off a falling item.
+fn sparkle(play: &mut PlayState, pos: Vec3) {
+    play.with_ss(|ss| ss.kirakira_spawn_small(pos, Vec3::new(0.0, 0.1, 0.0), Vec3::new(0.0, 0.01, 0.0), [255, 255, 127, 0], [255, 255, 255, 0]));
+}
+
+/// A healing fairy (`En_Elf`) 40 over `pos`, with its chime (`EffectSsDeadSound_SpawnStationary`).
+fn healing_fairy(play: &mut PlayState, pos: Vec3) -> Option<ActorHandle> {
+    let h = play.actor_spawn(ACTOR_EN_ELF, pos + Vec3::Y * 40.0, [0; 3], FAIRY_HEAL_TIMED).ok();
+    play.with_ss(|ss| ss.dead_sound_spawn_stationary(pos, NA_SE_EV_BUTTERFRY_TO_FAIRY, 1, DEADSOUND_REPEAT_MODE_OFF, 40));
+    h
+}
+
 /// `Item_DropCollectible`: drop `params`'s item (`0x4000`: falling instead of popping up;
 /// `0x8000`: taken at once).
 pub fn item_drop_collectible(play: &mut PlayState, spawn_pos: Vec3, params: i16) -> Option<ActorHandle> {
@@ -876,8 +886,7 @@ pub fn item_drop_collectible(play: &mut PlayState, spawn_pos: Vec3, params: i16)
     let param3f00 = params & 0x3F00;
     let mut params = params & 0x3FFF;
     if params & 0xFF == ITEM00_FLEXIBLE && !param4000 {
-        // A healing fairy (En_Elf), and its sound (EffectSsDeadSound: not ported).
-        return play.actor_spawn(ACTOR_EN_ELF, spawn_pos + Vec3::Y * 40.0, [0; 3], FAIRY_HEAL_TIMED).ok();
+        return healing_fairy(play, spawn_pos);
     }
     if !param8000 {
         params = func_8001f404(play, params & 0xFF);
@@ -895,14 +904,14 @@ pub fn item_drop_collectible(play: &mut PlayState, spawn_pos: Vec3, params: i16)
 
 /// `Item_DropCollectible2`: `params`'s item (`0x8000`: taken at once) at `spawn_pos`, not moving
 /// (`0x4000`: no gravity, else -0.9), facing anywhere; `ITEM00_FLEXIBLE` without `0x4000` is a
-/// healing fairy 40 up (`EffectSsDeadSound`'s chime isn't ported).
+/// healing fairy 40 up.
 pub fn item_drop_collectible2(play: &mut PlayState, spawn_pos: Vec3, params: i16) -> Option<ActorHandle> {
     let param4000 = params & 0x4000;
     let param8000 = (params as u16 & 0x8000) as i16;
     let param3f00 = params & 0x3F00;
     let mut params = params & 0x3FFF;
     if params & 0x00FF == ITEM00_FLEXIBLE && param4000 == 0 {
-        return play.actor_spawn(ACTOR_EN_ELF, spawn_pos + Vec3::Y * 40.0, [0; 3], FAIRY_HEAL_TIMED).ok();
+        return healing_fairy(play, spawn_pos);
     }
     params = func_8001f404(play, params & 0x00FF);
     if params == -1 {
@@ -946,7 +955,7 @@ pub fn item_drop_collectible_random(play: &mut PlayState, from_actor: Option<&Ac
         let s = &play.save;
         if s.health <= 0x10 {
             // One heart or less: a healing fairy.
-            let _ = play.actor_spawn(ACTOR_EN_ELF, spawn_pos + Vec3::Y * 40.0, [0; 3], FAIRY_HEAL_TIMED);
+            healing_fairy(play, spawn_pos);
             return;
         } else if s.health <= 0x30 {
             params = 0xB * 0x10;

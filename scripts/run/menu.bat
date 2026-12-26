@@ -227,6 +227,8 @@ echo   213  sandbox-spirit       The six runs' traces and screenshots, into out\
 echo   214  game-ganon           Ganon's Castle and the ending (asks: or spells, bridge, castle, ganondorf, ganon, ending, ...)
 echo   215  test-ganon           The spells, the castle, Ganondorf, the escape, Ganon, the ending (cargo test)
 echo   216  sandbox-ganon        The Light Arrows' and the ending's traces and screenshots, into out\run
+echo   217  game-breadth         The games, masks, shops, side quests, fishing (asks: or gallery, masks, beans, fishing, ...)
+echo   218  test-breadth         The games, the masks, the side quests, the pond, the last actors, the rumble (cargo test)
 echo.
 echo     0  quit (or an empty line)
 echo.
@@ -453,6 +455,8 @@ if "%pick%"=="213" set "script=sandbox-spirit"
 if "%pick%"=="214" goto ganon
 if "%pick%"=="215" set "script=test-ganon"
 if "%pick%"=="216" set "script=sandbox-ganon"
+if "%pick%"=="217" goto breadth
+if "%pick%"=="218" set "script=test-breadth"
 if not defined script goto menu
 echo.
 call "%~dp0%script%.bat"
@@ -551,6 +555,16 @@ echo lake, ruto, triforce, platforms, dragons, darklink, river, whirl, boulders,
 set /p "where=boss or beaten: "
 call "%~dp0game-water-temple.bat" %where%
 echo game-water-temple finished (exit code %errorlevel%).
+pause
+goto menu
+
+:breadth
+set "where="
+echo Where: empty (the bowling alley), gallery, adultgallery, chests, maskshop, masksold, masks, runningman,
+echo stage, stage2, bazaar, potions, bombchus, goronshop, zorashop, grog, poes, beans, beanstalks, fishing,
+set /p "where=adultfishing, latefishing or snow: "
+call "%~dp0game-breadth.bat" %where%
+echo game-breadth finished (exit code %errorlevel%).
 pause
 goto menu
 

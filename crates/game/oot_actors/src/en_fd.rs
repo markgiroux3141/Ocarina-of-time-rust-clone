@@ -47,7 +47,7 @@ use oot_game::actor::*;
 use oot_game::actor_ctx::{
     ACTORCAT_ENEMY, ACTORCAT_EXPLOSIVE, ActorHandle, ActorImpl, ActorProfile, actor_set_player_knockback_large_no_damage, audio_play_actor_sfx2, enemy_start_finishing_blow, player_play_sfx,
 };
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_PL_BODY_HIT, SFX_FLAG};
 use oot_game::camera::f_atan2f;
 use oot_game::collision_check::*;
@@ -90,7 +90,15 @@ pub const CORE_DEAD: Field = Field::params("params & 0x4000 (FLG_COREDEAD)", 14,
 pub const UNREAD: Field = Field::params("params & 0x3FFF (unread)", 0, 14, Kind::Unused, "nothing: the game's are 0xFFFF");
 
 /// En_Fd's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[CORE_DONE, CORE_DEAD, UNREAD], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[CORE_DONE, CORE_DEAD, UNREAD],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0622).cond("C-Up while it's targeted").note("Navi: a Flare Dancer: its flaming clothes first"),
+    ],
+};
 
 /// `NAVI_ENEMY_FLARE_DANCER` (`actor.h`: 0x22).
 pub const NAVI_ENEMY_FLARE_DANCER: u8 = 0x22;

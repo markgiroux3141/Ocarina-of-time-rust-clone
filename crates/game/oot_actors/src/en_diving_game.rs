@@ -182,10 +182,7 @@ const FIDGET_FREQ_Z: i32 = 0x940;
 const FIDGET_FREQ_LIMB: i32 = 0x32;
 const FIDGET_AMPLITUDE: f32 = 200.0;
 
-/// `MASK_REACTION_SET_ZORA` (`face_reaction.h`: 0x1D).
-const MASK_REACTION_SET_ZORA: usize = 0x1D;
-/// `sMaskReactionSetTextIds[MASK_REACTION_SET_ZORA]` (`z_face_reaction.c`), by `PLAYER_MASK_*`.
-const MASK_REACTION_ZORA: [u16; 9] = [0x0000, 0x7188, 0x7188, 0x7189, 0x7188, 0x7189, 0x718B, 0x718A, 0x7189];
+use oot_game::face_reaction::{mask_reaction_get_text_id, MASK_REACTION_SET_ZORA};
 
 /// `EnDivingGame_SetupRupeeThrowCam`'s targets: the sub camera's at and eye over the pool.
 pub const SUB_CAM_AT_NEXT: Vec3 = Vec3::new(-210.0, -80.0, -1020.0);
@@ -333,17 +330,6 @@ pub struct EnDivingGame {
 /// `Message_CloseTextbox`.
 fn message_close_textbox(play: &mut PlayState) {
     play.with_msg(|m, f| m.close_textbox(f.audio));
-}
-
-// shared: MaskReaction_GetTextId
-/// `MaskReaction_GetTextId` (`z_face_reaction.c`): `sMaskReactionSetTextIds[set][Player_GetMask]`,
-/// here only the Zoras' row (`MASK_REACTION_SET_ZORA`); 0 without a mask.
-fn mask_reaction_get_text_id(play: &PlayState, set: usize) -> u16 {
-    let mask = play.player.and_then(|h| play.actors.get(h)).and_then(|p| p.as_player()).map_or(0, |p| p.current_mask()) as usize;
-    match set {
-        MASK_REACTION_SET_ZORA => MASK_REACTION_ZORA.get(mask).copied().unwrap_or(0),
-        _ => 0,
-    }
 }
 
 // shared: func_800C0DB4

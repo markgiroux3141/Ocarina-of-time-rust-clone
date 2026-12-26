@@ -15,7 +15,7 @@
 //!   the start and never loses the armour. At 10 health `gSpiritBossNabooruKnuckleDefeatCs` starts: she
 //!   falls to her knees and her armour drops, the pieces being `Demo_Ik`'s and the woman inside `En_Nb`'s.
 //!
-//! The whole overlay is ported but the rumble (`Rumble_Request`, BACKLOG #60) and the two lines nothing
+//! The whole overlay is ported but the two lines nothing
 //! reads. The three draws are bakes of `gIronKnuckleSkel` (`gIronKnuckleDefeatSkel`) by type, the prim
 //! and env of `EnIk_SetPrimEnvColors` on segments 8 to 10, the limbs `EnIk_OverrideLimbDraw*` takes away
 //! NULL; the translucent marks (`EnIk_PostLimbDraw*`) their own bakes.
@@ -46,7 +46,7 @@ use oot_game::actor_ctx::{
     ACTORCAT_BOSS, ACTORCAT_ENEMY, ACTORCAT_PROP, ActorImpl, ActorProfile, actor_find_nearby, actor_set_player_knockback_large_no_damage, audio_play_actor_sfx2,
     enemy_start_finishing_blow, func_800354b4,
 };
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_LAST_DAMAGE, NA_SE_EN_NUTS_CUTBODY, NA_SE_IT_SHIELD_REFLECT_SW, SfxPos};
 use oot_game::camera::CAM_ID_MAIN;
 use oot_game::collision_check::*;
@@ -99,7 +99,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x0634).cond("C-Up while it's targeted").note("Navi: an Iron Knuckle: something's strange"),
+        TextLine::new(0x0635).cond("C-Up while it's targeted").note("Navi: an Iron Knuckle: its axe"),
+    ],
 };
 
 /// `EnIkType`.
@@ -783,7 +786,7 @@ impl EnIk {
             let sparks_pos = self.actor.world_pos + Vec3::new(sin_s(yaw) * 70.0, 0.0, cos_s(yaw) * 70.0);
             audio_play_actor_sfx2(play, NA_SE_EN_IRONNACK_HIT_GND);
             play.camera_request_quake(CAM_ID_MAIN, 25, 5);
-            // (Rumble_Request(xzDistToPlayer, 255, 20, 150): no rumble, BACKLOG #60.)
+            play.rumble.request(self.actor.xz_dist_to_player, 255, 20, 150);
             spawn_shield_particles(play, sparks_pos);
         }
         if self.skel.cur_frame > 17.0 && self.skel.cur_frame < 23.0 {

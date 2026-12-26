@@ -67,7 +67,7 @@ use eng_math::{smooth_step_to_f, smooth_step_to_s};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, actor_get_collided_explosive, audio_play_actor_sfx2, func_80033480};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_GOMA_JR_FREEZE, SFX_FLAG};
 use oot_game::collision_check::*;
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
@@ -101,7 +101,15 @@ pub const TYPE: Field = Field::params("type", 0, 8, Kind::Named(&[(0, "BEAMOS_LA
 pub const SIGHT_RANGE: Field = Field::params("sightRange", 8, 8, Kind::Range(-128, 127), "how far across it sees Link, in 40s (4: 160)").signed();
 
 /// En_Vm's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE, SIGHT_RANGE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE, SIGHT_RANGE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0639).cond("C-Up while it's targeted").note("Navi: a Beamos: smoke in its eye"),
+    ],
+};
 
 // The sounds (`include/tables/sfx/enemybank_table.h`).
 /// `NA_SE_EN_BIMOS_ROLL_HEAD` (0x3970).

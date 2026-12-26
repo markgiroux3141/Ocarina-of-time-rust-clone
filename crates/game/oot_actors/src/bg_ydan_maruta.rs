@@ -21,8 +21,7 @@
 //!   speed growing by 1 a frame to its home (`func_808BF1EC`, `NA_SE_EV_LADDER_DOUND`). Its
 //!   triangles stay where it was placed.
 //!
-//! The whole overlay is ported. Link has no slingshot yet (GAME-05 milestone 5): the ladder's
-//! seed is injected by the tests.
+//! The whole overlay is ported.
 //!
 //! Params: `switchFlag` bits 0 to 7 (`PARAMS_GET_U(params, 0, 8)`: the ladder's, set when a seed
 //! hits it; set at init, it's down; the log's 0xFF is read by nothing); the type bits 8 to 15

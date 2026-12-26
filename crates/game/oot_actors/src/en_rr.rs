@@ -53,7 +53,7 @@
 //! segment 8, `scrollTimer × -6`). The mouth's place (`mouthPos`: the last ring's origin, where the
 //! mouth's cylinder sits and Link is pulled to), the rings' (`effectPos`) and the fire and ice
 //! effects of a burn or a freeze (`effectTimer`, holding the colour on) are `draw_update`'s. No
-//! shadow (no `ActorShape_Init`). Not ported: `Rumble_Request` (no rumble).
+//! shadow (no `ActorShape_Init`).
 //!
 //! The original's first three dungeons (the game's since ADR 0099) don't place it: Master Quest's
 //! above are the tests'.
@@ -117,6 +117,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(0x305F).cond("spitting Link out, having eaten his shield").note("your shield was eaten"),
         TextLine::new(0x3060).cond("spitting Link out, having eaten his tunic").note("your tunic was eaten"),
         TextLine::new(0x3061).cond("spitting Link out, having eaten his shield and his tunic").note("your shield and tunic were eaten"),
+        TextLine::new(0x0637).cond("C-Up while it's targeted").note("Navi: a Like Like: it eats shields and clothes"),
     ],
 };
 
@@ -852,7 +853,7 @@ impl EnRr {
     /// `EnRr_GrabPlayer`: Link pulled into its mouth until the count runs out or he struggles
     /// free; `NA_SE_EN_LIKE_EAT` every 8 frames.
     fn grab_player(&mut self, play: &mut PlayState) {
-        // Rumble_Request(xyzDistToPlayerSq, 120, 2, 120): no rumble.
+        play.rumble.request(self.actor.xyz_dist_to_player_sq, 120, 2, 120);
         if self.frame_count % 8 == 0 {
             audio_play_actor_sfx2(play, NA_SE_EN_LIKE_EAT);
         }

@@ -37,7 +37,7 @@ use eng_math::{approach_f, binang_to_rad, smooth_step_to_f, smooth_step_to_s, st
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_PROP, ActorImpl, ActorProfile, actor_test_floor_in_direction, audio_play_actor_sfx2};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::SFX_FLAG;
 use oot_game::collision_check::*;
 use oot_game::gbi::{Dl, ac, cc_ab, cc_c, cc_d};
@@ -68,7 +68,15 @@ pub const PROFILE: ActorProfile = ActorProfile {
 pub const TYPE: Field = Field::whole("params", Kind::Named(&[(-1, "moving: out of the floor, at Link, and gone again"), (0, "still: breathes a quarter of the time")]), "which Freezard (its sign)");
 
 /// En_Fz's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x063B).cond("C-Up while it's targeted").note("Navi: a Freezard: its freezing breath"),
+    ],
+};
 
 /// `NAVI_ENEMY_FREEZARD` (`actor.h`: 0x3B).
 pub const NAVI_ENEMY_FREEZARD: u8 = 0x3B;

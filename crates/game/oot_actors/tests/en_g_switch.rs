@@ -13,6 +13,7 @@ use common::*;
 use eng_input::pad::PadState;
 use glam::Vec3;
 use oot_actors::PlayExt;
+use oot_actors::en_syateki_itm::{ENSYATEKIHIT_HIT, EnSyatekiItm};
 use oot_actors::en_g_switch::*;
 use oot_game::actor_ctx::ActorHandle;
 use oot_game::audio::sfx::{NA_SE_SY_CORRECT_CHIME, NA_SE_SY_GET_RUPY};
@@ -217,28 +218,36 @@ fn the_tracker_counts_from_zero_with_a_fresh_overlay() {
 
 #[test]
 fn a_gallery_rupee_hit_bursts_and_goes_50_frames_later() {
-    let Some(mut w) = room2() else { return };
+    let Some(a) = assets() else { return };
+    // The gallery, for its En_Syateki_Itm.
+    let e = a.scenes.entrance_index("ENTR_SHOOTING_GALLERY_0").expect("entrance");
+    let mut save = SaveContext::new(e, false, clock_time(10, 0) as u16);
+    save.apply_preset("town-games").unwrap();
+    let mut w = oot_actors::play_entrance(a.clone(), data().unwrap(), rules().unwrap(), save).expect("Play_Init");
+    w.audio.log = Some(Default::default());
+    idle(&mut w, 5);
     // ENGSWITCH_TARGET_RUPEE: scale 0.05, 700 up, the cylinder 20 by 60 by 5, drawn as a rupee,
     // 100 effect slots (EN_GSWITCH_EFFECT_COUNT).
     let h = w.actor_spawn(ACTOR_EN_G_SWITCH, Vec3::new(-1960.0, 40.0, -1250.0), [0; 3], 0x3000).unwrap();
     let s = sw(&w, h);
     assert_eq!((s.type_, s.actor.scale, s.actor.shape_y_offset, s.num_effects, s.action), (ENGSWITCH_TARGET_RUPEE, Vec3::splat(0.05), 700.0, 100, Action::GalleryRupee));
     assert_eq!((s.collider.dim.radius, s.collider.dim.height, s.collider.dim.y_shift), (20, 60, 5));
-    // Its parent the gallery (here the tracker stands in: En_Syateki_Itm isn't ported, its writes
-    // logged); `moveMode` GSWITCH_NONE heads for targetPos (0, 0, 0 as the init leaves it) at 0.3
+    // Its parent the gallery; `moveMode` GSWITCH_NONE heads for targetPos (0, 0, 0 as the init leaves it) at 0.3
     // of the way, at most 30.
-    let t = tracker(&w).unwrap();
-    w.actors.actor_mut(h).unwrap().parent = Some(t);
+    let gallery = w.actors.all().into_iter().find(|&h| w.actors.downcast::<EnSyatekiItm>(h).is_some()).expect("the gallery");
+    w.actors.actor_mut(h).unwrap().parent = Some(gallery);
     idle(&mut w, 1);
     let p = sw(&w, h).actor.world_pos;
     assert_eq!((p.x, p.y), (-1960.0 + 30.0, 40.0 - 12.0));
-    // Hit: the gallery's count (logged), NA_SE_EV_HIT_SOUND, the break: 100 small rupees burst 30
+    // Hit: the gallery's count, NA_SE_EV_HIT_SOUND, the break: 100 small rupees burst 30
     // up round it, broken (not drawn), EnGSwitch_Kill with killTimer 50.
     let s = w.actors.downcast_mut::<EnGSwitch>(h).unwrap();
     s.collider.base.ac_flags |= AC_HIT;
     idle(&mut w, 1);
     let s = sw(&w, h);
     assert_eq!((s.broken, s.action, s.kill_timer), (true, Action::Kill, 49));
+    let g = w.actors.downcast::<EnSyatekiItm>(gallery).unwrap();
+    assert_eq!((g.hit_count, g.target_state[0]), (1, ENSYATEKIHIT_HIT));
     assert_eq!(s.effects.iter().filter(|e| e.flag).count(), 100);
     assert!(sfx_count(&w, NA_SE_EV_HIT_SOUND) == 1);
     // EnGSwitch_UpdateEffects: 30 frames out, then 2 smaller a frame from scale 100 to under 10

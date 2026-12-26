@@ -5,8 +5,7 @@
 //! Kokiri Forest's training area has two of 0x123F with `rot.z` 1: `WONDERITEM_PROXIMITY_DROP`,
 //! a green rupee, no switch flag, one drop.
 //!
-//! The whole overlay is ported. `EnWonderItem_BombSoldier`'s soldier (`En_Heishi2`) spawns as
-//! a placeholder; the debug arrows (`BREG(0)`) aren't ported.
+//! The whole overlay is ported but the debug arrows (`BREG(0)`).
 //!
 //! Params: `switchFlag` bits 0 to 5 (0x3F: none); `itemDrop` bits 6 to 10 (`EnWonderItemDrop`: 0
 //! to 0xB `dropTable`'s collectibles, nuts to `ITEM00_FLEXIBLE`; 0xC `WONDERITEM_DROP_RANDOM` and

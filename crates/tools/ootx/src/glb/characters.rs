@@ -183,6 +183,18 @@ pub const CHARACTERS: &[Character] = &[
     c("Zora", "En_Zo/opa_eye0", Some(("object_zo", "gZoraIdleAnim")), &[OPAQUE_0E], &[8, 9, 10], &[11, 12, 13]),
     // GAME-10 milestone 3: the lakeside professor (En_Mk), idle.
     c("Lakeside Professor", "En_Mk/skel", Some(("object_mk", "object_mk_Anim_000D88")), &[], &[], &[]),
+    // GAME-19: Castle Town's games' keepers: the Bombchu Bowling Alley's, eyes open.
+    c("Bombchu Bowling Shopkeeper", "En_Bom_Bowl_Man/eye0", Some(("object_bg", "gBowlingGirlHandsOnCounterAnim")), &[], &[4, 5, 6], &[7, 8, 9]),
+    // The shooting gallery's man, with his own head.
+    c("Shooting Gallery Man", "En_Syateki_Man/skel", Some(("object_ossan", "gObjectOssanAnim_000338")), &[], &[], &[]),
+    // The side quests'.
+    c("Running Man", "En_Mm/mouth0", Some(("object_mm", "gRunningManSitWaitAnim")), &[], &[], &[]),
+    c("Deku Scrub leader", "En_Dnt_Jiji/eye0", Some(("object_dns", "gDntJijiWaitAnim")), &[], &[], &[]),
+    c("Mask Shop customer", "En_Guest/eye0", Some(("object_os_anime", "gObjOsAnim_42AC")), &[], &[], &[]),
+    c("Grog", "En_Hs/params1", Some(("object_hs", "gCarpenterSonSittingAnim")), &[], &[], &[]),
+    c("Poe Collector", "En_Gb/skel", Some(("object_ps", "gPoeSellerIdleAnim")), &[(0x0B, Env, [255, 255, 255, 255])], &[], &[]),
+    // The Treasure Box Shop's.
+    c("Treasure Box Shop Man", "En_Takara_Man/eye0", Some(("object_ts", "object_ts_Anim_000498")), &[], &[], &[]),
     c("Zora (diving game)", "En_Diving_Game/eye0", Some(("object_zo", "gZoraIdleAnim")), &[], &[8, 9, 10], &[11, 12, 13]),
     c("Talon", "En_Ta/eye0", Some(("object_ta", "gTalonStandAnim")), &[], &[8, 9, 10], &[11, 12, 13]),
     c("Malon (child)", "En_Ma1/eye0", Some(("object_ma1", "gMalonChildSingAnim")), &[], &[8, 9, 10], &[11, 12, 13]),
@@ -193,6 +205,7 @@ pub const CHARACTERS: &[Character] = &[
     c("Guay", "En_Crow/skel", Some(("object_crow", "gGuayFlyAnim")), &[], &[], &[]),
     // GAME-09 milestone 2.
     c("Goron", "En_Go2/eye1_mouth0", Some(("object_oF1d_map", "gGoronAnim_0021D0")), &[], &[10, 11, 12], &[13, 14, 15]),
+    c("Goron (En_Go)", "En_Go/goron", Some(("object_oF1d_map", "gGoronAnim_0021D0")), &[], &[10, 11, 12], &[13, 14, 15]),
     c("Darunia", "En_Du/skel", Some(("object_du", "gDaruniaIdleAnim")), &[], &[9, 10, 11], &[12, 13, 14]),
     c("Medigoron", "En_Gm/eye0", Some(("object_gm", "object_gm_Anim_0002B8")), &[], &[10, 11, 12], &[13, 14, 15]),
     c("Leever", "En_Reeba/skeleton", Some(("object_reeba", "object_reeba_Anim_0001E4")), &[(0x0B, Prim, [255, 255, 255, 255])], &[], &[]),
@@ -279,6 +292,10 @@ pub const CHARACTERS: &[Character] = &[
     c("Koume", "Boss_Tw/koume_flying_0", Some(("object_tw", "gTwinrovaKotakeKoumeFlyAnim")), &[], &[], &[]),
     c("Twinrova", "Boss_Tw/twinrova_00", Some(("object_tw", "gTwinrovaHoverAnim")), &[], &[], &[]),
     c("Princess Zelda (child, older model)", "En_Zl1/skel", Some(("object_zl1", "gChildZelda1Anim_00438")), &[], &[10, 11, 12], &[13, 14, 15]),
+    // GAME-20: the fishing pond's owner (Fishing) in his cap, a fish and a Hylian loach.
+    c("Fishing Pond Owner", "Fishing/owner_eye0", Some(("object_fish", "gFishingOwnerAnim")), &[], &[], &[]).with(&[part("Fishing/hat", 7, &[])]),
+    skel("Pond Fish", "object_fish", "gFishingFishSkel", Some(("object_fish", "gFishingFishAnim")), &[], &[]),
+    skel("Hylian Loach", "object_fish", "gFishingLoachSkel", Some(("object_fish", "gFishingLoachAnim")), &[], &[]),
     // GAME-19: Ganondorf (Boss_Ganon), floating as he fights.
     c("Ganondorf (Fight)", "Boss_Ganon/ganondorf", Some(("object_ganon_anime1", "gGanondorfFloatAnim")), &[], &[], &[]),
     // Ganon (Boss_Ganon2), on guard in the last fight, his swords with him.
@@ -342,6 +359,7 @@ pub const CHARACTERS: &[Character] = &[
     c("Cucco Lady", "En_Niw_Lady/eye0", Some(("object_os_anime", "gObjOsAnim_07D0")), &[], &[8, 9, 10], &[11, 12, 13]),
     c("Cucco-Chasing Girl", "En_Niw_Girl/eye0", Some(("object_gr", "gNiwGirlJumpAnim")), &[], &[6, 7], &[8, 9]),
     c("Cucco", "En_Niw/skel", Some(("object_niw", "gCuccoAnim")), &[], &[], &[]),
+    c("Bird (unused)", "En_Bird/bird", Some(("object_bird", "gBirdFlyAnim")), &[], &[], &[]),
     c("Guru-Guru", "En_Fu/face0", Some(("object_fu", "gWindmillManPlayStillAnim")), &[], &[], &[]),
     c("Dampe (gravekeeper)", "En_Tk/eye0", Some(("object_tk", "gDampeRestAnim")), &[], &[8, 9, 10], &[11, 12, 13]),
     // En_Po_Relay: the lantern (limb 14) in a mid lightColor at alpha 128, the halo (limb 8).

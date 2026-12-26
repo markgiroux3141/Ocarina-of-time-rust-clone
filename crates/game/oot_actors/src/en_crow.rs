@@ -53,7 +53,7 @@ use eng_math::{approach_s, cos_s, scaled_step_to_s, smooth_step_to_s, step_to_f}
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::collision_check::*;
 use oot_game::pack::{BakeBody, MeshBake, keys};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
@@ -91,7 +91,15 @@ pub const PROFILE: ActorProfile = ActorProfile {
 pub const TYPE: Field = Field::whole("params", Kind::Named(&[(0, "a Guay"), (1, "a big Guay")]), "a Guay or a big one (scale 0.03, a red rupee); placed 0, the respawn after the tenth death writes 1");
 
 /// En_Crow's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0658).cond("C-Up while it's targeted").note("Navi: a Guay: before it flies into you"),
+    ],
+};
 
 /// `NAVI_ENEMY_GUAY` (`actor.h`: 0x58).
 const NAVI_ENEMY_GUAY: u8 = 0x58;

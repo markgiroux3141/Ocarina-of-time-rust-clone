@@ -2,20 +2,20 @@
 //! (`GetItem_Draw`) by the actor that gives them; each type waits for its get-item object first
 //! (`EnExItem_WaitForObject`).
 //!
-//! - **The bowling prizes** (`EXITEM_*_BOWLING`, spawned by `En_Bom_Bowl_Pit` as its child, not
-//!   ported): the bomb bag, the piece of heart (`NA_SE_SY_PIECE_OF_HEART`), bombchus, bombs and the
+//! - **The bowling prizes** (`EXITEM_*_BOWLING`, spawned by `En_Bom_Bowl_Pit` as its
+//!   child): the bomb bag, the piece of heart (`NA_SE_SY_PIECE_OF_HEART`), bombchus, bombs and the
 //!   purple rupee rise towards the camera for 35 frames (`EnExItem_BowlPrize`, 5 a frame along the
 //!   view, aimed 250 past `at` in z, 220 for bombchus), turning 0x1000 a frame until they face
 //!   0x9000 after those 35, then settling to 0; after 65 frames the parent's
 //!   `hasRewardFinishedAppearing` is set and it's gone.
-//! - **The counter's** (`EXITEM_*_COUNTER`, `En_Bom_Bowl_Man`, not ported): the same items on the
+//! - **The counter's** (`EXITEM_*_COUNTER`, `En_Bom_Bowl_Man`): the same items on the
 //!   shelf (`EnExItem_BowlCounter`), turning 0x800 a frame, each at its own `shape.yOffset`, until
 //!   the shopkeeper sets `killItem`.
 //! - **The treasure chest game's** (`EXITEM_*_RUPEE_CHEST`, `EXITEM_13`, `EXITEM_14` and
-//!   `EXITEM_SMALL_KEY_CHEST`, `En_Box` and `En_Changer`, not ported): out of the chest at 10 a
+//!   `EXITEM_SMALL_KEY_CHEST`, `En_Changer`): out of the chest at 10 a
 //!   frame for 7 frames, spinning 0x1000 a frame, then still for 20 and gone
 //!   (`EnExItem_ExitChest`); the key (`gItemDropDL`, `gDropKeySmallTex`) needs no object.
-//! - **The Great Fairy's magic** (`EXITEM_MAGIC_*`, `Bg_Dy_Yoseizo`, not ported): Din's Fire,
+//! - **The Great Fairy's magic** (`EXITEM_MAGIC_*`, `Bg_Dy_Yoseizo`): Din's Fire,
 //!   Farore's Wind or Nayru's Love turning 0x800 a frame (`EnExItem_FairyMagic`).
 //! - **The target scrub's bullet bag** (`EXITEM_BULLET_BAG`, `En_Dnt_Nomal`): growing to 0.8 as it
 //!   flies 5 a frame at the camera for 35 frames (`EnExItem_TargetPrizeApproach`), turning to
@@ -25,8 +25,7 @@
 //!   text done: `ITEMGETINF_1D`, gone (`EnExItem_TargetPrizeFinish`).
 //!
 //! The whole overlay is ported. Not drawn: the items' highlights (`unk_17C`, `unk_180`:
-//! `func_8002EBCC`, `func_8002ED80`), kept as data, as for `En_GirlA`. Logged: the bowling
-//! prize's write of its parent's `hasRewardFinishedAppearing` (`En_Bom_Bowl_Pit` isn't ported).
+//! `func_8002EBCC`, `func_8002ED80`), kept as data, as for `En_GirlA`.
 //! `Actor_SetScale` in the draw takes effect at the next draw (`Actor_Draw` scaled the matrix
 //! before calling it), as in the game.
 //!
@@ -253,7 +252,7 @@ pub struct EnExItem {
     pub timer: i16,
     pub chest_kill_timer: i16,
     pub prize_rotate_timer: i16,
-    /// `killItem`: set by `En_Bom_Bowl_Man` (not ported) to clear the counter.
+    /// `killItem`: set by `En_Bom_Bowl_Man` to clear the counter.
     pub kill_item: i16,
     pub scale: f32,
     /// `unkFloat`: set as `scale`, read by nothing.
@@ -487,7 +486,9 @@ impl EnExItem {
             let parent_alive = self.actor.parent.and_then(|h| play.actors.actor(h)).is_some_and(|a| !a.killed);
             if parent_alive {
                 // ((EnBomBowlPit*)this->actor.parent)->hasRewardFinishedAppearing = true.
-                log::debug!("En_Ex_Item: the parent's hasRewardFinishedAppearing (En_Bom_Bowl_Pit isn't ported)");
+                if let Some(pit) = self.actor.parent.and_then(|h| play.actors.downcast_mut::<crate::en_bom_bowl_pit::EnBomBowlPit>(h)) {
+                    pit.has_reward_finished_appearing = true;
+                }
                 log::debug!(" ☆☆☆☆☆ Now it's gone! ☆☆☆☆☆ ");
             }
             self.actor.kill();

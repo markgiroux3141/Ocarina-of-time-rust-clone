@@ -33,7 +33,7 @@ use eng_math::{approach_f, smooth_step_to_s, step_to_f};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_DODO_M_GND, SFX_FLAG};
 use oot_game::camera::f_atan2f;
 use oot_game::collision_check::*;
@@ -54,7 +54,15 @@ pub const PROFILE: ActorProfile =
 pub const TYPE: Field = Field::whole("params", Kind::Named(&[(0, "the Spike"), (1, "the dummy: a stone that does nothing (unused; any but 0)")]), "which Spike");
 
 /// En_Ny's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0628).cond("C-Up while it's targeted").note("Navi: a Spike: when its spikes are in"),
+    ],
+};
 
 /// `NAVI_ENEMY_SPIKE` (`actor.h`: 0x28).
 pub const NAVI_ENEMY_SPIKE: u8 = 0x28;

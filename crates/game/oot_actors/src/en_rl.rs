@@ -31,7 +31,7 @@
 //! `func_80AE7D94` (translucent, `gActorSetupXluDL` on 0xC, env alpha `alpha`). His circle shadow
 //! (50) is the shape's, its alpha written with his fade.
 //!
-//! The whole overlay is ported. `Demo_6K` type 5 is a placeholder (Phase 19's).
+//! The whole overlay is ported.
 //!
 //! Params: `params` whole, the type (2: the sages' Rauru, Ganon's sealing and the Chamber after
 //! Ganon; any other, 0 placed: the Chamber's Light Medallion). `world.rot.x`: a tilt, drawn as

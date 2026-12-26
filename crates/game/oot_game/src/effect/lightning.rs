@@ -7,7 +7,7 @@
 //! bolt goes into the table as it is (no init); in a later slot it updates, and so branches, the
 //! same frame.
 //!
-//! Spawned by actors not ported yet (`Boss_Va`, `En_Bili`'s and `En_Vali`'s shocks, ...).
+//! Spawned by `Boss_Va`, `En_Bili`'s and `En_Vali`'s shocks, ...
 
 use glam::{Mat4, Vec3};
 

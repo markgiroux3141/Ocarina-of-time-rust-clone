@@ -58,6 +58,8 @@ fn room_7(a: &Arc<GameAssets>) -> PlayState {
     save.apply_preset("mq:jabu-boomerang").unwrap();
     let audio = oot_game::audio::GameAudio::boot_logged(a.audio.clone(), a.audio_tables.clone(), true);
     let mut w = PlayState::play_init_with(a.clone(), data().unwrap(), rules().unwrap(), save, audio).expect("Play_Init");
+    // No place name: A would only clear it (TitleCard_Clear).
+    w.title_ctx.clear();
     idle(&mut w, 2);
     assert!(w.room_request(7));
     idle(&mut w, 1);

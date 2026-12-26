@@ -102,7 +102,7 @@ pub struct FaroresWindData {
     pub temp_collect_flags: i32,
 }
 
-/// `HorseData`: where Epona was left (not ported: kept as the save holds it).
+/// `HorseData`: where Epona was left.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct HorseData {
     pub scene_id: i16,
@@ -142,11 +142,34 @@ pub const SUBTIMER_STATE_UP_TICK: i16 = 10;
 pub const TIMER_ID_MAIN: usize = 0;
 pub const TIMER_ID_SUB: usize = 1;
 
+/// What each scene load seeds the random numbers with: `Play_Init`'s `Rand_Seed((u32)osGetTime())`.
+/// Not a field of the game's: the tests, the stills and the scripted runs need the same numbers
+/// every time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PlaySeed {
+    /// The clock, as the game does (`oot` when it's played).
+    Clock,
+    Fixed(u32),
+}
+
+impl PlaySeed {
+    pub fn rand(self) -> crate::play::Rand {
+        crate::play::Rand {
+            state: match self {
+                PlaySeed::Clock => std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(1, |t| t.as_nanos() as u32),
+                PlaySeed::Fixed(n) => n,
+            },
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct SaveContext {
     /// Set only while a debug preset named `mq:...` is applied: the dungeons' flags as Master
     /// Quest's layouts use them (the tests' fixture, `oot_game::pack::GamePack::open_mq`).
     pub preset_mq: bool,
+    /// What each scene load seeds the random numbers with ([`PlaySeed`]).
+    pub play_seed: PlaySeed,
     /// `entranceIndex`: the `gEntranceTable` row the next `Play_Init` enters by (the group's
     /// first row; the scene layer is added).
     pub entrance_index: u16,
@@ -282,6 +305,8 @@ pub struct SaveContext {
     /// `mapIndex`: the dungeon whose items `Item_Give` counts, or the overworld area's minimap
     /// (`Map_Init`, `crate::map`; other scenes keep the last one's).
     pub map_index: u16,
+    /// `worldMapArea` (`WorldMapArea`): the scene's area on the pause menu's world map.
+    pub world_map_area: u8,
     /// `buttonStatus` (B, the C buttons, A; `BTN_ENABLED` 0, `BTN_DISABLED` 0xFF).
     pub button_status: [u8; 5],
     /// `forceRisingButtonAlphas`, `nextHudVisibilityMode`, `hudVisibilityMode`, `hudVisibilityModeTimer`, `prevHudVisibilityMode`: the interface's alpha
@@ -1207,6 +1232,87 @@ pub const SAVE_PRESETS: &[SavePreset] = &[
         apply: spirit_child,
     },
     SavePreset {
+        name: "town-games",
+        about: "spirit-child with 200 rupees in the adult's wallet and the Lens of Truth on C-Down: Castle Town's games' debug start: the Bombchu Bowling Alley (ENTR_BOMBCHU_BOWLING_ALLEY_0), the shooting gallery (ENTR_SHOOTING_GALLERY_0) and the Treasure Box Shop (ENTR_TREASURE_BOX_SHOP_0, whose chests the Lens sees into)",
+        apply: town_games,
+    },
+    SavePreset {
+        name: "masks",
+        about: "town-games with the Bunny Hood on C-Left, the Keaton Mask on C-Down and the Mask of Truth on C-Right (one of them in the trade slot, as the game has it), Zelda's letter shown in Kakariko: the masks' debug start, anywhere in Castle Town, Kakariko or Hyrule Field",
+        apply: |s| masks(s, [ITEM_MASK_BUNNY_HOOD, ITEM_MASK_KEATON, ITEM_MASK_TRUTH]),
+    },
+    SavePreset {
+        name: "masks-2",
+        about: "masks with the Skull Mask, the Spooky Mask and the Goron Mask on the C buttons: the Lost Woods, the Forest Stage and the graveyard",
+        apply: |s| masks(s, [ITEM_MASK_SKULL, ITEM_MASK_SPOOKY, ITEM_MASK_GORON]),
+    },
+    SavePreset {
+        name: "masks-3",
+        about: "masks with the Zora Mask, the Gerudo Mask and the Bunny Hood on the C buttons",
+        apply: |s| masks(s, [ITEM_MASK_ZORA, ITEM_MASK_GERUDO, ITEM_MASK_BUNNY_HOOD]),
+    },
+    SavePreset {
+        name: "mask-shop",
+        about: "town-games with Zelda's letter shown in Kakariko and in the trade slot: the Happy Mask Shop open and nothing borrowed yet, ENTR_HAPPY_MASK_SHOP_0",
+        apply: mask_shop,
+    },
+    SavePreset {
+        name: "mask-sold",
+        about: "mask-shop with the Keaton Mask borrowed and sold (ITEMGETINF_23, _38, SOLD OUT in the trade slot): the shop asks for its 10 rupees",
+        apply: |s| {
+            mask_shop(s);
+            s.set_item_get_inf(0x23);
+            s.set_item_get_inf(0x38);
+            s.inventory.items[crate::item::SLOT_TRADE_CHILD] = crate::item::ITEM_SOLD_OUT;
+        },
+    },
+    SavePreset {
+        name: "side-quests",
+        about: "spirit-temple with Cojiro on C-Left (the trade slot), a Poe on C-Down and a Big Poe on C-Right (two bottles), and 900 points on the poe collector's card: Grog in the Lost Woods (ENTR_LOST_WOODS_2) and the poe collector (ENTR_MARKET_GUARD_HOUSE_0)",
+        apply: |s| {
+            use crate::item::{ITEM_BOTTLE_BIG_POE, ITEM_BOTTLE_POE, ITEM_COJIRO, SLOT_BOTTLE_1, SLOT_TRADE_ADULT};
+            spirit_temple(s);
+            let slots = [SLOT_TRADE_ADULT, SLOT_BOTTLE_1, SLOT_BOTTLE_1 + 1];
+            for (i, item) in [ITEM_COJIRO, ITEM_BOTTLE_POE, ITEM_BOTTLE_BIG_POE].into_iter().enumerate() {
+                s.inventory.items[slots[i]] = item;
+                s.equips.button_items[i + 1] = item;
+                s.equips.c_button_slots[i] = slots[i] as u8;
+            }
+            s.high_scores[crate::message::HS_POE_POINTS as usize] = 900;
+        },
+    },
+    SavePreset {
+        name: "fishing",
+        about: "town-games at the fishing pond (ENTR_FISHING_POND_0), a child's first game: 200 rupees, the owner's record still 6 pounds",
+        apply: town_games,
+    },
+    SavePreset {
+        name: "fishing-adult",
+        about: "adult-gallery at the fishing pond (ENTR_FISHING_POND_0), an adult's first game: 200 rupees, the owner in his cap",
+        apply: |s| {
+            spirit_temple(s);
+            full_adults_wallet(s);
+        },
+    },
+    SavePreset {
+        name: "fishing-late",
+        about: "fishing-adult with both ages' prizes won and seven games played (HIGH_SCORE(HS_FISHING)): the water murky, a loach among the fish, and the sinking lure somewhere to be found once the rod's paid for",
+        apply: |s| {
+            spirit_temple(s);
+            full_adults_wallet(s);
+            // The records 9 and 13 pounds, HS_FISH_PLAYED_CHILD and _ADULT, HS_FISH_PRIZE_CHILD and _ADULT.
+            s.high_scores[crate::message::HS_FISHING as usize] = (60 << 24) | (7 << 16) | 0xF00 | 50;
+        },
+    },
+    SavePreset {
+        name: "adult-gallery",
+        about: "spirit-temple with 200 rupees in the adult's wallet, the bow on C-Left: Kakariko's shooting gallery's debug start, ENTR_SHOOTING_GALLERY_1",
+        apply: |s| {
+            spirit_temple(s);
+            full_adults_wallet(s);
+        },
+    },
+    SavePreset {
         name: "spirit-temple",
         about: "gerudo-card with the Requiem known (EVENTCHKINF_AC, Item_Give(ITEM_SONG_REQUIEM)) and the Silver Gauntlets the child took (Item_Give(ITEM_STRENGTH_SILVER_GAUNTLETS)), the bow on C-Left, the Longshot on C-Down, the ocarina on C-Right: the adult's side's debug start, ENTR_SPIRIT_TEMPLE_0",
         apply: spirit_temple,
@@ -1293,6 +1399,30 @@ pub const SAVE_PRESETS: &[SavePreset] = &[
         name: "well",
         about: "child-again with the Song of Storms (Item_Give(ITEM_SONG_STORMS)) and Kakariko's well drained (EVENTCHKINF_DRAINED_WELL), the ocarina on C-Left, the slingshot on C-Down, the bombs on C-Right: the Bottom of the Well's start, ENTR_BOTTOM_OF_THE_WELL_0",
         apply: well,
+    },
+    SavePreset {
+        name: "beans",
+        about: "well with ten magic beans on C-Down: a child's soft soil, in the Lost Woods (ENTR_LOST_WOODS_2), the graveyard, Zora's River, Lake Hylia..., and the Song of Storms to make the plants grow",
+        apply: |s| {
+            use crate::item::{ITEM_BOMB, ITEM_MAGIC_BEAN, ITEM_OCARINA_OF_TIME, item_give};
+            well(s);
+            // Item_Give: ten bought, the seller sold out.
+            for _ in 0..10 {
+                item_give(s, None, ITEM_MAGIC_BEAN);
+            }
+            on_c_buttons(s, [ITEM_OCARINA_OF_TIME, ITEM_MAGIC_BEAN, ITEM_BOMB]);
+        },
+    },
+    SavePreset {
+        name: "beanstalks",
+        about: "spirit-temple with a bean planted in each of the ten soft soils (their scenes' switch flags): the adult's beanstalk lifts, in the Lost Woods (ENTR_LOST_WOODS_2), Kokiri Forest, the graveyard, Zora's River, Lake Hylia, Gerudo Valley, the Desert Colossus, Death Mountain's trail and crater",
+        apply: |s| {
+            spirit_temple(s);
+            // Obj_Bean's PARAMS_GET_U(params, 0, 6) in spot02, 03, 04, 06, 09, 10 (two), 11, 16, 17.
+            for (scene, flag) in [(0x53, 0x03), (0x54, 0x03), (0x55, 0x09), (0x57, 0x01), (0x5A, 0x03), (0x5B, 0x04), (0x5B, 0x12), (0x5C, 0x18), (0x60, 0x06), (0x61, 0x03)] {
+                s.scene_flags[scene].swch |= 1 << flag;
+            }
+        },
     },
     SavePreset {
         name: "well-lens",
@@ -2084,6 +2214,33 @@ fn spirit_child(s: &mut SaveContext) {
     item_give(s, None, ITEM_BOMBCHUS_20);
     on_c_buttons(s, [ITEM_SLINGSHOT, ITEM_BOOMERANG, ITEM_BOMBCHU]);
 }
+/// `town-games`' save, a debug start.
+fn town_games(s: &mut SaveContext) {
+    use crate::item::{ITEM_BOMBCHU, ITEM_LENS_OF_TRUTH, ITEM_SLINGSHOT, item_give};
+    spirit_child(s);
+    item_give(s, None, ITEM_LENS_OF_TRUTH);
+    on_c_buttons(s, [ITEM_SLINGSHOT, ITEM_LENS_OF_TRUTH, ITEM_BOMBCHU]);
+    full_adults_wallet(s);
+}
+/// The Happy Mask Shop open (`INFTABLE_76`: Zelda's letter shown to Kakariko's guard) and the letter
+/// in the trade slot.
+fn mask_shop(s: &mut SaveContext) {
+    town_games(s);
+    s.set_inf_table(0x76);
+    s.inventory.items[crate::item::SLOT_TRADE_CHILD] = crate::item::ITEM_ZELDAS_LETTER;
+}
+/// Three masks on the C buttons, the first in the trade slot.
+fn masks(s: &mut SaveContext, items: [u8; 3]) {
+    mask_shop(s);
+    s.inventory.items[crate::item::SLOT_TRADE_CHILD] = items[0];
+    s.equips.button_items[1..4].copy_from_slice(&items);
+    s.equips.c_button_slots = [crate::item::SLOT_TRADE_CHILD as u8; 3];
+}
+/// The adult's wallet, full: 200 rupees.
+fn full_adults_wallet(s: &mut SaveContext) {
+    crate::item::item_give(s, None, crate::item::ITEM_ADULTS_WALLET);
+    s.rupees = 200;
+}
 fn spirit_temple(s: &mut SaveContext) {
     use crate::item::{ITEM_BOW, ITEM_LONGSHOT, ITEM_OCARINA_OF_TIME, ITEM_SONG_REQUIEM, ITEM_STRENGTH_SILVER_GAUNTLETS, item_give};
     gerudo_card(s);
@@ -2292,6 +2449,7 @@ impl SaveContext {
     /// The fields play sets, around a file's contents.
     pub(crate) fn blank(entrance_index: u16, adult: bool, day_time: u16) -> SaveContext {
         SaveContext {
+            play_seed: PlaySeed::Fixed(1),
             preset_mq: false,
             entrance_index,
             scene_layer: 0,
@@ -2373,6 +2531,7 @@ impl SaveContext {
             gs_flags: [0; 6],
             saved_scene_id: 0,
             map_index: 0,
+            world_map_area: 0,
             button_status: [0; 5],
             force_rising_button_alphas: 0,
             env_hazard_text_trigger_flags: 0,
@@ -2605,7 +2764,7 @@ impl SaveContext {
     ///   keys at -1;
     /// - `infTable[INFTABLE_INDEX_1DX] = 1`, `sceneFlags[5].swch = 0x40000000`.
     ///
-    /// The name is "LINK": the file select's name entry (which would write it) isn't ported.
+    /// The name is "LINK" (the file select's name entry writes its own).
     pub fn new(entrance_index: u16, adult: bool, day_time: u16) -> SaveContext {
         let mut s = SaveContext::blank(entrance_index, adult, day_time);
         s.init_new_save();
@@ -2695,9 +2854,8 @@ impl SaveContext {
     /// (`KaleidoScope_DrawEquipment`, `z_kaleido_equipment.c`): `Inventory_ChangeEquipment`,
     /// and for a sword `infTable[INFTABLE_INDEX_1DX] = 0` and the sword on B
     /// (`gEquipAgeReqs`' age check, Biggoron's Sword and the broken knife's cases aside).
-    /// The equipment page's contents aren't ported: this is its effect, for the presets and the
-    /// stand-in (docs/adr/0047). `Player_SetEquipmentData` runs when the menu closes (Player reads
-    /// the save).
+    /// The page itself is `kaleido/equipment.rs`; this is its effect, for the presets and the
+    /// tests. `Player_SetEquipmentData` runs when the menu closes (Player reads the save).
     pub fn equip_from_pause_menu(&mut self, equip: usize, value: u16) {
         self.inventory_change_equipment(equip, value);
         if equip == EQUIP_TYPE_SWORD {
@@ -2705,29 +2863,6 @@ impl SaveContext {
             // pauseCtx->cursorItem[PAUSE_EQUIP]: ITEM_SWORD_KOKIRI + value - 1.
             self.equips.button_items[0] = ITEM_SWORD_KOKIRI + value as u8 - 1;
         }
-    }
-
-    /// The equipment page's stand-in, run as the pause menu resumes the game: every equipment
-    /// type with nothing worn gets its first owned piece that Link's age can wear
-    /// (`z_kaleido_equipment.c`: `CHECK_OWNED_EQUIP` and `gEquipAgeReqs`), as
-    /// [`Self::equip_from_pause_menu`] equips it. Returns whether anything was equipped.
-    /// (Pieces already worn are kept: the menu's choice between two owned pieces isn't made
-    /// for the player.)
-    pub fn equip_owned_unworn(&mut self) -> bool {
-        let age = if self.adult { LINK_AGE_ADULT } else { LINK_AGE_CHILD };
-        let mut any = false;
-        for equip in [EQUIP_TYPE_SWORD, EQUIP_TYPE_SHIELD, EQUIP_TYPE_TUNIC, EQUIP_TYPE_BOOTS] {
-            if self.cur_equip_value(equip) != 0 {
-                continue;
-            }
-            let wearable = |v: u16| EQUIP_AGE_REQS[equip][v as usize] == 9 || EQUIP_AGE_REQS[equip][v as usize] == age;
-            // CHECK_OWNED_EQUIP(cursorY, cursorX - 1): the flag is the value's, less one.
-            if let Some(v) = (1..4u16).find(|&v| self.check_owned_equip(equip, v - 1) && wearable(v)) {
-                self.equip_from_pause_menu(equip, v);
-                any = true;
-            }
-        }
-        any
     }
 
     /// `Inventory_SwapAgeEquipment` (`z_parameter.c:1210-1317`), which `Play_Destroy` runs while

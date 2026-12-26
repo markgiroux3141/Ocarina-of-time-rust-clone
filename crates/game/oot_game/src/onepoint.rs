@@ -559,7 +559,8 @@ impl PlayState {
     /// 3020, 3040, 3140, 4500, 4510, 5000, 5010, 5110, 5120, 9500, 9601, 9602, 9703, 9704, 9705, 9806, 9908;
     /// Phase 10's 3050, 3060, 3065, 3380, 4180, 4210, 4220, 4221, 8603, 8604; Phase 11's 4100, 4110, 3100, 2260, 2270 and 2280; the Forest Temple's 3150 to 3240, 3260,
     /// 3261 and 6010; the Fire Temple's 3290 and 3310 to 3360, Death Mountain's 4190 and 4200; the Water Temple's 3120 and 3130;
-    /// the Shadow Temple's 3390 and 3400, the Well's 6001; the Spirit Temple's 3410 and 3430 to 3450, the desert's 4150 to 4170; Ganon's Castle's 4020 to 4022; the collapsing tower's 4000, 4010 and 4011). The
+    /// the Shadow Temple's 3390 and 3400, the Well's 6001; the Spirit Temple's 3410 and 3430 to 3450, the desert's 4150 to 4170; Ganon's Castle's 4020 to 4022; the collapsing tower's 4000, 4010 and 4011;
+    /// Castle Town's games' 8002 and 8010; the Forest Stage's 2220, 2230, 2340 and 2350). The
     /// others are logged as the C logs an unknown number (the camera keeps `Camera_Init`'s
     /// `CAM_SET_FREE0`).
     pub fn onepoint_cutscene_set_info(&mut self, sub: i16, cs_id: i16, actor: Option<CamActor>, timer: i16) -> i32 {
@@ -926,6 +927,60 @@ impl PlayState {
                 let d = self.data.clone();
                 self.game_camera.change_mode(&d.camera, CAM_MODE_NORMAL);
                 self.camera_sfx();
+            }
+            2220 | 2340 | 2350 => {
+                // The Forest Stage (En_Dnt_Demo): the audience looked over (2220, eight keyframes round
+                // a scrub), the leader coming up (2340, three) and their attack (2350, three); a quake
+                // on the sub camera (QUAKE_TYPE_5, speed 400) but for the attack.
+                let (name, n, quake) = match cs_id {
+                    2220 => ("D_80120E64", 8, Some(280)),
+                    2340 => ("D_80121094", 3, Some(60)),
+                    _ => ("D_8012110C", 3, None),
+                };
+                set_cs_info(self, name, n);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+                if let Some(duration) = quake {
+                    let i = self.quake_request(sub, crate::quake::QUAKE_TYPE_5);
+                    self.quake_set_speed(i, 400);
+                    self.quake_set_perturbations(i, 2, 2, 50, 0);
+                    self.quake_set_duration(i, duration);
+                }
+            }
+            2230 => {
+                // The scrubs' leader out of the ground to Link (En_Dnt_Jiji): six keyframes, the first
+                // and third eyes on Link's other side south of z 1000 (kept turned from then on, the
+                // table a static).
+                let t = self.onepoint.table("D_80120FA4");
+                if self.player_view().is_some_and(|p| p.pos.z < 1000.0) {
+                    for i in [0, 2] {
+                        let k = self.onepoint.kf(t, i);
+                        k.eye_target_init.x = -k.eye_target_init.x;
+                    }
+                }
+                set_cs_info(self, "D_80120FA4", 6);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            2210 => {
+                // The rain grows a bean's plant (Obj_Bean): Link seen from the plant's far side, then
+                // the plant from his.
+                let to = match (self.player_view(), actor) {
+                    (Some(p), Some(a)) => diff_to_sph_geo(p.pos, a.world_pos).yaw,
+                    _ => 0,
+                };
+                let t = self.onepoint.table("D_801213B4");
+                let yaw = cam_binang_to_deg(to);
+                for i in 0..3 {
+                    self.onepoint.kf(t, i).eye_target_init.y = yaw;
+                }
+                self.onepoint.kf(t, 2).at_target_init.y = yaw;
+                // @bug (game): meant to look from either side, but never below 0; the call still counts.
+                if self.rand.zero_one() < 0.0 {
+                    let k = self.onepoint.kf(t, 3);
+                    k.eye_target_init.x = -k.eye_target_init.x;
+                }
+                self.player_set_cs_action_with_halted_actors(None, 8);
+                set_cs_info(self, "D_801213B4", 5);
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
             }
             4175 => {
                 // Talon runs home from the castle (En_Ta): four keyframes, Player held
@@ -1534,6 +1589,11 @@ impl PlayState {
                 let d = self.data.clone();
                 self.game_camera.change_mode(&d.camera, CAM_MODE_NORMAL);
                 self.camera_sfx();
+                self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
+            }
+            8010 | 8002 => {
+                // 8010: the Bombchu Bowling Alley's counter (En_Bom_Bowl_Man); 8002: the shooting gallery's man (En_Syateki_Man).
+                set_cs_info(self, if cs_id == 8010 { "D_80122D54" } else { "D_80122DCC" }, 3);
                 self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
             }
             _ => log::warn!("onepointdemo camera: demo number not found !! ({cs_id}): not ported"),

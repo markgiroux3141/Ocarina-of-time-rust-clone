@@ -9,7 +9,7 @@
 //! - 2, 3 and 4, three rooms' own (boxes 6, 8 and 16): 85, 110 or 160 up while `switchFlag` is set, 1
 //!   a frame.
 //!
-//! The whole overlay is ported but the rumble (`Rumble_Request`, BACKLOG #115).
+//! The whole overlay is ported.
 //!
 //! The original's: the Water Temple: 0xFF00 in rooms 0, 1, 3, 4, 10, 17, 18 and 20; 0x1A02 in room
 //! 3, 0x3103 in room 6, 0x1804 in room 14.
@@ -245,7 +245,7 @@ impl BgMizuWater {
             self.set_boxes(play);
         }
         if self.target_y != self.actor.world_pos.y {
-            // not ported: Rumble_Request(0.0f, 120, 20, 10).
+            play.rumble.request(0.0, 120, 20, 10);
             self.actor.play_sfx_flagged_centered2(NA_SE_EV_WATER_LEVEL_DOWN - SFX_FLAG);
         }
     }

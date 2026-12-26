@@ -23,8 +23,7 @@
 //! (docs/adr/0012-actor-bakes.md). The circle shadow (20) is the shape's (`ActorShape_Init`'s,
 //! drawn by `Actor_Draw`).
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId`: taken as 0, so none), the
-//! debug count override (`BREG(7)`, 0).
+//! Not ported here: the debug count override (`BREG(7)`, 0).
 //!
 //! Params: none read (placed as 0xFFFF, unused: her scene and Link's age decide).
 //! Flags: sets and clears `INFTABLE_199` to `INFTABLE_19F` (the cuccos penned, a bit each in
@@ -91,6 +90,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     // `OBJECT_OS_ANIME`: her animations; without it she is gone at once
     objects: &[ObjectNeed::new("object_os_anime").note("her animations")],
     texts: &[
+        TextLine::new(0x7130).cond("Link wearing the Keaton Mask, the Bunny Hood or the Goron Mask").note("cute, but cuccos are cuter"),
+        TextLine::new(0x7132).cond("Link wearing the Skull Mask or the Gerudo Mask").note("not interested"),
+        TextLine::new(0x7133).cond("Link wearing the Spooky Mask").note("the graveyard's kid said something about it"),
+        TextLine::new(0x7131).cond("Link wearing the Zora Mask or the Mask of Truth").note("sad or happy?"),
         TextLine::new(0x5036).cond("Link a child, no cuccos in the pen").note("my cuccos have flown away; bring them back"),
         TextLine::new(0x5070).cond("Link a child, one cucco in the pen").note("catch six more"),
         TextLine::new(0x5072).cond("Link a child, two in the pen").note("five more"),
@@ -311,9 +314,9 @@ pub struct EnNiwLady {
     anims: Option<Anims>,
 }
 
-/// `MaskReaction_GetTextId(play, MASK_REACTION_SET_CUCCO_LADY)`: not ported, 0 (BACKLOG #39).
-fn mask_reaction_text(_play: &PlayState) -> u16 {
-    0
+/// `MaskReaction_GetTextId(play, MASK_REACTION_SET_CUCCO_LADY)`.
+fn mask_reaction_text(play: &PlayState) -> u16 {
+    oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_CUCCO_LADY)
 }
 
 impl EnNiwLady {

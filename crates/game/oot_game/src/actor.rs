@@ -38,8 +38,7 @@ pub const ACTOR_FLAG_INSIDE_CULLING_VOLUME: u32 = 1 << 6;
 pub const ACTOR_FLAG_REACT_TO_LENS: u32 = 1 << 7;
 /// A talk request was made (`Actor_TalkOfferAccepted` answers it).
 pub const ACTOR_FLAG_TALK: u32 = 1 << 8;
-/// The hookshot pulls the actor to Link rather than Link to it (`actor.h`: 1 << 9; the hookshot
-/// isn't ported).
+/// The hookshot pulls the actor to Link rather than Link to it (`actor.h`: 1 << 9).
 pub const ACTOR_FLAG_HOOKSHOT_PULLS_ACTOR: u32 = 1 << 9;
 /// Talking starts without A (`Player_ActionHandler_Talk`: the actor's offer is taken at once).
 pub const ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED: u32 = 1 << 16;
@@ -140,6 +139,9 @@ pub struct Actor {
     pub shape_shadow_alpha: u8,
     /// `shape.feetPos` (`Actor_SetFeetPos`): the feet shadow's left and right foot.
     pub shape_feet_pos: [Vec3; 2],
+    /// `shape.feetFloorFlag`: the foot on a floor as last drawn (2 left, 1 right, 0 neither), set
+    /// with the feet's shadow (`crate::shadow::feet_floor_flag`).
+    pub shape_feet_floor_flag: u8,
     /// `room`: the room the actor belongs to (the current room when it spawned), or -1 for
     /// none (Player, doors): a room change deletes actors of other rooms (`func_80031B14`).
     pub room: i8,
@@ -258,6 +260,7 @@ impl Actor {
             shape_shadow_scale: 0.0,
             shape_shadow_alpha: 255,
             shape_feet_pos: [pos; 2],
+            shape_feet_floor_flag: 0,
             room: 0,
             home_rot: rot,
             obj_bank_index: None,

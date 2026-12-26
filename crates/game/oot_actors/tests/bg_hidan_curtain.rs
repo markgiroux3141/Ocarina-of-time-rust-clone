@@ -286,6 +286,12 @@ fn a_bomb_thrown_over_room_8s_walls_hits_their_crystal_and_link_crosses() {
     for &h in &walls {
         assert!(!burning(&w, h));
     }
+    // The room's Lizalfos out of the way (it would cut at him as he climbs).
+    for h in w.actors.all() {
+        if w.actors.downcast::<oot_actors::en_zf::EnZf>(h).is_some() {
+            w.actors.actor_mut(h).unwrap().kill();
+        }
+    }
     // Link runs south: up the 60 step (a hang and a climb), off its south side.
     w.place_player(Vec3::new(1709.0, 16.0, -3640.0), i16::MIN);
     idle(&mut w, 1);

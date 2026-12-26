@@ -34,8 +34,7 @@
 //! - he's placed with params 0xFFFF and keeps them, and the tiles look for a Ganondorf of params 0 to
 //!   know a cutscene's on (`bg_ganon_otyuka`).
 //!
-//! Left out: the rumbles (`Rumble_Request`, `Actor_RequestQuakeAndRumble`'s half) and the fields
-//! nothing reads (`animObjectSlot`: every object is there).
+//! Left out: the fields nothing reads (`animObjectSlot`: every object is there).
 //!
 //! Zelda (`En_Zl3` 0x2000, `Statics::zelda`) is moved and told what to do by `boss_ganon_cs`'s `zelda_*`.
 //!
@@ -246,6 +245,7 @@ pub const SCHEMA: ActorSchema = ActorSchema {
         TextLine::new(0x70D0).cond("Zelda, on the tower's outside"),
         TextLine::new(0x70D1).cond("Zelda, the tower shaking"),
         TextLine::new(0x70D2).cond("Zelda, last"),
+        TextLine::new(0x063D).cond("C-Up while it's targeted").note("Navi: Ganondorf: no idea"),
     ],
 };
 
@@ -804,7 +804,7 @@ impl BossGanon {
                     self.actor.world_pos.y = 60.0;
                     self.unk_1c2 = 2;
                     self.timers[0] = 10;
-                    play.actor_request_quake_and_rumble(10, 20);
+                    play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 10, 20);
                     self.unk_19c = 35;
                     self.unk_19e = 0;
                     self.sfx(play, NA_SE_EN_GANON_HIT_GND_IMP);

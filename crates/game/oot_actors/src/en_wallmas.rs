@@ -45,7 +45,7 @@ use eng_math::{scaled_step_to_s, step_to_f, vec3f_yaw};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, actor_spawn_floor_dust_ring, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, Source};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, Source, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_DODO_M_GND, NA_SE_EN_GOMA_JR_FREEZE, NA_SE_OC_ABYSS, NA_SE_VO_LI_DAMAGE_S, NA_SE_VO_LI_TAKEN_AWAY};
 use oot_game::camera::CAM_ID_MAIN;
 use oot_game::collision_check::*;
@@ -98,7 +98,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     flags: &[FlagUse::new(Flag::Switch("PARAMS_GET_U(params, 8, 8)")).reads().note("type 2: drops when it's set; gone if it's set already as the room loads")],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x0630).cond("C-Up while it's targeted").note("Navi: a Wallmaster: its shadow"),
+    ],
 };
 
 /// `EnWallmasDamageReaction`.

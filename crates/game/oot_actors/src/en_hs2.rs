@@ -11,7 +11,7 @@
 //! (`EnHs2_PostLimbDraw`). From a baked mesh (docs/adr/0012-actor-bakes.md), which is set up with
 //! `Gfx_SetupDL_25Opa` where the draw uses `Gfx_SetupDL_37Opa`.
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId`: no masks yet, so none).
+//! With a mask on, its text (`MASK_REACTION_SET_CARPENTERS_SON`).
 //!
 //! Params: none read (placed as 0xFFFF, unused).
 //! Flags: none.
@@ -173,8 +173,10 @@ impl EnHs2 {
 
     /// `EnHs2_Idle`.
     fn idle(&mut self, play: &mut PlayState) {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_CARPENTERS_SON): no masks, so 0.
-        let text_id = 0x5069;
+        let mut text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_CARPENTERS_SON);
+        if text_id == 0 {
+            text_id = 0x5069;
+        }
         self.interact(play, text_id, Action::Talking);
     }
 

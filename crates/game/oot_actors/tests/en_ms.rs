@@ -153,9 +153,8 @@ fn the_first_bean_costs_10() {
     offered(&mut w, h);
     // "Yes" with 50: Actor_OfferGetItem(GI_MAGIC_BEAN, 90, 10) (EnMs_Sell).
     assert_eq!(talk(&mut w, 0), vec![0x405E]);
-    assert_eq!(ms(&w, h).action, Action::Sell);
-    // Player takes it (his parent): the 10 charged at once (sPrices[0], before the get's
-    // Item_Give); the get's text, then 0x406C (EnMs_TalkAfterPurchase), to its end: EnMs_Wait.
+    // Player's talk action takes it as the box closes (his parent): the 10 charged at once
+    // (sPrices[0], before the get's Item_Give); the get's text, then 0x406C (EnMs_TalkAfterPurchase), to its end: EnMs_Wait.
     let texts = next_box(&mut w, 120);
     assert_eq!(texts.last(), Some(&0x406C), "{texts:x?}");
     assert_eq!(ms(&w, h).action, Action::Wait);

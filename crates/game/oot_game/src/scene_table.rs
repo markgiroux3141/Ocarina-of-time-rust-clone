@@ -197,6 +197,17 @@ pub fn gfx_two_tex_scroll_env_color(tile1: u32, x1: u32, y1: u32, width1: i32, h
     dl
 }
 
+/// `Gfx_TwoTexScrollPrimColor` (`z_rcp.c`): `Gfx_TwoTexScroll`'s tile sizes, then
+/// `gDPSetPrimColor(0, 0, r, g, b, a)`.
+#[allow(clippy::too_many_arguments)]
+pub fn gfx_two_tex_scroll_prim_color(tile1: u32, x1: u32, y1: u32, width1: i32, height1: i32, tile2: u32, x2: u32, y2: u32, width2: i32, height2: i32, r: u32, g: u32, b: u32, a: u32) -> Dl {
+    let mut dl = gfx_two_tex_scroll(tile1, x1, y1, width1, height1, tile2, x2, y2, width2, height2);
+    let end = dl.pop();
+    dl.push(g_dp_set_prim_color(0, 0, r, g, b, a));
+    dl.extend(end);
+    dl
+}
+
 /// `Scene_DrawConfigDefault`: `sDefaultDisplayList` into both buffers, no segments.
 fn draw_config_default(_st: &mut DrawConfigState, _b: &mut Buffers) {}
 
@@ -371,6 +382,16 @@ fn draw_config_hairal_niwa(st: &mut DrawConfigState, b: &mut Buffers) {
 fn draw_config_calm_water(st: &mut DrawConfigState, b: &mut Buffers) {
     let f = st.gameplay_frames;
     b.xlu.insert(0x08, gfx_two_tex_scroll(G_TX_RENDERTILE, 127 - f % 128, f % 128, 32, 32, 1, f % 128, f % 128, 32, 32));
+    // gDPSetEnvColor(POLY_OPA_DISP / POLY_XLU_DISP, 128, 128, 128, 128): straight into the
+    // buffers, so already in the meshes.
+}
+
+/// `Scene_DrawConfigFishingPond`: the water's scroll on segment 8 in the XLU buffer, with
+/// `roomCtx.drawParams[0]` plus 127 as its prim alpha (`Fishing` sets it: 40, or 90 in fog).
+fn draw_config_fishing_pond(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    let alpha = (st.room_draw_params[0] as i32 + 127) as u32;
+    b.xlu.insert(0x08, gfx_two_tex_scroll_prim_color(G_TX_RENDERTILE, 127 - f % 128, f % 128, 32, 32, 1, f % 128, f % 128, 32, 32, 255, 255, 255, alpha));
     // gDPSetEnvColor(POLY_OPA_DISP / POLY_XLU_DISP, 128, 128, 128, 128): straight into the
     // buffers, so already in the meshes.
 }
@@ -1007,6 +1028,42 @@ impl crate::play::PlayState {
 
 type DrawConfigFn = fn(&mut DrawConfigState, &mut Buffers);
 
+/// `Scene_DrawConfigDekuTreeBoss` (Gohma's room): the mist's two scrolls on segment 8 (XLU).
+fn draw_config_deku_tree_boss(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f2 = st.gameplay_frames.wrapping_mul(2);
+    b.xlu.insert(0x08, gfx_two_tex_scroll(G_TX_RENDERTILE, f2 % 256, 0, 64, 32, 1, 0, f2 % 128, 64, 32));
+}
+
+/// `Scene_DrawConfigShootingGallery`: a scroll on segment 8 (OPA).
+fn draw_config_shooting_gallery(st: &mut DrawConfigState, b: &mut Buffers) {
+    b.opa.insert(0x08, gfx_tex_scroll(0, st.gameplay_frames % 64, 4, 16));
+}
+
+/// `Scene_DrawConfigBombchuBowlingAlley`: the lights' scrolls on segments 9 and 0xA (OPA), 8 and
+/// 0xB (XLU).
+fn draw_config_bombchu_bowling_alley(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    b.xlu.insert(0x08, gfx_tex_scroll(127 - f.wrapping_mul(4) % 128, 0, 32, 32));
+    b.opa.insert(0x09, gfx_tex_scroll(0, f.wrapping_mul(5) % 64, 16, 16));
+    b.opa.insert(0x0A, gfx_tex_scroll(0, 63 - f.wrapping_mul(2) % 64, 16, 16));
+    b.xlu.insert(0x0B, gfx_two_tex_scroll(G_TX_RENDERTILE, 0, 127 - f.wrapping_mul(3) % 128, 32, 32, 1, 0, 0, 32, 32));
+}
+
+/// `Scene_DrawConfigPotionShopGranny`: the pot's scroll on segment 8 (OPA), its steam's two on 9
+/// (XLU).
+fn draw_config_potion_shop_granny(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f = st.gameplay_frames;
+    b.opa.insert(0x08, gfx_tex_scroll(0, f.wrapping_mul(3) % 128, 32, 32));
+    b.xlu.insert(0x09, gfx_two_tex_scroll(G_TX_RENDERTILE, 0, 1023 - f.wrapping_mul(3) % 1024, 16, 256, 1, 0, 1023 - f.wrapping_mul(6) % 1024, 16, 256));
+}
+
+/// `Scene_DrawConfigBesitu` (the treasure chest test map): scrolls on segments 8 and 9 (OPA).
+fn draw_config_besitu(st: &mut DrawConfigState, b: &mut Buffers) {
+    let f2 = st.gameplay_frames.wrapping_mul(2);
+    b.opa.insert(0x08, gfx_tex_scroll(127 - f2 % 128, 0, 32, 64));
+    b.opa.insert(0x09, gfx_tex_scroll(0, f2 % 512, 128, 128));
+}
+
 /// The ported draw configs, by `SDC_*` name.
 const PORTED: &[(&str, DrawConfigFn)] = &[
     ("SDC_DEFAULT", draw_config_default),
@@ -1028,6 +1085,7 @@ const PORTED: &[(&str, DrawConfigFn)] = &[
     ("SDC_TEMPLE_OF_TIME", draw_config_tokinoma),
     ("SDC_CASTLE_COURTYARD_GUARDS", draw_config_hairal_niwa),
     ("SDC_CALM_WATER", draw_config_calm_water),
+    ("SDC_FISHING_POND", draw_config_fishing_pond),
     ("SDC_KAKARIKO_VILLAGE", draw_config_spot01),
     ("SDC_GROTTOS", draw_config_kakusiana),
     ("SDC_MARKET_GUARD_HOUSE", draw_config_miharigoya),
@@ -1056,6 +1114,11 @@ const PORTED: &[(&str, DrawConfigFn)] = &[
     ("SDC_GANONS_TOWER_COLLAPSE_INTERIOR", draw_config_shake_only),
     ("SDC_INSIDE_GANONS_CASTLE_COLLAPSE", draw_config_shake_only),
     ("SDC_GANONS_TOWER_COLLAPSE_EXTERIOR", draw_config_ganon_final),
+    ("SDC_DEKU_TREE_BOSS", draw_config_deku_tree_boss),
+    ("SDC_SHOOTING_GALLERY", draw_config_shooting_gallery),
+    ("SDC_BOMBCHU_BOWLING_ALLEY", draw_config_bombchu_bowling_alley),
+    ("SDC_POTION_SHOP_GRANNY", draw_config_potion_shop_granny),
+    ("SDC_BESITU", draw_config_besitu),
 ];
 
 /// Whether the draw config `sdc` (an `SDC_*` name) is ported.

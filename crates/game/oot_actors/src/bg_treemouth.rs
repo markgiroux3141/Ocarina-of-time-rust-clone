@@ -19,9 +19,6 @@
 //! script: yes (`gDekuTreeMouthOpeningCs`) says 0x1017 and cues the mouth open (cue 3 from frame 20), no
 //! (`gDekuTreeAskAgainCs`) says 0x1018.
 //!
-//! Also not ported: the scene layer 6 cutscene's falling bark (`EffectSsHahen_SpawnBurst`; its
-//! `Rand_ZeroOne` calls are made).
-//!
 //! The draw is `gDekuTreeMouthDL` with an env alpha of 500 or, with `EVENTCHKINF_07` (the tree
 //! dead), 2150, times 0.1. The list's combiner blends its two textures by that alpha
 //! (`(TEXEL1 - TEXEL0) * ENV_ALPHA + TEXEL0`), as the scene draw config's segment 0x0B does

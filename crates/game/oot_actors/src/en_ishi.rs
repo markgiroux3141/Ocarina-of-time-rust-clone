@@ -11,8 +11,6 @@
 //! lets three out (`En_Insect`, `INSECT_TYPE_SPAWNED`); thrown (`EnIshi_Fly`) it tumbles and breaks where
 //! it lands or hits a wall, a boulder setting its switch flag and shaking the camera.
 //!
-//! Not ported: the boulder's rumble (`Rumble_Request`).
-//!
 //! Params: `type` bit 0 (`EnIshiType`: 0 `ROCK_SMALL`, 1 `ROCK_LARGE`, a silver boulder); `bugs`
 //! bit 4 (1: bugs under it, three let out when lifted); `noSnapToFloor` bit 5 (1: not set on the
 //! floor at init); `switchFlagLower` bits 6 and 7 and `switchFlagUpper` bits 12 to 15 (the
@@ -320,7 +318,7 @@ impl EnIshi {
                 play.quake_set_speed(quake_index, -0x3CB0);
                 play.quake_set_perturbations(quake_index, 3, 0, 0, 0);
                 play.quake_set_duration(quake_index, 7);
-                // (Rumble_Request(xyzDistToPlayerSq, 255, 20, 150) isn't ported.)
+                play.rumble.request(self.actor.xyz_dist_to_player_sq, 255, 20, 150);
             }
             self.actor.kill();
             return;

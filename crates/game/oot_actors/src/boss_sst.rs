@@ -33,8 +33,6 @@
 //! either hand before they're dropped leaves set, for the next clap to drop whether it caught Link
 //! or not.
 //!
-//! Not ported: the rumbles (`Rumble_Request`).
-//!
 //! Placed once: the Shadow Temple's boss room (`SCENE_SHADOW_TEMPLE_BOSS`), room 1, params 0xFFFF.
 //!
 //! **Params**: -1 (`BONGO_HEAD`) the head, what's placed; 0 (`BONGO_LEFT_HAND`) and 1
@@ -57,7 +55,7 @@ use oot_game::actor::*;
 use oot_game::actor_ctx::{
     ACTORCAT_BOSS, ActorHandle, ActorImpl, ActorProfile, PLAYER_STATE1_DEAD, actor_set_player_knockback_large_no_damage, audio_play_actor_sfx_at, enemy_start_finishing_blow, player_play_sfx,
 };
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, TextLine};
 use oot_game::audio::bgm::{seq_cmd1, start_seq};
 use oot_game::audio::sfx::*;
 use oot_game::audio::{NA_BGM_BOSS, NA_BGM_BOSS_CLEAR, SEQ_PLAYER_BGM_MAIN};
@@ -193,7 +191,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x0629).cond("C-Up while it's targeted").note("Navi: Bongo Bongo: the eye of truth"),
+    ],
 };
 
 const fn sphere(limb: u8, center: [i16; 3], radius: i16, damage: u8) -> ColliderJntSphElementInit {
@@ -861,6 +861,7 @@ impl BossSst {
                 if !self.ready {
                     strike_floor(play);
                     self.ready = true;
+                    play.rumble.request(self.actor.xyz_dist_to_player_sq, 255, 20, 150);
                     if let Some(f) = st(play).floor {
                         audio_play_actor_sfx_at(play, f, NA_SE_EN_SHADEST_TAIKO_HIGH);
                     }

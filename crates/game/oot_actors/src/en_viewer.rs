@@ -26,11 +26,12 @@
 //! (see `en_ganon_mant`'s docs); 7's, 8's and 9's likewise.
 //!
 //! The adult Ganondorf (type 9) is `Boss_Ganon`'s body, with `gGanondorfEyesDL` at his jewel (limb
-//! `GANONDORF_LIMB_JEWEL`) on XLU in the crazed eyes' texture. No scene places him.
+//! `GANONDORF_LIMB_JEWEL`) on XLU in the crazed eyes' texture. Only the cutscene map's layer 12
+//! places him.
 //!
-//! Not ported: the fire of type 5
-//! (`EnViewer_DrawFireEffects`, run from its update: its state and its `Rand_ZeroOne` calls are,
-//! its flames aren't drawn).
+//! Type 5 rides between two rows of ten flames (`EnViewer_DrawFireEffects`, `gEffFire1DL`) that go
+//! past him along z. The C draws them from its update; here they're drawn with him, so not on a
+//! frame he's out of view.
 //!
 //! Params: `type` bits 8 to 15 (`PARAMS_GET_NOMASK(params, 8)`, `EnViewerType`: 0 Zelda's horse, 1
 //! Impa, 2 Zelda, 3 Ganondorf on horseback, 4 Ganondorf's horse rearing, 5 Ganondorf riding, 6
@@ -44,9 +45,9 @@ use std::sync::Arc;
 
 use eng_anim::anim::JointTable;
 use eng_anim::skeleton::Skeleton;
-use eng_gfx::{DrawCmd, DrawParams, MeshKey};
+use eng_gfx::{DrawCmd, DrawParams, MeshKey, SegmentValues};
 use eng_math::{smooth_step_to_f, smooth_step_to_s, vec3f_yaw};
-use glam::Vec3;
+use glam::{Mat4, Vec3};
 use oot_game::actor::{ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor};
 use oot_game::actor_ctx::{ACTORCAT_ITEMACTION, ActorHandle, ActorImpl, ActorProfile, audio_play_actor_sfx2, cur_sfx_pos};
 use oot_game::actor_schema::{ActorSchema, Field, Kind, ObjectNeed};
@@ -56,6 +57,7 @@ use oot_game::cutscene::{CS_STATE_IDLE, CsCmdActorCue};
 use oot_game::env::lerp_weight;
 use oot_game::pack::{BakeBody, BakeSegment, ForeignAnim, LimbOverride, MeshBake, keys};
 use oot_game::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
+use oot_game::scene_table::gfx_two_tex_scroll;
 use oot_game::skelanime_std::{ANIMMODE_LOOP, ANIMMODE_ONCE, Anim, SkelAnimeStd};
 use oot_game::skin::{SkinPlace, SkinSkeleton, skin_draw};
 
@@ -344,6 +346,12 @@ fn horse_bake(skeleton: &str) -> String {
     format!("En_Viewer/{skeleton}")
 }
 const IMPA_BAKE: &str = "En_Viewer/impa";
+pub const FIRE_BAKE: &str = "En_Viewer/fire";
+
+/// `Gfx_TwoTexScroll(.., G_TX_RENDERTILE, 0, 0, 32, 64, 1, 0, (10 * i - 20 * frames) % 512, 32, 128)`.
+fn fire_scroll(i: u32, frames: u32) -> Vec<(u32, u32)> {
+    gfx_two_tex_scroll(0, 0, 0, 32, 64, 1, 0, (10 * i).wrapping_sub(frames.wrapping_mul(20)) % 512, 32, 128)
+}
 
 fn tex(file: &str, symbol: &str) -> BakeSegment {
     BakeSegment::Texture { file: file.into(), symbol: symbol.into() }
@@ -351,9 +359,20 @@ fn tex(file: &str, symbol: &str) -> BakeSegment {
 
 /// The draws' meshes: Zelda's eyes and mouths (and her Hyrule Field limbs:
 /// `EnViewer_ZeldaOverrideLimbDraw`), Impa (`gImpaHeadMaskedDL` on limb 16, the env colour, segment
-/// 0x0C's empty list), young Ganondorf's eyes with his hand closed or open, and the horses.
+/// 0x0C's empty list), young Ganondorf's eyes with his hand closed or open, and the horses; the
+/// flames' (128, 128, 255, 255, 170, 255) and env (255, 50, 0, 255).
 pub fn bakes() -> Vec<MeshBake> {
     let mut v = Vec::new();
+    v.push(MeshBake {
+        name: FIRE_BAKE.into(),
+        object: "gameplay_keep".into(),
+        segments: vec![
+            (SEG_ENV, BakeSegment::Commands(vec![(0xFA00_8080, 0xFFFF_AAFF), (0xFB00_0000, 0xFF32_00FF), (0xDF00_0000, 0)])),
+            (8, BakeSegment::Dynamic(fire_scroll(0, 0))),
+        ],
+        prelude: vec![SEG_ENV],
+        body: BakeBody::DLists(vec![("gameplay_keep".into(), "gEffFire1DL".into())]),
+    });
     v.push(MeshBake {
         name: GANONDORF_9_EYES_BAKE.into(),
         object: "object_ganon".into(),
@@ -1095,7 +1114,15 @@ impl ActorImpl for EnViewer {
     }
 
     /// `EnViewer_Draw`.
-    fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
+    fn draw(&self, rs: &RenderState, play: &PlayState, view: &ViewInfo, out: &mut DrawOut) {
+        if self.ty == ENVIEWER_TYPE_5_GANONDORF && self.action == Action::UpdateImpl {
+            for (i, e) in self.fire_effects.iter().enumerate() {
+                let mut sv = SegmentValues::default();
+                sv.read(8, &fire_scroll(i as u32, play.state_frames));
+                let m = Mat4::from_translation(e.pos) * Mat4::from_scale(Vec3::splat(e.scale)) * view.billboard;
+                out.xlu.push(DrawCmd { mesh: MeshKey::named(keys::bake(FIRE_BAKE)), transform: m, bones: Vec::new(), params: DrawParams { segments: Some(sv), ..Default::default() } });
+            }
+        }
         if !self.drawn(play) {
             return;
         }

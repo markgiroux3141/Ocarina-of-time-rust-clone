@@ -33,7 +33,7 @@ use eng_math::{approach_s, cos_s, sin_s};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, audio_play_actor_sfx2};
-use oot_game::actor_schema::{ActorSchema, Field, FlagUse, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, FlagUse, Kind, TextLine};
 use oot_game::{inf_table, item_get_inf};
 use oot_game::audio::sfx::*;
 use oot_game::collision_check::*;
@@ -64,7 +64,9 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x064E).cond("C-Up while it's targeted").note("Navi: a Business Scrub: it hides"),
+    ],
 };
 
 /// `NAVI_ENEMY_BUSINESS_SCRUB` (`actor.h`).

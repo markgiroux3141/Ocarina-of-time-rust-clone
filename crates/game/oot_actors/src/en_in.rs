@@ -512,7 +512,7 @@ fn set_race_state(play: &mut PlayState, v: u16) {
 
 /// `WRITE_EVENTINF_INGO_RACE_0F(v)`.
 fn write_race_0f(play: &mut PlayState, v: u16) {
-    // schema: EVENTINF_INGO_RACE_0F written as a bit (not ported: the race's).
+    // schema: EVENTINF_INGO_RACE_0F written as a bit.
     let w = &mut play.save.event_inf[EVENTINF_INDEX_HORSES];
     *w = (*w & !(1 << EVENTINF_INGO_RACE_0F)) | (v << EVENTINF_INGO_RACE_0F);
 }
@@ -598,7 +598,10 @@ impl EnIn {
 
     /// `EnIn_GetTextIdAdult`.
     pub fn get_text_id_adult(play: &PlayState) -> u16 {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_INGO): not ported, 0.
+        let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_INGO);
+        if text_id != 0 {
+            return text_id;
+        }
         let s = &play.save;
         if s.get_event_chk_inf(EVENTCHKINF_EPONA_OBTAINED) {
             return if s.is_day() { 0x205F } else { 0x2057 };
@@ -640,7 +643,10 @@ impl EnIn {
 
     /// `EnIn_GetTextId`.
     pub fn get_text_id(play: &PlayState) -> u16 {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_INGO): not ported, 0.
+        let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_INGO);
+        if text_id != 0 {
+            return text_id;
+        }
         if !play.save.adult { Self::get_text_id_child(play) } else { Self::get_text_id_adult(play) }
     }
 

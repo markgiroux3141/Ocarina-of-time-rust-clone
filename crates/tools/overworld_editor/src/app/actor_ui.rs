@@ -752,7 +752,10 @@ impl App {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(5.0, 5.0);
                 widgets::chip(ui, e.name, None, false).on_hover_text("The overlay: the game's own name for it");
-                widgets::chip(ui, "id", Some(&format!("{:#06x}", e.id)), false);
+                let id = widgets::chip(ui, "id", Some(&format!("{:#06x}", e.id)), false);
+                if let Some(p) = e.profile_id {
+                    id.on_hover_text(format!("Its row of the actor table. Its own profile says {p:#06x}, a slip in the game's code"));
+                }
                 for o in e.objects_for(a.params, a.rot) {
                     widgets::chip(ui, o, None, false).on_hover_text("An object it needs, set up as it is: the room loads it (Room objects, in the palette)");
                 }

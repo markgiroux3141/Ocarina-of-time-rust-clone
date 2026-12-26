@@ -10,7 +10,7 @@
 //! - The C's debug registers (`XREG`, `VREG`, `WREG`, `ZREG`), which nothing changes here, are the
 //!   constants `FileSelect_InitContext` gives them.
 //! - English only (`gSaveContext.language`'s other labels aren't in the pack), no 64DD
-//!   (`n64ddFlag` 0), no rumble.
+//!   (`n64ddFlag` 0).
 //!
 //! **Without the screens** ([`load_game`], [`new_game`]: the game's and the sandbox's `--file N` and
 //! `--new-file`, the console's reset): what the title screen and the file select do to the save,
@@ -316,6 +316,7 @@ pub struct FileSelect<'a> {
     pub save: &'a mut SaveContext,
     pub sram: &'a mut Sram,
     pub audio: &'a mut GameAudio,
+    pub rumble: &'a mut crate::rumble::RumbleMgr,
     pub input: Input,
     pub tables: &'a FileSelectTables,
 }
@@ -509,7 +510,7 @@ pub fn file_select_load_game(save: &mut SaveContext, sram_ctx: &SramContext, but
     save.seq_id = crate::audio::NA_BGM_DISABLED as u8;
     save.nature_ambience_id = crate::audio::NATURE_ID_DISABLED;
     save.show_title_card = true;
-    // (dogParams: not ported.)
+    save.dog_params = 0;
     save.timer_state = crate::save::TIMER_STATE_OFF;
     save.sub_timer_state = crate::save::SUBTIMER_STATE_OFF;
     save.event_inf = [0; 4];

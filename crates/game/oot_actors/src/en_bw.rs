@@ -46,7 +46,7 @@ use oot_game::actor::*;
 use oot_game::actor_ctx::{
     ACTORCAT_ENEMY, ActorImpl, ActorProfile, actor_spawn_floor_dust_ring, actor_test_floor_in_direction, audio_play_actor_sfx2, math_cos_f, math_sin_f, player_play_sfx,
 };
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::{NA_SE_EN_DODO_M_GND, NA_SE_EN_GOMA_JR_FREEZE, NA_SE_PL_BODY_HIT};
 use oot_game::camera::f_atan2f;
 use oot_game::collision_check::*;
@@ -85,7 +85,15 @@ pub const PROFILE: ActorProfile = ActorProfile {
 pub const UNREAD: Field = Field::whole("params (unread)", Kind::Unused, "nothing: the game's are 0xFFFF");
 
 /// En_Bw's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[UNREAD], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[UNREAD],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0623).cond("C-Up while it's targeted").note("Navi: a Torch Slug: its fire out, it runs"),
+    ],
+};
 
 /// `NAVI_ENEMY_TORCH_SLUG` (`actor.h`: 0x23).
 pub const NAVI_ENEMY_TORCH_SLUG: u8 = 0x23;

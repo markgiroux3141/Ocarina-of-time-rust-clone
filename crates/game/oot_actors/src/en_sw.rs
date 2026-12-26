@@ -51,7 +51,7 @@ use eng_gfx::{DrawCmd, DrawParams, MeshKey};
 use eng_math::{approach_f, atan2_s, cos_s, sin_s, smooth_step_to_f, smooth_step_to_s, vec3f_yaw};
 use glam::{Mat4, Vec3};
 use oot_game::actor::*;
-use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, Source};
+use oot_game::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, Source, TextLine};
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, actor_spawn_floor_dust_ring, audio_play_actor_sfx2, enemy_start_finishing_blow, func_8002ddf4};
 use oot_game::audio::sfx::*;
 use oot_game::camera::f_atan2f;
@@ -111,7 +111,10 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     flags: &[FlagUse::new(Flag::Other("GET_GS_FLAGS(gsIndex) & gsFlag")).reads().note("its token taken: it isn't spawned (the token, En_Si, sets it)")],
     todo: false,
     objects: &[],
-    texts: &[],
+    texts: &[
+        TextLine::new(0x061F).cond("C-Up while it's targeted").note("Navi: a Skullwalltula: don't touch it"),
+        TextLine::new(0x0620).cond("C-Up while it's targeted").note("Navi: a Gold Skulltula: its token"),
+    ],
 };
 
 /// `ACTOR_EN_SI` (`actor_table.h`).

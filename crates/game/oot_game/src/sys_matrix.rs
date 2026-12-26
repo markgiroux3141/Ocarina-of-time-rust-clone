@@ -29,15 +29,9 @@ pub struct MtxF {
     pub ww: f32,
 }
 
-/// `RAD_TO_BINANG`: `(s16)(radians * (0x8000 / M_PI))`, in double precision, truncated.
-pub fn rad_to_binang(radians: f32) -> i16 {
-    (radians as f64 * (32768.0 / std::f64::consts::PI)) as i32 as i16
-}
+pub use eng_math::rad_to_binang;
 
-/// `BINANG_TO_RAD`: `(f32)binang * (M_PI / 0x8000)`, in double precision.
-pub fn binang_to_rad(binang: i16) -> f32 {
-    (binang as f32 as f64 * (std::f64::consts::PI / 32768.0)) as f32
-}
+pub use eng_math::binang_to_rad;
 
 impl MtxF {
     /// `Matrix_RotateAxis(angle, axis, MTXMODE_NEW)`: the rotation by `angle` radians around the

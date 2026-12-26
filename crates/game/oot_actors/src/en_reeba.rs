@@ -35,7 +35,7 @@ use eng_math::{approach_f, approach_zero_f};
 use glam::Vec3;
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ACTORCAT_MISC, ActorImpl, ActorProfile, actor_spawn_floor_dust_ring, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::*;
 use oot_game::collision_check::*;
 use oot_game::pack::{BakeBody, BakeSegment, MeshBake, keys};
@@ -69,7 +69,15 @@ pub const LEEVER_TYPE_BIG: i16 = 1;
 pub const TYPE: Field = Field::whole("type", Kind::Named(&[(0, "LEEVER_TYPE_SMALL"), (1, "LEEVER_TYPE_BIG")]), "small, or (anything but 0) big");
 
 /// En_Reeba's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0647).cond("C-Up while it's targeted").note("Navi: a Leever: let it go by"),
+    ],
+};
 
 /// `NAVI_ENEMY_LEEVER` (`actor.h`: 0x47); `ATTENTION_RANGE_3`.
 const NAVI_ENEMY_LEEVER: u8 = 0x47;

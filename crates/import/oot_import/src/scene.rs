@@ -159,6 +159,8 @@ pub struct Scene {
     pub paths: Vec<Path>,
     /// `SCENE_CMD_ID_MISC_SETTINGS`' `sceneCamType` (`R_SCENE_CAM_TYPE`, `SCENE_CAM_TYPE_*`).
     pub scene_cam_type: u8,
+    /// Its `area` (`WorldMapArea`).
+    pub world_map_area: u8,
     /// `SCENE_CMD_ID_CUTSCENE_DATA`: the offset of the script `Scene_CommandCutsceneData` puts in
     /// `play->csCtx.segment`.
     pub cutscene: Option<usize>,
@@ -284,6 +286,7 @@ impl Scene {
         let spawns = find(CMD_SPAWN_LIST).map(|c| actor_entries(&file, local(c.data2), c.data1 as usize)).unwrap_or_default();
         // SCENE_CMD_MISC_SETTINGS(sceneCamType, worldMapLocation): R_SCENE_CAM_TYPE.
         let scene_cam_type = find(CMD_MISC_SETTINGS).map(|c| c.data1).unwrap_or(0);
+        let world_map_area = find(CMD_MISC_SETTINGS).map(|c| c.data2 as u8).unwrap_or(0);
         let rooms: Vec<RoomRef> = find(CMD_ROOM_LIST)
             .map(|c| {
                 (0..c.data1 as usize)
@@ -393,6 +396,7 @@ impl Scene {
             transition_actors,
             paths,
             scene_cam_type,
+            world_map_area,
             name: name.to_string(),
             layer,
             header_offset,

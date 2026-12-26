@@ -104,6 +104,8 @@ pub trait PlayerIface {
     fn talk_target(&self) -> (Option<ActorHandle>, f32);
     /// `Actor_OfferTalkExchange`'s write: `targetActor`, `targetActorDistance`, `exchangeItemId`.
     fn set_talk_target(&mut self, actor: ActorHandle, distance: f32, exchange_item: u8);
+    /// `Actor_SetClosestSecretDistance`'s write: the nearest secret's distance this frame.
+    fn set_closest_secret(&mut self, _dist_sq: f32) {}
     /// `exchangeItemId` (`Actor_GetPlayerExchangeItemId`).
     fn exchange_item_id(&self) -> u8 {
         0
@@ -111,7 +113,7 @@ pub trait PlayerIface {
     /// `player->exchangeItemId = id` (what an NPC's text expects to be shown: the beggar's
     /// bottles).
     fn set_exchange_item_id(&mut self, _id: u8) {}
-    /// `Player_GetMask`: the mask worn (`PLAYER_MASK_NONE`, 0: the masks aren't ported).
+    /// `Player_GetMask`: the mask worn (`PLAYER_MASK_NONE`, 0, but for Player's own).
     fn current_mask(&self) -> u8 {
         0
     }
@@ -666,12 +668,12 @@ pub fn func_8002ddf4(play: &PlayState) -> bool {
 }
 
 /// `Math_SinF` and `Math_CosF` (`sys_math.c`): the angle in radians as a binary angle
-/// (`(s16)(angle * (0x7FFF / M_PI))`, in double precision) through `sins` and `coss`.
+/// (`(s16)(angle * (0x7FFF / M_PI))`) through `sins` and `coss`.
 pub fn math_sin_f(angle: f32) -> f32 {
-    eng_math::sin_s((angle as f64 * (32767.0 / std::f64::consts::PI)) as i32 as i16)
+    eng_math::sin_s((angle * (32767.0 / std::f32::consts::PI)) as i32 as i16)
 }
 pub fn math_cos_f(angle: f32) -> f32 {
-    eng_math::cos_s((angle as f64 * (32767.0 / std::f64::consts::PI)) as i32 as i16)
+    eng_math::cos_s((angle * (32767.0 / std::f32::consts::PI)) as i32 as i16)
 }
 
 /// `PLAYER_STATE1_HOSTILE_LOCK_ON` (`player.h`: 1 << 4).
@@ -745,7 +747,7 @@ pub fn func_800355b8(play: &mut PlayState, pos: Vec3) {
 pub fn func_800359b8(actor: &Actor, play: &PlayState, arg1: i16, rot: &mut crate::actor::Rot) {
     let Some(floor_poly) = actor.floor_poly else { return };
     let n = play.col.poly_normal(floor_poly);
-    let rad_to_binang = |r: f32| (r as f64 * (32768.0 / std::f64::consts::PI)) as i32 as i16;
+    use eng_math::rad_to_binang;
     let (sp38, sp34) = (eng_math::sin_s(arg1), eng_math::cos_s(arg1));
     let sp28 = -(n.x * sp38) - (n.z * sp34);
     rot.x = rad_to_binang((sp28 * n.y).atan2(1.0)).wrapping_neg();

@@ -544,14 +544,22 @@ fn after_the_scale_ten_rupees_win_again() {
         value += e.rupee_value;
     }
     let money = w.save.rupees + w.save.rupee_accumulator;
+    // Two can come to rest close enough for one touch: up out of reach, back down one at a time.
+    const UP: f32 = 2000.0;
+    let ten = rupees(&w);
+    for &r in &ten {
+        w.actors.actor_mut(r).unwrap().world_pos.y += UP;
+    }
     for i in 0..9 {
-        let r = rupees(&w)[0];
+        let r = ten[i as usize];
+        w.actors.actor_mut(r).unwrap().world_pos.y -= UP;
         take(&mut w, r);
         idle(&mut w, 1);
         assert_eq!(dg(&w, h).grabbed_rupees, i + 1);
         assert_eq!(dg(&w, h).state, ENDIVINGGAME_STATE_PLAYING, "nine aren't enough");
     }
-    let r = rupees(&w)[0];
+    let r = ten[9];
+    w.actors.actor_mut(r).unwrap().world_pos.y -= UP;
     take(&mut w, r);
     idle(&mut w, 1);
     // The tenth: 0x405D, extraWinCount 1, straight back to the talk's end (no prize).

@@ -10,8 +10,7 @@
 //! 100 is offered it to lift (`Actor_OfferGetItem` with `GI_NONE`); lifted it follows him, and
 //! thrown it tumbles until it hits the ground, a wall or an actor (its `AT`), or water.
 //!
-//! The whole overlay is ported. Player doesn't lift yet (BACKLOG #4), so the lifted and thrown
-//! states aren't reached.
+//! The whole overlay is ported.
 //!
 //! Params: `dropParams` bits 0 to 4 (the collectible dropped as it breaks, `ITEM00_*`; 0x1A and
 //! up none); bit 5 unused (the data writes "no drop" as 0x3F, six bits); bits 6 and 7 unused; bit 8 the pot (`sObjectIds`: 0 `gameplay_dangeon_keep`'s, 1

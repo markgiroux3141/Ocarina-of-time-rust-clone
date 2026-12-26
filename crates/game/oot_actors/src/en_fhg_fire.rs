@@ -25,8 +25,6 @@
 //!
 //! **@bug (game)**, kept: its profile's id is 0 (`ACTOR_PLAYER`), so every one's actor `id` is 0.
 //!
-//! Not ported: the rumble (`Rumble_Request`).
-//!
 //! Placed nowhere: spawned in Phantom Ganon's room (the Forest Temple's boss room).
 //!
 //! Params: the kind (`FhgFireParam`); the rotation a kind's setting (see the fields).
@@ -382,7 +380,7 @@ impl EnFhgFire {
                         let s = (play.rand.zero_one() * 100.0) as i16 + 240;
                         play.with_ss(|ss| ss.fhg_flash_spawn_light_ball(pos, Vec3::new(x, y, z), Vec3::new(0.0, -0.2, 0.0), s, FHGFLASH_LIGHTBALL_GREEN));
                     }
-                    play.actor_request_quake_and_rumble(4, 10);
+                    play.actor_request_quake_and_rumble(self.actor.xyz_dist_to_player_sq, 4, 10);
                 }
             }
             STRIKE_TRAILS => {
@@ -576,7 +574,7 @@ impl EnFhgFire {
                     if !can_bottle_reflect && dmg_flags & DMG_SHIELD != 0 {
                         kill_mode = BALL_IMPACT;
                         play_sfx_at_actor(play, player_h, NA_SE_IT_SHIELD_REFLECT_MG);
-                        // not ported: Rumble_Request(xyzDistToPlayerSq, 255, 20, 150).
+                        play.rumble.request(self.actor.xyz_dist_to_player_sq, 255, 20, 150);
                     } else {
                         let (mut angle_mod_x, mut angle_mod_y) = (0, 0);
                         if boss.fly_mode == GND_FLY_NEUTRAL {
@@ -599,7 +597,7 @@ impl EnFhgFire {
                         self.fire_mode = FHGFIRE_LIGHT_BLUE;
                         self.fx_timer = 2;
                         play_sfx_at_actor(play, player_h, NA_SE_IT_SWORD_REFLECT_MG);
-                        // not ported: Rumble_Request(xyzDistToPlayerSq, 180, 20, 100).
+                        play.rumble.request(self.actor.xyz_dist_to_player_sq, 180, 20, 100);
                     }
                 } else if dist(d_l) <= 25.0 {
                     kill_mode = BALL_BURST;

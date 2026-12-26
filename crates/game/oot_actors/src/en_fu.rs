@@ -26,8 +26,7 @@
 //! and 700 up his head (`EnFu_PostLimbDraw`). From meshes baked per face
 //! (docs/adr/0012-actor-bakes.md).
 //!
-//! Not ported here: the mask reactions (`MaskReaction_GetTextId(play,
-//! MASK_REACTION_SET_WINDMILL_MAN)`: no masks yet, so none).
+//! To a child with a mask on, its text (`MASK_REACTION_SET_WINDMILL_MAN`).
 //!
 //! Params: none.
 //! Flags: reads EVENTCHKINF_DRAINED_WELL (the child's text); reads and sets EVENTCHKINF_5B (the
@@ -283,9 +282,12 @@ impl EnFu {
         }
     }
 
-    /// `EnFu_WaitChild`'s text: 0x5033 once the well is drained, else 0x5032.
+    /// `EnFu_WaitChild`'s text: a mask's, or 0x5033 once the well is drained, else 0x5032.
     pub fn child_text_id(play: &PlayState) -> u16 {
-        // MaskReaction_GetTextId(play, MASK_REACTION_SET_WINDMILL_MAN): no masks, so 0.
+        let text_id = oot_game::face_reaction::mask_reaction_get_text_id(play, oot_game::face_reaction::MASK_REACTION_SET_WINDMILL_MAN);
+        if text_id != 0 {
+            return text_id;
+        }
         if play.save.get_event_chk_inf(EVENTCHKINF_DRAINED_WELL) { 0x5033 } else { 0x5032 }
     }
 

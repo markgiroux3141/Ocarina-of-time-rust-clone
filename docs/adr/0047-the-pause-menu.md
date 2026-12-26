@@ -117,3 +117,24 @@ prompt (5c) logged. Several things needed a decision:
   (`sPrevFloorProperty`, `sSavedCurrentMask`) matter little; noted.
 - 5b-2 adds the dungeon map page (its CI4 maps need a palette per draw: an engine feature) and
   the game over's draw.
+
+## Amended (2026-12-26): the equipment, quest status and world map pages, the minimap (GAME-20)
+
+The contents the decision above logged are ported, so Start's stand-in is gone.
+
+- **The equipment page** (`kaleido::equipment`) equips the pieces itself. `equip_owned_unworn` and
+  what ran it at the resume are removed (it also ends ADR 0019's and ADR 0021's stand-in);
+  `equip_from_pause_menu` stays for the presets. The scripted playthrough opens the page and moves the
+  cursor to each piece.
+- **Link on it is a second pass.** `KaleidoScope_DrawPlayerWork` draws him into a 64x112 buffer the page
+  then draws as a texture. The renderer does the same (`eng_render::portrait`, `DrawLists::portrait`): a
+  small target, his models in the C's own view, sampled by the page's four strips. It's taken when the
+  C takes it: as the menu loads, and 10 frames after a piece changes. MSAA stands for the filter
+  `PreRender_ApplyFilters` runs, as for the background.
+- **The quest status page** (`kaleido::collect`) plays its songs through the ported ocarina.
+- **The world map** (`kaleido::world_map`) is a CI8 image: the importer bakes its strips through the
+  palette (`BakeSegment::Ci8`). The scene headers' `worldMapArea` is in the pack (`LayerData`).
+- **The minimap** (`crate::map`) is sprites like the rest of the HUD: every room's and area's texture is
+  baked. `R_MINIMAP_DISABLED` starts at 0 with every play state, as `Regs_InitData` leaves it, so L
+  hides the minimap until the next scene.
+- **Pack format 46.**

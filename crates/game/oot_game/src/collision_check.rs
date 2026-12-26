@@ -33,9 +33,8 @@
 //! over a copy of the registered OC colliders' shapes (`OcLines`), taken when it's needed.
 //!
 //! `CollisionCheck_HitEffects` makes its sounds (the sword's strikes, the shield's bounce, the
-//! wood's); `check` hands them back in the C's order, for the play state to play. Not ported:
-//! its hit marks, blood and sparks (effects), the SAC list mode (unused), OC lines (unused), and
-//! colliders without an actor.
+//! wood's), hit marks, blood and sparks; `check` hands them back in the C's order, for the play state to play. Not ported:
+//! the SAC list mode (unused), OC lines (unused), and colliders without an actor.
 
 use crate::audio::sfx::SfxPos;
 use eng_collision::math3d::{self, Cylinder16, Sphere16, TriNorm};

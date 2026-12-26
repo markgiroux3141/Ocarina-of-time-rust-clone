@@ -60,7 +60,7 @@ use eng_math::{cos_s, sin_s, smooth_step_to_f, smooth_step_to_s, vec3f_yaw};
 use glam::Vec3;
 use oot_game::actor::*;
 use oot_game::actor_ctx::{ACTORCAT_ENEMY, ActorImpl, ActorProfile, actor_set_player_knockback_large_no_damage, audio_play_actor_sfx_at, audio_play_actor_sfx2, enemy_start_finishing_blow};
-use oot_game::actor_schema::{ActorSchema, Field, Kind};
+use oot_game::actor_schema::{ActorSchema, Field, Kind, TextLine};
 use oot_game::audio::sfx::*;
 use oot_game::collision_check::*;
 use oot_game::effect::EffectInit;
@@ -92,7 +92,16 @@ pub const PROFILE: ActorProfile = ActorProfile {
 pub const TYPE: Field = Field::whole("params", Kind::Named(&[(0, "a Skulltula"), (1, "a big Skulltula"), (2, "an invisible Skulltula")]), "the normal, big or invisible one");
 
 /// En_St's configuration (docs/adr/0066-the-actor-schema.md).
-pub const SCHEMA: ActorSchema = ActorSchema { fields: &[TYPE], flags: &[], todo: false, objects: &[], texts: &[] };
+pub const SCHEMA: ActorSchema = ActorSchema {
+    fields: &[TYPE],
+    flags: &[],
+    todo: false,
+    objects: &[],
+    texts: &[
+        TextLine::new(0x0604).cond("C-Up while it's targeted").note("Navi: a Skulltula: its soft belly"),
+        TextLine::new(0x0605).cond("C-Up while it's targeted").note("Navi: a Big Skulltula: its soft belly"),
+    ],
+};
 
 /// `NAVI_ENEMY_SKULLTULA`, `NAVI_ENEMY_BIG_SKULLTULA` (`actor.h`).
 const NAVI_ENEMY_SKULLTULA: u8 = 0x04;

@@ -11,7 +11,7 @@
 //! - **Charging** (`EnMThunder_ChargingSpinAttack`): at Link's waist, his charge (`unk_858`)
 //!   copied; from 0.1 the magic shown (`MAGIC_CONSUME_WAIT_PREVIEW`), none or the meter busy
 //!   empties it (`EnMThunder_EmptySpinAttack`: gone once the spin starts or the charge stops);
-//!   the rumble (logged: no rumble, BACKLOG #60); from 0.15 the charge drawn whole, its
+//!   the rumble; from 0.15 the charge drawn whole, its
 //!   `Eff_Dust` sparkles (its child, params `swordType + 2`) and the scene darkened; the charge's
 //!   sound by level (0.1, 0.15, 0.85). Released (`PLAYER_STATE2_17`) at 0.15 or less it's gone
 //!   (the plain spin's sounds from 0.1); above, the meter consumes (`MAGIC_STATE_CONSUME_SETUP`)
@@ -334,8 +334,8 @@ impl EnMThunder {
             self.is_using_magic = true;
         }
         if unk_858 >= 0.1 {
-            // Rumble_Request(0.0f, unk_858 * 150, 2, unk_858 * 150): no rumble (BACKLOG #60).
-            log::trace!("En_M_Thunder: Rumble_Request(0, {}, 2, {}) not ported", (unk_858 * 150.0) as i32, (unk_858 * 150.0) as i32);
+            let strength = (unk_858 * 150.0) as i32 as u8;
+            play.rumble.request(0.0, strength, 2, strength);
         }
         if state2 & STATE2_17 != 0 {
             self.release_child(play);
