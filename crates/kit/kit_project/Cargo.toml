@@ -1,0 +1,11 @@
+[package]
+name = "kit_project"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "A project: a world as a folder of text files, read, written and checked (docs/engine/PROJECT-FORMAT.md). No game, no graphics."
+
+[dependencies]
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true

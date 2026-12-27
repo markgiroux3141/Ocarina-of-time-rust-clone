@@ -5,11 +5,15 @@
 //! - `engine/`: knows nothing about Zelda. Depends on engine crates only.
 //! - `game/oot_game`: the game framework. Depends on the engine.
 //! - `game/oot_actors`: content. Depends on the engine and `oot_game`.
+//! - `kit/`: what every world made with the engine has (docs/adr/0109). Depends on the engine and the
+//!   kit: never on the port, which it's checked against (`tools/kit_compare`).
 //! - `import/`: reads the ROM and the decomp, and writes the asset pack of the game's records.
-//!   Depends on the engine and the game. Nothing in the game depends on it: the runtime never
+//!   Depends on the engine and the game, or on the kit: `kit_convert` makes projects out of the pack.
+//!   Nothing in the game depends on it: the runtime never
 //!   reads the ROM or the decomp.
 //! - `apps/`: anything below, and the `oot` client library.
-//! - `tools/`: anything below except apps.
+//! - `tools/`: anything below except apps. Of tools and apps, only what checks the kit against the
+//!   port uses both.
 //!
 //! On top of that, the GPU, windowing and device crates stay out of the game: only
 //! `eng_render`, `eng_app`, apps and tools may use wgpu/eframe/egui, only `eng_input` (and
@@ -27,6 +31,7 @@ enum Layer {
     Import,
     Game,
     Content,
+    Kit,
     Apps,
     Tools,
 }
@@ -55,6 +60,7 @@ fn layer_of(root: &Path, manifest: &Path) -> Option<Layer> {
         ("import", _) => Layer::Import,
         ("game", "oot_game") => Layer::Game,
         ("game", _) => Layer::Content,
+        ("kit", _) => Layer::Kit,
         ("apps", _) => Layer::Apps,
         ("tools", _) => Layer::Tools,
         _ => return None,
@@ -65,9 +71,10 @@ fn allowed(from: Layer, to: Layer) -> bool {
     use Layer::*;
     match from {
         Engine => to == Engine,
-        Import => matches!(to, Engine | Game | Content),
+        Import => matches!(to, Engine | Game | Content | Kit),
         Game => to == Engine,
         Content => matches!(to, Engine | Game),
+        Kit => matches!(to, Engine | Kit),
         Apps => to != Tools,
         Tools => to != Apps,
     }
@@ -124,7 +131,7 @@ fn crates_respect_the_layers() {
                 }
                 violations.push(format!("{} ({:?}) -> {} ({:?}) [{kind}]", p.name, p.layer, dep, to));
             }
-            let in_game = matches!(p.layer, Layer::Engine | Layer::Import | Layer::Game | Layer::Content);
+            let in_game = matches!(p.layer, Layer::Engine | Layer::Import | Layer::Game | Layer::Content | Layer::Kit);
             if in_game && GPU_CRATES.contains(&dep.as_str()) && !GPU_ALLOWED.contains(&p.name.as_str()) {
                 violations.push(format!("{} uses {dep} (GPU and windowing crates stay in eng_render / eng_app)", p.name));
             }
@@ -150,6 +157,24 @@ fn engine_crates_are_named_eng() {
             assert!(p.name.starts_with("eng_"), "{} is in crates/engine but not named eng_*", p.name);
         } else {
             assert!(!p.name.starts_with("eng_"), "{} is named eng_* but lives outside crates/engine", p.name);
+        }
+    }
+}
+
+/// The checks that run the port and the kit side by side.
+const COMPARES: &[&str] = &["kit_compare", "kit_app"];
+
+/// The port and the kit are two games: nothing is built on both, but the checks that compare them.
+#[test]
+fn the_port_and_the_kit_stay_apart() {
+    let pkgs = packages();
+    let port = |d: &str| d.starts_with("oot_") || d == "oot";
+    let kit = |d: &str| pkgs.iter().any(|p| p.layer == Layer::Kit && p.name == d);
+    for p in &pkgs {
+        let built: Vec<&str> = p.deps.iter().filter(|(_, kind)| kind != "dev" || !COMPARES.contains(&p.name.as_str())).map(|(d, _)| d.as_str()).collect();
+        // The tool that compares is for that.
+        if p.name != "kit_compare" {
+            assert!(!(built.iter().any(|d| port(d)) && built.iter().any(|d| kit(d))), "{} is built on both the port and the kit", p.name);
         }
     }
 }

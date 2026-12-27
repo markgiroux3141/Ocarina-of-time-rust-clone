@@ -142,6 +142,8 @@ pub struct Dyna {
     pub verts_s: Vec<[i16; 3]>,
     pub verts: Vec<Vec3>,
     invalidate: bool,
+    /// More than the original's `BG_ACTOR_MAX`: ids go on past it (which stays the static mesh's).
+    pub unlimited: bool,
 }
 
 impl BgActor {
@@ -169,8 +171,9 @@ impl Dyna {
     /// free slot and returns its bg id, or `BG_ACTOR_MAX` when all 50 are taken. The previous
     /// transform's x rotation is offset by one so the first update always expands it.
     pub fn set_bg_actor(&mut self, header: Arc<CollisionHeader>, source: BgActorSource, move_flags: u32) -> u16 {
-        let slot = self.actors.iter().position(|a| !a.in_use()).unwrap_or(self.actors.len());
-        if slot >= BG_ACTOR_MAX as usize {
+        const SCENE: usize = BGCHECK_SCENE as usize;
+        let slot = self.actors.iter().enumerate().position(|(i, a)| !a.in_use() && i != SCENE).unwrap_or(self.actors.len());
+        if slot >= SCENE && !(self.unlimited && slot < u16::MAX as usize) {
             log::warn!("DynaPolyInfo_setActor(): no free dynamic polygon index");
             return BG_ACTOR_MAX;
         }
@@ -202,6 +205,11 @@ impl Dyna {
             unk_154: std::cell::Cell::new(0.0),
             unk_158: std::cell::Cell::new(0),
         };
+        if slot == SCENE {
+            // Nothing's ever there: it's the static mesh's id.
+            self.actors.push(BgActor { flags: 0, ..a });
+            return self.set_bg_actor(self.actors[SCENE].header.clone(), source, move_flags);
+        }
         if slot == self.actors.len() {
             self.actors.push(a);
         } else {

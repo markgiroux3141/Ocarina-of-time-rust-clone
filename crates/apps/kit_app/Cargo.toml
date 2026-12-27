@@ -1,0 +1,39 @@
+[package]
+name = "kit_app"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "Makes, checks and plays projects: worlds of your own made with the kit (docs/engine/PROJECT-FORMAT.md)"
+
+[[bin]]
+name = "kit"
+path = "src/main.rs"
+
+[dependencies]
+eng_math.workspace = true
+eng_gfx.workspace = true
+eng_collision.workspace = true
+eng_input.workspace = true
+eng_render.workspace = true
+eng_app.workspace = true
+eng_audio = { workspace = true, features = ["device"] }
+kit_project.workspace = true
+kit_world.workspace = true
+kit_play.workspace = true
+kit_convert.workspace = true
+eframe.workspace = true
+egui-wgpu.workspace = true
+wgpu.workspace = true
+glam.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+log.workspace = true
+env_logger.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+image.workspace = true
+# the port's client, to check that both draw the same
+oot.workspace = true
+oot_game.workspace = true

@@ -24,6 +24,9 @@ Decided 2026-10-13 ([ADR 0062](adr/0062-the-aim-master-quest-and-the-game-editor
   to 13 describe them; Master Quest stays only as a test fixture.
 - **The game editor:** the overworld editor is the first mode of an editor for every part of the
   game ("The game editor track", below).
+- **The general engine** (2026-12-26, [ADR 0109](adr/0109-a-general-engine-beside-the-port.md)): with
+  the whole game ported, the port is frozen and an engine for worlds of our own is built beside it
+  and checked against it. [engine/ARCHITECTURE.md](engine/ARCHITECTURE.md) has its plan and order.
 
 Where the plan goes from here: [The whole game](#the-whole-game-outline-2026-10-13) outlines
 Phases 9 to 20; [COVERAGE.md](COVERAGE.md) (generated) lists every scene's actors by phase against

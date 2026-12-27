@@ -181,7 +181,8 @@ game's renderer. Below, "Built (2026-10-19): the texts".
 - **Any actor anywhere, later** (the user's question, 2026-10-19). Many actors decide in their
   init whether they exist at all: Dampé (`En_Tk`) kills himself unless it's the graveyard, Link a
   child and 18:00 to 21:00, so in a custom level (a scene of its own) he never appears; 46 check the
-  scene, others story flags or a cutscene. In the refactor pass (Decisions, 2) these checks become
+  scene, others story flags or a cutscene. (The refactor pass has given way to a general engine beside the port,
+  [ADR 0109](adr/0109-a-general-engine-beside-the-port.md), which answers this.) In the refactor pass (Decisions, 2) these checks become
   an "appears when" setting per actor, the game's rule its default (so the real graveyard plays as
   before) and a level free to change it. Actors with a job tied to their place (Dampé's path and
   dig spots, Anju's pen) need that job made settings too. Not now: noted so it isn't lost.

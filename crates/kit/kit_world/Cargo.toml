@@ -1,0 +1,24 @@
+[package]
+name = "kit_world"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "The kit's world: things, the camera, targeting, items, menus, places. Started as a copy of oot_game (docs/adr/0109). No rendering."
+
+[dependencies]
+eng_math.workspace = true
+eng_gfx.workspace = true
+eng_gbi.workspace = true
+eng_anim.workspace = true
+eng_collision.workspace = true
+eng_input.workspace = true
+eng_asset.workspace = true
+eng_audio.workspace = true
+kit_project.workspace = true
+kit_script.workspace = true
+glam.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true
+image.workspace = true

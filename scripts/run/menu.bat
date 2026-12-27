@@ -229,6 +229,8 @@ echo   215  test-ganon           The spells, the castle, Ganondorf, the escape, 
 echo   216  sandbox-ganon        The Light Arrows' and the ending's traces and screenshots, into out\run
 echo   217  game-breadth         The games, masks, shops, side quests, fishing (asks: or gallery, masks, beans, fishing, ...)
 echo   218  test-breadth         The games, the masks, the side quests, the pond, the last actors, the rumble (cargo test)
+echo   219  world                A world of your own: a project in out\worlds (asks which)
+echo   220  test-world           The kit against the port, projects, the layers (cargo test)
 echo.
 echo     0  quit (or an empty line)
 echo.
@@ -457,11 +459,21 @@ if "%pick%"=="215" set "script=test-ganon"
 if "%pick%"=="216" set "script=sandbox-ganon"
 if "%pick%"=="217" goto breadth
 if "%pick%"=="218" set "script=test-breadth"
+if "%pick%"=="219" goto world
+if "%pick%"=="220" set "script=test-world"
 if not defined script goto menu
 echo.
 call "%~dp0%script%.bat"
 echo.
 echo %script% finished (exit code %errorlevel%).
+pause
+goto menu
+
+:world
+set "which="
+set /p "which=Which (empty: the village; a name in out\worlds, then any options, e.g. village --place hills): "
+call "%~dp0world.bat" %which%
+echo world finished (exit code %errorlevel%).
 pause
 goto menu
 

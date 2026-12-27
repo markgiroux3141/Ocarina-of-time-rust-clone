@@ -1,0 +1,22 @@
+[package]
+name = "kit_play"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "The kit's Link, his items and the behaviours a world is made of. Started as copies of oot_actors' modules (docs/adr/0109). No rendering."
+
+[dependencies]
+eng_math.workspace = true
+eng_anim.workspace = true
+eng_collision.workspace = true
+eng_input.workspace = true
+eng_gfx.workspace = true
+eng_audio.workspace = true
+kit_project.workspace = true
+kit_script.workspace = true
+kit_world.workspace = true
+glam.workspace = true
+anyhow.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+log.workspace = true

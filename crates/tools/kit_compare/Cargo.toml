@@ -1,0 +1,24 @@
+[package]
+name = "kit_compare"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "Runs the port's Link and the kit's on the same pad input in the same place and compares them update by update (docs/engine/ARCHITECTURE.md, section 6)"
+
+[dependencies]
+eng_asset.workspace = true
+eng_collision.workspace = true
+eng_input.workspace = true
+eng_math.workspace = true
+oot_import.workspace = true
+kit_convert.workspace = true
+oot_game.workspace = true
+oot_actors.workspace = true
+kit_project.workspace = true
+kit_world.workspace = true
+kit_play.workspace = true
+glam.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+serde_json.workspace = true
+image.workspace = true

@@ -1,0 +1,34 @@
+//! Plays projects (docs/engine/PROJECT-FORMAT.md). The drawing started as a copy of the port's
+//! client (`oot`); the binary, `kit`, also makes and checks projects.
+
+pub mod draw;
+pub mod meshes;
+pub mod rooms;
+pub mod save;
+pub mod session;
+pub mod things_page;
+pub mod window;
+
+use std::path::Path;
+
+use anyhow::Result;
+use eng_input::pad::PadState;
+use kit_world::play::scripted_input;
+
+use session::{Session, Start};
+
+/// The picture after `updates` updates with nobody at the pad, without a window.
+pub fn picture(start: Start, updates: usize, to: &Path) -> Result<()> {
+    const SIZE: (u32, u32) = (960, 720);
+    let mut s = Session::new(start)?;
+    for _ in 0..updates {
+        s.play.tick_with(scripted_input(PadState::default(), PadState::default()));
+    }
+    let (device, queue) = eng_render::headless_device()?;
+    let mut r = eng_render::Renderer::new(&device, &queue);
+    let mut gfx = draw::SceneGfx::new(&s.world.assets.pack)?;
+    let target = eng_render::Target::new(&device, SIZE.0, SIZE.1);
+    let frame = s.play.current_frame();
+    draw::draw_frame(&mut r, &device, &queue, &target, &mut gfx, &s.play, &frame, false);
+    eng_app::save_png(to, SIZE.0, SIZE.1, &target.read_rgba(&device, &queue)?)
+}

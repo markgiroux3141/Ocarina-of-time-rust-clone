@@ -693,7 +693,9 @@ impl ActorImpl for EnBox {
         }
         if self.movement_flags & ENBOX_MOVE_IMMOBILE == 0 {
             self.actor.move_forward();
-            self.actor.update_bg_check_info(&play.col, 0.0, 0.0, 0.0, UPDBGCHECKINFO_FLAG_2 | UPDBGCHECKINFO_FLAG_3 | UPDBGCHECKINFO_FLAG_4);
+            // The floor under it, not its own lid.
+            let own = self.dyna_bg_id();
+            self.actor.update_bg_check_info_of(&play.col, 0.0, 0.0, 0.0, UPDBGCHECKINFO_FLAG_2 | UPDBGCHECKINFO_FLAG_3 | UPDBGCHECKINFO_FLAG_4, own);
         }
         self.actor.set_focus(if self.is_small() { 20.0 } else { 40.0 });
         if self.get_item_id() == GI_ICE_TRAP && self.action == Action::Open && self.skel.as_ref().is_some_and(|s| s.cur_frame > 45.0) && self.ice_smoke_timer < 100 {

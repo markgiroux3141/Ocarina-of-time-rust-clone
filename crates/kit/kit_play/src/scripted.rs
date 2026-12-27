@@ -1,0 +1,709 @@
+//! Things that do what a script says (docs/engine/SCRIPTS.md): a **figure** (a person, a statue, or
+//! nothing one can see), and **ground** to stand on that a script moves. The original has neither.
+//!
+//! The script's functions run in the thing's update, wherever Link is. `kit_script` runs them; here
+//! is what they can ask (`Scripted::answer`), and how a script's words get into the message box:
+//!
+//! - **Link has to be listening** before anything is said to him. When he asked (`on_talk`), he is;
+//!   otherwise the thing speaks to him as people who stop him do in the original (a talk accepted for
+//!   him), once he's free.
+//! - **He listens until the script has done talking:** in `on_talk` until that ends, whatever it does
+//!   in between; otherwise until something else than words comes next.
+
+use std::f32::consts::PI;
+use std::sync::Arc;
+
+use eng_anim::skeleton::Skeleton;
+use eng_collision::dyna::{BG_ACTOR_MAX, DYNA_TRANSFORM_POS};
+use eng_collision::math3d::Cylinder16;
+use eng_gfx::{DrawCmd, MeshKey};
+use glam::Vec3;
+use kit_project::{Asset, Condition, Facing, Fact, Kind, Prefab, REMEMBERED, Setting, Value as Set, nearest};
+use kit_script::{Script, Value};
+use kit_world::actor::{
+    ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_TALK, ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED, ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor, UPDBGCHECKINFO_FLAG_0, UPDBGCHECKINFO_FLAG_2,
+};
+use kit_world::actor_ctx::{ACTORCAT_BG, ACTORCAT_NPC, ActorImpl, PLAYER_STATE1_10, actor_set_player_knockback_small, audio_play_actor_sfx2};
+use kit_world::camera::f_atan2f;
+use kit_world::collision_check::*;
+use kit_world::conversation::script_message;
+use kit_world::get_item::{actor_has_parent, offer_get_item_range};
+use kit_world::item_names;
+use kit_world::message::*;
+use kit_world::npc::{offer_talk_default, offer_talk_range, process_talk_request};
+use kit_world::pack::keys;
+use kit_world::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
+use kit_world::skelanime_std::{ANIMMODE_LOOP, ANIMMODE_ONCE, Anim, SkelAnimeStd};
+use kit_world::things::{Thing, ThingKind};
+
+use crate::en_item00::item_drop_collectible;
+use crate::helpers::{player_pos, set_bg_actor};
+
+/// No actor of the original's.
+const ID: i16 = 0x7E02;
+
+const FACTS: &[Fact] = &[Fact::new("on", "whatever its script means by it"), Fact::new("count", "a number its script keeps")];
+
+const SCRIPT: Setting = Setting::new("script", Kind::Script, "what it does: a file in scripts").needed();
+const PATH: Setting = Setting::new("path", Kind::Path, "a path for the script, as me:path()");
+const VALUES: Setting = Setting::new("values", Kind::Values, "for the script, as me.values, so that one script can do for many things");
+const SCALE: Kind = Kind::Number(0.0001, 100.0, Some(0.01));
+
+pub static KINDS: [ThingKind; 2] = [
+    ThingKind {
+        prefab: Prefab {
+            name: "scripted/figure",
+            about: "someone or something that does what its script says",
+            settings: &[
+                SCRIPT,
+                Setting::new("model", Kind::Asset(Asset::Model), "how it looks: the file and the name of any model of the original's"),
+                Setting::new("animation", Kind::Asset(Asset::Animation), "how it moves until its script says otherwise, if the model has bones"),
+                Setting::new("scale", SCALE, "how big the model is drawn: 0.01 for most, 0.1 for some of the large ones"),
+                Setting::new("radius", Kind::Number(0.0, 1000.0, Some(20.0)), "how wide its body is, which Link can't walk through; 0: it has none"),
+                Setting::new("height", Kind::Number(0.0, 1000.0, Some(60.0)), "how high its body is"),
+                Setting::new("shadow", Kind::Number(0.0, 500.0, Some(20.0)), "how big its round shadow is"),
+                Setting::new("stands", Kind::YesNo(true), "it falls to the ground and stops at walls; no: it stays in the air wherever it's put"),
+                PATH,
+                VALUES,
+                REMEMBERED,
+            ],
+            facts: FACTS,
+            acts: &[],
+        },
+        id: ID,
+        category: ACTORCAT_NPC,
+        flags: ACTOR_FLAG_UPDATE_CULLING_DISABLED,
+        object: "gameplay_keep",
+        needs: &[],
+        look: 0,
+        init: Scripted::init,
+    },
+    ThingKind {
+        prefab: Prefab {
+            name: "scripted/ground",
+            about: "something to stand on, a lift or a bridge, that does what its script says",
+            settings: &[
+                SCRIPT,
+                Setting::new("model", Kind::Asset(Asset::Model), "how it looks: the file and the name of any model of the original's").needed(),
+                Setting::new("shape", Kind::Asset(Asset::Shape), "what Link stands on and bumps into: the file and the name of the model's collision").needed(),
+                Setting::new("scale", Kind::Number(0.0001, 100.0, Some(0.1)), "how big the two are: 0.1 for most, 1 for some"),
+                PATH,
+                VALUES,
+                REMEMBERED,
+            ],
+            facts: FACTS,
+            acts: &[],
+        },
+        id: ID,
+        category: ACTORCAT_BG,
+        flags: ACTOR_FLAG_UPDATE_CULLING_DISABLED,
+        object: "gameplay_keep",
+        needs: &[],
+        look: 1,
+        init: Scripted::init,
+    },
+];
+
+/// Its body: Link can't walk through it, and it feels his weapons.
+const BODY: ColliderCylinderInit = ColliderCylinderInit {
+    base: ColliderInit { col_type: COL_MATERIAL_NONE, at_flags: AT_NONE, ac_flags: AC_ON | AC_TYPE_PLAYER, oc_flags1: OC1_ON | OC1_TYPE_ALL, oc_flags2: OC2_TYPE_2, shape: COLSHAPE_CYLINDER },
+    info: ColliderElementInit {
+        elem_material: ELEM_MATERIAL_UNK0,
+        at_dmg_info: ColliderElementDamageInfoAT { dmg_flags: 0, hit_special_effect: 0, damage: 0 },
+        ac_dmg_info: ColliderElementDamageInfoACInit { dmg_flags: DMG_DEFAULT, hit_backlash: 0, defense: 0 },
+        at_elem_flags: ATELEM_NONE,
+        ac_elem_flags: ACELEM_ON,
+        oc_elem_flags: OCELEM_ON,
+    },
+    dim: Cylinder16 { radius: 0, height: 0, y_shift: 0, pos: [0; 3] },
+};
+
+const BODY_INFO: CollisionCheckInfoInit2 = CollisionCheckInfoInit2 { health: 0, cyl_radius: 0, cyl_height: 0, cyl_y_shift: 0, mass: MASS_IMMOVABLE };
+
+/// From how far it speaks to Link, across and up or down: from anywhere he can be.
+const EARSHOT: (f32, f32) = (30000.0, 30000.0);
+
+/// A heart, as Link's knockback has it.
+const HEART: f32 = 16.0;
+
+/// How it looks.
+enum Model {
+    None,
+    Still(MeshKey),
+    /// `file`, for its animations.
+    Jointed {
+        mesh: MeshKey,
+        file: String,
+        skeleton: Arc<Skeleton>,
+        skel: SkelAnimeStd,
+    },
+}
+
+/// Where what it's saying is.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub enum Speech {
+    #[default]
+    Quiet,
+    /// Until Link can listen.
+    Waiting(Vec<u8>),
+    /// In the box.
+    Said,
+    /// Read, and the box still up.
+    Read,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Gift {
+    None,
+    /// Link is taking it, or reading what it is.
+    Taken,
+}
+
+pub struct Scripted {
+    pub actor: Actor,
+    thing: Arc<Thing>,
+    /// None once something in it went wrong.
+    pub script: Option<Script>,
+    model: Model,
+    shown: bool,
+    /// Whether an animation played once has ended.
+    played: bool,
+    pub body: Option<ColliderCylinder>,
+    pub bg: u16,
+    stands: bool,
+    pub speech: Speech,
+    /// Which of the answers, from 1, or 1 for having read it.
+    answer: Option<usize>,
+    /// Link is talking to it.
+    pub listening: bool,
+    /// The talk is over, but he may not have noticed: he puts away what's in his hands first.
+    leaving: bool,
+    gift: Gift,
+    /// Its script's `on_start` has been called.
+    begun: bool,
+}
+
+impl Scripted {
+    pub fn init(mut actor: Actor, play: &mut PlayState, thing: Arc<Thing>) -> Box<dyn ActorImpl> {
+        let s = &thing.settings;
+        let script = thing.script.as_ref().and_then(|s| s.read().map_err(|e| trouble(play, &s.file, &e)).ok());
+        actor.scale = Vec3::splat(s.number("scale").unwrap_or(0.01));
+        (actor.culling_volume_distance, actor.culling_volume_scale, actor.culling_volume_downward) = (8000.0, 1500.0, 1500.0);
+        let figure = thing.kind.look == 0;
+        let (radius, height) = (s.number("radius").unwrap_or(0.0), s.number("height").unwrap_or(0.0));
+        let body = (figure && radius > 0.0).then(|| {
+            let mut c = ColliderCylinder::new(&BODY);
+            (c.dim.radius, c.dim.height) = (radius as i16, height as i16);
+            c
+        });
+        if figure {
+            actor.shape_init(0.0, kit_world::shadow::ShadowDraw::Circle, s.number("shadow").unwrap_or(0.0));
+            actor.gravity = -1.0;
+        }
+        actor.col_chk_info.set_info2(None, &BODY_INFO);
+        (actor.col_chk_info.cyl_radius, actor.col_chk_info.cyl_height) = (radius as i16, height as i16);
+        if script.as_ref().is_some_and(|s| s.has("on_talk")) {
+            actor.flags |= ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_FRIENDLY;
+            // Seen from as far as people are (`ATTENTION_RANGE_6`).
+            actor.target_mode = 6;
+        }
+        let bg = match s.asset("shape") {
+            Some((Some(file), name)) => set_bg_actor(play, &actor, file, name, DYNA_TRANSFORM_POS | 2),
+            _ => BG_ACTOR_MAX,
+        };
+        let model = model(play, &thing).unwrap_or_else(|e| {
+            log::error!("{}: {e}", thing.name);
+            Model::None
+        });
+        let stands = figure && s.yes("stands");
+        Box::new(Scripted {
+            actor,
+            script,
+            model,
+            shown: true,
+            played: false,
+            body,
+            bg,
+            stands,
+            speech: Speech::Quiet,
+            answer: None,
+            listening: false,
+            leaving: false,
+            gift: Gift::None,
+            begun: false,
+            thing,
+        })
+    }
+
+    /// What the message box did since the last update, and whether Link wants to talk.
+    fn listen(&mut self, play: &mut PlayState) {
+        if self.leaving {
+            self.see_off(play);
+        }
+        match std::mem::take(&mut self.speech) {
+            Speech::Waiting(words) => {
+                if process_talk_request(&mut self.actor) {
+                    self.actor.flags &= !ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED;
+                    self.listening = true;
+                    self.show(play, words, false);
+                } else {
+                    // Without words of its own: they're shown once he listens.
+                    self.actor.text_id = 0;
+                    self.actor.flags |= ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED;
+                    offer_talk_range(play, &self.actor, EARSHOT.0, EARSHOT.1, 0);
+                    self.speech = Speech::Waiting(words);
+                }
+            }
+            Speech::Said => {
+                self.speech = match play.message_state() {
+                    TEXT_STATE_CHOICE if play.message_should_advance() => {
+                        self.answer = Some(play.msg_ctx.choice_index as usize + 1);
+                        Speech::Read
+                    }
+                    TEXT_STATE_EVENT if play.message_should_advance() => {
+                        self.answer = Some(1);
+                        Speech::Read
+                    }
+                    // Words that close by themselves.
+                    TEXT_STATE_CLOSING | TEXT_STATE_NONE => {
+                        self.answer = Some(1);
+                        self.listening = false;
+                        Speech::Quiet
+                    }
+                    _ => Speech::Said,
+                };
+            }
+            other => self.speech = other,
+        }
+        let Some(script) = &mut self.script else { return };
+        if self.speech == Speech::Quiet && !self.listening && !self.leaving && self.gift == Gift::None && script.has("on_talk") && !script.running("on_talk") {
+            if process_talk_request(&mut self.actor) {
+                self.listening = true;
+                let _ = script.start("on_talk");
+                return;
+            }
+            let (x, y) = kit_world::target::actor_screen_pos(play.view_proj, &self.actor);
+            if (0..=320).contains(&x) && (0..=240).contains(&y) {
+                self.actor.text_id = 0;
+                offer_talk_default(play, &self.actor);
+            }
+        }
+    }
+
+    fn show(&mut self, play: &mut PlayState, words: Vec<u8>, go_on: bool) {
+        play.say(words, play.cur_actor, go_on);
+        self.speech = Speech::Said;
+    }
+
+    /// The box, once the script has gone on: up while it's still talking, else closed.
+    fn settle(&mut self, play: &mut PlayState) {
+        if !self.listening || self.speech == Speech::Said {
+            return;
+        }
+        let talks = self.script.as_ref().is_some_and(|s| s.running("on_talk"));
+        if !talks || self.gift != Gift::None {
+            self.close(play);
+        } else if self.speech == Speech::Read {
+            play.msg_ctx.msg_mode = MSGMODE_PAUSED;
+            self.speech = Speech::Quiet;
+        }
+    }
+
+    fn close(&mut self, play: &mut PlayState) {
+        play.with_msg(|m, f| m.let_go(f.audio));
+        self.speech = Speech::Quiet;
+        self.listening = false;
+        self.leaving = true;
+    }
+
+    /// Lets Link go again until he has gone.
+    fn see_off(&mut self, play: &mut PlayState) {
+        let Some(p) = play.player.and_then(|h| play.actors.get(h)) else { return };
+        let mine = p.as_player().is_some_and(|p| p.talk_target().0 == play.cur_actor);
+        if p.base().flags & ACTOR_FLAG_TALK == 0 || !mine {
+            self.leaving = false;
+        } else if play.message_state() == TEXT_STATE_NONE {
+            play.with_msg(|m, f| m.let_go(f.audio));
+        }
+    }
+
+    /// Where `there` is from it: across only, if it stands on the ground.
+    fn towards(&self, there: Vec3) -> Vec3 {
+        let d = there - self.actor.world_pos;
+        if self.stands { Vec3 { y: 0.0, ..d } } else { d }
+    }
+
+    /// The angle `v` says: degrees as in a place's file, or towards a point.
+    fn angle(&self, v: Option<&Value>) -> Result<i16, String> {
+        match v {
+            Some(Value::Number(n)) => Ok(Facing(*n as f32).game_angle()),
+            Some(Value::Vector(p)) => {
+                let d = Vec3::from(*p) - self.actor.world_pos;
+                Ok(if d.x == 0.0 && d.z == 0.0 { self.actor.shape_rot.y } else { (f_atan2f(d.x, d.z) * (32768.0 / PI)) as i32 as i16 })
+            }
+            _ => Err("wants a facing in degrees, or a vector to face".into()),
+        }
+    }
+
+    fn face(&mut self, yaw: i16) {
+        self.actor.shape_rot.y = yaw;
+        self.actor.world_rot.y = yaw;
+    }
+
+    fn animation(&self, play: &PlayState, name: &str) -> Result<Anim, String> {
+        let Model::Jointed { file, .. } = &self.model else { return Err("its model has no bones to move".into()) };
+        let (file, name) = name.split_once('/').unwrap_or((file, name));
+        let assets = play.assets.as_ref().ok_or("no assets")?;
+        if !assets.pack.assets.contains(&keys::anim(file, name)) {
+            let all: Vec<String> = assets.pack.assets.names(&format!("anim/{file}/")).iter().filter_map(|n| Some(n.rsplit_once('/')?.1.to_string())).collect();
+            return Err(format!("{file} has no animation \"{name}\"{}", nearest(name, all.iter())));
+        }
+        assets.animation(file, name).map_err(|e| format!("{e:#}"))
+    }
+
+    /// What the script asks. An error is told to it, on its own line.
+    fn answer(&mut self, play: &mut PlayState, asked: &str, a: &[Value]) -> Result<Value, String> {
+        let vector = |v: Vec3| Ok(Value::Vector(v.to_array()));
+        match asked {
+            "pos" => vector(self.actor.world_pos),
+            "home" => vector(self.actor.home_pos),
+            "facing" => Ok(Value::Number(Facing::from_game_angle(self.actor.shape_rot.y).0 as f64)),
+            "put" => {
+                self.actor.world_pos = point(a.first())?;
+                self.actor.prev_pos = self.actor.world_pos;
+                self.actor.velocity = Vec3::ZERO;
+                Ok(Value::Nothing)
+            }
+            "face" => {
+                let yaw = self.angle(a.first())?;
+                self.face(yaw);
+                Ok(Value::Nothing)
+            }
+            // By so many degrees at most; what's left.
+            "turn" => {
+                let to = self.angle(a.first())?;
+                let by = (number(a.get(1), "a speed")?.max(0.0) * (65536.0 / 360.0)).min(32767.0) as i32;
+                let left = to.wrapping_sub(self.actor.shape_rot.y) as i32;
+                self.face(self.actor.shape_rot.y.wrapping_add(left.clamp(-by, by) as i16));
+                Ok(Value::Number((left.abs() - by).max(0) as f64))
+            }
+            // So far at most; what's left.
+            "step" => {
+                let d = self.towards(point(a.first())?);
+                let by = number(a.get(1), "a speed")?.max(0.0) as f32;
+                let left = d.length();
+                self.actor.world_pos += if left <= by { d } else { d / left * by };
+                Ok(Value::Number((left - by).max(0.0) as f64))
+            }
+            "near_link" => Ok(Value::YesNo(self.actor.world_pos.distance(player_pos(play)) < number(a.first(), "a distance")? as f32)),
+            "link_distance" => Ok(Value::Number(self.actor.world_pos.distance(player_pos(play)) as f64)),
+            "path" => {
+                let Some(p) = self.thing.paths.get("path").and_then(|&p| play.setup_path_list().get(p)) else { return Err("it has no path: give it its setting \"path\"".into()) };
+                Ok(Value::List((0..p.count()).map(|i| Value::Vector(p.point(i).to_array())).collect()))
+            }
+            "play" | "play_once" => {
+                let anim = self.animation(play, text(a.first(), "an animation's name")?)?;
+                let Model::Jointed { skel, .. } = &mut self.model else { return Ok(Value::Nothing) };
+                let last = anim.last_frame();
+                self.played = false;
+                if asked == "play_once" {
+                    skel.change(anim, 1.0, 0.0, last, ANIMMODE_ONCE, 0.0);
+                } else if !skel.is(&anim.name) || skel.mode != ANIMMODE_LOOP {
+                    // Into it from how it stands.
+                    skel.change(anim, 1.0, 0.0, last, ANIMMODE_LOOP, -4.0);
+                }
+                Ok(Value::Nothing)
+            }
+            "played" => Ok(Value::YesNo(self.played)),
+            "sound" | "world_sound" => {
+                let name = text(a.first(), "a sound's name, such as NA_SE_EV_DIG_UP")?;
+                let tables = play.assets.as_ref().map(|a| a.audio.clone()).ok_or("no assets")?;
+                let id = tables.sfx_id(name).ok_or_else(|| format!("there's no sound \"{name}\"{}", nearest(name, tables.sfx_names())))?;
+                if asked == "sound" {
+                    audio_play_actor_sfx2(play, id)
+                } else {
+                    play.audio.play_sfx_centered(id)
+                }
+                Ok(Value::Nothing)
+            }
+            "show" => {
+                self.shown = matches!(a.first(), None | Some(Value::YesNo(true)));
+                Ok(Value::Nothing)
+            }
+            "scale" => {
+                self.actor.scale = Vec3::splat(number(a.first(), "a scale, such as 0.01")? as f32);
+                Ok(Value::Nothing)
+            }
+            "drop" => {
+                let name = text(a.first(), "something to drop")?;
+                let what = item_names::dropped(name).ok_or_else(|| unknown("thing to drop", name, item_names::names()[2].iter()))?;
+                item_drop_collectible(play, self.actor.world_pos, what);
+                Ok(Value::Nothing)
+            }
+            "remove" => {
+                self.actor.kill();
+                Ok(Value::Nothing)
+            }
+            "say" => {
+                if self.speech != Speech::Quiet && self.speech != Speech::Read || self.gift != Gift::None {
+                    return Ok(Value::YesNo(false));
+                }
+                let answers = match a.get(1) {
+                    Some(Value::List(l)) => {
+                        let l: Vec<String> = l.iter().map(|v| text(Some(v), "each answer in quotes").map(str::to_string)).collect::<Result<_, _>>()?;
+                        if l.is_empty() {
+                            return Err("me:ask wants two or three answers after the words: { \"Yes\", \"No\" }".into());
+                        }
+                        l
+                    }
+                    Some(Value::Nothing) | None => Vec::new(),
+                    _ => return Err("the answers go in a list: { \"Yes\", \"No\" }".into()),
+                };
+                let words = script_message(text(a.first(), "words")?, &answers)?;
+                self.answer = None;
+                if self.listening {
+                    self.show(play, words, self.speech == Speech::Read)
+                } else {
+                    self.speech = Speech::Waiting(words)
+                }
+                Ok(Value::YesNo(true))
+            }
+            "said" => Ok(self.answer.take().map_or(Value::Nothing, |n| Value::Number(n as f64))),
+            "give" => {
+                let name = text(a.first(), "an item")?;
+                let item = item_names::given(name).ok_or_else(|| unknown("item", name, item_names::names()[0].iter()))?;
+                if self.listening {
+                    // His hands are free once he's done listening.
+                    if self.speech != Speech::Said {
+                        self.close(play);
+                    }
+                    return Ok(Value::YesNo(false));
+                }
+                if actor_has_parent(&self.actor) {
+                    self.actor.parent = None;
+                    self.gift = Gift::Taken;
+                    return Ok(Value::YesNo(true));
+                }
+                offer_get_item_range(play, &self.actor, item, EARSHOT.0, EARSHOT.1);
+                Ok(Value::YesNo(false))
+            }
+            "given" => {
+                let holds_up = play.player_view().is_some_and(|p| p.state1 & PLAYER_STATE1_10 != 0);
+                let done = !holds_up && matches!(play.message_state(), TEXT_STATE_NONE | TEXT_STATE_CLOSING);
+                if done {
+                    self.gift = Gift::None;
+                }
+                Ok(Value::YesNo(done))
+            }
+            "link_pos" => vector(player_pos(play)),
+            "link_facing" => Ok(Value::Number(play.player_view().map_or(0.0, |p| Facing::from_game_angle(p.shape_yaw).0 as f64))),
+            "link_hurt" => {
+                let hearts = number(a.first(), "how many hearts")?;
+                let yaw = self.actor.yaw_towards_player;
+                actor_set_player_knockback_small(play, 6.0, yaw, 4.0, (hearts as f32 * HEART).round().clamp(0.0, 255.0) as u8);
+                Ok(Value::Nothing)
+            }
+            "get" | "set" | "world_get" | "world_set" => {
+                let name = text(a.first(), "a fact's name")?;
+                let name = if asked.starts_with("world") { name.to_string() } else { format!("me.{name}") };
+                let name = self.fact(play, &name)?;
+                if asked.ends_with("get") {
+                    return Ok(Value::Number(play.fact(&name) as f64));
+                }
+                let v = match a.get(1) {
+                    Some(Value::YesNo(b)) => *b as i32,
+                    Some(Value::Number(n)) if n.fract() == 0.0 && n.abs() <= i32::MAX as f64 => *n as i32,
+                    _ => return Err("wants what to set it to: true, false or a whole number".into()),
+                };
+                play.set_fact(&name, v);
+                Ok(Value::Nothing)
+            }
+            "world_is" => {
+                let s = text(a.first(), "a condition")?;
+                let mut c: Condition = s.parse().map_err(|e| format!("\"{s}\": {e}"))?;
+                let mut wrong = None;
+                c.facts_mut(&mut |n| match self.fact(play, n) {
+                    Ok(whole) => *n = whole,
+                    Err(e) => wrong = Some(e),
+                });
+                c.asks(&mut |of| match of {
+                    Condition::Has(i) if !item_names::names()[1].contains(&i.as_str()) => wrong = Some(unknown("item", i, item_names::names()[1].iter())),
+                    Condition::Wears(m) if !item_names::MASKS.contains(&m.as_str()) => wrong = Some(unknown("mask", m, item_names::MASKS.iter())),
+                    _ => {}
+                });
+                wrong.map_or_else(|| Ok(Value::YesNo(play.holds(Some(&c)))), Err)
+            }
+            _ => Err(format!("there's no {asked}")),
+        }
+    }
+
+    /// A fact's whole name, from how a condition in this place would write it.
+    fn fact(&self, play: &PlayState, name: &str) -> Result<String, String> {
+        let place = self.thing.name.split('.').next().unwrap_or_default();
+        let whole = match name.split('.').collect::<Vec<_>>()[..] {
+            ["me", f] => self.thing.fact(f),
+            [_, _] => format!("{place}.{name}"),
+            _ => name.to_string(),
+        };
+        let facts = play.assets.as_ref().map(|a| &a.facts).ok_or("no assets")?;
+        if facts.contains_key(&whole) {
+            return Ok(whole);
+        }
+        // As they're written here.
+        let all: Vec<String> = facts.keys().map(|f| f.strip_prefix(place).and_then(|f| f.strip_prefix('.')).unwrap_or(f).to_string()).collect();
+        Err(match name.strip_prefix("me.") {
+            Some(f) => format!("it has no fact \"{f}\", only {}", self.thing.kind.prefab.facts.iter().map(|f| f.name).collect::<Vec<_>>().join(", ")),
+            None => format!("there's no fact \"{name}\"{}", nearest(name, all.iter())),
+        })
+    }
+
+    fn run(&mut self, play: &mut PlayState) {
+        let Some(mut script) = self.script.take() else { return };
+        let mut r = Ok(());
+        if !std::mem::replace(&mut self.begun, true) {
+            r = script.start("on_start").map(drop);
+        }
+        if let Some(b) = &mut self.body
+            && b.base.ac_flags & AC_HIT != 0
+        {
+            b.base.ac_flags &= !AC_HIT;
+            r = r.and(script.start("on_hit").map(drop));
+        }
+        // `answer` is this thing's own, so the script is out of it meanwhile.
+        let r = r.and_then(|()| script.update(&mut |asked, args| self.answer(play, asked, args)));
+        match r {
+            Ok(()) => self.script = Some(script),
+            // It does nothing more; the thing stays as it is.
+            Err(e) => trouble(play, self.thing.script.as_ref().map_or("", |s| &s.file), &e),
+        }
+    }
+}
+
+/// Says what went wrong, once.
+fn trouble(play: &mut PlayState, file: &str, e: &kit_script::Error) {
+    let said = format!("{file}, {e}");
+    if !play.troubles.contains(&said) {
+        println!("{said}");
+        play.troubles.push(said);
+    }
+}
+
+fn model(play: &PlayState, thing: &Thing) -> Result<Model, String> {
+    let Some((Some(file), name)) = thing.settings.asset("model") else { return Ok(Model::None) };
+    let assets = play.assets.as_ref().ok_or("no assets")?;
+    let mesh = MeshKey::named(keys::mesh(file, name));
+    if !assets.pack.assets.contains(&keys::skeleton(file, name)) {
+        return Ok(Model::Still(mesh));
+    }
+    let wrong = |e| format!("{e:#}");
+    let skeleton = assets.skeleton(file, name).map_err(wrong)?;
+    let anim = match thing.settings.0.get("animation") {
+        Some(Set::Asset { file: of, name }) => Some(assets.animation(of.as_deref().unwrap_or(file), name).map_err(wrong)?),
+        _ => None,
+    };
+    Ok(Model::Jointed { mesh, file: file.into(), skel: SkelAnimeStd::init_flex(skeleton.limbs.len(), anim), skeleton })
+}
+
+fn number(v: Option<&Value>, what: &str) -> Result<f64, String> {
+    match v {
+        Some(Value::Number(n)) if n.is_finite() => Ok(*n),
+        _ => Err(format!("wants {what}")),
+    }
+}
+
+fn text<'a>(v: Option<&'a Value>, what: &str) -> Result<&'a str, String> {
+    match v {
+        Some(Value::Text(s)) => Ok(s),
+        _ => Err(format!("wants {what}")),
+    }
+}
+
+fn point(v: Option<&Value>) -> Result<Vec3, String> {
+    match v {
+        Some(Value::Vector(p)) if p.iter().all(|c| c.abs() <= i16::MAX as f32) => Ok(Vec3::from(*p)),
+        Some(Value::Vector(_)) => Err(format!("that's too far out: a place reaches {} units from its middle", i16::MAX)),
+        _ => Err("wants a place, such as vector.create(0, 100, 0) or link:pos()".into()),
+    }
+}
+
+fn unknown<'a>(what: &str, name: &str, names: impl Iterator<Item = &'a &'static str>) -> String {
+    let all: Vec<String> = names.map(|n| n.to_string()).collect();
+    format!("there's no {what} \"{name}\"{}", nearest(name, all.iter()))
+}
+
+impl ActorImpl for Scripted {
+    fn name(&self) -> &'static str {
+        self.thing.kind.prefab.name
+    }
+    fn base(&self) -> &Actor {
+        &self.actor
+    }
+    fn base_mut(&mut self) -> &mut Actor {
+        &mut self.actor
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn as_any_mut(&mut self) -> &mut dyn std::any::Any {
+        self
+    }
+    fn destroy(&mut self, play: &mut PlayState) {
+        if self.bg != BG_ACTOR_MAX {
+            play.col.dyna.delete_bg_actor(self.bg);
+        }
+    }
+    fn dyna_bg_id(&self) -> Option<u16> {
+        (self.bg != BG_ACTOR_MAX).then_some(self.bg)
+    }
+    fn update(&mut self, play: &mut PlayState) {
+        self.listen(play);
+        self.run(play);
+        self.settle(play);
+        if self.actor.killed {
+            return;
+        }
+        if let Model::Jointed { skel, .. } = &mut self.model
+            && skel.animation.is_some()
+        {
+            self.played |= skel.update();
+        }
+        if self.stands {
+            self.actor.move_forward();
+            let (radius, height) = (self.actor.col_chk_info.cyl_radius as f32, self.actor.col_chk_info.cyl_height as f32);
+            self.actor.update_bg_check_info(&play.col, height / 2.0, radius.max(1.0), 0.0, UPDBGCHECKINFO_FLAG_0 | UPDBGCHECKINFO_FLAG_2);
+        }
+        self.actor.set_focus(self.actor.col_chk_info.cyl_height as f32);
+        if let Some(b) = &mut self.body {
+            b.update(&self.actor);
+            play.collision_check_set_oc(&self.actor, 0, b);
+            if self.script.as_ref().is_some_and(|s| s.has("on_hit")) {
+                play.collision_check_set_ac(&self.actor, 0, b);
+            }
+        }
+    }
+    fn render_state(&self) -> RenderState {
+        let mut rs = RenderState::of(&self.actor);
+        if let Model::Jointed { skel, .. } = &self.model {
+            rs.joints = Some(eng_anim::anim::JointTable { rot: skel.joint_table.clone(), face: 0 });
+        }
+        rs.switches = vec![self.shown as u32];
+        rs
+    }
+    fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
+        if rs.switches.first() != Some(&1) {
+            return;
+        }
+        let at = actor_draw_matrix(rs);
+        match &self.model {
+            Model::None => {}
+            Model::Still(mesh) => out.opa.push(DrawCmd::new(mesh.clone(), at)),
+            Model::Jointed { mesh, skeleton, .. } => {
+                let Some(joints) = &rs.joints else { return };
+                out.opa.push(DrawCmd { mesh: mesh.clone(), transform: at, bones: skeleton.pose(joints), params: Default::default() });
+            }
+        }
+    }
+    fn collider_mut(&mut self, id: u8) -> Option<ColliderMut<'_>> {
+        self.body.as_mut().filter(|_| id == 0).map(ColliderMut::Cylinder)
+    }
+}

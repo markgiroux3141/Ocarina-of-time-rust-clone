@@ -1,0 +1,10 @@
+[package]
+name = "kit_script"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+description = "Runs a project's scripts: Luau, shut in, one function at a time (docs/adr/0110). No game, no graphics."
+
+[dependencies]
+mlua.workspace = true
+serde_json.workspace = true

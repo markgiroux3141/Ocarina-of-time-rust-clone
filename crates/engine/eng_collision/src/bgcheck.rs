@@ -1244,7 +1244,19 @@ mod tests {
         for _ in 2..BG_ACTOR_MAX {
             c.dyna.set_bg_actor(plat.clone(), at(0.0), 0);
         }
-        assert_eq!(c.dyna.set_bg_actor(plat, at(0.0), 0), BG_ACTOR_MAX);
+        assert_eq!(c.dyna.set_bg_actor(plat.clone(), at(0.0), 0), BG_ACTOR_MAX);
+        // Without the original's limit the ids go on, past the static mesh's own.
+        c.dyna.unlimited = true;
+        for id in 51..=150 {
+            assert_eq!(c.dyna.set_bg_actor(plat.clone(), at(id as f32), 0), id);
+        }
+        c.dyna.delete_bg_actor(60);
+        c.dyna.update_context();
+        c.dyna.update_context();
+        assert_eq!(c.dyna.set_bg_actor(plat, at(500.0), 0), 60);
+        c.dyna.update_context();
+        let (y, hit) = c.entity_raycast_down(Vec3::new(0.0, 1000.0, 0.0));
+        assert_eq!((y, hit.map(|p| p.bg)), (500.0, Some(60)));
     }
 
     /// Two bg actors made from one header (as `DynaPoly_SetBgActor` points both at their object's

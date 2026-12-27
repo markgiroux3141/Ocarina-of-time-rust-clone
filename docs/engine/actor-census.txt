@@ -1,0 +1,477 @@
+# Every actor of the original, sorted for the general engine: name | kind | behaviour | note
+# Sorted by hand from each module's docs (2026-12-26). scripts/actor_census.py checks that all 429
+# are here once and writes ACTOR-CENSUS.md from this file. The kinds and behaviours are explained
+# there. An actor that is several things under one id goes by its main one; the note says the rest.
+
+# --- The hero: Link, his items, weapons, spells and Navi
+Player | hero | link | his scene and entrance checks move to the project
+En_Elf | hero | companion | Navi; also the healing fairies (a critter)
+Arms_Hook | hero | item | hookshot, longshot
+En_Arrow | hero | item | arrows, seeds, thrown nuts
+Arrow_Fire | hero | item |
+Arrow_Ice | hero | item |
+Arrow_Light | hero | item |
+En_Bom | hero | item | bomb
+En_Bom_Chu | hero | item | Bombchu
+En_Boom | hero | item | boomerang
+En_M_Fire1 | hero | item | the Deku Nut's stun
+En_M_Thunder | hero | item | the spin attack
+Magic_Dark | hero | spell | Nayru's Love
+Magic_Fire | hero | spell | Din's Fire
+Magic_Wind | hero | spell | Farore's Wind
+En_Horse | hero | mount | Epona and the rental horse; where she may be ridden is by scene
+Obj_Bean | hero | item | the magic bean's soil, seedling and ride
+
+# --- Ready-made behaviours: doors and ways
+Door_Shutter | part | door | the model and lock by dungeon, from the scene
+En_Door | part | door | the model by scene
+Door_Gerudo | part | door | barred, a small key
+Bg_Spot18_Shutter | part | door | Darunia's
+En_Holl | part | room link | its fade and size by type, some by scene
+Door_Ana | part | exit | a hole in the ground; a table of fifteen fixed destinations
+Bg_Mjin | part | warp pad |
+Door_Warp1 | part | warp | the boss's blue warp; where it leads and its cutscenes are by scene
+
+# --- Opens: something solid that moves out of the way once a condition holds
+Bg_Mizu_Shutter | part | opens |
+Bg_Ice_Shutter | part | opens |
+Bg_Hidan_Kousi | part | opens |
+Bg_Spot12_Gate | part | opens |
+Bg_Spot12_Saku | part | opens |
+Bg_Gate_Shutter | part | opens | set by its guard
+Bg_Spot15_Saku | part | opens | set by its guard
+Bg_Ingate | part | opens | Ingo's gates; by the story
+Bg_Zg | part | opens |
+Bg_Jya_Amishutter | part | opens | by Link's nearness
+Bg_Jya_Kanaami | part | opens | falls into a bridge
+Bg_Haka_Huta | part | opens | a coffin's lid
+Bg_Spot02_Objects | part | opens | also a tomb's explosion and the graveyard's scenery
+Bg_Spot05_Soko | part | opens | also a block only a child meets
+Bg_Treemouth | part | opens | the Deku Tree's mouth; by the story
+Bg_Spot00_Hanebasi | part | opens | the drawbridge; by the time of day
+Bg_Relay_Objects | part | opens | the race's doors; also the windmill's gear
+Bg_Spot18_Futa | part | opens | the urn's lid
+Bg_Spot03_Taki | part | opens | Zora's River's waterfall
+Bg_Gjyo_Bridge | part | opens | the rainbow bridge; by the medallions
+Door_Toki | part | opens | the Door of Time's solid half
+Demo_Kekkai | part | opens | the barriers of the six trials
+En_Blkobj | piece | room change | Dark Link's room of illusions
+
+# --- Moves: platforms and lifts
+Bg_Ddan_Jd | part | moves |
+Bg_Ddan_Kd | part | moves | drops once, by two explosions
+Bg_Hidan_Fslift | part | moves |
+Bg_Hidan_Syoku | part | moves |
+Bg_Hidan_Sima | part | moves | sinks under weight; also a flamethrower raft
+Bg_Hidan_Hamstep | part | moves | by the hammer
+Bg_Hidan_Hrock | part | moves | by the hammer
+Bg_Hidan_Dalm | part | moves | knocked out by the hammer
+Bg_Hidan_Rock | part | moves | rides a flame; one is pushed
+Bg_Jya_1flift | part | moves |
+Bg_Jya_Lift | part | moves |
+Bg_Jya_Zurerukabe | part | moves | a wall climbed as it slides
+Bg_Mori_Elevator | part | moves |
+Bg_Mori_Hashira4 | part | moves | turns; also a gate
+Bg_Menkuri_Kaiten | part | moves | turns
+Obj_Elevator | part | moves |
+Obj_Lift | part | moves | collapses under Link
+Bg_Haka_MeganeBG | part | moves | one seen only by the Lens; also a gate
+Bg_Haka_Ship | part | moves | the ferry, along a course in its code
+Bg_Mizu_Movebg | part | moves | floats on the water; also a statue with a target
+Bg_Ydan_Hasi | part | moves | also the room's water
+Bg_Spot08_Iceblock | part | moves | floes that bob and tip
+Bg_Gnd_Firemeiro | part | moves | sinks under weight
+Bg_Vb_Sima | part | moves | told by Volvagia
+Bg_Spot18_Basket | piece | spinning urn | Goron City's, with its prizes
+
+# --- Breaks
+Bg_Bombwall | part | breaks | bombable wall
+Bg_Breakwall | part | breaks | bombable wall
+Bg_Spot08_Bakudankabe | part | breaks | bombable wall
+Bg_Spot11_Bakudankabe | part | breaks | bombable wall
+Bg_Spot17_Bakudankabe | part | breaks | bombable wall
+Bg_Mizu_Bwall | part | breaks | bombable wall
+Bg_Hidan_Kowarerukabe | part | breaks | bombable wall
+Bg_Jya_Bombiwa | part | breaks | bombable rock
+Bg_Jya_Bombchuiwa | part | breaks | bombable rock that lets the light in
+Bg_Spot16_Bombstone | part | breaks | bombable boulder
+Obj_Bombiwa | part | breaks | bombable boulder
+Obj_Hamishi | part | breaks | the hammer's boulder
+En_Ishi | part | breaks | rocks, lifted and thrown
+En_Kusa | part | breaks | bushes, lifted and thrown
+Obj_Tsubo | part | breaks | pots, lifted and thrown
+Obj_Kibako | part | breaks | small crates, lifted and thrown
+Obj_Kibako2 | part | breaks | large crates
+Obj_Comb | part | breaks | beehives
+En_Bombf | part | breaks | the Bomb Flower: lifted, grows back
+Bg_Haka_Tubo | part | breaks | also a burning rim
+Bg_Haka_Zou | part | breaks | also a statue that falls into a bridge
+Bg_Ice_Shelter | part | breaks | red ice: by blue fire
+Obj_Ice_Poly | part | breaks | ice round a switch: by fire
+Bg_Ydan_Sp | part | breaks | webs: by fire, or a fall
+Bg_Gnd_Soulmeiro | part | breaks | a web: by fire; lets the light in
+Bg_Jya_Ironobj | part | breaks | by the Iron Knuckle's axe
+Bg_Jya_Haheniron | part | breaks | its pieces
+Bg_Bowl_Wall | minigame | bombchu bowling |
+
+# --- Pushed and carried
+Obj_Oshihiki | part | pushed | its colour by scene
+Bg_Spot15_Rrbox | part | pushed |
+Bg_Haka | part | pushed | gravestones; by the time and the scene
+Bg_Ice_Objects | part | pushed | slides until something stops it; its room's grid in its code
+Bg_Gnd_Iceblock | part | pushed | slides until something stops it; its room's grid in its code
+Bg_Spot18_Obj | part | pushed | once, along a course
+Bg_Jya_Cobra | part | pushed | turns, and throws light
+Bg_Mori_Kaitenkabe | part | pushed | turns
+Bg_Haka_Gate | part | pushed | turns; the eye of truth's riddle in its code
+Obj_Makeoshihiki | part | pushed | a block that remembers which of three places it was left
+Obj_Warp2block | part | song block | changes places
+Obj_Timeblock | part | song block |
+Bg_Heavy_Block | part | lifted | the Golden Gauntlets' pillars
+
+# --- Switches: anything that turns a fact on
+Obj_Switch | part | switch | floor, rusty, eye, crystal
+Bg_Bdan_Switch | part | switch | floor and tall, Jabu-Jabu's
+Obj_Lightswitch | part | switch | by the mirror shield's light
+Bg_Jya_Megami | part | switch | by light, then breaks apart
+Obj_Syokudai | part | switch | torches
+Bg_Po_Syokudai | part | switch | torches in four colours, each for a Poe sister
+Bg_Menkuri_Eye | part | switch | four shot together
+Obj_Blockstop | part | switch | by a pushed block
+Obj_Roomtimer | part | switch | by the room's enemies, against a clock
+En_G_Switch | part | switch | by silver rupees; also two minigames' targets
+En_Okarina_Tag | part | song spot | ten kinds, several one place's own
+Shot_Sun | part | song spot | also the sun over Lake Hylia
+
+# --- Hazards
+Bg_Hidan_Curtain | part | hazard | a ring of fire
+Bg_Hidan_Firewall | part | hazard | a wall of fire, by nearness
+Bg_Hidan_Fwbig | part | hazard | a big wall of fire; one chases
+Bg_Hidan_Rsekizou | part | hazard | a turning flamethrower
+Bg_Hidan_Sekizou | part | hazard | a flamethrower
+Bg_Haka_Sgami | part | hazard | spinning blades
+Bg_Haka_Trap | part | hazard | guillotines, crushers, a fan
+Bg_Ice_Turara | part | hazard | icicles, by nearness
+Bg_Ydan_Maruta | part | hazard | a rolling log; also a falling ladder
+Bg_Mori_Rakkatenjo | part | hazard | the ceiling that falls
+Bg_Mori_Bigst | part | hazard | the ceiling that falls with the Stalfos fight
+En_Goroiwa | part | hazard | a boulder along a path
+Bg_Jya_Goroiwa | part | hazard | a boulder in a trough
+En_Trap | part | hazard | blade traps
+En_Tubo_Trap | part | hazard | flying pots
+En_Yukabyun | part | hazard | flying floor tiles
+En_Honotrap | part | hazard | a false eye that shoots fire
+En_Fire_Rock | part | hazard | falling burning rocks
+En_Stream | part | hazard | an underwater whirlpool
+Bg_Mizu_Uzu | part | hazard | a whirl solid without the iron boots
+Door_Killer | part | hazard | a false door that falls
+Bg_Dodoago | piece | dodongo's skull | bomb both eyes and it opens
+
+# --- Water
+Bg_Mizu_Water | part | water level | by a song at three places
+Bg_Mori_Idomizu | part | water level | by a switch
+Bg_Haka_Water | part | water level | by a switch
+Bg_Spot01_Idomizu | part | water level | by the story
+Bg_Spot06_Objects | part | water level | Lake Hylia's, by the story; also a gate and a lock
+Bg_Spot11_Oasis | part | water level | by a song
+En_Siofuki | part | water spout | lifts Link
+
+# --- Scenery: stands there, turns, or waves; solid or not
+Bg_Spot00_Break | part | scenery |
+Bg_Spot01_Fusya | part | scenery | turns
+Bg_Spot01_Idosoko | part | scenery | an adult's
+Bg_Spot01_Idohashira | part | scenery | breaks in a cutscene
+Bg_Spot01_Objects2 | part | scenery | posters by day
+Bg_Spot07_Taki | part | scenery | falls, frozen for an adult
+Bg_Spot09_Obj | part | scenery | bridges and a tent, by the story
+Bg_Spot16_Doughnut | part | scenery | the ring of cloud
+Bg_Spot17_Funen | part | scenery | smoke
+Bg_Toki_Hikari | part | scenery | windows and their light
+Bg_Umajump | part | scenery | a fence horses jump
+Bg_Jya_Block | part | scenery | a child's
+En_Hata | part | scenery | a flag in the wind
+En_Tana | part | scenery | shelves
+En_Wood02 | part | scenery | trees and bushes that drop things
+Obj_Hana | part | scenery |
+Bg_Menkuri_Nisekabe | part | lens | a false wall
+Bg_Gnd_Nisekabe | part | lens | a false wall
+Bg_Haka_Megane | part | lens | false walls and hidden floors
+Bg_Gnd_Darkmeiro | part | lens | a hidden path; also timed clear blocks
+
+# --- Things to take
+En_Item00 | part | pickup | rupees, hearts, ammo, keys
+En_Box | part | chest |
+Demo_Tre_Lgt | part | chest | its light
+En_Torch | part | chest | a grotto's: what it holds comes from the hole
+En_Wonder_Item | part | pickup | unseen, by nearness, a hit or tag points
+Obj_Mure3 | part | pickup | rupees in a pattern
+Item_B_Heart | part | pickup | a boss's heart container
+Item_Etcetera | part | pickup | one item lying in the world; some with their story
+Item_Shield | part | pickup | also the shield burning
+En_Ex_Ruppy | part | pickup | rupees others spawn
+En_Si | part | pickup | the Skulltula token
+
+# --- Words
+En_Kanban | part | sign | cut and pieced back
+En_A_Obj | part | sign | also a handful of plain props
+En_Gs | part | sign | gossip stones: hints, songs, and a rocket
+En_Wonder_Talk | part | sign | unseen; four fixed places
+En_Wonder_Talk2 | part | sign | unseen
+Elf_Msg | part | companion hint | called out
+Elf_Msg2 | part | companion hint | asked for
+
+# --- Surroundings and spawners
+En_River_Sound | part | ambience | a sound by place or along a path
+En_Light | part | ambience | a flame
+En_Weather_Tag | part | ambience | weather by nearness, by the story
+Object_Kankyo | part | ambience | dust, snow, sparks, by type and scene
+Mir_Ray | part | light beam | ten beams in its table
+Bg_Jya_Bigmirror | piece | light puzzle | the Spirit Temple's
+En_Encount1 | part | spawner | enemies round Link; by scene and time
+En_Encount2 | part | spawner | falling rocks; by scene and story
+Obj_Mure | part | spawner | groups of critters
+Obj_Mure2 | part | spawner | groups of bushes and rocks
+Obj_Makekinsuta | part | spawner | a Gold Skulltula, by bugs
+En_Anubice_Tag | part | spawner | an Anubis kept opposite Link
+En_Arow_Trap | unused | |
+Obj_Hsblock | part | hookshot target | its colour by scene
+En_Kakasi2 | part | hookshot target | the scarecrow, by his song
+Bg_Mori_Hashigo | part | hookshot target | a ladder let down by a shot
+
+# --- Critters
+En_Fish | critter | swims | caught in a bottle
+En_Insect | critter | crawls | caught in a bottle
+En_Butte | critter | flutters | becomes a fairy
+En_Ice_Hono | critter | bottled | blue fire
+En_Niw | critter | cucco | thirteen kinds, most for one place in the story
+En_Dog | critter | dog | follows Link, along paths
+En_Cow | critter | cow | milk by a song; four kept by scene
+En_Horse_Normal | critter | horse | not ridden; by scene and time
+En_Horse_Link_Child | critter | horse | young Epona; by the story
+
+# --- Enemies
+En_Am | enemy | walks | Armos; also a pushed statue
+En_Anubice | enemy | flies | Anubis
+En_Anubice_Fire | enemy | shot | Anubis's
+En_Attack_Niw | enemy | flies | the cuccos' revenge
+En_Ba | enemy | rooted | tentacle
+En_Bb | enemy | flies | Bubble
+En_Bili | enemy | flies | Biri
+En_Brob | enemy | rooted | Flobbery
+En_Bubble | enemy | flies | Shabom
+En_Bw | enemy | walks | Torch Slug
+En_Bx | enemy | rooted | electric tentacle
+En_Crow | enemy | flies | Guay
+En_Dekubaba | enemy | rooted | Deku Baba
+En_Karebaba | enemy | rooted | withered Deku Baba
+En_Dekunuts | enemy | hides | Mad Scrub
+En_Hintnuts | enemy | hides | also a puzzle: three in order
+En_Shopnuts | enemy | hides | Business Scrub, before he sells
+En_Nutsball | enemy | shot | the scrubs'
+En_Dha | enemy | rooted | Dead Hand's hands
+En_Dodojr | enemy | hides | Baby Dodongo
+En_Dodongo | enemy | walks | Dodongo
+En_Eiyer | enemy | hides | Stinger on the ground
+En_Weiyer | enemy | swims | Stinger in water
+En_Firefly | enemy | flies | Keese
+En_Floormas | enemy | grabs | Floormaster
+En_Wallmas | enemy | grabs | Wallmaster
+En_Fz | enemy | rooted | Freezard
+En_GeldB | enemy | fights | Gerudo thief
+En_Goma | enemy | walks | Gohma's larvae and eggs
+En_Ik | enemy | fights | Iron Knuckle; also Nabooru's scene
+En_Mb | enemy | patrols | Moblins
+En_Ny | enemy | walks | Spike
+En_Okuta | enemy | hides | Octorok, and its rock
+En_Peehat | enemy | flies | Peahat, and its larvae; by day and night
+En_Po_Field | enemy | flies | the field's Poes: ten fixed places share one
+En_Poh | enemy | flies | Poe; also the composer brothers
+En_Rd | enemy | grabs | ReDead, Gibdo
+En_Reeba | enemy | hides | Leever
+En_Rr | enemy | grabs | Like Like
+En_Sb | enemy | hides | Shell Blade
+En_Skb | enemy | walks | Stalchild
+En_Skjneedle | enemy | shot | the Skull Kid's
+En_St | enemy | hangs | Skulltula
+En_Sw | enemy | hangs | Skullwalltula, Gold Skulltula
+En_Test | enemy | fights | Stalfos
+En_Tite | enemy | walks | Tektite
+En_Tp | enemy | swims | Tailpasaran
+En_Vali | enemy | flies | Bari
+En_Vm | enemy | rooted | Beamos
+En_Wf | enemy | fights | Wolfos
+En_Zf | enemy | fights | Lizalfos, Dinolfos; one room's platforms in its code
+
+# --- Bosses and mini-bosses, with their parts
+Boss_Dodongo | boss | king dodongo |
+En_Bdfire | boss | king dodongo | his breath
+Boss_Fd | boss | volvagia |
+Boss_Fd2 | boss | volvagia |
+En_Vb_Ball | boss | volvagia | what falls
+Boss_Ganon | boss | ganondorf |
+Bg_Ganon_Otyuka | boss | ganondorf | the floor's tiles
+En_Ganon_Mant | boss | ganondorf | his cape; a cloth others can wear
+En_Ganon_Organ | boss | ganondorf |
+Boss_Ganon2 | boss | ganon |
+Demo_Gj | boss | ganon | the arena's rubble
+Boss_Ganondrof | boss | phantom ganon |
+En_fHG | boss | phantom ganon | his horse
+En_Fhg_Fire | boss | phantom ganon | his lightning
+Boss_Goma | boss | queen gohma |
+Boss_Mo | boss | morpha |
+Boss_Sst | boss | bongo bongo |
+Bg_Sst_Floor | boss | bongo bongo | the drum
+Boss_Tw | boss | twinrova |
+Boss_Va | boss | barinade |
+En_Bigokuta | boss | big octo |
+Bg_Bdan_Objects | boss | big octo | his platform; also Jabu-Jabu's lifts and water
+En_Dh | boss | dead hand |
+En_Fd | boss | flare dancer |
+En_Fd_Fire | boss | flare dancer | its flames
+En_Fw | boss | flare dancer | its core
+En_Po_Sisters | boss | poe sisters |
+Bg_Po_Event | boss | poe sisters | the paintings and the blocks
+En_Torch2 | boss | dark link | Link's own code, played by the game
+
+# --- People
+En_Ani | person | talks |
+En_Cs | person | walks, talks, trades | the graveyard's boy
+En_Daiku | person | talks | the jailed carpenters
+En_Daiku_Kakariko | person | walks, talks | the carpenters at work
+En_Diving_Game | minigame | diving |
+En_Dns | person | sells | the Business Scrub, once caught
+En_Ds | person | talks, trades | the potion shop's granny
+En_Du | person | story | Darunia
+En_Fr | minigame | frogs |
+En_Fu | person | talks, song | the windmill man
+En_Gb | person | trades | the Poe collector
+En_Ge1 | person | talks | Gerudo guards; also the archery's host
+En_Ge2 | person | patrols | Gerudo patrols: sees Link and jails him
+En_Ge3 | person | talks |
+En_GirlA | person | sells | an item on a shelf: fifty, in a table
+En_Gm | person | talks, sells | Medigoron
+En_Go2 | person | talks, trades | Gorons, Biggoron
+En_Guest | person | talks |
+En_Heishi1 | person | patrols | the courtyard's guards: see Link and throw him out
+En_Heishi2 | person | talks, trades | the guards with gates
+En_Heishi3 | person | patrols | the castle's sentries
+En_Heishi4 | person | talks | the guards who talk
+En_Hs | person | talks, trades | Grog
+En_Hs2 | person | talks |
+En_Hy | person | walks, talks | twenty-one townsfolk
+En_In | person | story | Ingo
+En_Js | person | sells | the carpet merchant
+En_Jsjutan | person | sells | his carpet, a cloth
+En_Kakasi | person | talks, song | Pierre
+En_Kakasi3 | person | talks, song | Bonooru
+En_Ko | person | talks | the Kokiri
+En_Kz | person | story | King Zora
+En_Ma1 | person | story | Malon, a child
+En_Ma2 | person | story | Malon, grown up
+En_Ma3 | person | story | Malon, with her course
+En_Md | person | story | Mido
+En_Mk | person | talks, trades | the lakeside professor
+En_Mm | person | walks, talks, trades | the running man
+En_Mm2 | person | talks | the running man, his race
+En_Ms | person | sells | the bean seller
+En_Mu | person | talks |
+En_Niw_Girl | person | walks, talks |
+En_Niw_Lady | person | talks, trades | Anju; her pen is a box in Kakariko
+En_Ossan | person | sells | every shopkeeper
+En_Owl | person | story | the owl
+En_Sa | person | story | Saria
+En_Skj | person | story | the Skull Kids; also an enemy to an adult
+En_Ssh | person | talks | the cursed family
+En_Sth | person | talks | the cured family
+En_Ta | person | story | Talon
+En_Tg | person | talks |
+En_Tk | person | walks, talks | Dampé; also his digging tour
+En_Toryo | person | talks, trades | the boss carpenter
+En_Zl4 | person | story | Zelda, in her courtyard
+En_Zo | person | talks | the Zoras
+En_Ru1 | person | story | Ruto, carried through Jabu-Jabu
+Obj_Dekujr | person | talks | the Deku Tree Sprout
+En_Jj | person | story | Jabu-Jabu, who swallows Link
+Bg_Dy_Yoseizo | person | story | the Great Fairies
+En_Dy_Extra | person | story | their beam
+En_Po_Desert | person | leads | the wasteland's guide, along a path
+
+# --- Minigames
+En_It | minigame | gravedigging | a dig spot
+En_Bom_Bowl_Man | minigame | bombchu bowling |
+En_Bom_Bowl_Pit | minigame | bombchu bowling |
+Bg_Bom_Guard | minigame | bombchu bowling |
+En_Wall_Tubo | minigame | bombchu bowling |
+En_Ex_Item | minigame | prizes |
+En_Syateki_Itm | minigame | shooting gallery |
+En_Syateki_Man | minigame | shooting gallery |
+En_Syateki_Niw | minigame | bombchu bowling |
+En_Changer | minigame | treasure box shop |
+En_Takara_Man | minigame | treasure box shop |
+En_Dnt_Demo | minigame | forest stage |
+En_Dnt_Jiji | minigame | forest stage |
+En_Dnt_Nomal | minigame | forest stage |
+En_Horse_Game_Check | minigame | horse races |
+En_Yabusame_Mark | minigame | horseback archery |
+En_Po_Relay | minigame | dampe's race |
+Fishing | minigame | fishing |
+
+# --- Actors of a cutscene
+Demo_6K | cutscene | lights |
+Demo_Du | cutscene | cast | Darunia
+Demo_Ec | cutscene | cast | the ending's feast
+Demo_Effect | cutscene | lights | twenty-six kinds; also the spiritual stones
+Demo_Ext | cutscene | lights |
+Demo_Geff | cutscene | set |
+Demo_Go | cutscene | cast |
+Demo_Gt | cutscene | set | Ganon's Tower falling
+Demo_Ik | cutscene | cast |
+Demo_Im | cutscene | cast | Impa; also in the courtyard
+Demo_Kankyo | cutscene | lights | eighteen kinds; also the Door of Time and warp songs
+Demo_Sa | cutscene | cast | Saria
+Demo_Shd | cutscene | lights |
+Efc_Erupc | cutscene | lights |
+Eff_Dust | cutscene | lights | also the hammer's and Biggoron's sparkles
+En_Eg | piece | escape clock | Ganon's Tower
+En_Nb | cutscene | cast | Nabooru; also her talk in the Spirit Temple
+En_Rl | cutscene | cast | Rauru
+En_Ru2 | cutscene | cast | Ruto, grown up
+En_Tr | cutscene | cast | Koume and Kotake
+En_Viewer | cutscene | cast | the riders
+En_Xc | cutscene | cast | Sheik, each time with a song
+En_Zl1 | cutscene | cast |
+En_Zl2 | cutscene | cast | Zelda, grown up
+En_Zl3 | cutscene | cast | Zelda; also led out of the falling tower
+End_Title | cutscene | titles |
+En_Mag | cutscene | titles | the title screen
+Item_Ocarina | cutscene | set | the ocarina, thrown and found
+Bg_Toki_Swd | piece | master sword | pulls Link seven years
+
+# --- One-off pieces of a place
+Bg_Mori_Hineri | piece | twisted corridor | swaps a whole hall
+
+# --- Effects
+En_Part | effect | pieces | a dead enemy's
+Oceff_Spot | effect | song |
+Oceff_Storm | effect | song |
+En_Okarina_Effect | effect | song | the storm itself
+Oceff_Wipe | effect | song |
+Oceff_Wipe2 | effect | song |
+Oceff_Wipe3 | effect | song |
+Oceff_Wipe4 | effect | song |
+
+# --- Left in the ROM: placed nowhere, or broken in the original
+Bg_Pushbox | unused | |
+En_Pu_box | unused | | pushes freely: worth a setting of `pushed`
+En_Lightbox | unused | |
+En_Bird | unused | |
+En_Clear_Tag | unused | | the Arwing
+En_Go | unused | | the Gorons before En_Go2 took their places
+En_Horse_Ganon | unused | |
+En_Horse_Zelda | unused | |
+En_Nwc | unused | |
+En_OE2 | unused | |
+En_Scene_Change | unused | |
+En_Sda | unused | | a shadow in Link's shape
+En_Vase | unused | |
+Item_Inbox | unused | |

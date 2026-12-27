@@ -1,0 +1,140 @@
+# Scripts
+
+For what no setting says. A script is a file in the project's `scripts` folder, written in
+[Luau](https://luau.org), and a thing has it as its setting `script`:
+
+```json
+{ "id": "giant", "prefab": "scripted/figure", "at": [0, 0, -400],
+  "settings": { "script": "giant", "model": "object_tk/gDampeSkel", "scale": 0.03, "radius": 60 } }
+```
+
+```lua
+-- scripts/giant.luau
+function on_start(me)
+	me:play("gDampeRestAnim")
+	wait_until(function() return me:near_link(150) end)
+	me:say("Who wakes me?")
+	if me:ask("Shall I open the gate?", { "Yes", "No" }) == 1 then
+		me:set("on", true)
+	end
+end
+```
+
+Any gate with `"opens_when": "giant.on"` now opens, and stays open in a saved game.
+
+There are two things to give a script to ([THINGS.md](THINGS.md) has their settings):
+
+- **`scripted/figure`**: a person, a statue, a creature. Without a `model` there's nothing to see, for a script that
+  only watches something.
+- **`scripted/ground`**: something Link can stand on: a lift, a bridge, a wall that moves.
+
+`kit find owl` lists the original's models, animations, shapes and sounds with "owl" in their name.
+
+## When it runs
+
+| Function | Called |
+|---|---|
+| `on_start(me)` | Once, when the thing is there: as Link comes into the place, or its `when` begins to hold |
+| `on_talk(me)` | When Link talks to it. Without this function he can't |
+| `on_hit(me)` | When one of Link's weapons strikes it (figures only) |
+
+Each can wait halfway while the others go on. One that hasn't ended isn't called again until it has.
+
+## Waiting
+
+| Written | Does |
+|---|---|
+| `wait(1.5)` | Waits a second and a half |
+| `wait()` | Until the next update; there are 20 a second |
+| `wait_until(function() return me:near_link(100) end)` | Until that holds |
+
+A loop that goes on needs a `wait()` in it. One without is stopped after a moment, and the screen says where.
+
+## The thing itself
+
+| Written | Does |
+|---|---|
+| `me:say("Hello.\nLink!")` | Says it, and waits until Link has read it. Words are as in a conversation: an empty line starts a new box |
+| `me:ask("Well?", { "Yes", "No" })` | Says it with two or three answers; gives back which one, from 1 |
+| `me:give("bow")` | Gives Link an item, and waits until he has seen it |
+| `me:drop("blue_rupee")` | Drops something where it stands |
+| `me:play("gOwlPerchAnim")` | Moves so, over and over. An animation out of another file than its model's is written with the file |
+| `me:play_once("gDampeDigAnim")` | Moves so once, and waits until that's done |
+| `me:sound("NA_SE_EN_OWL_FLUTTER")` | Makes a sound |
+| `me:pos()`, `me:home()` | Where it is, and where it was placed |
+| `me:facing()` | Which way it looks, in degrees as in `place.json` |
+| `me:put(there)`, `me:face(90)` | It's there, or looks that way, at once. `me:face(link:pos())` faces a point |
+| `me:walk_to(there, 60)` | Goes there, 60 units a second, turning that way, and waits until it's there. Gives back `false` if something is in the way for a second |
+| `me:go_to(there, 60)` | The same without turning: for lifts |
+| `me:turn_to(180, 90)` | Turns that way, 90 degrees a second, and waits until it has. A point will do too |
+| `me:near_link(100)`, `me:link_distance()` | Whether Link is nearer than that, and how far he is |
+| `me:path()` | The points of its setting `path`, in order |
+| `me:show(false)`, `me:scale(0.02)` | Unseen (but still there); another size |
+| `me:remove()` | It's gone, until Link comes into the place again |
+| `me:get("count")`, `me:set("count", 3)` | Its own two facts, `on` and `count`, which mean whatever the script wants |
+| `me.values` | What its setting `values` holds: with `"values": { "speed": 80 }`, `me.values.speed` is 80. So one script does for many things |
+
+## Link and the world
+
+| Written | Does |
+|---|---|
+| `link:pos()`, `link:facing()` | Where he is and which way he looks |
+| `link:hurt(0.5)` | Takes half a heart and pushes him away from the thing, unless nothing could hurt him just then (as he comes in, or blinks) |
+| `world.is("night and has bombs")` | Whether a [condition](PROJECT-FORMAT.md#conditions) holds, with everything conditions can ask |
+| `world.get("eggs")`, `world.set("eggs", 3)` | A fact, by the name a condition here would use: `eggs`, `switch.on`, `cave.chest.opened`. `true` and `false` are 1 and 0 |
+| `world.sound("NA_SE_SY_CORRECT_CHIME")` | A sound that comes from nowhere |
+
+Places and directions are Luau's own vectors: `vector.create(0, 100, 0)`, `p.x`, `a + b`, `p * 2`,
+`vector.magnitude(p)`. The rest of the language is there too: `math`, `string`, `table`.
+
+A lift that goes up and down:
+
+```lua
+function on_start(me)
+	local down = me:home()
+	local up = down + vector.create(0, 200, 0)
+	while true do
+		me:go_to(up, 80)
+		wait(2)
+		me:go_to(down, 80)
+		wait(2)
+	end
+end
+```
+
+Someone on a round, who stops when he's struck:
+
+```lua
+local cross = false
+
+function on_start(me)
+	while not cross do
+		for _, point in me:path() do
+			me:walk_to(point, 50)
+			wait(1)
+		end
+	end
+end
+
+function on_hit(me)
+	cross = true
+	me:say("That's quite enough!")
+end
+```
+
+## Good to know
+
+- **Save the file and it runs.** The place starts again with the new script, with Link where he stood.
+- **What's wrong is on the screen,** with the script's file and line. `kit check` finds spelling mistakes in the language
+  and the functions' names without playing. What a script gets wrong as it runs is said then, and the thing does nothing more.
+- **`print(...)`** writes to the window `kit` was started from.
+- **A script remembers nothing** once Link leaves the place or closes the game. What's to last is a fact.
+- **It can't harm the computer it runs on:** no files, no network, no other programs, so projects can be shared.
+- **It runs wherever Link looks,** but not while the game stands still: in the pause menu, or while Link talks to someone else.
+- **Some models come out black.** The original gives them their textures as it draws them. Most don't have that.
+
+## What isn't there yet
+
+- Scripts for a place or a conversation, and for things that have a behaviour already.
+- Moving the camera, making new things, leading Link to another place, sharing pieces between scripts.
+- Hitting Link by touch, and health: what a fight needs.

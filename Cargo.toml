@@ -6,6 +6,7 @@ members = [
     "crates/engine/*",
     "crates/import/*",
     "crates/game/*",
+    "crates/kit/*",
     "crates/apps/*",
     "crates/tools/*",
 ]
@@ -29,9 +30,15 @@ eng_asset = { path = "crates/engine/eng_asset" }
 eng_audio = { path = "crates/engine/eng_audio" }
 # import
 oot_import = { path = "crates/import/oot_import" }
+kit_convert = { path = "crates/import/kit_convert" }
 # game and content
 oot_game = { path = "crates/game/oot_game" }
 oot_actors = { path = "crates/game/oot_actors" }
+# the kit (docs/adr/0109-a-general-engine-beside-the-port.md)
+kit_project = { path = "crates/kit/kit_project" }
+kit_script = { path = "crates/kit/kit_script" }
+kit_world = { path = "crates/kit/kit_world" }
+kit_play = { path = "crates/kit/kit_play" }
 # apps and tools
 oot = { path = "crates/apps/oot" }
 oot_extract = { path = "crates/tools/oot_extract" }
@@ -63,6 +70,8 @@ zune-jpeg = { version = "0.5", default-features = false, features = ["std"] }
 zune-core = { version = "0.5", default-features = false, features = ["std"] }
 # The audio output device, behind eng_audio's `device` feature (docs/adr/0024-audio-mixer.md).
 cpal = "0.18"
+# Scripts in a project (docs/adr/0110-scripts-are-luau.md): Luau, built from the source it comes with.
+mlua = { version = "0.12", features = ["luau", "vendored"] }
 
 [profile.dev]
 opt-level = 1
