@@ -8,6 +8,7 @@ description = "Runs the port's Link and the kit's on the same pad input in the s
 [dependencies]
 eng_asset.workspace = true
 eng_collision.workspace = true
+eng_gfx.workspace = true
 eng_input.workspace = true
 eng_math.workspace = true
 oot_import.workspace = true

@@ -29,9 +29,12 @@
 //! the dropper's collectible flag in bits 8 to 13.
 //! Flags: reads collectible flag `collectibleFlag` at init (set: gone) and sets it once collected.
 
+use std::sync::Arc;
+
 use eng_gfx::{DrawCmd, MeshKey};
 use eng_math::{cos_s, sin_s, smooth_step_to_f, smooth_step_to_s};
 use glam::Vec3;
+use kit_project::{Fact, Kind as KitKind, Prefab, REMEMBERED, Setting};
 use kit_world::actor::*;
 use kit_world::actor_ctx::{ACTORCAT_MISC, ActorHandle, ActorImpl, ActorProfile};
 use kit_world::actor_schema::{ActorSchema, Field, Flag, FlagUse, Kind, ObjectNeed, Source};
@@ -42,6 +45,7 @@ use kit_world::pack::{BakeBody, BakeSegment, MeshBake, keys};
 use kit_world::audio::sfx::NA_SE_EV_BUTTERFRY_TO_FAIRY;
 use kit_world::effect::dead_sound::DEADSOUND_REPEAT_MODE_OFF;
 use kit_world::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
+use kit_world::things::{Thing, ThingKind};
 
 pub const ACTOR_EN_ITEM00: i16 = 0x0015;
 /// `ACTOR_EN_ELF` and `FAIRY_HEAL_TIMED`.
@@ -79,6 +83,20 @@ pub const SCHEMA: ActorSchema = ActorSchema {
     ],
     texts: &[],
 };
+
+const IS: Setting = Setting::new("is", KitKind::Drop, "what it is").needed();
+const TAKEN: &str = "taken";
+
+pub static KINDS: [ThingKind; 1] = [ThingKind {
+    prefab: Prefab { name: "pickups/one", about: "a rupee, a heart or anything else that lies there to be picked up", settings: &[IS, REMEMBERED], facts: &[Fact::new(TAKEN, "Link has taken it")], acts: &[] },
+    id: ACTOR_EN_ITEM00,
+    category: ACTORCAT_MISC,
+    flags: 0,
+    object: "gameplay_keep",
+    needs: &[OBJECT_GI_HEART],
+    look: 0,
+    init: EnItem00::placed,
+}];
 
 // `Item00Type` (actor.h).
 pub const ITEM00_RUPEE_GREEN: i16 = 0x00;
@@ -257,6 +275,18 @@ impl EnItem00 {
         if let Some(f) = &self.taken {
             play.set_fact(f, 1);
         }
+    }
+
+    /// One that's placed: gone if it was taken.
+    fn placed(mut actor: Actor, play: &mut PlayState, thing: Arc<Thing>) -> Box<dyn ActorImpl> {
+        actor.params = thing.dropped(IS.name).unwrap_or(ITEM00_RUPEE_GREEN);
+        let mut a = EnItem00::init(actor, play);
+        if play.thing_fact(&thing, TAKEN) {
+            a.base_mut().kill();
+        } else if let Some(i) = a.as_any_mut().downcast_mut::<EnItem00>() {
+            i.taken = Some(thing.fact(TAKEN));
+        }
+        a
     }
 
     /// `EnItem00_Init`.

@@ -60,6 +60,9 @@ pub const SCENE_FISHING_POND: u16 = 0x49;
 /// `R_UPDATE_RATE`.
 pub const R_UPDATE_RATE: u16 = 3;
 
+/// In `PlayState::exit_list`: ground that would be a way out and leads nowhere.
+pub const EXIT_NOWHERE: u16 = 0;
+
 /// What play needs from the asset pack and the content crate, shared by every play state of a
 /// session (a scene change keeps them).
 pub struct GameAssets {
@@ -75,6 +78,10 @@ pub struct GameAssets {
     pub overlays: Overlays,
     /// Each place's things, by its id (`crate::places`).
     pub things: std::collections::HashMap<u16, Vec<Arc<crate::things::Thing>>>,
+    /// Where the numbers in each place's ground lead, by its id: `PlayState::exit_list`.
+    pub exits: std::collections::HashMap<u16, Vec<u16>>,
+    /// The fact of each place and room that something asks whether it's been cleared.
+    pub cleared: std::collections::HashMap<(u16, i8), String>,
     /// Every fact of the project by its whole name: what it starts as and how long it lasts.
     pub facts: std::collections::BTreeMap<String, kit_project::FactInfo>,
     /// The English messages.
@@ -129,6 +136,8 @@ impl GameAssets {
             scripts: Default::default(),
             overlays,
             things: Default::default(),
+            exits: Default::default(),
+            cleared: Default::default(),
             facts: Default::default(),
             pack,
             skeletons: Default::default(),
@@ -446,17 +455,19 @@ impl PlayState {
         save: SaveContext,
         audio: crate::audio::GameAudio,
     ) -> Result<PlayState> {
-        Self::play_init_in_weather(assets, data, rules, save, audio, env::WEATHER_MODE_CLEAR)
+        Self::play_init_knowing(assets, data, rules, save, audio, env::WEATHER_MODE_CLEAR, Default::default())
     }
 
-    /// `Play_Init` with `gWeatherMode` too, as the last game state left it.
-    pub fn play_init_in_weather(
+    /// `Play_Init` with `gWeatherMode` too, as the last game state left it, and what the world
+    /// remembers: it says which things are there from the start.
+    pub fn play_init_knowing(
         assets: Arc<GameAssets>,
         data: Arc<crate::data::GameData>,
         rules: Arc<crate::player_lib::PlayerRules>,
         mut save: SaveContext,
         audio: crate::audio::GameAudio,
         weather_mode: u8,
+        facts: crate::facts::Facts,
     ) -> Result<PlayState> {
         let t = &assets.scenes;
         // (Cutscene_InitContext comes with the new play state's idle csCtx.)
@@ -501,7 +512,15 @@ impl PlayState {
         // The scene's own texts over the game's (a custom level's), the game's elsewhere.
         play.messages = Some(assets.messages_for(&scene_file));
         play.scene_id = scene_id;
+        play.facts = facts;
+        play.facts.enter(scene_id);
         play.things = assets.things.get(&scene_id).into_iter().flatten().map(|t| crate::things::Placed::new(t.clone())).collect();
+        // What's only for now is forgotten whichever way he comes in.
+        for t in assets.things.get(&scene_id).into_iter().flatten() {
+            for f in t.kind.prefab.facts.iter().filter(|f| f.for_now) {
+                play.facts.here.remove(&t.fact(f.name));
+            }
+        }
         play.cur_spawn = spawn;
         play.object_ctx = ObjectContext::init_bank();
         play.room_ctx = RoomContext::default();
@@ -514,12 +533,14 @@ impl PlayState {
             play.c_up_elf_msgs = Some(ld.c_up_elf_msg_num as usize - 1);
         }
         let entrance = ld.entrances.get(spawn).copied().with_context(|| format!("{scene_file}: no entrance-list entry {spawn}"))?;
-        let link_entry: ActorEntry = *ld.spawns.get(entrance.spawn as usize).with_context(|| format!("{scene_file}: no spawn {}", entrance.spawn))?;
+        let mut link_entry: ActorEntry = *ld.spawns.get(entrance.spawn as usize).with_context(|| format!("{scene_file}: no spawn {}", entrance.spawn))?;
+        if std::mem::take(&mut play.facts.by_blue_warp) && save.respawn_flag == 0 {
+            link_entry.params = crate::places::BY_BLUE_WARP;
+        }
         // play->linkAgeOnLoad = linkAge.
         play.link_age_on_load = if save.adult { crate::save::LINK_AGE_ADULT } else { crate::save::LINK_AGE_CHILD };
         play.link_object_id = if save.adult { OBJECT_LINK_BOY } else { OBJECT_LINK_CHILD };
         play.object_ctx.spawn(play.link_object_id);
-        play.transi_actors = ld.transition_actors.clone();
         // SCENE_CMD_ID_CUTSCENE_DATA: Scene_CommandCutsceneData.
         if let Some(k) = &ld.cutscene {
             match assets.cutscene_by_key(k) {
@@ -708,7 +729,7 @@ impl PlayState {
         let (data, rules) = (self.data.clone(), self.rules.clone());
         let next = match state {
             NextGameState::FileSelect => Ok(PlayState::file_select_init(assets, data, rules, save, std::mem::take(&mut self.sram), audio)),
-            NextGameState::Play | NextGameState::TitleSetup => PlayState::play_init_in_weather(assets, data, rules, save, audio, self.env_statics.weather_mode),
+            NextGameState::Play | NextGameState::TitleSetup => PlayState::play_init_knowing(assets, data, rules, save, audio, self.env_statics.weather_mode, self.facts.clone()),
         };
         match next {
             Ok(mut next) => {
@@ -750,10 +771,6 @@ impl PlayState {
                 // The cartridge's SRAM outlives the game states (FileSelect_Init has it already).
                 if next.file_select.is_none() {
                     next.sram = std::mem::take(&mut self.sram);
-                }
-                next.facts = std::mem::take(&mut self.facts);
-                if next.scene_id != self.scene_id {
-                    next.facts.leave();
                 }
                 *self = next;
             }
@@ -886,7 +903,7 @@ impl PlayState {
         if let Some(p) = self.player.and_then(|h| self.actors.get_mut(h)).and_then(|p| p.as_player_mut()) {
             p.set_boot_data(&data, room_type);
         }
-        self.spawn_transition_actors();
+        self.place_links();
         true
     }
 
@@ -927,7 +944,7 @@ impl PlayState {
         self.room_ctx.prev = Room::EMPTY;
         self.room_ram.keep_only(&[self.room_ctx.cur.num]);
         self.kill_actors_outside_rooms();
-        self.spawn_transition_actors();
+        self.place_links();
         self.col.water_room = self.room_ctx.cur.num.max(0) as u32;
         // Map_InitRoomData, then Map_SavePlayerInitialInfo outside SCENE_HYRULE_FIELD .. SCENE_LON_LON_RANCH;
         // Audio_SetEnvReverb.
@@ -959,9 +976,9 @@ impl PlayState {
         }
     }
 
-    /// `play->exitList`.
+    /// `play->exitList`: the entrance the ground of each number leads to, or `EXIT_NOWHERE`.
     pub fn exit_list(&self) -> &[u16] {
-        self.scene.as_ref().map(|s| s.layer_data().exits.as_slice()).unwrap_or(&[])
+        self.assets.as_ref().and_then(|a| a.exits.get(&self.scene_id)).map_or(&[], Vec::as_slice)
     }
 
     /// `play->pathList` (`Scene_CommandPathList`); empty without a scene from the pack.

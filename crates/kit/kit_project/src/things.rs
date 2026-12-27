@@ -10,6 +10,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::condition::{Condition, WORDS};
+use crate::goods::{Good, goods};
 use crate::{Facing, Problem, Project, is_id, nearest};
 
 /// Something placed in a place.
@@ -27,6 +28,10 @@ pub struct Thing {
     /// When it's there. Always, if left out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub when: Option<Condition>,
+    /// In a place of several rooms, the one it's in: it's there while Link is. A door or a passage
+    /// has two, the one behind it and the one it faces. Left out, it's there in every room.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rooms: Vec<u8>,
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub settings: BTreeMap<String, serde_json::Value>,
 }
@@ -86,16 +91,23 @@ pub struct Setting {
     pub kind: Kind,
     /// It has to be given.
     pub needed: bool,
+    /// The fewest points a path of its has.
+    pub points: usize,
     pub about: &'static str,
 }
 
 impl Setting {
     pub const fn new(name: &'static str, kind: Kind, about: &'static str) -> Setting {
-        Setting { name, kind, needed: false, about }
+        Setting { name, kind, needed: false, points: 1, about }
     }
 
     pub const fn needed(self) -> Setting {
         Setting { needed: true, ..self }
+    }
+
+    /// A path of at least `n` points.
+    pub const fn points(self, n: usize) -> Setting {
+        Setting { points: n, ..self }
     }
 }
 
@@ -113,7 +125,8 @@ pub enum Kind {
     Item,
     /// Something dropped on the ground, by its name.
     Drop,
-    /// What an enemy leaves behind: something dropped, or `nothing`. Left out, something by chance.
+    /// What's left behind by what's beaten or broken: something dropped, one of the original's
+    /// mixtures by chance, or `nothing`. Left out, the mixture its kind has.
     Loot,
     /// Words in the message box: a blank line starts a new box.
     Text(Board),
@@ -123,14 +136,40 @@ pub enum Kind {
     Path,
     /// A place and one of its spawns: `cave.mouth`, or `cave` for its first.
     Way,
+    /// One of the place's own spawns, by its name.
+    Spawn,
     /// Width, height and depth.
     Size([f32; 3]),
+    /// Red, green and blue, as `#c08040`.
+    Color([u8; 3]),
     /// A script, by its name.
     Script,
     /// Something of the original's, by the file it's in and its name: `object_tk/gDampeSkel`.
     Asset(Asset),
     /// Values with names of the project's own, for the thing's script.
     Values,
+    /// What a shop sells, spot by spot: `["deku_shield", null, { "item": "bow", "price": 100 }]`.
+    Goods,
+}
+
+/// `#c08040`: red, green and blue, two hexadecimal digits each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Color(pub [u8; 3]);
+
+impl std::str::FromStr for Color {
+    type Err = ();
+    fn from_str(s: &str) -> Result<Color, ()> {
+        let d = s.strip_prefix('#').filter(|d| d.len() == 6 && d.bytes().all(|b| b.is_ascii_hexdigit())).ok_or(())?;
+        let n = u32::from_str_radix(d, 16).map_err(|_| ())?;
+        Ok(Color([(n >> 16) as u8, (n >> 8) as u8, n as u8]))
+    }
+}
+
+impl std::fmt::Display for Color {
+    fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+        let [r, g, b] = self.0;
+        write!(f, "#{r:02x}{g:02x}{b:02x}")
+    }
 }
 
 /// What of the original's a setting names.
@@ -159,11 +198,17 @@ pub struct Fact {
     pub about: &'static str,
     /// Saved with the game whatever the thing's `remembered` says.
     pub for_good: bool,
+    /// Forgotten when Link leaves the place, whatever it says.
+    pub for_now: bool,
 }
 
 impl Fact {
     pub const fn new(name: &'static str, about: &'static str) -> Fact {
-        Fact { name, about, for_good: false }
+        Fact { name, about, for_good: false, for_now: false }
+    }
+
+    pub const fn for_now(self) -> Fact {
+        Fact { for_now: true, ..self }
     }
 
     pub const fn for_good(self) -> Fact {
@@ -176,6 +221,33 @@ impl Fact {
 pub struct Act {
     pub name: &'static str,
     pub about: &'static str,
+    /// They do it as they speak, at one of a line's boxes (`Line::gestures`), rather than once it's
+    /// been said (`does`).
+    pub gesture: bool,
+}
+
+impl Act {
+    pub const fn new(name: &'static str, about: &'static str) -> Act {
+        Act { name, about, gesture: false }
+    }
+
+    pub const fn gesture(name: &'static str, about: &'static str) -> Act {
+        Act { name, about, gesture: true }
+    }
+}
+
+/// The fact every room brings, `room_2.cleared`: Link has beaten the enemies there. In a room whose
+/// fact something asks for they don't come back.
+pub const CLEARED: Fact = Fact::new("cleared", "Link has beaten the enemies in the room").for_good();
+
+/// The room `room_2` is.
+pub fn room_of(name: &str) -> Option<u8> {
+    name.strip_prefix("room_")?.parse().ok().filter(|n| room_name(*n) == name)
+}
+
+/// What a condition calls a room.
+pub fn room_name(n: u8) -> String {
+    format!("room_{n}")
 }
 
 /// The setting any thing with facts has: whether they're saved.
@@ -191,8 +263,12 @@ pub struct Catalogue {
     pub has: Vec<&'static str>,
     /// What can be dropped (`Kind::Drop`).
     pub drops: Vec<&'static str>,
+    /// The mixtures something's dropped from by chance (`Kind::Loot`).
+    pub mixes: Vec<&'static str>,
     /// What a condition can ask whether Link is wearing.
     pub wears: Vec<&'static str>,
+    /// What a shop can sell (`Kind::Goods`), with what it costs in the original, if a shop there sells it.
+    pub sells: Vec<(&'static str, Option<i16>)>,
 }
 
 impl Catalogue {
@@ -216,11 +292,13 @@ pub enum Value {
     Text(String),
     Talk(String),
     Path(String),
+    Spawn(String),
     Way {
         place: String,
         spawn: String,
     },
     Size([f32; 3]),
+    Color([u8; 3]),
     Script(String),
     Asset {
         /// Left out for an animation of its model's file.
@@ -228,6 +306,7 @@ pub enum Value {
         name: String,
     },
     Values(serde_json::Map<String, serde_json::Value>),
+    Goods(Vec<Option<Good>>),
 }
 
 /// A thing's settings, by name: what the project gives, and the defaults.
@@ -257,6 +336,13 @@ impl Settings {
     pub fn size(&self, name: &str) -> [f32; 3] {
         if let Some(Value::Size(s)) = self.get(name) { *s } else { [0.0; 3] }
     }
+    pub fn color(&self, name: &str) -> [u8; 3] {
+        if let Some(Value::Color(c)) = self.get(name) { *c } else { [255; 3] }
+    }
+    /// What's on each spot of the shelves.
+    pub fn goods(&self, name: &str) -> &[Option<Good>] {
+        if let Some(Value::Goods(g)) = self.get(name) { g } else { &[] }
+    }
     /// The file and the name.
     pub fn asset(&self, name: &str) -> Option<(Option<&str>, &str)> {
         if let Some(Value::Asset { file, name }) = self.get(name) { Some((file.as_deref(), name)) } else { None }
@@ -285,6 +371,15 @@ impl Project {
             _ => return Err(format!("\"{name}\" has too many parts: a fact is place.thing.fact at most")),
         };
         let p = self.places.get(place).ok_or_else(|| format!("{name}: there's no place \"{place}\"{}", nearest(place, self.places.keys())))?;
+        if fact == CLEARED.name
+            && !p.things.iter().any(|t| t.id == thing)
+            && let Some(n) = room_of(thing)
+        {
+            return match p.has_enemies(n) {
+                true => Ok((format!("{place}.{thing}.{fact}"), FactInfo::default())),
+                false => Err(format!("{name}: there's nothing to beat in room {n} of \"{place}\", so it's never cleared")),
+            };
+        }
         let t = p.things.iter().find(|t| t.id == thing).ok_or_else(|| format!("{name}: there's no thing \"{thing}\" in \"{place}\"{}", nearest(thing, p.things.iter().map(|t| &t.id))))?;
         let prefab = kinds.prefab(&t.prefab).ok_or_else(|| format!("{name}: \"{thing}\" is a \"{}\", which there isn't", t.prefab))?;
         let Some(of) = prefab.facts.iter().find(|f| f.name == fact) else {
@@ -295,7 +390,7 @@ impl Project {
             });
         };
         let left_out = prefab.settings.iter().find(|s| s.name == REMEMBERED.name).is_none_or(|s| s.kind != Kind::YesNo(false));
-        let remembered = of.for_good || t.settings.get(REMEMBERED.name).and_then(|v| v.as_bool()).unwrap_or(left_out);
+        let remembered = of.for_good || !of.for_now && t.settings.get(REMEMBERED.name).and_then(|v| v.as_bool()).unwrap_or(left_out);
         Ok((format!("{place}.{thing}.{fact}"), FactInfo { starts: 0, lasts: if remembered { Lasts::ForGood } else { Lasts::UntilYouLeave } }))
     }
 
@@ -308,7 +403,7 @@ impl Project {
         });
         c.asks(&mut |of| match of {
             Condition::Has(i) if !kinds.has.contains(&i.as_str()) => wrong = Some(unknown("item", i, &kinds.has)),
-            Condition::Wears(i) if !kinds.wears.contains(&i.as_str()) => wrong = Some(unknown("mask", i, &kinds.wears)),
+            Condition::Wears(i) if !kinds.wears.contains(&i.as_str()) => wrong = Some(unknown("something to wear", i, &kinds.wears)),
             _ => {}
         });
         wrong.map_or(Ok(c), Err)
@@ -324,7 +419,7 @@ impl Project {
         }
         for s in prefab.settings {
             let v = match thing.settings.get(s.name).filter(|v| !v.is_null()) {
-                Some(v) => match self.value(kinds, place, s.kind, v) {
+                Some(v) => match self.value(kinds, place, s, v) {
                     Ok(v) => Some(v),
                     Err(e) => {
                         say(format!("{}: {e}", s.name));
@@ -351,9 +446,9 @@ impl Project {
         (when, out)
     }
 
-    fn value(&self, kinds: &Catalogue, place: &str, kind: Kind, v: &serde_json::Value) -> Result<Value, String> {
+    fn value(&self, kinds: &Catalogue, place: &str, setting: &Setting, v: &serde_json::Value) -> Result<Value, String> {
         let text = |what: &str| v.as_str().ok_or_else(|| format!("{v} should be {what}, in quotes"));
-        Ok(match kind {
+        Ok(match setting.kind {
             Kind::YesNo(_) => Value::YesNo(v.as_bool().ok_or_else(|| format!("{v} should be true or false"))?),
             Kind::Number(from, to, _) => match v.as_f64().map(|n| n as f32) {
                 Some(n) if (from..=to).contains(&n) => Value::Number(n),
@@ -372,7 +467,7 @@ impl Project {
             Kind::Drop => named("thing to drop", text("something to drop")?, &kinds.drops).map(Value::Drop)?,
             Kind::Loot => match text("something to drop, or nothing")? {
                 "nothing" => Value::Loot(None),
-                s => Value::Loot(Some(named("thing to drop", s, &kinds.drops)?)),
+                s => Value::Loot(Some(named("thing to drop", s, &[&kinds.drops[..], &kinds.mixes].concat())?)),
             },
             Kind::Text(_) => Value::Text(text("words")?.to_string()),
             Kind::Talk => {
@@ -385,10 +480,19 @@ impl Project {
             Kind::Path => {
                 let s = text("a path")?;
                 let paths = self.places.get(place).map(|p| &p.paths);
-                if !paths.is_some_and(|p| p.contains_key(s)) {
-                    return Err(format!("this place has no path \"{s}\"{}", nearest(s, paths.into_iter().flat_map(|p| p.keys()))));
+                match paths.and_then(|p| p.get(s)) {
+                    None => return Err(format!("this place has no path \"{s}\"{}", nearest(s, paths.into_iter().flat_map(|p| p.keys())))),
+                    Some(p) if p.len() < setting.points => return Err(format!("the path \"{s}\" needs {} points or more", setting.points)),
+                    Some(_) => Value::Path(s.into()),
                 }
-                Value::Path(s.into())
+            }
+            Kind::Spawn => {
+                let s = text("a spawn")?;
+                let spawns = self.places.get(place).map(|p| &p.spawns);
+                if !spawns.is_some_and(|p| p.contains_key(s)) {
+                    return Err(format!("this place has no spawn \"{s}\"{}", nearest(s, spawns.into_iter().flat_map(|p| p.keys()))));
+                }
+                Value::Spawn(s.into())
             }
             Kind::Way => {
                 let s = text("a place, or place.spawn")?;
@@ -404,6 +508,7 @@ impl Project {
                 Ok(s) if s.iter().all(|&n| n > 0.0) => Value::Size(s),
                 _ => return Err(format!("{v} should be [width, height, depth], each more than 0")),
             },
+            Kind::Color(_) => Value::Color(text("a colour")?.parse::<Color>().map_err(|_| format!("{v} should be a colour, as \"#c08040\""))?.0),
             Kind::Script => {
                 let s = text("a script")?;
                 if !self.scripts.contains_key(s) {
@@ -419,6 +524,7 @@ impl Project {
                     None => return Err(format!("\"{s}\" should have the file it's in before it, such as object_tk/gDampeSkel")),
                 }
             }
+            Kind::Goods => Value::Goods(goods(kinds, v, &mut |c| self.condition(kinds, place, c))?),
             Kind::Values => Value::Values(v.as_object().ok_or_else(|| format!("{v} should be names and values, such as {{ \"speed\": 3 }}"))?.clone()),
         })
     }
@@ -441,6 +547,12 @@ impl Project {
                 }
                 if p.things[..i].iter().any(|o| o.id == t.id) {
                     say("there are two things of this name".into());
+                }
+                if room_of(&t.id).is_some() {
+                    say("this can't be a thing's name: it's how conditions call a room".into());
+                }
+                if t.rooms.len() > 2 {
+                    say("a thing is in one room, or between two".into());
                 }
                 if t.at.iter().any(|c| c.abs() > i16::MAX as f32) {
                     say(format!("it's too far out: a place reaches {} units from its middle", i16::MAX));
@@ -470,7 +582,8 @@ fn left_out(kind: Kind) -> Option<Value> {
         Kind::Number(_, _, n) => n.map(Value::Number),
         Kind::Choice(_) => Some(Value::Choice(0)),
         Kind::Size(s) => Some(Value::Size(s)),
-        Kind::When | Kind::Item | Kind::Drop | Kind::Loot | Kind::Text(_) | Kind::Talk | Kind::Path | Kind::Way | Kind::Script | Kind::Asset(_) | Kind::Values => None,
+        Kind::Color(c) => Some(Value::Color(c)),
+        Kind::When | Kind::Item | Kind::Drop | Kind::Loot | Kind::Text(_) | Kind::Talk | Kind::Path | Kind::Spawn | Kind::Way | Kind::Script | Kind::Asset(_) | Kind::Values | Kind::Goods => None,
     }
 }
 

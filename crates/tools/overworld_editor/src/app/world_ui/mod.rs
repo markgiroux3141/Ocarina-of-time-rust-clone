@@ -38,6 +38,8 @@ pub(super) struct WorldUi {
     landing: bool,
     /// Why the place's shape can't be shown.
     no_shape: Option<String>,
+    /// The shape of the place being edited, if the builder doesn't draw it.
+    shape: Option<Arc<shape::Fixed>>,
     marks: Vec<marks::Mark>,
     /// What the Things tool places, and which way it faces (degrees clockwise from north).
     prefab: String,
@@ -68,6 +70,7 @@ impl Default for WorldUi {
             shapes: Default::default(),
             landing: false,
             no_shape: None,
+            shape: None,
             marks: vec![],
             prefab: "pots/clay".into(),
             facing: 180.0,
@@ -128,6 +131,7 @@ impl App {
         self.problems.clear();
         self.fit_pending = true;
         self.wui.no_shape = None;
+        self.wui.shape = None;
         self.wui.landing = false;
         self.wui.walk_for = None;
         if let Some(v) = &mut self.v3 {
@@ -156,6 +160,7 @@ impl App {
                 }
                 self.scene = Some(f.scene.clone());
                 self.floors = Some(f.scene.clone());
+                self.wui.shape = Some(f);
             }
             Err(e) => self.wui.no_shape = Some(e),
         }

@@ -307,6 +307,11 @@ impl ObjSwitch {
         play.fact(&self.on) != 0
     }
 
+    /// Something holds it down.
+    pub fn held_down(&self, play: &PlayState) -> bool {
+        self.ty() == FLOOR && self.sub_type() == HELD && self.is_on(play)
+    }
+
     /// How many updates it stays on, if not for good.
     fn lasts(&self) -> Option<i32> {
         let s = self.thing.settings.number("lasts").filter(|_| self.sub_type() == ONCE)?;

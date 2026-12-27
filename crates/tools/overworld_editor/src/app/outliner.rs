@@ -192,16 +192,6 @@ impl App {
             s @ (Sel::Thing(_) | Sel::Spawn(_) | Sel::Step(..)) => self.mark_point(s).map(|p| [p[0], p[1]]).into_iter().collect(),
             _ => vec![],
         };
-        if pts.is_empty() {
-            return;
-        }
-        let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
-        for p in &pts {
-            bb = [bb[0].min(p[0]), bb[1].min(p[1]), bb[2].max(p[0]), bb[3].max(p[1])];
-        }
-        let pad = 350.0;
-        let bb = [bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad];
-        self.view.fit(bb);
         let z = match self.sel {
             Sel::Loop(l) => edit::loop_z(&self.doc, l),
             Sel::Prop(i) => self.prop_z(i).unwrap_or(self.doc.outline.z),
@@ -209,6 +199,21 @@ impl App {
             s @ (Sel::Thing(_) | Sel::Spawn(_) | Sel::Walk(_) | Sel::Step(..)) => self.mark_point(s).map_or(0.0, |p| p[2]),
             _ => self.doc.outline.z,
         };
+        self.frame_points(&pts, z);
+    }
+
+    /// Fits the plan and the 3D view round `pts`, `z` high.
+    pub(super) fn frame_points(&mut self, pts: &[P2], z: f64) {
+        if pts.is_empty() {
+            return;
+        }
+        let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        for p in pts {
+            bb = [bb[0].min(p[0]), bb[1].min(p[1]), bb[2].max(p[0]), bb[3].max(p[1])];
+        }
+        let pad = 350.0;
+        let bb = [bb[0] - pad, bb[1] - pad, bb[2] + pad, bb[3] + pad];
+        self.view.fit(bb);
         if let Some(v) = &mut self.v3 {
             v.cam.frame(bb, z, v.aspect);
         }

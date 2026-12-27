@@ -8,9 +8,14 @@ use eng_input::pad::{BTN_A, BTN_B, BTN_START, PadState};
 use glam::Vec3;
 use kit_app::session::{Session, Start};
 use kit_play::PlayExt;
+use kit_play::boss_goma::{self, BossGoma};
+use kit_play::door_warp1::DoorWarp1;
 use kit_play::en_box::{self, EnBox};
 use kit_play::en_firefly::EnFirefly;
+use kit_play::en_girla::EnGirlA;
 use kit_play::gate::{self, Gate};
+use kit_play::{en_dekunuts, en_hintnuts, en_sw};
+use kit_play::obj_oshihiki::{self, ObjOshihiki};
 use kit_project::{Facing, Project, Spawn};
 use kit_world::collision_check::AC_HIT;
 use kit_world::play::{PlayState, scripted_input};
@@ -286,6 +291,39 @@ fn a_hundred_chests_remember() {
     }
 }
 
+/// The original had a second block on the switch for when Link comes back.
+#[test]
+fn a_block_stays_on_its_switch() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("block");
+    let start = yard(
+        &f,
+        json!([
+            { "id": "plate", "prefab": "switches/floor", "at": [0, 0, 0], "settings": { "works": "held" } },
+            { "id": "block", "prefab": "blocks/small", "at": [-300, 0, 0], "settings": { "stays_on_switch": true } },
+            { "id": "loose", "prefab": "blocks/small", "at": [300, 0, 0] },
+        ]),
+    );
+    let mut s = play(&start);
+    let blocks = |s: &Session| ["yard.block", "yard.loose"].map(|n| s.play.things.iter().find(|t| t.thing.name == n).unwrap().actor.unwrap());
+    let at = |s: &Session| blocks(s).map(|h| s.play.actors.actor(h).unwrap().world_pos);
+    // As if Link had pushed them, the one into a hollow with a switch in it.
+    for (h, to) in blocks(&s).into_iter().zip([Vec3::new(0.0, 40.0, 0.0), Vec3::new(300.0, 40.0, 200.0)]) {
+        let b = s.play.actors.downcast_mut::<ObjOshihiki>(h).unwrap();
+        (b.actor.world_pos, b.actor.home_pos, b.action) = (to, to, obj_oshihiki::Action::OnActor);
+    }
+    wait(&mut s, 60);
+    let facts = |s: &Session| ["plate.on", "block.settled", "loose.settled"].map(|n| s.play.fact(&format!("yard.{n}")));
+    assert_eq!((facts(&s), at(&s)[1]), ([1, 1, 0], Vec3::new(300.0, 0.0, 200.0)));
+    s.play.reload_scene(s.play.save.entrance_index);
+    wait(&mut s, 60);
+    let [block, loose] = at(&s);
+    assert_eq!((facts(&s), block.x, block.z, loose), ([1, 1, 0], 0.0, 0.0, Vec3::new(300.0, 0.0, 0.0)));
+    assert!(block.y < 5.0, "{block}");
+}
+
 #[test]
 fn a_pot_holds_its_heart_piece_once() {
     if no_pack() {
@@ -413,7 +451,7 @@ fn dampe_keeps_his_hours_in_the_graveyard() {
     let mut start = yard(&f, json!([]));
     let mut p = Project::read(&start.folder).unwrap();
     let c = kit_convert::place(&kit_world::pack::GamePack::open_default().unwrap(), "graveyard").unwrap();
-    p.add_ready("graveyard", c.place, c.conversations).unwrap();
+    p.add_ready("graveyard", c.place, c.conversations, c.facts).unwrap();
     p.write().unwrap();
     start.place = Some("graveyard".into());
     let dampe = |s: &Session| there(s).contains(&"graveyard.dampe".to_string());
@@ -536,4 +574,195 @@ fn a_game_given_up_starts_again() {
     wait(&mut s, 40);
     assert!(s.play.save.health > 0 && !s.play.given_up);
     assert_eq!(s.play.player().actor.world_pos.z, 300.0, "where a new game starts");
+}
+
+/// How many of an actor there are.
+fn count(s: &Session, id: i16) -> usize {
+    s.play.actors.all().into_iter().filter(|&h| s.play.actors.actor(h).is_some_and(|a| a.id == id)).count()
+}
+
+/// A bug let out by soft soil brings its Gold Skulltula, and once Link has the token neither is there.
+#[test]
+fn a_bug_in_the_soil_brings_a_gold_skulltula() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("soil");
+    let start = yard(
+        &f,
+        json!([
+            { "id": "soil", "prefab": "ground/bug_soil", "at": [0, 0, 200], "when": "not spider.taken" },
+            { "id": "spider", "prefab": "skulltulas/gold", "at": [0, 0, 200], "when": "soil.fed", "settings": { "comes": "out_of_the_ground" } },
+        ]),
+    );
+    let mut s = play(&start);
+    let spiders = |s: &Session| count(s, en_sw::ACTOR_EN_SW);
+    // A bottle of bugs on C-Left.
+    let bugs = |s: &mut Session| {
+        put(s, 0.0, 240.0);
+        s.play.save.equip_item_on_c(0, 0x1D);
+        press(s, eng_input::pad::BTN_CLEFT);
+        wait(s, 500);
+    };
+    // Nothing for one that isn't fed, however often he comes.
+    assert_eq!((spiders(&s), s.play.fact("yard.soil.fed")), (0, 0));
+    bugs(&mut s);
+    assert_eq!((spiders(&s), s.play.fact("yard.soil.fed")), (1, 1));
+    // Leaving it there, he has to feed it again.
+    s.play.reload_scene(s.play.save.entrance_index);
+    wait(&mut s, 40);
+    assert_eq!((spiders(&s), s.play.fact("yard.soil.fed")), (0, 0));
+    bugs(&mut s);
+    s.play.set_fact("yard.spider.taken", 1);
+    s.play.reload_scene(s.play.save.entrance_index);
+    wait(&mut s, 40);
+    bugs(&mut s);
+    assert_eq!((spiders(&s), there(&s)), (0, vec![]));
+}
+
+/// A scrub that isn't wanted any more takes its flower with it, and comes back with one.
+#[test]
+fn a_scrub_and_its_flower_go_together() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("flower");
+    let start = yard(
+        &f,
+        json!([
+            { "id": "switch", "prefab": "switches/floor", "at": [500, 0, 200] },
+            { "id": "mad", "prefab": "enemies/mad_scrub", "at": [-100, 0, 900], "when": "not switch.on" },
+            { "id": "scrub", "prefab": "enemies/deku_scrub", "at": [100, 0, 900], "when": "not switch.on" },
+        ]),
+    );
+    let mut s = play(&start);
+    let both = |s: &Session| (count(s, en_dekunuts::ACTOR_EN_DEKUNUTS), count(s, en_hintnuts::ACTOR_EN_HINTNUTS));
+    assert_eq!(both(&s), (2, 2));
+    s.play.set_fact("yard.switch.on", 1);
+    wait(&mut s, 10);
+    assert_eq!(both(&s), (0, 0));
+    s.play.set_fact("yard.switch.on", 0);
+    wait(&mut s, 10);
+    assert_eq!(both(&s), (2, 2));
+}
+
+/// A shop in a yard: the last of something is sold, and stays so; something comes when it should.
+#[test]
+fn a_shop_sells_the_last_of_something() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("shop");
+    let sells = json!([null, null, {"item": "heart_piece", "price": 7, "name": "Odd Stone", "says": "It beats.", "left": 1}, null, "deku_nuts_5", null, null, {"item": "bow", "price": 3, "when": "shop.sold_3"}]);
+    let start = yard(&f, json!([{"id": "shop", "prefab": "people/goron_shopkeeper", "at": [0, 0, 100], "facing": 180, "settings": {"sells": sells, "welcome": "Hey!"}},
+        {"id": "flag", "prefab": "signs/square", "at": [300, 0, 0], "when": "shop.sold_3", "settings": {"says": "Sold!"}}]));
+    let mut s = play(&start);
+    let goods = |s: &Session| s.play.actors.all().iter().filter_map(|h| s.play.actors.downcast::<EnGirlA>(*h)).map(|g| (g.thing.goods[0].as_ref().unwrap().item, g.sold_out)).collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(goods(&s), [("heart_piece", false), ("deku_nuts_5", false)].into());
+    // He's asked, the right shelf looked at, and its upper left spot chosen and bought.
+    put(&mut s, 0.0, 170.0);
+    s.play.save.rupees = 10;
+    let buy = "n10,a1,n50,a1,n50,r3,n40,u3,n30,a1,n40,a1,n100,a1,n60,a1,n60,a1,n60,b1,n40,b1,n60";
+    let mut prev = PadState::default();
+    let mut seen = std::collections::BTreeSet::new();
+    for now in eng_input::pad::script(buy).unwrap() {
+        s.play.tick_with(scripted_input(prev, now));
+        prev = now;
+        seen.insert(s.play.msg_ctx.text_id);
+    }
+    assert_eq!((s.play.save.rupees, s.play.fact("yard.shop.sold_3")), (3, 1), "{seen:x?}");
+    assert_eq!(goods(&s), [("heart_piece", true), ("deku_nuts_5", false), ("bow", false)].into());
+    s.play.sram.writes += 1;
+    s.keep_save().unwrap();
+    // Whatever asks what's remembered finds it at once.
+    let start = Start { carry_on: true, ..start };
+    let mut s = Session::new(start.clone()).unwrap();
+    wait(&mut s, 2);
+    assert!(there(&s).iter().any(|t| t == "yard.flag"), "{:?}", there(&s));
+    let s = play(&start);
+    assert!(goods(&s).contains(&("heart_piece", true)));
+}
+
+/// Queen Gohma in a yard, turned a quarter from how her own room is: she's met, fought, beaten and left
+/// by a blue warp that leads where the project says.
+#[test]
+fn queen_gohma_fights_in_a_yard() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("gohma");
+    let start = yard(
+        &f,
+        json!([
+            { "id": "gohma", "prefab": "bosses/gohma", "at": [-200, 0, 0], "settings": { "meets_at": "met", "leads_to": "cave.mouth", "gives": "kokiris_emerald", "health": 1 } },
+            { "id": "slab", "prefab": "gates/slab", "at": [520, 0, -300], "facing": 270, "settings": { "opens_when": "not gohma.awake" } },
+        ]),
+    );
+    // 300 and 650 from her in her own room, a quarter turn on, and so is the way he looks.
+    let looks = -0x705C + 0x4000;
+    let mut p = Project::read(&start.folder).unwrap();
+    p.places.get_mut("yard").unwrap().spawns.insert("met".into(), Spawn { at: [450.0, 0.0, -300.0], facing: Facing::from_game_angle(looks), ..Default::default() });
+    p.info.start.link = kit_project::Age::Child;
+    p.write().unwrap();
+    let mut s = play(&start);
+    let pad = |s: &mut Session, pad: &str| {
+        let mut prev = PadState::default();
+        for p in eng_input::pad::script(pad).unwrap() {
+            s.play.tick_with(scripted_input(prev, p));
+            prev = p;
+        }
+    };
+    let has = |s: &Session, name: &str| s.play.actors.all().iter().any(|&h| s.play.actors.get(h).is_some_and(|a| a.name() == name));
+    let slab = |s: &Session| s.play.actors.all().iter().find_map(|&h| Some(s.play.actors.downcast::<Gate>(h)?.action)).unwrap();
+    assert_eq!((s.play.fact("yard.gohma.awake"), slab(&s)), (0, gate::Action::Open));
+    put(&mut s, 500.0, -300.0);
+    wait(&mut s, 300);
+    let a = &s.play.player().actor;
+    assert_eq!((a.world_pos.x, a.world_pos.z, a.shape_rot.y), (450.0, -300.0, looks));
+    assert_eq!((s.play.fact("yard.gohma.awake"), s.play.fact("yard.gohma.met"), slab(&s)), (1, 0, gate::Action::Shut));
+    // Up at her, and she comes down.
+    s.play.place_player(Vec3::new(330.0, 0.0, -220.0), looks);
+    pad(&mut s, "n20,^2");
+    run(&mut s, 60, PadState { stick_y: -25, ..Default::default() });
+    wait(&mut s, 300);
+    assert_eq!(s.play.fact("yard.gohma.met"), 1);
+    fn she(s: &mut Session) -> &mut BossGoma {
+        let h = s.play.actors.all().into_iter().find(|&h| s.play.actors.downcast::<BossGoma>(h).is_some()).expect("she's there");
+        s.play.actors.downcast_mut::<BossGoma>(h).unwrap()
+    }
+    let g = she(&mut s);
+    assert_eq!(g.actor.world_pos.y, 0.0, "she's on the floor");
+    (g.action, g.frames_until_next_action, g.patience_timer) = (boss_goma::Action::FloorStunned, 300, 0);
+    let (at, yaw) = (g.actor.world_pos, g.actor.world_rot.y);
+    let r = eng_math::binang_to_rad(yaw);
+    s.play.place_player(at + Vec3::new(r.sin(), 0.0, r.cos()) * 110.0, yaw.wrapping_add(i16::MIN));
+    // The sword drawn, then a leap at her eye: a flat swing goes under it.
+    pad(&mut s, "n10,b1,n30,z10,za1,z20,n1000");
+    assert_eq!((s.play.fact("yard.gohma.beaten"), s.play.fact("yard.gohma.taken")), (1, 0));
+    assert!(has(&s, "bosses/heart_container"));
+
+    let warp = |s: &Session| s.play.actors.all().iter().find_map(|&h| Some(s.play.actors.downcast::<DoorWarp1>(h)?.actor.world_pos));
+    let at = warp(&s).expect("she's left a warp");
+    put(&mut s, at.x + 20.0, at.z);
+    for _ in 0..300 {
+        if s.place() == "cave" {
+            break;
+        }
+        wait(&mut s, 1);
+    }
+    assert_eq!(s.place(), "cave");
+    wait(&mut s, 2);
+    assert!(s.play.holds(Some(&"has kokiris_emerald".parse().unwrap())));
+    let y = s.play.player().actor.world_pos.y;
+    assert!(y > 100.0, "he comes down out of the air, not from {y}");
+    wait(&mut s, 200);
+    let a = s.play.player().actor.world_pos;
+    assert_eq!((a.x, a.y), (0.0, 0.0));
+
+    // She stays beaten, and what she left is there.
+    s.play.reload_scene(s.world.entrance("yard", "start").unwrap());
+    wait(&mut s, 60);
+    assert_eq!((has(&s, "bosses/gohma"), has(&s, "bosses/heart_container")), (false, true));
+    assert_eq!((warp(&s).is_some(), slab(&s)), (true, gate::Action::Open));
+    assert_ne!(s.play.player().action, kit_play::player::Action::BlueWarpArrive);
 }

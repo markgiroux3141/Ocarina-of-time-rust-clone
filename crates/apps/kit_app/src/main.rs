@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result, ensure};
 use clap::{Args, Parser, Subcommand};
+use eng_input::pad::{self, PadState};
 use glam::Vec3;
 use kit_app::session::{self, Start};
 use kit_project::{Age, Facing, Project, TimeOfDay, nearest};
@@ -116,6 +117,10 @@ struct Play {
     /// With --picture: after this many updates (20 a second).
     #[arg(long, default_value_t = 60)]
     after: usize,
+    /// With --picture: what's held on the pad until then, such as n20,u40,a1: letters and for how many
+    /// updates (u d l r the stick, a b z, s for R, x c v C-Left, C-Down and C-Right, n nothing).
+    #[arg(long)]
+    pad: Option<String>,
     /// An asset pack other than the current one.
     #[arg(long)]
     pack: Option<PathBuf>,
@@ -134,11 +139,14 @@ fn main() -> Result<()> {
             if let Some(o) = original {
                 let c = kit_convert::place(&kit_world::pack::GamePack::open_default()?, &o)?;
                 let things = c.place.things.len();
-                p.add_ready(&place, c.place, c.conversations)?;
+                p.add_ready(&place, c.place, c.conversations, c.facts)?;
                 p.write()?;
                 println!("Added the place \"{place}\", with {things} things.");
                 if !c.left_out.is_empty() {
                     println!("Not in the kit yet: {}.", c.left_out.iter().map(|(n, k)| format!("{n} ({k})")).collect::<Vec<_>>().join(", "));
+                }
+                for l in &c.loose {
+                    println!("Not as it was: {l}.");
                 }
                 return Ok(());
             }
@@ -197,7 +205,8 @@ fn main() -> Result<()> {
             let start = Start { folder: o.project, place: o.place, spawn: o.spawn, at, link, time: o.time, all_items: o.all_items, pack: o.pack, carry_on: o.carry_on, saves: None };
             match o.picture {
                 Some(to) => {
-                    kit_app::picture(start, o.after, &to)?;
+                    let pad = o.pad.map_or_else(|| Ok(vec![PadState::default(); o.after]), |p| pad::script(&p)).map_err(anyhow::Error::msg)?;
+                    kit_app::picture(start, &pad, &to)?;
                     println!("{}", to.display());
                 }
                 None => kit_app::window::run(start, !o.no_audio, (o.width, o.height))?,

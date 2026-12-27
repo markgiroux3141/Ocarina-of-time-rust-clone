@@ -69,6 +69,7 @@ pub mod save;
 pub mod scene;
 pub mod scene_table;
 pub mod shadow;
+pub mod shop;
 pub mod sfx_source;
 pub mod skelanime;
 pub mod skelanime_std;

@@ -30,8 +30,10 @@ use kit_world::actor::{ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_
 use kit_world::actor_ctx::{ACTORCAT_DOOR, ActorImpl, audio_play_actor_sfx2};
 use kit_world::audio::sfx::{NA_SE_EV_CHAIN_KEY_UNLOCK, NA_SE_EV_DOOR_CLOSE, NA_SE_EV_IRON_DOOR_CLOSE, NA_SE_EV_IRON_DOOR_OPEN, NA_SE_OC_DOOR_OPEN};
 use kit_world::pack::keys;
+use kit_world::play_scene::EXIT_NOWHERE;
 use kit_world::play::{DrawOut, PlayState, RenderState, ViewInfo};
 use kit_world::skelanime_std::{Anim, SkelAnimeStd};
+use kit_world::surface::SurfaceType;
 use kit_world::things::{Thing, ThingKind};
 
 use crate::player::{PLAYER_DOORTYPE_HANDLE, Player, STATE1_27};
@@ -39,7 +41,7 @@ use crate::player::{PLAYER_DOORTYPE_HANDLE, Player, STATE1_27};
 pub const ACTOR_EN_DOOR: i16 = 0x0009;
 
 const SETTINGS: &[Setting] = &[
-    Setting::new("leads_to", Kind::Way, "the place behind it: a place, or place.spawn (left out: only its other side)"),
+    Setting::new("leads_to", Kind::Way, "the place behind it: a place, or place.spawn (left out: only its other side, or where the original's ground behind it leads)"),
     Setting::new("needs_key", Kind::YesNo(false), "it's chained until Link opens it with a small key"),
     Setting::new("opens_when", Kind::When, "it opens only while this holds"),
     Setting::new("says", Kind::Text(Board::Talk), "what Link reads while it doesn't open (one that says something and has no \"opens_when\" never opens)"),
@@ -116,6 +118,8 @@ pub struct EnDoor {
     pub lock_timer: i16,
     pub action: Action,
     anims: Vec<Anim>,
+    /// Where the ground behind it leads, if that's a way out: `Some(None)`, nowhere.
+    ground: Option<Option<u16>>,
     thing: Arc<Thing>,
 }
 
@@ -131,7 +135,8 @@ impl EnDoor {
         };
         // SkelAnime_Init(&gDoorSkel, &gDoorAdultOpeningLeftAnim, 5): the skeleton's 4 limbs.
         let skel = SkelAnimeStd::init_flex(4, anims.first().cloned());
-        let mut d = EnDoor { actor, skel, open_anim: 0, player_is_opening: false, lock_timer: 0, action: Action::Idle, anims, thing };
+        let mut d = EnDoor { actor, skel, open_anim: 0, player_is_opening: false, lock_timer: 0, action: Action::Idle, anims, ground: None, thing };
+        d.ground = d.ground_leads(play);
         if d.anims.len() != DOOR_ANIMS.len() {
             d.actor.kill();
             return d;
@@ -167,7 +172,17 @@ impl EnDoor {
 
     /// The entrance it leads to, if it leads to another place.
     pub fn way(&self) -> Option<u16> {
-        self.thing.way("leads_to")
+        self.thing.way("leads_to").or(self.ground.flatten())
+    }
+
+    /// In a place with the original's shape a door that leads out has a way out's ground behind it.
+    fn ground_leads(&self, play: &PlayState) -> Option<Option<u16>> {
+        let through = Vec3::new(eng_math::sin_s(self.actor.shape_rot.y), 0.0, eng_math::cos_s(self.actor.shape_rot.y)) * 22.0;
+        let found = [through, -through].into_iter().find_map(|d| {
+            let (_, poly) = play.col.entity_raycast_down(self.actor.world_pos + d + Vec3::Y * 10.0);
+            poly.map(|p| play.col.exit_index(p) as usize).filter(|&n| n != 0)
+        })?;
+        Some(play.exit_list().get(found - 1).copied().filter(|&e| e != EXIT_NOWHERE))
     }
 
     fn is_locked(&self, play: &PlayState) -> bool {
@@ -176,6 +191,9 @@ impl EnDoor {
 
     /// It opens now, as far as its settings go.
     fn may_open(&self, play: &PlayState) -> bool {
+        if self.ground == Some(None) && self.way().is_none() {
+            return false;
+        }
         match self.thing.settings.when("opens_when") {
             Some(c) => play.holds(Some(c)),
             None => self.actor.text_id == 0,

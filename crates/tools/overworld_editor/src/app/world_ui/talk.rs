@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use eframe::egui::{self, Margin, RichText, Stroke, Vec2};
-use kit_project::conversation::{Choice, Conversation, Line, original_text};
+use kit_project::conversation::{Choice, Conversation, Gesture, Line, original_text};
 use kit_project::names::free_id;
 use kit_project::{Board, FactInfo, Named, Prefab};
 
@@ -110,7 +110,7 @@ fn after(ui: &mut egui::Ui, id: &str, lists: &Lists, sets: &mut BTreeMap<String,
             *gives = Some(i);
         }
     });
-    let acts: Vec<Opt> = lists.here.me.iter().flat_map(|k: &&'static Prefab| k.acts).map(|a| Opt::about(a.name, a.about)).collect();
+    let acts: Vec<Opt> = lists.here.me.iter().flat_map(|k: &&'static Prefab| k.acts).filter(|a| !a.gesture).map(|a| Opt::about(a.name, a.about)).collect();
     if does.is_some() || !acts.is_empty() {
         field(ui, "Does", Some("What they do then, of what their kind can"), |ui| {
             if let Some(Picked::One(i)) = optional(ui, &format!("{id} does"), "nothing", None, does, || acts) {
@@ -119,6 +119,38 @@ fn after(ui: &mut egui::Ui, id: &str, lists: &Lists, sets: &mut BTreeMap<String,
         });
     }
     field(ui, "Then", Some("The line that's said next. Without one the talk is over"), |ui| next_line(ui, &format!("{id} then"), "the end", lists, then, wants));
+}
+
+/// What they do as they speak, box by box.
+fn gestures(ui: &mut egui::Ui, lists: &Lists, all: &mut Vec<Gesture>) {
+    let can = || lists.here.me.iter().flat_map(|k: &&'static Prefab| k.acts).filter(|a| a.gesture).map(|a| Opt::about(a.name, a.about)).collect::<Vec<_>>();
+    if all.is_empty() && can().is_empty() {
+        return;
+    }
+    field(ui, "Gestures", Some("What they do as a box of the line comes up"), |ui| {
+        ui.vertical(|ui| {
+            let mut gone = None;
+            for (i, g) in all.iter_mut().enumerate() {
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    ui.label(RichText::new("box").size(12.0).color(MUTED));
+                    ui.add(egui::DragValue::new(&mut g.at).range(1..=99).speed(0.05));
+                    if let Some(Picked::One(n)) = pick(ui, ("gesture", i), &g.does, false, ui.available_width() - 24.0, None, can) {
+                        g.does = n;
+                    }
+                    if remove(ui) {
+                        gone = Some(i);
+                    }
+                });
+            }
+            if let Some(i) = gone {
+                all.remove(i);
+            }
+            if let Some(Picked::One(does)) = pick(ui, "one more gesture", if all.is_empty() { "none" } else { "+ one more" }, true, ui.available_width(), None, can) {
+                all.push(Gesture { at: all.last().map_or(1, |g| g.at), does });
+            }
+        });
+    });
 }
 
 fn fact_named(p: Option<Picked>, wants: &mut Wants) -> Option<String> {
@@ -236,6 +268,7 @@ impl App {
                                         swap = Some((i, to));
                                     }
                                 }
+                                widgets::toggle(ui, &mut l.once, "once").on_hover_text("Said once: they remember having said it");
                                 widgets::toggle(ui, &mut l.aside, "aside").on_hover_text("Only by the way: having heard it, Link hasn't talked to them (their fact \"talked\")");
                             });
                         });
@@ -254,6 +287,7 @@ impl App {
                             (None, Err(e)) => boxes(ui, tb, Err(e.what), Board::Talk),
                             _ => {}
                         }
+                        gestures(ui, &lists, &mut l.gestures);
                         let mut answers = l.choices.len();
                         field(ui, "Answers", Some("Link chooses one, and something comes of each"), |ui| {
                             if widgets::segmented(ui, &mut answers, &[(0, "None"), (2, "Two"), (3, "Three")]) {

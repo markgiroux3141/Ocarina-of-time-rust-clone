@@ -16,12 +16,24 @@ pub struct Facts {
     pub for_good: BTreeMap<String, i32>,
     /// The ones forgotten when Link leaves the place.
     pub here: BTreeMap<String, i32>,
+    /// Link leaves by a blue warp: he comes down out of the air where he arrives.
+    pub by_blue_warp: bool,
+    /// The place (`play.scene_id`) `here` is of.
+    pub(crate) place: u16,
 }
 
 impl Facts {
-    /// Link has left the place.
-    pub fn leave(&mut self) {
-        self.here.clear();
+    /// Those of a saved game.
+    pub fn saved(for_good: BTreeMap<String, i32>) -> Facts {
+        Facts { for_good, ..Default::default() }
+    }
+
+    /// Link has come to a place: what was of another is forgotten.
+    pub(crate) fn enter(&mut self, place: u16) {
+        if place != self.place {
+            self.here.clear();
+            self.place = place;
+        }
     }
 }
 
@@ -58,6 +70,9 @@ impl Asked for PlayState {
         crate::item_names::has(&self.save, item)
     }
     fn wears(&self, mask: &str) -> bool {
+        if crate::item_names::wears(&self.save, mask) {
+            return true;
+        }
         let on = crate::face_reaction::player_get_mask(self) as usize;
         on.checked_sub(1).and_then(|i| crate::item_names::MASKS.get(i)) == Some(&mask)
     }

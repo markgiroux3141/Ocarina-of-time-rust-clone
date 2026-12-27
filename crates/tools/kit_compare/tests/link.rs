@@ -3,7 +3,7 @@
 
 use kit_compare::{Ground, Start, pads};
 
-const START: Start = Start { child: true, all_items: true, at: None, target: None, items: None, hour: 12 };
+const START: Start = Start { child: true, all_items: true, at: None, target: None, items: None, hour: 12, strength: None };
 
 #[test]
 fn the_scripted_moves_match() {

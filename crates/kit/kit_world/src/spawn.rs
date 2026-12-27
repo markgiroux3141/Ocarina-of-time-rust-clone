@@ -17,7 +17,7 @@ use crate::actor::{Actor, Rot};
 use crate::actor_ctx::{ACTOR_PLAYER, ACTORCAT_ENEMY, ACTORCAT_MAX, ActorHandle, ActorImpl};
 use crate::play::{DrawOut, PlayState, RenderState, ViewInfo};
 use crate::things::{Thing, ThingKind};
-use crate::scene::{ActorEntry, TRANSITION_ACTOR_PARAMS_INDEX_SHIFT};
+use crate::scene::ActorEntry;
 
 /// A ported actor's init: builds it from the base `Actor` that `Actor_Spawn` and `Actor_Init`
 /// set up (id, category, flags, params, room, home and world position and rotation).
@@ -161,6 +161,8 @@ pub(crate) struct Profile {
     pub category: usize,
     pub flags: u32,
     pub bank: Option<usize>,
+    /// The room it's in; -1 for every one.
+    pub room: i8,
 }
 
 impl PlayState {
@@ -183,7 +185,7 @@ impl PlayState {
             return Err(SpawnFailure::NoObject);
         }
         let ctor = assets.overlays.get(id).unwrap_or(Placeholder::init);
-        self.spawn_init(&Profile { id: init.id, category: init.category as usize, flags: init.flags, bank }, Init::Actor(ctor), pos, rot, params)
+        self.spawn_init(&Profile { id: init.id, category: init.category as usize, flags: init.flags, bank, room: self.room_ctx.cur.num }, Init::Actor(ctor), pos, rot, params)
     }
 
     /// The rest of `Actor_Spawn`: the actor made from its profile, and its init run once its object is
@@ -195,7 +197,7 @@ impl PlayState {
         a.category = profile.category;
         a.flags = profile.flags;
         a.obj_bank_index = profile.bank;
-        a.room = self.room_ctx.cur.num;
+        a.room = profile.room;
         a.home_rot = Rot { x: rot[0], y: rot[1], z: rot[2] };
         a.world_rot = a.home_rot;
         a.shape_rot = a.world_rot;
@@ -314,28 +316,6 @@ impl PlayState {
         self.actor_spawn(e.id, p, e.rot, e.params)
     }
 
-    /// `Actor_SpawnTransitionActors`: every transition actor with a side in the current or
-    /// previous room that isn't already spawned, with its list index in the params' top bits.
-    /// A spawned entry's id is negated (its destroy negates it back).
-    pub fn spawn_transition_actors(&mut self) {
-        let (cur, prev) = (self.room_ctx.cur.num, self.room_ctx.prev.num);
-        for i in 0..self.transi_actors.len() {
-            let t = self.transi_actors[i];
-            if t.id < 0 {
-                continue;
-            }
-            let near = |r: i8| r >= 0 && (r == cur || r == prev);
-            if near(t.sides[0].0) || near(t.sides[1].0) {
-                let pos = Vec3::new(t.pos[0] as f32, t.pos[1] as f32, t.pos[2] as f32);
-                let params = ((i as i32) << TRANSITION_ACTOR_PARAMS_INDEX_SHIFT) + t.params as i32;
-                if let Err(e) = self.actor_spawn(t.id & 0x1FFF, pos, [0, t.rot_y, 0], params as i16) {
-                    log::debug!("transition actor {i}: {e:?}");
-                }
-                self.transi_actors[i].id = -t.id;
-            }
-        }
-    }
-
     /// Spawns the room's actor list (`numSetupActors`), as `Actor_UpdateAll` does first thing.
     pub(crate) fn spawn_setup_actors(&mut self) {
         for e in std::mem::take(&mut self.setup_actors) {
@@ -387,7 +367,7 @@ impl PlayState {
     /// last enemy gone sets the room's temporary clear flag (`Flags_SetTempClear`), which
     /// opens its barred doors and shows its room-clear chests.
     pub fn actor_remove_from_category(&mut self, h: ActorHandle) {
-        let Some((room, category)) = self.actors.actor(h).map(|a| (a.room, a.category)) else {
+        let Some((room, category, beaten)) = self.actors.actor(h).map(|a| (a.room, a.category, a.killed)) else {
             self.actors.remove(h);
             return;
         };
@@ -395,6 +375,11 @@ impl PlayState {
         let cur = self.room_ctx.cur.num;
         if room == cur && category == crate::actor_ctx::ACTORCAT_ENEMY && self.actors.category(crate::actor_ctx::ACTORCAT_ENEMY).is_empty() {
             self.flags.set_temp_clear(cur);
+            // (One whose `when` stopped holding isn't beaten. A boss still to beat can be targeted.)
+            let boss = self.actors.category(crate::actor_ctx::ACTORCAT_BOSS).iter().filter_map(|&h| self.actors.actor(h)).any(|a| a.flags & crate::actor::ACTOR_FLAG_ATTENTION_ENABLED != 0);
+            if beaten && !boss {
+                self.room_cleared(cur);
+            }
         }
     }
 }

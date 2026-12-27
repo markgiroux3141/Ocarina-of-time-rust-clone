@@ -9,6 +9,7 @@ use glam::Vec3;
 use kit_play::PlayExt;
 use kit_project::{Age, Facing, Problem, Project, Spawn, TimeOfDay};
 use kit_world::audio::GameAudio;
+use kit_world::facts::Facts;
 use kit_world::pack::GamePack;
 use kit_world::places::{self, World};
 use kit_world::play::PlayState;
@@ -111,8 +112,7 @@ impl Session {
     pub fn carry_on(&mut self) -> Result<()> {
         let saved = Saved::read(&save::path(&self.start.folder, self.start.saves.as_deref())?)?;
         let link = saved.link(&self.world, self.world.new_game(&self.project.info.start)?)?;
-        self.play = enter(&self.world, link)?;
-        self.play.facts.for_good = saved.facts;
+        self.play = enter(&self.world, link, Facts::saved(saved.facts))?;
         self.saves = 0;
         Ok(())
     }
@@ -163,9 +163,7 @@ impl Session {
         let mut save = self.world.new_game(&new)?;
         save.entrance_index = spawn;
         (save.day_time, save.skybox_time) = (self.play.save.day_time, self.play.save.skybox_time);
-        let facts = std::mem::take(&mut self.play.facts);
-        self.play = enter(&self.world, save)?;
-        self.play.facts = facts;
+        self.play = enter(&self.world, save, self.play.facts.clone())?;
         self.saves = 0;
         self.play.place_player(pos, yaw);
         Ok(())
@@ -250,12 +248,12 @@ fn nearest_floor(play: &PlayState, pos: Vec3) -> Option<f32> {
 }
 
 fn new_game(project: &Project, world: &World) -> Result<PlayState> {
-    enter(world, world.new_game(&project.info.start)?)
+    enter(world, world.new_game(&project.info.start)?, Facts::default())
 }
 
-pub(crate) fn enter(world: &World, save: kit_world::save::SaveContext) -> Result<PlayState> {
+pub(crate) fn enter(world: &World, save: kit_world::save::SaveContext, facts: Facts) -> Result<PlayState> {
     let g = world.assets.clone();
     let (data, rules) = (Arc::new(g.pack.game_data()?), Arc::new(g.pack.player_rules()?));
     let audio = GameAudio::boot(g.audio.clone(), g.audio_tables.clone());
-    PlayState::play_init_with(g, data, rules, save, audio)
+    PlayState::play_init_knowing(g, data, rules, save, audio, kit_world::env::WEATHER_MODE_CLEAR, facts)
 }

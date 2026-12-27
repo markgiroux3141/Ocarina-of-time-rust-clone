@@ -37,7 +37,7 @@ impl SceneGfx {
     }
 
     /// What the kit's own things draw: anything but a place's rooms.
-    pub(crate) fn mesh(&self, assets: &GameAssets, key: &MeshKey) -> Option<DrawList> {
+    pub fn mesh(&self, assets: &GameAssets, key: &MeshKey) -> Option<DrawList> {
         Meshes { link: &self.link, assets: Some(assets), scene: None }.mesh(key)
     }
 

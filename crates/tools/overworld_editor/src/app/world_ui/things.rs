@@ -2,7 +2,7 @@
 //! settings and facts, where Link can start, a path to walk.
 
 use eframe::egui::{self, RichText, Vec2};
-use kit_project::{Facing, Kind, Lasts, Named, Prefab, REMEMBERED, Spot};
+use kit_project::{Facing, Kind, Lasts, Named, Prefab, REMEMBERED, Spot, room_of};
 use kit_world::looks::LookKey;
 
 use super::super::actor_ui::{list_row, pad};
@@ -11,8 +11,8 @@ use super::super::inspector::{Name, Tile, dial, header};
 use super::super::style::{self, FAINT, MUTED, TEXT, WARN};
 use super::super::widgets::{self, field, hint, section};
 use super::super::{App, Sel, Tool};
-use super::controls::{self, Ask, Here, condition, name_field};
-use super::marks::{WALK_COLOUR, group_colour, group_of, kind_name, title};
+use super::controls::{self, Ask, Here, Opt, Picked, condition, name_field, pick};
+use super::marks::{WALK_COLOUR, group_colour, group_of, is_hole, joins, kind_name, title};
 use crate::world::{ON_FLOOR, game};
 
 /// What a new script says.
@@ -117,9 +117,15 @@ impl App {
         w.checks.problems.iter().filter(|p| p.file == file).filter_map(|p| p.what.strip_prefix(&start)).map(str::to_string).collect()
     }
 
+    /// Goes to a thing; to the first enemy of a room, for what says when it's cleared.
     pub(super) fn select_thing(&mut self, place: &str, thing: &str) {
         self.go_to_place(place);
-        let Some(i) = self.world.as_ref().filter(|w| w.at == place).and_then(|w| w.place().things.iter().position(|t| t.id == thing)) else { return };
+        let room = room_of(thing);
+        let is = |t: &kit_project::Thing| match room {
+            Some(n) => group_of(&t.prefab) == "enemies" && (t.rooms.is_empty() || t.rooms == [n]),
+            None => t.id == thing,
+        };
+        let Some(i) = self.world.as_ref().filter(|w| w.at == place).and_then(|w| w.place().things.iter().position(is)) else { return };
         self.sel = Sel::Thing(i);
         self.frame_sel();
     }
@@ -128,6 +134,10 @@ impl App {
         match s {
             Spot::Start => self.wui.settings = true,
             Spot::Thing { place, thing, .. } => self.select_thing(place, thing),
+            Spot::Exit(place) => {
+                self.go_to_place(place);
+                self.show_level = true;
+            }
             Spot::Line { conversation, .. } => self.wui.talk = Some(conversation.clone()),
             Spot::Script(s) => self.ask(Ask::Script(s.clone())),
         }
@@ -181,6 +191,8 @@ impl App {
         let thumb = self.thing_thumb(&t.prefab, &t.settings);
         let problems = self.problems_of(&t.id);
         let floor = self.floors.as_ref().and_then(|s| s.floor_near(crate::world::plan(t.at), t.at[1] as f64));
+        let rooms = self.shape().map_or(1, |s| s.count());
+        let found = if rooms > 1 { self.rooms_here(&t.prefab, t.at, t.facing) } else { vec![] };
         let Some(w) = &self.world else { return };
         let kind = w.kinds.prefab(&t.prefab);
         let col = group_colour(group_of(&t.prefab));
@@ -201,6 +213,9 @@ impl App {
         section(ui, "ins tplace", "Placement", None, true, |ui| {
             stand(ui, &mut t.at, floor);
             face(ui, &mut t.facing);
+            if rooms > 1 {
+                in_rooms(ui, &t.prefab, &mut t.rooms, rooms, &found);
+            }
             field(ui, "Is there", Some("When it's there at all. One that goes does so once it's out of sight"), |ui| condition(ui, ("when", i), &here, &mut t.when, "always"));
         });
         let mut ask = None;
@@ -214,7 +229,7 @@ impl App {
                     let mut v = t.settings.get(s.name).cloned();
                     let tip = crate::actors::upper_first(s.about) + ".";
                     let mut control = |ui: &mut egui::Ui| ask = controls::setting(ui, &here, tb, s, &mut v, &t.settings).or(ask.take());
-                    if matches!(s.kind, Kind::YesNo(_) | Kind::Number(..) | Kind::Choice(_) | Kind::Item | Kind::Drop | Kind::Loot | Kind::Size(_)) {
+                    if matches!(s.kind, Kind::YesNo(_) | Kind::Number(..) | Kind::Choice(_) | Kind::Item | Kind::Drop | Kind::Loot | Kind::Size(_) | Kind::Color(_)) {
                         field(ui, &title(s.name), Some(&tip), |ui| ui.push_id((i, s.name), control));
                     } else {
                         ui.horizontal(|ui| {
@@ -300,7 +315,7 @@ impl App {
         let mut s = w.place().spawns[&name];
         let was = s;
         let floor = self.floors.as_ref().and_then(|f| f.floor_near(crate::world::plan(s.at), s.at[1] as f64));
-        let fixed = w.place().original.is_some();
+        let rooms = self.shape().map_or(1, |s| s.count());
         let start = &w.project.info.start;
         let mut first = start.place == w.at && start.spawn == name;
         let is_first = first;
@@ -313,8 +328,8 @@ impl App {
             stand(ui, &mut s.at, floor);
             face(ui, &mut s.facing);
             field(ui, "Comes in", Some("Walking the way he looks, as through a door, or standing there"), |ui| widgets::segmented(ui, &mut s.walks_in, &[(false, "Standing"), (true, "Walking")]));
-            if fixed {
-                field(ui, "Room", Some("Which of the original's rooms it's in"), |ui| ui.add(egui::DragValue::new(&mut s.room).speed(0.05)));
+            if rooms > 1 {
+                field(ui, "Room", Some("Which of the original's rooms it's in"), |ui| ui.add(egui::DragValue::new(&mut s.room).speed(0.05).range(0..=rooms - 1)));
             }
             field(ui, "A new game", Some("The world starts here"), |ui| widgets::toggle(ui, &mut first, "starts here"));
         });
@@ -415,6 +430,53 @@ fn stand(ui: &mut egui::Ui, at: &mut [f32; 3], floor: Option<f64>) {
     });
     if (p, y) != was {
         *at = game(p, y);
+    }
+}
+
+/// Which of the place's `count` rooms it's in, or between; `found` is what it seems to be by where it
+/// stands.
+fn in_rooms(ui: &mut egui::Ui, prefab: &str, rooms: &mut Vec<u8>, count: usize, found: &[u8]) {
+    const EVERY: &str = "every room";
+    let name = |r: u8| format!("room {r}");
+    let one = |ui: &mut egui::Ui, id: &str, now: Option<u8>| {
+        let all = || std::iter::once(EVERY.to_string()).chain((0..count as u8).map(name)).map(|s| Opt::plain(&s)).collect();
+        match pick(ui, id, &now.map_or(EVERY.into(), name), now.is_none(), ui.available_width(), None, all) {
+            Some(Picked::One(s)) => Some(s.strip_prefix("room ").and_then(|n| n.parse::<u8>().ok())),
+            _ => None,
+        }
+    };
+    if joins(prefab) {
+        let hole = is_hole(prefab);
+        let (first, second) = if hole { ("Above", "Below") } else { ("Behind it", "Before it") };
+        for (k, (label, tip)) in [(first, "The room on that side. It's there while Link is in either, and the way through leads from one to the other"), (second, "The room on that side: the one it faces")].into_iter().enumerate() {
+            let now = rooms.get(k).or(rooms.first()).copied();
+            field(ui, label, Some(if hole { "The room there. Falling through leads from one to the other" } else { tip }), |ui| {
+                match one(ui, label, now) {
+                    Some(Some(r)) => {
+                        let mut both = [rooms.first().copied().unwrap_or(r), rooms.last().copied().unwrap_or(r)];
+                        both[k] = r;
+                        *rooms = both.to_vec();
+                    }
+                    Some(None) => rooms.clear(),
+                    None => {}
+                }
+            });
+        }
+    } else {
+        field(ui, "Room", Some("It's there while Link is in this room, or goes out of it"), |ui| match one(ui, "room", rooms.first().copied()) {
+            Some(Some(r)) => *rooms = vec![r],
+            Some(None) => rooms.clear(),
+            None => {}
+        });
+    }
+    if found != &rooms[..] && !rooms.is_empty() {
+        let what = match found {
+            [a, b] => format!("It stands between {a} and {b}"),
+            _ => format!("It stands in {}", found.first().map_or(String::new(), |r| name(*r))),
+        };
+        if ui.button(RichText::new(what).size(11.5)).on_hover_text("By the walls and floors nearest to it. Click if that's right").clicked() {
+            *rooms = found.to_vec();
+        }
     }
 }
 

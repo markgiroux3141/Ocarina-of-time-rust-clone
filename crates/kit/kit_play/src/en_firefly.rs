@@ -281,7 +281,7 @@ impl EnFirefly {
         let skel = SkelAnimeStd::init_flex(limbs, fly.clone());
         let mut elements = jnt_sph_elements();
         actor.col_chk_info.set_info(Some(&S_DAMAGE_TABLE), &COL_CHK_INFO_INIT);
-        enemy::set_strength(&mut actor, &mut elements[0].info, &thing);
+        enemy::set_strength(&mut actor, &mut elements[0].info.at_dmg_info.damage, &thing);
         let collider = ColliderJntSph::new(&JNT_SPH_INIT, &elements);
         let element = [Element::None, Element::Fire, Element::Ice][thing.kind.look];
         let mut f = EnFirefly {

@@ -8,11 +8,12 @@ use glam::Vec3;
 use kit_project::{Catalogue, Condition, Prefab, REMEMBERED, Settings, Value};
 
 use crate::actor::{ACTOR_FLAG_INSIDE_CULLING_VOLUME, Actor};
-use crate::actor_ctx::{ActorHandle, ActorImpl};
+use crate::actor_ctx::{ACTORCAT_ENEMY, ActorHandle, ActorImpl};
 use crate::conversation::Talk;
 use crate::item_names;
 use crate::message_text::{self, BOX_LINES, TEXT_LEFT, TEXT_RIGHT};
 use crate::play::PlayState;
+use crate::shop::{self, Good};
 use crate::spawn::{Init, Overlays, Profile, SpawnFailure};
 
 pub type ThingInit = fn(Actor, &mut PlayState, Arc<Thing>) -> Box<dyn ActorImpl>;
@@ -42,6 +43,9 @@ pub struct Thing {
     pub at: Vec3,
     pub yaw: i16,
     pub when: Option<Condition>,
+    /// The room it's in; the two a door or a passage is between, the one behind it first; every one,
+    /// if none.
+    pub rooms: Vec<i8>,
     pub settings: Settings,
     /// The text id each setting with words has in its place, and the entrance each way leads to.
     pub texts: BTreeMap<&'static str, u16>,
@@ -49,6 +53,10 @@ pub struct Thing {
     /// What each setting with a conversation comes to, and the number each path has in its place.
     pub talks: BTreeMap<&'static str, Arc<Talk>>,
     pub paths: BTreeMap<&'static str, usize>,
+    /// Where each setting with one of the place's spawns is, and which way it faces.
+    pub spots: BTreeMap<&'static str, (Vec3, i16)>,
+    /// What it sells, by the spots on the shelves.
+    pub goods: Vec<Option<Good>>,
     /// Its script.
     pub script: Option<Arc<Script>>,
 }
@@ -99,9 +107,39 @@ impl Thing {
     /// What it leaves behind (`Kind::Loot`).
     pub fn loot(&self, setting: &str) -> Loot {
         match self.settings.0.get(setting) {
-            Some(Value::Loot(d)) => d.and_then(item_names::dropped).map_or(Loot::Nothing, Loot::This),
+            Some(Value::Loot(None)) => Loot::Nothing,
+            Some(Value::Loot(Some(d))) => item_names::mix(d).map_or_else(|| item_names::dropped(d).map_or(Loot::Nothing, Loot::This), Loot::Mix),
             _ => Loot::ByChance,
         }
+    }
+    /// The rooms it's between, the one behind it first: a door's or a passage's.
+    pub fn between(&self) -> Option<[i8; 2]> {
+        self.rooms[..].try_into().ok()
+    }
+    /// One of a group's: a thing of `kind` with the group's name and settings, in `room`.
+    pub fn member(&self, kind: &'static ThingKind, room: i8) -> Arc<Thing> {
+        Arc::new(Thing {
+            name: self.name.clone(),
+            kind,
+            at: self.at,
+            yaw: self.yaw,
+            when: None,
+            rooms: if room < 0 { vec![] } else { vec![room] },
+            settings: self.settings.clone(),
+            texts: BTreeMap::new(),
+            ways: self.ways.clone(),
+            talks: BTreeMap::new(),
+            paths: BTreeMap::new(),
+            spots: BTreeMap::new(),
+            goods: vec![],
+            script: None,
+        })
+    }
+    /// Something a shopkeeper sells, as a member of their shop's.
+    pub fn selling(&self, kind: &'static ThingKind, room: i8, good: Good) -> Arc<Thing> {
+        let mut t = self.member(kind, room);
+        Arc::get_mut(&mut t).expect("it's new").goods = vec![Some(good)];
+        t
     }
     /// Its facts last for good.
     pub fn remembered(&self) -> bool {
@@ -109,14 +147,23 @@ impl Thing {
     }
 }
 
-/// What an enemy leaves behind.
+/// What something leaves behind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Loot {
-    /// As the original's table for it has it.
+    /// As its kind does.
     ByChance,
+    /// Something out of this mixture.
+    Mix(i16),
     Nothing,
     /// This `ITEM00_*`.
     This(i16),
+}
+
+/// The rooms the actor `a`, whose handle is `h`, is between: a door's or a passage's, or a double
+/// door's other half's.
+pub fn between(things: &[Placed], h: ActorHandle, a: &Actor) -> Option<[i8; 2]> {
+    let of = |h| things.iter().find(|p| p.actor == Some(h));
+    of(h).or_else(|| of(a.parent?))?.thing.between()
 }
 
 /// One of the place's things.
@@ -142,7 +189,7 @@ impl Overlays {
     /// What a project can place and name.
     pub fn catalogue(&self) -> Catalogue {
         let [items, has, drops] = item_names::names();
-        Catalogue { prefabs: self.kinds.iter().map(|k| &k.prefab).collect(), items, has, drops, wears: item_names::MASKS.to_vec() }
+        Catalogue { prefabs: self.kinds.iter().map(|k| &k.prefab).collect(), items, has, drops, mixes: item_names::mixes(), wears: item_names::MASKS.into_iter().chain(item_names::worn()).collect(), sells: shop::names() }
     }
 }
 
@@ -154,12 +201,62 @@ impl PlayState {
         self.set_fact(&t.fact(fact), v as i32);
     }
 
-    /// Each thing whose `when` now holds is put in its place; each whose doesn't goes once it's out
-    /// of view.
+    /// `r` is the room Link is in, or the one he's leaving.
+    fn near(&self, r: i8) -> bool {
+        let c = &self.room_ctx;
+        (r == c.cur.num && c.cur.loaded) || (r >= 0 && r == c.prev.num)
+    }
+
+    /// `room_2.cleared`, if something asks about it.
+    fn is_cleared(&self, room: i8) -> bool {
+        self.assets.as_ref().and_then(|a| a.cleared.get(&(self.scene_id, room))).is_some_and(|f| self.fact(f) != 0)
+    }
+
+    /// The boss of the room Link is in is beaten: so is the room, unless there are enemies left.
+    pub fn boss_beaten(&mut self) {
+        if self.actors.category(ACTORCAT_ENEMY).is_empty() {
+            self.room_cleared(self.room_ctx.cur.num);
+        }
+    }
+
+    /// The last enemy of the room Link is in is beaten.
+    pub(crate) fn room_cleared(&mut self, room: i8) {
+        if let Some(f) = self.assets.as_ref().and_then(|a| a.cleared.get(&(self.scene_id, room))).cloned() {
+            self.set_fact(&f, 1);
+        }
+    }
+
+    /// `Actor_SpawnTransitionActors`: the doors and passages of the rooms there are now.
+    pub(crate) fn place_links(&mut self) {
+        for p in self.things.iter_mut().filter(|p| p.there && p.thing.between().is_some()) {
+            // Gone with the room on its other side.
+            p.there = p.actor.is_some_and(|h| self.actors.exists(h));
+        }
+        self.place(true);
+    }
+
+    /// Each thing whose room is there and whose `when` now holds is put in its place; each whose
+    /// `when` doesn't goes once it's out of view. (With its room it goes at once:
+    /// `kill_actors_outside_rooms`.)
     pub(crate) fn place_things(&mut self) {
+        self.place(false);
+    }
+
+    fn place(&mut self, links: bool) {
         for i in 0..self.things.len() {
             let Placed { thing, there, actor } = self.things[i].clone();
+            if links && thing.between().is_none() {
+                continue;
+            }
+            if !thing.rooms.is_empty() && !thing.rooms.iter().any(|&r| self.near(r)) {
+                self.things[i] = Placed::new(thing);
+                continue;
+            }
             let wanted = thing.when.as_ref().is_none_or(|c| self.holds(Some(c)));
+            // Enemies don't come back to a room that's been cleared.
+            if !there && thing.kind.category == ACTORCAT_ENEMY && thing.rooms.first().is_some_and(|&r| self.is_cleared(r)) {
+                continue;
+            }
             if wanted && !there {
                 let spawned = self.spawn_thing(&thing, thing.at, [0, thing.yaw, 0]);
                 if let Err(e) = &spawned {
@@ -167,9 +264,10 @@ impl PlayState {
                 }
                 self.things[i] = Placed { thing, there: true, actor: spawned.ok() };
             } else if !wanted && there {
-                let seen = actor.and_then(|h| self.actors.actor(h)).is_some_and(|a| a.flags & ACTOR_FLAG_INSIDE_CULLING_VOLUME != 0);
+                let seen = actor.and_then(|h| self.actors.get(h)).is_some_and(|a| !a.unseen() && a.base().flags & ACTOR_FLAG_INSIDE_CULLING_VOLUME != 0);
                 if !seen {
-                    if let Some(h) = actor.filter(|&h| self.actors.actor(h).is_some()) {
+                    let child = actor.and_then(|h| self.actors.actor(h)?.child).filter(|&c| self.actors.actor(c).is_some_and(|c| c.parent == actor && c.id == thing.kind.id));
+                    for h in [actor, child].into_iter().flatten().filter(|&h| self.actors.actor(h).is_some()).collect::<Vec<_>>() {
                         self.audio.stop_sfx_by_pos(crate::audio::sfx::SfxPos::Actor(h));
                         self.delete_actor(h);
                     }
@@ -184,7 +282,12 @@ impl PlayState {
         let k = thing.kind;
         let object = self.assets.as_ref().and_then(|a| a.scenes.object_id(k.object)).ok_or(SpawnFailure::NoObject)?;
         let bank = self.object_ctx.get_index(object).ok_or(SpawnFailure::NoObject)?;
-        self.spawn_init(&Profile { id: k.id, category: k.category, flags: k.flags, bank: Some(bank) }, Init::Thing(thing.clone()), pos, rot, 0)
+        let room = match thing.rooms[..] {
+            [] => -1,
+            [r] => r,
+            _ => self.room_ctx.cur.num,
+        };
+        self.spawn_init(&Profile { id: k.id, category: k.category, flags: k.flags, bank: Some(bank), room }, Init::Thing(thing.clone()), pos, rot, 0)
     }
 
     /// `Actor_SpawnAsChild` for a second actor of `parent`'s thing (a double door's other half).

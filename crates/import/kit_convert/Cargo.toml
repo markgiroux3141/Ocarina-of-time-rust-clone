@@ -6,6 +6,8 @@ license.workspace = true
 description = "Makes a project's places out of the original's, from the asset pack: where Link can start, the paths, and the actors the kit has things for (docs/engine/ARCHITECTURE.md, section 5)"
 
 [dependencies]
+kit_play.workspace = true
 kit_project.workspace = true
 kit_world.workspace = true
 anyhow.workspace = true
+serde_json.workspace = true

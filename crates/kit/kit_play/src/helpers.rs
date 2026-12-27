@@ -3,13 +3,20 @@
 use std::sync::Arc;
 
 use eng_collision::dyna::{BG_ACTOR_MAX, BgActorSource};
+use eng_collision::math3d::Cylinder16;
 use eng_gfx::{DrawCmd, MeshKey};
 use glam::Vec3;
+use kit_project::{Kind, Setting};
 use kit_world::actor::Actor;
 use kit_world::camera::f_atan2f;
+use kit_world::collision_check::{
+    AC_NONE, ACELEM_NONE, AT_NONE, ATELEM_NONE, COL_MATERIAL_NONE, COLSHAPE_CYLINDER, ColliderCylinderInit, ColliderElementDamageInfoACInit, ColliderElementDamageInfoAT, ColliderElementInit, ColliderInit,
+    ELEM_MATERIAL_UNK0, OC1_ON, OC1_TYPE_ALL, OC2_TYPE_2, OCELEM_ON,
+};
 use kit_world::pack::keys;
 use kit_world::play::{DrawOut, PlayState, RenderState, actor_draw_matrix};
 use kit_world::scene_table::gfx_two_tex_scroll;
+use kit_world::things::Thing;
 
 /// `ACTOR_ITEM_B_HEART` (`actor_table.h`): the heart container.
 pub const ACTOR_ITEM_B_HEART: i16 = 0x005F;
@@ -21,6 +28,30 @@ pub const BAKE_FLASH: &str = "Demo_Effect/flash";
 pub const FIRE_BAKE: &str = "En_Light/fire";
 pub const SEG_FIRE_SCROLL: u8 = 0x08;
 pub const SEG_FIRE_COLORS: u8 = 0x0C;
+
+pub const NOTICED_FROM: Setting =
+    Setting::new("noticed_from", Kind::Number(70.0, 1000.0, Some(350.0)), "how far off Navi notices it: 70, 100, 170, 280, 350, 700 or 1000, whichever is nearest");
+
+/// `NOTICED_FROM`'s `targetMode` (`ATTENTION_RANGE_*`).
+pub fn noticed_from(thing: &Thing) -> u8 {
+    const RANGES: [(u8, f32); 7] = [(0, 70.0), (6, 100.0), (1, 170.0), (2, 280.0), (3, 350.0), (4, 700.0), (5, 1000.0)];
+    let from = thing.settings.number(NOTICED_FROM.name).unwrap_or(350.0);
+    RANGES.iter().min_by(|a, b| (a.1 - from).abs().total_cmp(&(b.1 - from).abs())).map_or(3, |r| r.0)
+}
+
+/// Turned otherwise than by its facing.
+pub const LEANS: Setting = Setting::new("leans", Kind::Number(-180.0, 180.0, Some(0.0)), "how far its top leans forward, in degrees");
+pub const ROLLS: Setting = Setting::new("rolls", Kind::Number(-180.0, 180.0, Some(0.0)), "how far it's rolled over, against the clock seen from its front, in degrees");
+
+/// `LEANS` and `ROLLS`, as if it had been placed so.
+pub fn tilt(actor: &mut Actor, thing: &Thing) {
+    let angle = |s: Setting| (thing.settings.number(s.name).unwrap_or(0.0) * (65536.0 / 360.0)).round() as i32 as i16;
+    let (x, z) = (angle(LEANS), angle(ROLLS));
+    for r in [&mut actor.home_rot, &mut actor.world_rot, &mut actor.shape_rot, &mut actor.focus_rot] {
+        r.x = x;
+        r.z = z;
+    }
+}
 
 /// `GET_PLAYER(play)->actor.world.pos`.
 pub fn player_pos(play: &PlayState) -> Vec3 {
@@ -160,3 +191,36 @@ pub fn set_bg_actor(play: &mut PlayState, actor: &Actor, object: &str, collision
 pub fn gfx_draw_dlist_opa(out: &mut DrawOut, file: &str, symbol: &str, rs: &RenderState) {
     out.opa.push(DrawCmd::new(MeshKey::named(keys::mesh(file, symbol)), actor_draw_matrix(rs)));
 }
+
+/// Something Link bumps into and no more: its radius and height.
+pub(crate) const fn bump(radius: i16, height: i16) -> ColliderCylinderInit {
+    ColliderCylinderInit {
+        base: ColliderInit { col_type: COL_MATERIAL_NONE, at_flags: AT_NONE, ac_flags: AC_NONE, oc_flags1: OC1_ON | OC1_TYPE_ALL, oc_flags2: OC2_TYPE_2, shape: COLSHAPE_CYLINDER },
+        info: ColliderElementInit {
+            elem_material: ELEM_MATERIAL_UNK0,
+            at_dmg_info: ColliderElementDamageInfoAT { dmg_flags: 0, hit_special_effect: 0, damage: 0 },
+            ac_dmg_info: ColliderElementDamageInfoACInit { dmg_flags: 0, hit_backlash: 0, defense: 0 },
+            at_elem_flags: ATELEM_NONE,
+            ac_elem_flags: ACELEM_NONE,
+            oc_elem_flags: OCELEM_ON,
+        },
+        dim: Cylinder16 { radius, height, y_shift: 0, pos: [0; 3] },
+    }
+}
+
+/// The songs somebody can be played, in the order of `OCARINA_ACTION_CHECK_*`; first none.
+pub const SONGS: &[&str] = &[
+    "nothing",
+    "minuet_of_forest",
+    "bolero_of_fire",
+    "serenade_of_water",
+    "requiem_of_spirit",
+    "nocturne_of_shadow",
+    "prelude_of_light",
+    "sarias_song",
+    "eponas_song",
+    "zeldas_lullaby",
+    "suns_song",
+    "song_of_time",
+    "song_of_storms",
+];

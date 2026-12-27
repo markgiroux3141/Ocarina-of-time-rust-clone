@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 
 use crate::condition::Condition;
-use crate::things::{Catalogue, Fact, Kind, Lasts};
+use crate::goods::Good;
+use crate::things::{CLEARED, Catalogue, Fact, Kind, Lasts, room_name};
 use crate::{Project, is_id, nearest};
 
 /// Something of a project's that has a name.
@@ -32,6 +33,8 @@ pub enum Spot {
         /// The setting it's in; its `when` if none.
         setting: Option<&'static str>,
     },
+    /// The ground of this place.
+    Exit(String),
     Line {
         conversation: String,
         /// From 0.
@@ -45,6 +48,7 @@ impl std::fmt::Display for Spot {
         match self {
             Spot::Start => write!(f, "where a new game starts"),
             Spot::Thing { place, thing, setting } => write!(f, "{place}.{thing}, {}", setting.unwrap_or("when")),
+            Spot::Exit(place) => write!(f, "{place}, where its ground leads"),
             Spot::Line { conversation, line } => write!(f, "{conversation}, line {}", line + 1),
             Spot::Script(s) => write!(f, "the script {s}"),
         }
@@ -140,6 +144,9 @@ impl Project {
         f(Spot::Start, Mention::Place(&mut start.place));
         for (id, p) in &mut self.places {
             let here = [id.clone()];
+            for e in p.exits.iter_mut().filter(|e| !e.is_empty()) {
+                f(Spot::Exit(id.clone()), Mention::Way(e));
+            }
             for t in &mut p.things {
                 let spot = |setting| Spot::Thing { place: id.clone(), thing: t.id.clone(), setting };
                 if let Some(w) = &mut t.when {
@@ -147,8 +154,21 @@ impl Project {
                 }
                 let Some(prefab) = kinds.prefab(&t.prefab) else { continue };
                 for s in prefab.settings {
-                    let Some(serde_json::Value::String(v)) = t.settings.get_mut(s.name) else { continue };
                     let at = spot(Some(s.name));
+                    if s.kind == Kind::Goods {
+                        for v in t.settings.get_mut(s.name).and_then(|v| v.as_array_mut()).into_iter().flatten() {
+                            let Ok(Some(mut g)) = Good::read(v) else { continue };
+                            let was = g.clone();
+                            if let Some(c) = &mut g.when {
+                                c.facts_mut(&mut |n| f(at.clone(), Mention::Fact(&here, n)));
+                            }
+                            if g != was {
+                                *v = g.write();
+                            }
+                        }
+                        continue;
+                    }
+                    let Some(serde_json::Value::String(v)) = t.settings.get_mut(s.name) else { continue };
                     match s.kind {
                         Kind::When => {
                             if let Ok(mut c) = v.parse::<Condition>() {
@@ -163,6 +183,7 @@ impl Project {
                         Kind::Way => f(at, Mention::Way(v)),
                         Kind::Talk => f(at, Mention::Talk(v)),
                         Kind::Path => f(at, Mention::Path(id, v)),
+                        Kind::Spawn => f(at, Mention::Spawn(id, v)),
                         Kind::Script => f(at, Mention::Script(v)),
                         _ => {}
                     }
@@ -312,6 +333,13 @@ impl Project {
                     let lasts = self.fact(kinds, id, &name).map_or(Lasts::default(), |f| f.1.lasts);
                     out.push(FactUse { name, of: Some((id.clone(), t.id.clone(), *f)), starts: 0, lasts, set_by: vec![], read_by: vec![] });
                 }
+            }
+        }
+        for (id, p) in &self.places {
+            // Those where there's something to beat.
+            for n in p.rooms().into_iter().filter(|n| p.has_enemies(*n)) {
+                let room = room_name(n);
+                out.push(FactUse { name: format!("{id}.{room}.{}", CLEARED.name), of: Some((id.clone(), room, CLEARED)), starts: 0, lasts: Lasts::ForGood, set_by: vec![], read_by: vec![] });
             }
         }
         let mut add = |whole: &str, at: Spot, sets: bool| {

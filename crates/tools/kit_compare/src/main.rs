@@ -33,14 +33,14 @@ fn main() -> anyhow::Result<()> {
     for child in [true, false] {
         if cli.level.is_none() && cli.seed == 1 {
             for m in pads::MOVES {
-                let start = Start { child, all_items: true, at: m.start, target: (m.name == "target").then_some(200.0), items: None, hour: 12 };
+                let start = Start { child, all_items: true, at: m.start, target: (m.name == "target").then_some(200.0), items: None, hour: 12, strength: None };
                 jobs.push((format!("{} ({})", m.name, if child { "child" } else { "adult" }), start, pads::parse(m.pad)));
             }
         }
     }
     for s in cli.seed..cli.seed + cli.random {
         let child = s % 2 == 0;
-        let start = Start { child, all_items: true, at: None, target: (s % 3 == 0).then_some(300.0), items: Some(pads::random_items(s)), hour: 12 };
+        let start = Start { child, all_items: true, at: None, target: (s % 3 == 0).then_some(300.0), items: Some(pads::random_items(s)), hour: 12, strength: None };
         jobs.push((format!("random {s} ({})", if child { "child" } else { "adult" }), start, pads::random(s, cli.updates)));
     }
     let n = jobs.len();

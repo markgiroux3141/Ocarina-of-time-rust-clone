@@ -1,6 +1,6 @@
 //! The pad input both sides run: scripted moves, and long random play from a seed.
 
-use eng_input::pad::{BTN_A, BTN_B, BTN_CDOWN, BTN_CLEFT, BTN_CRIGHT, BTN_CUP, BTN_R, BTN_START, BTN_Z, PadState};
+use eng_input::pad::{BTN_A, BTN_B, BTN_CDOWN, BTN_CLEFT, BTN_CRIGHT, BTN_R, BTN_Z, PadState};
 use glam::Vec3;
 
 /// A scripted move on the test course: its name, where Link starts, and the pad.
@@ -42,34 +42,7 @@ pub const MOVES: &[Move] = &[
 
 /// A pad string's updates.
 pub fn parse(s: &str) -> Vec<PadState> {
-    let mut out = Vec::new();
-    for step in s.split(',') {
-        let digits = step.trim_start_matches(|c: char| !c.is_ascii_digit());
-        let held = &step[..step.len() - digits.len()];
-        let mut p = PadState::default();
-        let full = if held.contains('w') { 30 } else { 80 };
-        for c in held.chars() {
-            match c {
-                'u' => p.stick_y = full,
-                'd' => p.stick_y = -full,
-                'l' => p.stick_x = -full,
-                'r' => p.stick_x = full,
-                'z' => p.button |= BTN_Z,
-                'a' => p.button |= BTN_A,
-                'b' => p.button |= BTN_B,
-                's' => p.button |= BTN_R,
-                'x' => p.button |= BTN_CLEFT,
-                'c' => p.button |= BTN_CDOWN,
-                'v' => p.button |= BTN_CRIGHT,
-                '^' => p.button |= BTN_CUP,
-                'm' => p.button |= BTN_START,
-                'w' | 'n' => {}
-                c => panic!("no pad letter {c:?} in {s:?}"),
-            }
-        }
-        out.extend(std::iter::repeat_n(p, digits.parse().unwrap_or_else(|_| panic!("{step:?} has no count"))));
-    }
-    out
+    eng_input::pad::script(s).unwrap_or_else(|e| panic!("{e}"))
 }
 
 /// `n` updates of random play from `seed`: the stick held some way for a while, buttons pressed

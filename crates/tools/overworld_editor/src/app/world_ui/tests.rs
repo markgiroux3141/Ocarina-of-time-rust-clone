@@ -287,7 +287,7 @@ fn pictures_of_a_world() {
     let mut s = Screen::open(Some(&folder), true);
     s.picture("1_open");
     let find = |s: &Screen, id: &str| Sel::Thing(s.place().things.iter().position(|t| t.id == id).unwrap());
-    for (n, id) in [("2_gate", "gate"), ("3_dampe", "dampe"), ("4_owl", "owl"), ("5_sign", "welcome"), ("6_torch", "torch_1")] {
+    for (n, id) in [("2_gate", "gate"), ("3_dampe", "dampe"), ("4_owl", "owl"), ("5_sign", "welcome"), ("6_torch", "torch_1"), ("6_shop", "shop")] {
         if s.place().things.iter().any(|t| t.id == id) {
             s.app.sel = find(&s, id);
             s.app.frame_sel();
@@ -368,7 +368,9 @@ fn the_panels_stay_as_wide_as_they_are() {
                 Kind::When => "thing_1.on and not eggs >= 3 or time from 18:00 to 21:00 and (day or has bow)".into(),
                 Kind::Text(_) => "What it says\n\nin two boxes.".into(),
                 Kind::Size(d) => serde_json::json!(d.map(|n| n * 3.0)),
+                Kind::Color(_) => "#c08040".into(),
                 Kind::Values => serde_json::json!({ "one": 1, "another": "word" }),
+                Kind::Goods => serde_json::json!([{"item": "hookshot", "price": 120, "name": "An old hookshot with a name that is long", "says": "It pulls.", "left": 2, "when": "day and has bow"}, null, "deku_shield"]),
                 _ => "something".into(),
             };
             (s.name.to_string(), v)
@@ -380,6 +382,7 @@ fn the_panels_stay_as_wide_as_they_are() {
             at: [i as f32 * 50.0 - 700.0, 0.0, 0.0],
             facing: Default::default(),
             when: Some(kit_project::Condition::All(vec![kit_project::Condition::Day, kit_project::Condition::Has("lens_of_truth".into())])),
+            rooms: vec![],
             settings: all,
         });
     }
@@ -408,7 +411,7 @@ fn the_windows_stay_as_wide_as_they_are() {
     let (mut s, folder) = made("windows");
     let talk = r#"{"lines": [
         {"id": "first", "when": "day and has bow", "says": "Hello!", "choices": [{"says": "Yes", "costs": 20, "too_poor": "poor", "sets": {"eggs": 3}, "gives": "bow"}, {"says": "No", "then": "poor"}]},
-        {"id": "poor", "says": "Off with you.", "sets": {"eggs": 1}, "gives": "bow", "then": "first"}]}"#;
+        {"id": "poor", "says": "Off with you.", "once": true, "gestures": [{"box": 2, "does": "a_gesture_with_quite_a_long_name"}], "sets": {"eggs": 1}, "gives": "bow", "then": "first"}]}"#;
     let w = s.world();
     w.project.conversations.insert("chat".into(), serde_json::from_str(talk).unwrap());
     w.project.info.facts.insert("eggs".into(), Default::default());
@@ -489,7 +492,7 @@ fn a_world_made_by_hand_is_saved_and_opened_as_it_was() {
 #[test]
 fn what_stands_on_the_ground_moves_with_it() {
     let (mut s, folder) = made("ground");
-    let put = |id: &str, y: f32| Thing { id: id.into(), prefab: "pots/clay".into(), at: [100.0, y, 100.0], facing: Default::default(), when: None, settings: Default::default() };
+    let put = |id: &str, y: f32| Thing { id: id.into(), prefab: "pots/clay".into(), at: [100.0, y, 100.0], facing: Default::default(), when: None, rooms: vec![], settings: Default::default() };
     s.world().place_mut().things = vec![put("on_it", 0.0), put("over_it", 50.0)];
     s.settle();
     let mut doc = serde_json::to_value(&s.app.doc).unwrap();
@@ -597,6 +600,70 @@ fn a_level_and_a_place_of_the_originals_are_places_too() {
     gone(&folder);
 }
 
+/// What's put down in a dungeon of the original's is in the room it stands in, a door between the two
+/// it stands between; and the ground that led out leads where one says.
+#[test]
+fn a_dungeon_has_rooms_and_ways_out() {
+    if kit_world::pack::GamePack::open_default().is_err() {
+        return;
+    }
+    let (mut s, folder) = made("rooms");
+    s.app.add_original("tree", "deku_tree").unwrap();
+    s.app.add_original("forest", "kokiri_forest").unwrap();
+    s.settle();
+    s.app.go_to_place("tree");
+    s.settle();
+    // what the original says of its doors is what's found by where they stand
+    let doors: Vec<Thing> = s.place().things.iter().filter(|t| t.rooms.len() == 2).cloned().collect();
+    assert!(doors.len() > 8, "{}", doors.len());
+    let wrong: Vec<_> = doors.iter().map(|t| (&t.id, &t.rooms, s.app.rooms_here(&t.prefab, t.at, t.facing))).filter(|(_, a, b)| *a != b).collect();
+    assert!(wrong.is_empty(), "{wrong:?}");
+    let door = &doors[0];
+    let ahead = [door.facing.0.to_radians().sin() as f64, door.facing.0.to_radians().cos() as f64];
+    for (n, d) in [(0, -150.0), (1, 150.0)] {
+        let at = world::plan(door.at);
+        s.app.wui.prefab = "enemies/keese".into();
+        s.app.set_tool(Tool::Thing);
+        s.app.place_mark([at[0] + ahead[0] * d, at[1] + ahead[1] * d], Some(door.at[1] as f64 + 40.0));
+        assert_eq!(s.place().things.last().unwrap().rooms, [door.rooms[n]]);
+    }
+    s.app.set_tool(Tool::Select);
+    s.settle();
+    let here = format!("room {}", door.rooms[1]);
+    s.click(&here);
+    s.choose("room 7");
+    assert_eq!(s.thing("keese_2").rooms, [7]);
+    s.click(&format!("It stands in {here}"));
+    assert_eq!(s.thing("keese_2").rooms, [door.rooms[1]]);
+    // a room's cleared once its enemies are beaten: something to ask for, and to go to
+    let w = s.world();
+    assert!(w.project.fact_uses(&w.kinds).iter().any(|f| f.name == format!("tree.room_{}.cleared", door.rooms[0])));
+    s.app.go_to_spot(&kit_project::Spot::Thing { place: "tree".into(), thing: format!("room_{}", door.rooms[0]), setting: None });
+    let first = s.place().things.iter().find(|t| t.prefab.starts_with("enemies/") && t.rooms == [door.rooms[0]]).unwrap().id.clone();
+    assert_eq!(s.app.named(s.app.sel).unwrap().1, first);
+
+    // the ground
+    assert!(s.world().project.places["forest"].exits.contains(&"tree".to_string()), "{:?}", s.world().project.places["forest"].exits);
+    s.app.go_to_spot(&kit_project::Spot::Exit("tree".into()));
+    s.settle();
+    let was = s.place().exits[0].clone();
+    assert!(was.starts_with("forest."), "{was}");
+    s.click(&was);
+    let first = s.world().project.places.keys().find(|p| !["tree", "forest"].contains(&p.as_str())).unwrap().clone();
+    s.choose(&format!("{first}."));
+    assert!(s.place().exits[0].starts_with(&format!("{first}.")), "{:?}", s.place().exits);
+    s.click("Show");
+    s.undo();
+    assert_eq!(s.place().exits[0], was);
+    s.click("Go");
+    s.settle();
+    assert_eq!(s.world().at, "forest");
+    assert_eq!(s.problems(), [""; 0]);
+    s.picture("exits");
+    drop(s);
+    gone(&folder);
+}
+
 /// Somebody to talk to, what they say and what comes of it.
 #[test]
 fn a_conversation_is_made_from_who_says_it() {
@@ -678,7 +745,7 @@ fn a_yard_is_drawn_and_filled() {
     }
     let floor = |s: &Screen, p: P2| s.app.floors.as_ref().unwrap().floor_z(p).unwrap();
     assert!(floor(&s, [-600.0, 360.0]) > 100.0 && floor(&s, [600.0, 360.0]) > 100.0 && floor(&s, [0.0, 360.0]) < 1.0);
-    let mut put = |s: &mut Screen, prefab: &str, p: P2| {
+    let put = |s: &mut Screen, prefab: &str, p: P2| {
         s.app.set_tool(Tool::Thing);
         s.app.wui.prefab = prefab.into();
         s.frame(vec![]);

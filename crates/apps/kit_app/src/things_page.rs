@@ -35,10 +35,12 @@ pub fn page(kinds: &Catalogue, only: Option<&str>) -> String {
         prefabs(&mut out, alike);
     }
     if only.is_none() {
-        for (title, names) in [("What a chest can hold", &kinds.items), ("What a pot can hold", &kinds.drops), ("What `has` can ask for", &kinds.has), ("What `wears` can ask for", &kinds.wears)] {
+        for (title, names) in [("What a chest can hold", &kinds.items), ("What can be dropped", &kinds.drops), ("Mixtures, which something is dropped out of by chance", &kinds.mixes), ("What `has` can ask for", &kinds.has), ("What `wears` can ask for", &kinds.wears)] {
             let names: Vec<String> = names.iter().map(|n| format!("`{n}`")).collect();
             write!(out, "## {title}\n\n{}\n\n", names.join(", ")).unwrap();
         }
+        let sells: Vec<String> = kinds.sells.iter().map(|(n, price)| format!("`{n}`{}", price.map_or(String::new(), |p| format!(" ({p})")))).collect();
+        write!(out, "## What a shop can sell, and its price in the original\n\n{}\n\n", sells.join(", ")).unwrap();
     }
     out.truncate(out.trim_end().len());
     out + "\n"
@@ -52,11 +54,19 @@ fn prefabs(out: &mut String, alike: &[&Prefab]) {
         writeln!(out, "- `{}`: {}", p.name, p.about).unwrap();
     }
     out.push('\n');
-    for f in p.facts {
-        write!(out, "Its fact `{}`: {}.\n\n", f.name, f.about).unwrap();
+    for same in p.facts.chunk_by(|a, b| a.about == b.about) {
+        match same {
+            [f] => write!(out, "Its fact `{}`: {}.\n\n", f.name, f.about).unwrap(),
+            [first, .., last] => write!(out, "Its facts `{}` to `{}`: {}.\n\n", first.name, last.name, first.about).unwrap(),
+            [] => {}
+        }
     }
-    for a in p.acts {
+    for a in p.acts.iter().filter(|a| !a.gesture) {
         write!(out, "Told to `{}`: {}.\n\n", a.name, a.about).unwrap();
+    }
+    let gestures: Vec<String> = p.acts.iter().filter(|a| a.gesture).map(|a| format!("`{}`, {}", a.name, a.about)).collect();
+    if !gestures.is_empty() {
+        write!(out, "Gestures for its lines: {}.\n\n", gestures.join("; ")).unwrap();
     }
     if p.settings.is_empty() {
         return;
@@ -78,17 +88,20 @@ fn takes(s: &Setting) -> (String, String) {
         Kind::When => ("a condition".into(), "none".into()),
         Kind::Item => ("an item".into(), "nothing".into()),
         Kind::Drop => ("something to drop".into(), "nothing".into()),
-        Kind::Loot => ("something to drop, or `\"nothing\"`".into(), "something by chance".into()),
+        Kind::Loot => ("something to drop, a mixture, or `\"nothing\"`".into(), "something by chance".into()),
         Kind::Text(Board::Talk) => ("words".into(), "nothing".into()),
         Kind::Text(Board::Sign) => ("words on wood".into(), "nothing".into()),
         Kind::Talk => ("a conversation".into(), "nothing".into()),
         Kind::Path => ("one of the place's paths".into(), "none".into()),
+        Kind::Spawn => ("one of the place's spawns".into(), "none".into()),
         Kind::Way => ("a place, or `place.spawn`".into(), "nowhere".into()),
         Kind::Script => ("a script".into(), "none".into()),
         Kind::Asset(Asset::Model) => ("a model of the original's".into(), "nothing to see".into()),
         Kind::Asset(Asset::Animation) => ("an animation of the original's".into(), "stands stiff".into()),
         Kind::Asset(Asset::Shape) => ("a shape of the original's".into(), "none".into()),
+        Kind::Goods => ("what's sold, spot by spot".into(), "empty shelves".into()),
         Kind::Values => ("names and values of your own".into(), "none".into()),
+        Kind::Color(c) => ("a colour".into(), format!("`\"{}\"`", kit_project::Color(c))),
         Kind::Size([w, h, d]) => ("`[width, height, depth]`".into(), format!("`[{w}, {h}, {d}]`")),
     };
     (takes, if s.needed { "needed".into() } else { left_out })

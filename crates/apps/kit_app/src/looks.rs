@@ -11,12 +11,13 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
+use eng_collision::collision::WaterBox;
 use eng_gfx::{DrawCmd, DrawList, DrawLists, MeshKey};
 use eng_input::pad::PadState;
 use glam::{Mat4, Vec3};
 use kit_play::PlayExt;
 use kit_project::conversation::{Conversation, Line};
-use kit_project::{Asset, Catalogue, Facing, Kind, Place, Project, Setting};
+use kit_project::{Asset, Catalogue, DEFAULT_SPAWN, Facing, Kind, Place, Project, Setting};
 use kit_world::actor_ctx::ActorHandle;
 use kit_world::looks::{Light, Look, LookKey, Looks, Made, WANTED, pack_name};
 use kit_world::places::{FIRST_PLACE, World};
@@ -28,6 +29,8 @@ use crate::session;
 /// The update a look is taken on, if the thing draws then; else the first it draws on, up to the last.
 const TAKEN: usize = 10;
 const LAST: usize = 40;
+
+const GONE: &str = "it goes away by itself";
 
 /// The place, and the name of anything a thing has to be given.
 const NAME: &str = "look";
@@ -69,7 +72,10 @@ pub fn make(folder: &Path, pack: Option<&Path>, mut say: impl FnMut(usize, usize
             // Its settings make no sense, which the project's check says.
             None => Err("it isn't set up yet".to_string()),
             Some(t) => quietly(|| {
-                let (cmds, play) = drawn(&project, &world, t)?;
+                let at_work = || things.get(&format!("{NAME}.{}", at_work(i))).and_then(|t| drawn(&project, &world, t, 1, false).ok());
+                // What lives in water goes away without any.
+                let in_water = |why: &str| if why == GONE { drawn(&project, &world, t, LAST, true).ok() } else { None };
+                let (cmds, play) = drawn(&project, &world, t, TAKEN, false).or_else(|why| at_work().or_else(|| in_water(&why)).ok_or(why))?;
                 look(&gfx, &play, &mut meshes, &cmds).ok_or_else(|| "it draws nothing".to_string())
             }),
         };
@@ -87,9 +93,16 @@ pub fn make(folder: &Path, pack: Option<&Path>, mut say: impl FnMut(usize, usize
     Ok(looks)
 }
 
+const NEVER: &str = "day and night";
+
 /// What a thing's called here, by its place in the list.
 fn id(i: usize) -> String {
     format!("t{i}")
+}
+
+/// The same thing with whatever it waits for come true, for one that's hidden until then.
+fn at_work(i: usize) -> String {
+    format!("t{i}_at_work")
 }
 
 /// A project with a flat place, and in it a thing for each look.
@@ -110,7 +123,11 @@ fn project(folder: &Path, kinds: &Catalogue, wanted: &[LookKey]) -> Result<Proje
     p.conversations.insert(NAME.into(), Conversation { lines: vec![Line { says: "...".into(), ..Default::default() }] });
     p.scripts.insert(NAME.into(), String::new());
     let mut place = Place { model: "model".into(), ..Default::default() };
-    place.paths.insert(NAME.into(), vec![[0.0; 3]]);
+    // So short that whatever goes along it has hardly left.
+    place.paths.insert(NAME.into(), vec![[0.0; 3], [0.0, 0.0, 2.0]]);
+    for spawn in [DEFAULT_SPAWN, NAME] {
+        place.spawns.insert(spawn.into(), Default::default());
+    }
     for (i, k) in wanted.iter().enumerate() {
         let mut settings = k.settings.clone();
         for s in kinds.prefab(&k.prefab).map_or(&[][..], |p| p.settings) {
@@ -120,7 +137,13 @@ fn project(folder: &Path, kinds: &Catalogue, wanted: &[LookKey]) -> Result<Proje
             }
         }
         // None is there by itself: each is put in a play state of its own.
-        place.things.push(kit_project::Thing { id: id(i), prefab: k.prefab.clone(), at: [0.0; 3], facing: Facing(180.0), when: "day and night".parse().ok(), settings });
+        let thing = kit_project::Thing { id: id(i), prefab: k.prefab.clone(), at: [0.0; 3], facing: Facing(180.0), when: NEVER.parse().ok(), rooms: vec![], settings };
+        let mut other = kit_project::Thing { id: at_work(i), ..thing.clone() };
+        other.settings.values_mut().filter(|v| **v == NEVER).for_each(|v| *v = "day or night".into());
+        if other.settings != thing.settings {
+            place.things.push(other);
+        }
+        place.things.push(thing);
     }
     p.places.insert(NAME.into(), place);
     Ok(p)
@@ -128,24 +151,26 @@ fn project(folder: &Path, kinds: &Catalogue, wanted: &[LookKey]) -> Result<Proje
 
 fn something(kinds: &Catalogue, s: &Setting) -> Option<serde_json::Value> {
     Some(match s.kind {
-        Kind::When => "day and night".into(),
+        Kind::When => NEVER.into(),
         Kind::Item => (*kinds.items.first()?).into(),
         Kind::Drop | Kind::Loot => (*kinds.drops.first()?).into(),
         Kind::Text(_) => "...".into(),
-        Kind::Talk | Kind::Path | Kind::Way | Kind::Script => NAME.into(),
+        Kind::Talk | Kind::Path | Kind::Spawn | Kind::Way | Kind::Script => NAME.into(),
         // A model that isn't chosen yet is nothing to see.
         Kind::Asset(Asset::Model | Asset::Animation | Asset::Shape) => return None,
         Kind::YesNo(b) => b.into(),
         Kind::Number(from, ..) => from.into(),
         Kind::Choice(names) => names[0].into(),
         Kind::Size(d) => serde_json::json!(d),
+        Kind::Color(c) => kit_project::Color(c).to_string().into(),
         Kind::Values => serde_json::json!({}),
+        Kind::Goods => serde_json::json!([]),
     })
 }
 
 fn start(project: &Project, world: &World) -> Result<PlayState> {
     let save = world.new_game(&project.info.start).with_context(|| world.problems.iter().map(|p| format!("{p}\n")).collect::<String>())?;
-    let mut play = session::enter(world, save)?;
+    let mut play = session::enter(world, save, Default::default())?;
     wait(&mut play);
     play.place_player(Vec3::new(0.0, 0.0, 260.0), -0x8000);
     wait(&mut play);
@@ -161,21 +186,25 @@ fn light(play: &PlayState) -> Light {
     Light { ambient: l.ambient, dirs: [l.light1_dir, l.light2_dir], colors: [l.light1_color, l.light2_color] }
 }
 
-/// What the thing draws, and the play state it's in.
-fn drawn(project: &Project, world: &World, t: &Arc<kit_world::things::Thing>) -> Result<(Vec<DrawCmd>, PlayState), String> {
+/// What the thing draws after so many updates, or as soon as it does, and the play state it's in.
+fn drawn(project: &Project, world: &World, t: &Arc<kit_world::things::Thing>, taken: usize, water: bool) -> Result<(Vec<DrawCmd>, PlayState), String> {
     let mut play = start(project, world).map_err(|e| format!("{e:#}"))?;
+    if water {
+        // A pool under it, in every room.
+        play.col.header.water_boxes.push(WaterBox { x_min: -200, y_surface: 1, z_min: -200, x_length: 400, z_length: 400, properties: 0x3F << 13 });
+    }
     let before: HashSet<_> = play.actors.all().into_iter().collect();
     let me = play.spawn_thing(t, Vec3::ZERO, [0; 3]).map_err(|e| format!("it can't be put there: {e:?}"))?;
     let mut first = None;
     for n in 1..=LAST {
         wait(&mut play);
         if play.actors.get(me).is_none_or(|a| a.base().killed) {
-            return Err("it goes away by itself".into());
+            return Err(GONE.into());
         }
         let cmds = draws(&play, me, &before);
-        if !cmds.is_empty() && (n >= TAKEN || first.is_none()) {
+        if !cmds.is_empty() && (n >= taken || first.is_none()) {
             first = Some(cmds);
-            if n >= TAKEN {
+            if n >= taken {
                 break;
             }
         }
@@ -183,7 +212,7 @@ fn drawn(project: &Project, world: &World, t: &Arc<kit_world::things::Thing>) ->
     first.map(|c| (c, play)).ok_or_else(|| "it draws nothing".into())
 }
 
-/// What `me` draws as it is now, and what it brought with it. Nothing if it draws nothing itself.
+/// What `me` draws as it is now, and what it brought with it: all there is to see of a group.
 fn draws(play: &PlayState, me: ActorHandle, before: &HashSet<ActorHandle>) -> Vec<DrawCmd> {
     let frame = play.current_frame();
     let view = ViewInfo::new(frame.view.eye, glam::camera::rh::view::look_at_mat4(frame.view.eye, frame.view.at, frame.view.up));
@@ -193,9 +222,6 @@ fn draws(play: &PlayState, me: ActorHandle, before: &HashSet<ActorHandle>) -> Ve
         let Some(a) = play.actors.get(h).filter(|a| !a.base().killed) else { continue };
         let rs = frame.actors.iter().find(|f| f.0 == h).map_or_else(|| a.render_state(), |f| f.1.clone());
         a.draw(&rs, play, &view, &mut out);
-        if h == me && out.opa.is_empty() && out.xlu.is_empty() {
-            return Vec::new();
-        }
     }
     out.opa.into_iter().chain(out.xlu).collect()
 }

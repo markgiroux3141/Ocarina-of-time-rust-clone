@@ -25,6 +25,7 @@ pub fn no_pack() -> bool {
 }
 
 /// A level as the builder exports one: a square floor at `height`.
+#[allow(dead_code)] // Not every test file makes one.
 pub fn export(dir: &Path, height: f32) {
     std::fs::create_dir_all(dir.join("textures")).unwrap();
     image::RgbaImage::from_fn(8, 8, |x, y| image::Rgba([90 + 20 * (x as u8 % 2), 150, 70 + 30 * (y as u8 % 2), 255])).save(dir.join("textures/g.png")).unwrap();

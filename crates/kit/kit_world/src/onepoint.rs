@@ -138,7 +138,7 @@ impl PlayState {
     /// own update is out of the arena (docs/adr/0007-actor-ownership.md), so it passes itself.
     pub fn cam_actor_of(&self, h: ActorHandle, a: &crate::actor::Actor) -> CamActor {
         let rot = |r: crate::actor::Rot| [r.x, r.y, r.z];
-        let door_yaw = self.func_800c0d34_of(a);
+        let door_yaw = self.func_800c0d34_of(h, a);
         CamActor {
             handle: h,
             category: a.category,
@@ -156,20 +156,18 @@ impl PlayState {
     /// `func_800C0D34` (`z_play.c`): a door's yaw facing its front room, when it's a transition
     /// actor between two rooms.
     pub fn func_800c0d34(&self, h: ActorHandle) -> Option<i16> {
-        self.func_800c0d34_of(self.actors.actor(h)?)
+        self.func_800c0d34_of(h, self.actors.actor(h)?)
     }
 
-    fn func_800c0d34_of(&self, a: &crate::actor::Actor) -> Option<i16> {
+    fn func_800c0d34_of(&self, h: ActorHandle, a: &crate::actor::Actor) -> Option<i16> {
         if a.category != ACTORCAT_DOOR {
             return None;
         }
-        // GET_TRANSITION_ACTOR_INDEX(actor): params >> 10.
-        let t = self.transi_actors.get((a.params as u16 >> 10) as usize)?;
-        let front_room = t.sides[0].0;
-        if front_room == t.sides[1].0 {
+        let [behind, front] = crate::things::between(&self.things, h, a)?;
+        if behind == front {
             return None;
         }
-        Some(if front_room == a.room { a.shape_rot.y } else { a.shape_rot.y.wrapping_add(i16::MIN) })
+        Some(if behind == a.room { a.shape_rot.y } else { a.shape_rot.y.wrapping_add(i16::MIN) })
     }
 
     /// `Play_InitCameraDataUsingPlayer` (`z_play.c`): `Camera_InitDataUsingPlayer` with Player (or the actor given

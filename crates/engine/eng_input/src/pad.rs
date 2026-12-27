@@ -127,6 +127,40 @@ pub fn stick_to_mag_angle(input: &Input) -> (f32, i16) {
     (mag, atan2_s(ry, -rx))
 }
 
+/// What's held update by update, from a script such as `n20,u40,ua1`: each step its letters, then for how
+/// many updates. u d l r are the stick's ways (w: half), z a b s (R) and m (Start) the buttons, x c v ^
+/// C-Left, C-Down, C-Right and C-Up, n nothing.
+pub fn script(s: &str) -> Result<Vec<PadState>, String> {
+    let mut out = Vec::new();
+    for step in s.split(',').filter(|s| !s.is_empty()) {
+        let digits = step.trim_start_matches(|c: char| !c.is_ascii_digit());
+        let held = &step[..step.len() - digits.len()];
+        let mut p = PadState::default();
+        let full = if held.contains('w') { 30 } else { 80 };
+        for c in held.chars() {
+            match c {
+                'u' => p.stick_y = full,
+                'd' => p.stick_y = -full,
+                'l' => p.stick_x = -full,
+                'r' => p.stick_x = full,
+                'z' => p.button |= BTN_Z,
+                'a' => p.button |= BTN_A,
+                'b' => p.button |= BTN_B,
+                's' => p.button |= BTN_R,
+                'x' => p.button |= BTN_CLEFT,
+                'c' => p.button |= BTN_CDOWN,
+                'v' => p.button |= BTN_CRIGHT,
+                '^' => p.button |= BTN_CUP,
+                'm' => p.button |= BTN_START,
+                'w' | 'n' => {}
+                c => return Err(format!("there's no pad letter {c:?} ({step:?})")),
+            }
+        }
+        out.extend(std::iter::repeat_n(p, digits.parse().map_err(|_| format!("{step:?} doesn't say for how many updates"))?));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

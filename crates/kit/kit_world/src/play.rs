@@ -85,7 +85,7 @@ use crate::play_scene::{GameAssets, SceneState, TransitionState};
 use crate::player_lib::PlayerRules;
 use crate::room::RoomContext;
 use crate::save::SaveContext;
-use crate::scene::{ActorEntry, TransitionActorEntry};
+use crate::scene::ActorEntry;
 use crate::spawn::{InitLink, SceneFlags, Uninit};
 use crate::target::{TargetCtx, TargetFrame};
 use crate::transition::TRANS_MODE_OFF;
@@ -384,9 +384,6 @@ pub struct PlayState {
     /// ([`crate::save::SaveContext::inventory_swap_age_equipment`]), and `Player_Destroy` makes it
     /// the save's age (docs/adr/0088-the-age-switch.md).
     pub link_age_on_load: u8,
-    /// `transiActorCtx.list`: the scene's transition actors (an entry's id is negated while
-    /// its actor exists).
-    pub transi_actors: Vec<TransitionActorEntry>,
     /// `setupActorList`: a loaded room's actors, spawned by the next `Actor_UpdateAll`.
     pub setup_actors: Vec<ActorEntry>,
     /// The place's things, and which are there (`crate::things`).
@@ -407,6 +404,11 @@ pub struct PlayState {
     /// `viewpoint` (`VIEWPOINT_*`): which of a fixed-camera scene's first two bg cameras is
     /// in use.
     pub viewpoint: u8,
+    /// The camera's setting and bg camera before it browsed a shop's shelves, in a place without a
+    /// shop's cameras.
+    pub(crate) before_shelves: Option<(i16, i16)>,
+    /// Where Link browses a shop's shelves from, and whether the place is a shop with cameras of its own.
+    pub shelves: Option<(crate::camera::BgCamFuncData, bool)>,
     /// `bgCoverAlpha`: the vertical room-change planes' screen dimming.
     pub bg_cover_alpha: i16,
     /// `MREG(64)` to `MREG(68)` (debug registers, `gRegEditor`'s): a screen fill on (64 not 0)
@@ -599,7 +601,6 @@ impl PlayState {
             object_ctx: ObjectContext::default(),
             link_object_id: 0,
             link_age_on_load: if adult { crate::save::LINK_AGE_ADULT } else { crate::save::LINK_AGE_CHILD },
-            transi_actors: Vec::new(),
             setup_actors: Vec::new(),
             things: Vec::new(),
             facts: Default::default(),
@@ -609,6 +610,8 @@ impl PlayState {
             transition: TransitionState::default(),
             scene_cam_type: crate::scene::SCENE_CAM_TYPE_DEFAULT,
             viewpoint: VIEWPOINT_NONE,
+            before_shelves: None,
+            shelves: None,
             bg_cover_alpha: 0,
             mreg_fill: [0; 5],
             sfx_sources: Default::default(),
@@ -1266,6 +1269,7 @@ impl PlayState {
         let oc_lines = self.col_chk.oc_lines(&mut self.actors);
         let cameras = std::array::from_fn(|i| self.camera(i as i16).map(|c| (c.eye, c.at)));
         let f = CamFrame {
+            shelves: self.shelves,
             col: &self.col,
             player: pv,
             target_focus,
@@ -1575,13 +1579,14 @@ impl PlayState {
         let talk_actor_screen_y = screen_y(self.msg_ctx.talk_actor);
         let player_pos = self.player_view().map(|v| v.pos).unwrap_or_default();
         let input = self.input;
+        let scene_cam_type = self.shop_cam_type();
         let mut frame = MsgFrame {
             table: &table,
             input: &input,
             audio: &mut self.audio,
             save: &mut self.save,
             iface: &mut self.interface_ctx,
-            scene_cam_type: self.scene_cam_type,
+            scene_cam_type,
             scene_id: self.scene_id,
             player_screen_y,
             talk_actor_screen_y,
@@ -1600,7 +1605,7 @@ impl PlayState {
                 }
                 crate::message::MsgRequest::NaviText(id) => {
                     let navi = self.player.and_then(|h| self.actors.get_mut(h)).and_then(|p| p.as_player_mut()).and_then(|p| {
-                        p.set_navi_text_id(id);
+                        p.set_navi_text_id(id.into());
                         p.navi_actor()
                     });
                     if let Some(a) = navi.and_then(|h| self.actors.actor_mut(h)) {
@@ -1684,10 +1689,60 @@ impl PlayState {
         self.change_viewpoint_bg_cam_index();
     }
 
+    /// `Play_SetShopBrowsingViewpoint` (or, `now`, `Play_SetViewpoint`): Link looks at a shop's shelves,
+    /// the camera at `eye`. The original's shops have a camera there; elsewhere the place's gives way
+    /// to it, and comes back with `leave_shelves`.
+    pub fn browse_shelves(&mut self, eye: Vec3, yaw: i16, now: bool) {
+        let shop = self.scene_cam_type == crate::scene::SCENE_CAM_TYPE_FIXED_SHOP_VIEWPOINT;
+        let from = crate::camera::BgCamFuncData { pos: eye.to_array().map(|c| c.round() as i16), rot: [0, yaw, 0], fov: -1, flags: -1, unk_10: -1 };
+        self.shelves = Some((from, shop));
+        if !shop {
+            self.before_shelves.get_or_insert((self.game_camera.setting, self.game_camera.bg_cam_index));
+        } else if now {
+            self.set_viewpoint(VIEWPOINT_PIVOT);
+        } else {
+            self.viewpoint = VIEWPOINT_PIVOT;
+        }
+    }
+
+    pub fn leave_shelves(&mut self) {
+        self.shelves = None;
+        if self.scene_cam_type == crate::scene::SCENE_CAM_TYPE_FIXED_SHOP_VIEWPOINT {
+            self.set_viewpoint(VIEWPOINT_LOCKED);
+        }
+    }
+
+    /// `R_SCENE_CAM_TYPE` as it is while Link browses a shop: a shop's.
+    pub fn shop_cam_type(&self) -> u8 {
+        if self.shelves.is_some() { crate::scene::SCENE_CAM_TYPE_FIXED_SHOP_VIEWPOINT } else { self.scene_cam_type }
+    }
+
+    /// The browsing camera, in a place that hasn't one, or the place's own again: asked for until it's
+    /// had, as a camera may refuse.
+    fn update_shelves(&mut self) {
+        use crate::camera::CAM_SET_PIVOT_SHOP_BROWSING;
+        let Some((setting, bg_cam)) = self.before_shelves else { return };
+        let browsing = self.shelves.is_some();
+        let (wanted, bg_cam) = if browsing { (CAM_SET_PIVOT_SHOP_BROWSING, -1) } else { (setting, bg_cam) };
+        if self.game_camera.setting != wanted {
+            self.game_camera.change_setting_flags(&self.data.camera, wanted, 5);
+        }
+        if self.game_camera.setting == wanted {
+            self.game_camera.bg_cam_index = bg_cam;
+            if !browsing {
+                self.before_shelves = None;
+            }
+        }
+    }
+
     /// `Play_Update`'s viewpoint part: C-Up toggles a house's fixed and pivot cameras (not in a
     /// shop, where it's an error sound, nor in a cutscene), and every frame the viewpoint's bg
     /// camera is asked for.
     fn update_viewpoint(&mut self) {
+        self.update_shelves();
+        if self.before_shelves.is_some() {
+            return;
+        }
         if self.viewpoint == VIEWPOINT_NONE {
             return;
         }

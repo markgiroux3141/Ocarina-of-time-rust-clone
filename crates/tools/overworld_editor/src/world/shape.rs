@@ -7,6 +7,7 @@ use std::sync::Arc;
 
 use eng_collision::collision::CollisionHeader;
 use eng_gfx::DrawList;
+use glam::Vec3;
 use kit_project::Project;
 
 use super::Shapes;
@@ -23,6 +24,74 @@ pub enum Rooms {
 pub struct Fixed {
     pub scene: Arc<Scene>,
     pub rooms: Rooms,
+}
+
+impl Fixed {
+    /// How many rooms it has.
+    pub fn count(&self) -> usize {
+        match &self.rooms {
+            Rooms::Original(l) => l.rooms.len(),
+            Rooms::Level(..) => 1,
+        }
+    }
+
+    /// The room of the floor under `at`, in the game's axes; where there's none, of the wall or the
+    /// ceiling nearest.
+    pub fn room_at(&self, at: [f32; 3]) -> u8 {
+        self.rooms_under(at).first().copied().unwrap_or_else(|| self.room_near(at))
+    }
+
+    /// The rooms with a floor under `at`, from the highest down.
+    pub fn rooms_under(&self, at: [f32; 3]) -> Vec<u8> {
+        let Rooms::Original(l) = &self.rooms else { return vec![] };
+        // From a little higher: what stands on a floor may be a hair under it.
+        let from = Vec3::from(at) + Vec3::Y * 10.0;
+        let under = l.rooms.iter().filter_map(|r| {
+            let shown: Vec<bool> = (0..=r.index).map(|i| i == r.index).collect();
+            Some((l.raycast(&shown, from, Vec3::NEG_Y, None)?, r.index as u8))
+        });
+        let mut under: Vec<(f32, u8)> = under.collect();
+        under.sort_by(|a, b| a.0.total_cmp(&b.0));
+        under.into_iter().map(|u| u.1).collect()
+    }
+
+    /// The room whose walls and floors are nearest to `at`.
+    pub fn room_near(&self, at: [f32; 3]) -> u8 {
+        let Rooms::Original(l) = &self.rooms else { return 0 };
+        let at = Vec3::from(at);
+        let mut best = (f32::INFINITY, 0);
+        for r in &l.rooms {
+            if at.distance_squared(at.clamp(r.lo, r.hi)) >= best.0 {
+                continue;
+            }
+            for v in r.opa.iter().chain(&r.xlu).flat_map(|l| &l.batches).flat_map(|b| b.vertices.chunks_exact(3)) {
+                let d = at.distance_squared(nearest(at, v[0].pos, v[1].pos, v[2].pos));
+                if d < best.0 {
+                    best = (d, r.index as u8);
+                }
+            }
+        }
+        best.1
+    }
+
+    /// The ground of the original's that leads out of it, by its number: where it is, in the game's
+    /// axes.
+    pub fn exit(&self, number: usize) -> Vec<Vec3> {
+        let Rooms::Original(l) = &self.rooms else { return vec![] };
+        l.polys.iter().filter(|p| p.bits.exit as usize == number).flat_map(|p| p.tri).collect()
+    }
+}
+
+/// The point of a triangle nearest to `p`.
+fn nearest(p: Vec3, a: Vec3, b: Vec3, c: Vec3) -> Vec3 {
+    let on = |a: Vec3, b: Vec3| a + (b - a) * ((p - a).dot(b - a) / (b - a).length_squared().max(1e-6)).clamp(0.0, 1.0);
+    let n = (b - a).cross(c - a);
+    let within = |a: Vec3, b: Vec3| (b - a).cross(p - a).dot(n) >= 0.0;
+    if n.length_squared() > 1e-6 && within(a, b) && within(b, c) && within(c, a) {
+        return p - n * ((p - a).dot(n) / n.length_squared());
+    }
+    let ends = [on(a, b), on(b, c), on(c, a)];
+    ends.into_iter().min_by(|x, y| p.distance_squared(*x).total_cmp(&p.distance_squared(*y))).unwrap_or(a)
 }
 
 /// The shape of the place `id`, which the builder doesn't draw. Read once.

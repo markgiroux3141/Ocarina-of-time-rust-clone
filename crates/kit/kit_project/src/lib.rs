@@ -13,7 +13,7 @@
 //! A project names the original's assets (`"like": "spot04"`) and never contains them. This crate
 //! reads, writes and checks one; it knows nothing of the game that plays it.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 
@@ -22,14 +22,17 @@ use serde::{Deserialize, Serialize};
 
 pub mod condition;
 pub mod conversation;
+pub mod goods;
 mod layout;
 pub mod names;
 mod things;
 mod values;
 pub use condition::{Asked, Condition};
 pub use conversation::Conversation;
+pub use goods::{Good, HIGHEST_PRICE, SHELF_SPOTS};
 pub use names::{FactUse, Named, Spot};
-pub use things::{Act, Asset, Board, Catalogue, Fact, FactInfo, Kind, Lasts, Prefab, REMEMBERED, Setting, Settings, Thing, Value};
+pub use things::{Act, Asset, Board, Catalogue, Color, Fact, FactInfo, Kind, Lasts, Prefab, REMEMBERED, Setting, Settings, Thing, Value, room_name, room_of};
+pub use things::CLEARED;
 pub use values::{Age, Facing, TimeOfDay};
 
 /// The format this crate writes, and the newest it reads.
@@ -106,6 +109,11 @@ pub struct Place {
     /// Ways to walk, by name: points on the ground, in order.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub paths: BTreeMap<String, Vec<[f32; 3]>>,
+    /// Where the original's ground leads, for a place with its shape: the ground of a way out has a
+    /// number, from 1, and this is the list it's in. Each is a place, or `place.spawn`; empty, or a
+    /// place the project hasn't got, it leads nowhere.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub exits: Vec<String>,
     /// What's placed here.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub things: Vec<Thing>,
@@ -283,6 +291,17 @@ impl Project {
                     say(file.clone(), format!("the path \"{n}\" goes too far out: a place reaches {} units from its middle", i16::MAX));
                 }
             }
+            for e in p.exits.iter().filter(|e| !e.is_empty()) {
+                let (to, spawn) = e.split_once('.').unwrap_or((e, ""));
+                match self.places.get(to) {
+                    Some(p) if !spawn.is_empty() && !p.has_spawn(spawn) => say(file.clone(), format!("an exit leads to {e}, and \"{to}\" has no such spawn{}", nearest(spawn, p.spawns.keys()))),
+                    None if !is_id(to) => say(file.clone(), format!("the exit \"{e}\" should be a place, or place.spawn")),
+                    _ => {}
+                }
+            }
+            if p.original.is_none() && !p.exits.is_empty() {
+                say(file.clone(), "only a place with the original's shape has exits in its ground: put an exits/box where this one leads out".into());
+            }
             if p.original.is_some() {
                 if p.spawns.is_empty() {
                     say(file.clone(), "a place with the original's shape needs a spawn: where Link can start".into());
@@ -326,13 +345,32 @@ impl Project {
         Ok(())
     }
 
-    /// Adds a place that's ready made, with what's said in it.
-    pub fn add_ready(&mut self, id: &str, place: Place, conversations: BTreeMap<String, Conversation>) -> Result<()> {
+    /// Adds a place that's ready made, with what's said in it and what the story remembers of it.
+    ///
+    /// Its exits, and the others' into it, say the places by the names they have here.
+    pub fn add_ready(&mut self, id: &str, mut place: Place, conversations: BTreeMap<String, Conversation>, facts: BTreeMap<String, FactInfo>) -> Result<()> {
         ensure!(is_id(id), "\"{id}\" can't be a place's name: use small letters, digits and _");
         ensure!(!self.places.contains_key(id), "there's already a place \"{id}\"");
         for (name, c) in conversations {
             // The same one may come with several places; one that was changed stays as it is.
             self.conversations.entry(name).or_insert(c);
+        }
+        for (name, f) in facts {
+            self.info.facts.entry(name).or_insert(f);
+        }
+        let called = |e: &mut String, was: &str, is: &str| {
+            if e.split('.').next() == Some(was) {
+                *e = format!("{is}{}", &e[was.len()..]);
+            }
+        };
+        for (other, p) in &self.places {
+            if let Some(o) = p.original.as_ref().filter(|o| !self.places.contains_key(*o)) {
+                place.exits.iter_mut().for_each(|e| called(e, o, other));
+            }
+        }
+        if let Some(o) = place.original.clone().filter(|o| !self.places.contains_key(o)) {
+            place.exits.iter_mut().for_each(|e| called(e, &o, id));
+            self.places.values_mut().flat_map(|p| &mut p.exits).for_each(|e| called(e, &o, id));
         }
         self.places.insert(id.into(), place);
         Ok(())
@@ -355,6 +393,17 @@ impl Place {
     pub fn room_at(&self, at: [f32; 3]) -> u8 {
         let far = |s: &Spawn| s.at.iter().zip(at).map(|(a, b)| (a - b) * (a - b)).sum::<f32>();
         self.spawns.values().min_by(|a, b| far(a).total_cmp(&far(b))).map_or(0, |s| s.room)
+    }
+
+    /// The rooms something is said to be in, in order: at least the first.
+    pub fn rooms(&self) -> BTreeSet<u8> {
+        let things = self.things.iter().flat_map(|t| t.rooms.iter().copied());
+        std::iter::once(0).chain(self.spawns.values().map(|s| s.room)).chain(things).collect()
+    }
+
+    /// Whether the room `n` has something to beat.
+    pub fn has_enemies(&self, n: u8) -> bool {
+        self.things.iter().any(|t| (t.prefab.starts_with("enemies/") || t.prefab.starts_with("bosses/")) && (t.rooms == [n] || t.rooms.is_empty() && self.rooms().len() == 1 && n == 0))
     }
 
     pub fn has_spawn(&self, name: &str) -> bool {

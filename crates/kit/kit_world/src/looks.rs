@@ -30,7 +30,7 @@ impl LookKey {
     pub fn new(kinds: &Catalogue, prefab: &str, settings: &BTreeMap<String, serde_json::Value>) -> LookKey {
         let looks = |name: &String| {
             let s = kinds.prefab(prefab).and_then(|p| p.settings.iter().find(|s| s.name == name));
-            s.is_some_and(|s| matches!(s.kind, Kind::YesNo(_) | Kind::Number(..) | Kind::Choice(_) | Kind::Size(_) | Kind::Asset(_)) && s.name != REMEMBERED.name && s.name != "camera")
+            s.is_some_and(|s| matches!(s.kind, Kind::YesNo(_) | Kind::Number(..) | Kind::Choice(_) | Kind::Size(_) | Kind::Color(_) | Kind::Asset(_)) && s.name != REMEMBERED.name && s.name != "camera")
         };
         LookKey { prefab: prefab.into(), settings: settings.iter().filter(|(n, v)| looks(n) && !v.is_null()).map(|(n, v)| (n.clone(), v.clone())).collect() }
     }

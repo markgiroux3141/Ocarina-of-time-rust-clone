@@ -201,8 +201,8 @@ pub trait PlayerIface {
     fn body_part(&self, i: usize) -> Vec3;
     /// `naviTextId`: what Navi says when C-Up talks to her (negative: at once), set by her
     /// update and cleared at the end of every Player update.
-    fn navi_text_id(&self) -> i16;
-    fn set_navi_text_id(&mut self, id: i16);
+    fn navi_text_id(&self) -> i32;
+    fn set_navi_text_id(&mut self, id: i32);
     /// `naviActor`: the fairy `Player_Init` spawned.
     fn navi_actor(&self) -> Option<ActorHandle>;
     /// `player->unk_6A8 = actor`: the ocarina's listener (`En_Okarina_Tag`, `En_Ma1`).
@@ -353,6 +353,11 @@ pub trait ActorImpl: Any {
     /// something (they're heard to find it).
     fn takes_bugs(&self, _play: &PlayState) -> Option<bool> {
         None
+    }
+    /// There's nothing of it to see: when it's no longer to be there it goes at once, not only once
+    /// it's out of view.
+    fn unseen(&self) -> bool {
+        false
     }
     /// The bugs are in.
     fn bugs_dug_in(&mut self) {}

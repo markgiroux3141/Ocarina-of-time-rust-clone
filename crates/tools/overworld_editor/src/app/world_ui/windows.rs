@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use eframe::egui::{self, Id, Margin, RichText, Sense, Vec2};
 use kit_project::names::{as_id, free_id};
-use kit_project::{Age, FactInfo, Lasts, Named, Place, Problem};
+use kit_project::{Age, FactInfo, Lasts, Named, Problem};
 
 use super::super::icons::{self, Icon};
 use super::super::style::{self, ACCENT, BAD, FAINT, MUTED, TEXT, WARN};
@@ -317,9 +317,12 @@ impl App {
     /// the original game.
     pub(in crate::app) fn place_settings(&mut self, ui: &mut egui::Ui) {
         let original = self.original();
+        let Some(w) = &self.world else { return };
+        let all = super::controls::ways(w);
+        let shape = self.shape().cloned();
         let Some(w) = &mut self.world else { return };
         let at = w.at.clone();
-        let mut to = None;
+        let (mut to, mut show, mut go) = (None, None, None);
         let p = w.place_mut();
         let places = || original.places.iter().map(|(n, t)| Opt::about(n, t.clone())).collect::<Vec<_>>();
         let one = |ui: &mut egui::Ui, id: &str, v: &mut Option<String>, none: &str, more: Option<Opt>| {
@@ -348,6 +351,47 @@ impl App {
             field(ui, "Sky", Some("The sky is drawn (no for a cave)"), |ui| widgets::segmented(ui, &mut p.sky, &tri));
             field(ui, "Time passes", None, |ui| widgets::segmented(ui, &mut p.time_passes, &tri));
         });
+        if !p.exits.is_empty() {
+            section(ui, "place exits", "Where its ground leads", Some(p.exits.len().to_string()), true, |ui| {
+                hint(ui, "Some of the original's ground takes Link elsewhere when he steps on it: a gate, a cave, a door's threshold.");
+                egui::ScrollArea::vertical().id_salt("exits").max_height(260.0).min_scrolled_height(260.0).show(ui, |ui| {
+                    for (i, e) in p.exits.iter_mut().enumerate() {
+                        let there = e.is_empty() || all.iter().any(|o| o.value == *e || o.value.split('.').next() == Some(e.as_str()));
+                        let tip = if there { "Where Link comes to" } else { "The world has no such place, or no such way into it: it leads nowhere until it has" };
+                        field(ui, &format!("Ground {}", i + 1), Some(tip), |ui| {
+                            ui.spacing_mut().item_spacing.x = 4.0;
+                            if ui.button("Show").clicked() {
+                                show = Some(i + 1);
+                            }
+                            let to = e.split('.').next().unwrap_or_default().to_string();
+                            if ui.add_enabled(there && !to.is_empty(), egui::Button::new("Go")).on_hover_text("Go to the place it leads to").clicked() {
+                                go = Some(to);
+                            }
+                            let shown = if e.is_empty() { "nowhere".to_string() } else if there { e.clone() } else { format!("{e} (not there)") };
+                            let w = ui.available_width() - if e.is_empty() { 0.0 } else { 24.0 };
+                            if let Some(Picked::One(n)) = pick(ui, ("exit", i), &shown, e.is_empty() || !there, w, None, || all.clone()) {
+                                *e = n;
+                            }
+                            if !e.is_empty() && super::controls::remove(ui) {
+                                e.clear();
+                            }
+                        });
+                    }
+                });
+            });
+        }
+        if let (Some(n), Some(s)) = (show, shape) {
+            let ground = s.exit(n);
+            if ground.is_empty() {
+                self.status = format!("no ground of {at} has the number {n}");
+            } else {
+                let z = ground.iter().map(|p| p.y as f64).sum::<f64>() / ground.len() as f64;
+                self.frame_points(&ground.iter().map(|p| crate::world::plan(p.to_array())).collect::<Vec<_>>(), z);
+            }
+        }
+        if let Some(p) = go {
+            self.go_to_place(&p);
+        }
         if let Some(to) = to {
             self.rename(&Named::Place, &at, &to);
         }
@@ -428,17 +472,19 @@ impl App {
         }
     }
 
-    fn add_original(&mut self, id: &str, name: &str) -> Result<(), String> {
+    pub(super) fn add_original(&mut self, id: &str, name: &str) -> Result<(), String> {
         let c = kit_world::pack::GamePack::open_default().and_then(|p| kit_convert::place(&p, name)).map_err(|e| format!("{e:#}"))?;
         let left: usize = c.left_out.values().sum();
-        if let Some(w) = &mut self.world {
-            for (n, talk) in c.conversations {
-                w.project.conversations.entry(n).or_insert(talk);
-            }
-        }
         let things = c.place.things.len();
-        self.add_place(id, Place { ..c.place }, None);
+        self.commit();
+        let Some(w) = &mut self.world else { return Ok(()) };
+        w.add_ready(id, c.place, c.conversations, c.facts)?;
+        self.commit();
+        self.go_to_place(id);
         self.status = format!("{id} added with {things} things; {left} of the original's aren't in the kit yet");
+        if let [l, more @ ..] = &c.loose[..] {
+            self.status += &format!(". {l}{}", if more.is_empty() { String::new() } else { format!(", and {} more like it", more.len()) });
+        }
         Ok(())
     }
 }

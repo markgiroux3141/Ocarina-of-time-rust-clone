@@ -346,6 +346,7 @@ fn update(c: &mut GameCamera, d: &CameraData, q: &mut QuakeStatics, rand: &mut R
     let col = CollisionContext::new(Default::default());
     let oc = crate::collision_check::OcLines::default();
     let f = CamFrame {
+        shelves: None,
         col: &col,
         player: p,
         target_focus: None,

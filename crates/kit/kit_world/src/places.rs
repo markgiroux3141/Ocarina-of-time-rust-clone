@@ -5,7 +5,7 @@
 //! original has, so nothing left in the kit that asks for one of the original's places by its number
 //! ever finds it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::Arc;
 
@@ -13,18 +13,19 @@ use anyhow::{Context, Result};
 use eng_asset::MemSource;
 use glam::Vec3;
 use kit_project::conversation::original_text;
-use kit_project::{Age, Asset, Board, Catalogue, DEFAULT_SPAWN, Kind, NewGame, Place, Problem, Project, SCRIPT, Value, nearest};
+use kit_project::{Age, Asset, Board, CLEARED, Catalogue, DEFAULT_SPAWN, Kind, NewGame, Place, Problem, Project, SCRIPT, Value, nearest, room_of};
 
 use crate::audio::{NA_BGM_NO_MUSIC, NATURE_ID_NONE};
-use crate::conversation::{Talk, line_message, talk_of};
+use crate::conversation::{TALKED, Talk, line_message, talk_of};
 use crate::object_ctx::{OBJECT_GAMEPLAY_KEEP, OBJECT_LINK_BOY, OBJECT_LINK_CHILD};
 use crate::pack::{GamePack, keys};
 use crate::place_model::{self, CLOCK_SPEED, Model, ROOM_ENV_HOT};
-use crate::play_scene::GameAssets;
+use crate::play_scene::{EXIT_NOWHERE, GameAssets};
 use crate::save::SaveContext;
 use crate::scene::{ActorEntry, EntranceInfo, LayerData, Path as Walk, RoomData, SceneData, SceneEntry, SceneTable, SoundSettings, Spawn};
 use crate::message::{TEXTBOX_TYPE_BLACK, TEXTBOX_TYPE_WOODEN};
 use crate::message_text::{FIRST_NEW_TEXT_ID, SceneTexts, TextOverride};
+use crate::shop::{self, Good, SOLD};
 use crate::spawn::Overlays;
 use crate::things::{Script, Thing, message};
 use crate::transition::TRANS_TYPE_FADE_BLACK;
@@ -43,6 +44,8 @@ const LAYERS: usize = 4;
 const STANDING: i16 = 0x0DFF;
 /// `PLAYER_START_MODE_MOVE_FORWARD`: walking in.
 const WALKING_IN: i16 = 0x0FFF;
+/// `PLAYER_START_MODE_BLUE_WARP`: coming down out of the air.
+pub(crate) const BY_BLUE_WARP: i16 = 0x02FF;
 
 /// The scene file a place goes by among the pack's records (`GamePack::scene` wants them to end so).
 fn file_of(place: &str) -> String {
@@ -82,8 +85,16 @@ impl World {
         }
         let kinds = w.assets.overlays.catalogue();
         w.problems.extend(project.check_things(&kinds));
+        let asked: Vec<_> = project.fact_uses(&kinds).into_iter().filter(|f| !f.read_by.is_empty()).filter_map(|f| f.of).collect();
+        let cleared: HashMap<_, _> = asked
+            .iter()
+            .filter(|(_, _, f)| *f == CLEARED)
+            .filter_map(|(place, room, f)| Some(((w.number(place)?, room_of(room)? as i8), format!("{place}.{room}.{}", f.name))))
+            .collect();
+        Arc::get_mut(&mut w.assets).context("the tables are in use")?.cleared = cleared;
         let mut used = BTreeSet::new();
         for (id, place) in &project.places {
+            w.lead_out(project, id, place)?;
             w.add_things(project, &kinds, id, place, &mut used)?;
         }
         let unused = project.scripts.keys().filter(|s| !used.contains(*s));
@@ -91,10 +102,35 @@ impl World {
         Ok(w)
     }
 
+    /// Where the numbers in the ground of `place` lead.
+    fn lead_out(&mut self, project: &Project, id: &str, place: &Place) -> Result<()> {
+        let Some(n) = self.number(id) else { return Ok(()) };
+        let mut exits = Vec::new();
+        for e in &place.exits {
+            let (to, spawn) = e.split_once('.').unwrap_or((e, ""));
+            let found = project.places.get(to).map(|p| if spawn.is_empty() { p.first_spawn() } else { spawn }).and_then(|s| self.entrance(to, s));
+            if !e.is_empty() && !project.places.contains_key(to) {
+                let note = Problem { file: format!("places/{id}/place.json"), what: format!("a way out leads to {to}, which this world hasn't got") };
+                if !self.notes.contains(&note) {
+                    self.notes.push(note);
+                }
+            }
+            exits.push(found.unwrap_or(EXIT_NOWHERE));
+        }
+        Arc::get_mut(&mut self.assets).context("the tables are in use")?.exits.insert(n, exits);
+        Ok(())
+    }
+
+    /// The number of a place that could be read (`play.scene_id`).
+    fn number(&self, id: &str) -> Option<u16> {
+        self.places.iter().position(|p| p == id).map(|n| FIRST_PLACE + n as u16)
+    }
+
     /// The place's things as their settings say, their words among its texts, and the project's
     /// facts. What's wrong with their settings is `check_things`' to say.
     fn add_things(&mut self, project: &Project, kinds: &Catalogue, id: &str, place: &Place, used: &mut BTreeSet<String>) -> Result<()> {
-        let Some(n) = self.places.iter().position(|p| p == id) else { return Ok(()) };
+        let Some(n) = self.number(id) else { return Ok(()) };
+        let rooms = self.assets.pack.scene(&file_of(id))?.layers[0].rooms.len();
         let mut things = Vec::new();
         let mut words: Vec<TextOverride> = Vec::new();
         for t in &place.things {
@@ -105,8 +141,19 @@ impl World {
                 // Left out rather than there with half its settings.
                 continue;
             }
+            let far = t.rooms.iter().find(|r| **r as usize >= rooms);
+            if let Some(r) = far {
+                let what = if rooms == 1 { "the place has only room 0".into() } else { format!("the place's rooms are 0 to {}", rooms - 1) };
+                self.problems.push(Problem { file: format!("places/{id}/place.json"), what: format!("{}: it can't be in room {r}: {what}", t.id) });
+                continue;
+            }
+            let mut of: Vec<i8> = t.rooms.iter().map(|&r| r as i8).collect();
+            if rooms == 1 && of.is_empty() {
+                of.push(0);
+            }
             let mut script = None;
-            let (mut texts, mut ways, mut talks, mut paths) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
+            let mut goods = Vec::new();
+            let (mut texts, mut ways, mut talks, mut paths, mut spots) = (BTreeMap::new(), BTreeMap::new(), BTreeMap::new(), BTreeMap::new(), BTreeMap::new());
             for (&name, v) in &settings.0 {
                 match v {
                     Value::Text(s) if original_text(s).is_some_and(|n| self.has_text(n)) => {
@@ -148,8 +195,29 @@ impl World {
                             self.problems.push(Problem { file: format!("places/{id}/place.json"), what: format!("{}: {name}: {e}", t.id) });
                         }
                     }
+                    Value::Goods(all) => {
+                        for (i, g) in all.iter().enumerate() {
+                            let made = g.as_ref().map(|g| Good::new(g, &self.assets.items, &self.assets.scenes, &self.assets.messages)).transpose();
+                            let made = made.unwrap_or_else(|e| {
+                                self.problems.push(Problem { file: format!("places/{id}/place.json"), what: format!("{}: {name}: spot {}: {e}", t.id, i + 1) });
+                                None
+                            });
+                            goods.push(made.map(|(mut g, own)| {
+                                g.sold = format!("{id}.{}.{}", t.id, SOLD[i]);
+                                if let Some((about, prompt)) = own {
+                                    g.text = FIRST_NEW_TEXT_ID + words.len() as u16;
+                                    g.prompt = g.text + 1;
+                                    words.extend([(g.text, about), (g.prompt, prompt)].map(|(text_id, bytes)| TextOverride { text_id, type_pos: TEXTBOX_TYPE_BLACK << 4, bytes }));
+                                }
+                                g
+                            }));
+                        }
+                    }
                     Value::Path(p) => {
                         paths.extend(place.paths.keys().position(|k| k == p).map(|i| (name, i)));
+                    }
+                    Value::Spawn(s) => {
+                        spots.extend(place.spawns.get(s).map(|s| (name, (Vec3::from(s.at), s.facing.game_angle()))));
                     }
                     Value::Way { place, spawn } => {
                         // Not there if that place couldn't be read, which has been said.
@@ -158,7 +226,7 @@ impl World {
                     _ => {}
                 }
             }
-            things.push(Arc::new(Thing { name: format!("{id}.{}", t.id), kind, at: Vec3::from(t.at), yaw: t.facing.game_angle(), when, settings, texts, ways, talks, paths, script }));
+            things.push(Arc::new(Thing { name: format!("{id}.{}", t.id), kind, at: Vec3::from(t.at), yaw: t.facing.game_angle(), when, rooms: of, settings, texts, ways, talks, paths, spots, goods, script }));
         }
         if !words.is_empty() {
             self.records.put(&keys::scene_texts(&file_of(id)), &SceneTexts { texts: words })?;
@@ -172,8 +240,14 @@ impl World {
                     assets.facts.insert(name, info);
                 }
             }
+            // The lines said a first time only last as long as having talked to them does.
+            for f in t.talks.values().flat_map(|t| &t.lines).filter_map(|l| l.once.as_ref()) {
+                if let Some(info) = assets.facts.get(&t.fact(TALKED)).copied() {
+                    assets.facts.insert(t.fact(f), info);
+                }
+            }
         }
-        assets.things.insert(FIRST_PLACE + n as u16, things);
+        assets.things.insert(n, things);
         Ok(())
     }
 
@@ -210,11 +284,16 @@ impl World {
             return None;
         }
         let first = FIRST_NEW_TEXT_ID + words.len() as u16;
+        // A shopkeeper talks in the shop's own box, which stays open.
+        let held = kinds.prefab(&thing.prefab)?.settings.iter().any(|s| s.kind == Kind::Goods);
         let mut say = |i: usize, what: String| self.problems.push(Problem { file: format!("conversations/{name}.json"), what: format!("{}: {what}", c.name(i)) });
         // The original's texts keep their numbers; ours count on from the place's last.
         let mut next = first;
         let mut ids = Vec::new();
         for (i, l) in c.lines.iter().enumerate() {
+            if held && (l.gives.is_some() || l.choices.iter().any(|c| c.gives.is_some())) {
+                say(i, "a shopkeeper can't give anything as they talk: sell it for 0 rupees, with \"left\": 1".into());
+            }
             ids.push(match original_text(&l.says) {
                 Some(n) => {
                     if self.assets.messages.raw(n).is_none() {
@@ -318,8 +397,12 @@ impl World {
 
         let settings = Settings { hot: place.hot.or(plays.hot), sky: place.sky.or(plays.sky), time_passes: place.time_passes.or(plays.clock) };
         let mut objects = Vec::new();
-        for k in place.things.iter().filter_map(|t| self.assets.overlays.kind(&t.prefab)) {
-            for name in std::iter::once(&k.object).chain(k.needs) {
+        for t in &place.things {
+            let Some(k) = self.assets.overlays.kind(&t.prefab) else { continue };
+            // What a shop sells is drawn from its own files.
+            let sold = k.prefab.settings.iter().filter(|s| s.kind == Kind::Goods).filter_map(|s| t.settings.get(s.name)?.as_array()).flatten();
+            let sold: Vec<String> = sold.filter_map(|g| kit_project::Good::read(g).ok()?).flat_map(|g| shop::objects(&g, &self.assets.items, original)).collect();
+            for name in std::iter::once(&k.object).chain(k.needs).copied().chain(sold.iter().map(String::as_str)) {
                 let o = original.object_id(name).with_context(|| format!("the asset pack has no {name}"))?;
                 if !objects.contains(&o) {
                     objects.push(o);
@@ -509,7 +592,8 @@ fn scene_name(file: &str) -> &str {
     file.strip_suffix("_scene").unwrap_or(file)
 }
 
-fn place_name(s: &SceneEntry) -> String {
+/// What the project calls it: `kokiri_forest`.
+pub fn place_name(s: &SceneEntry) -> String {
     s.enum_name.strip_prefix("SCENE_").unwrap_or_default().to_ascii_lowercase()
 }
 

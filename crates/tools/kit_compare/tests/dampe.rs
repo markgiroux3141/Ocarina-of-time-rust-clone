@@ -17,7 +17,7 @@ fn graveyard(at: [f32; 3], all_items: bool, but: &[&'static str], pad: &str) -> 
     let spot = Pair::new("En_It", 0, "dig_spot", "ground/dig_spot", Value::Null, [0.0; 3]);
     let mut ground = Ground::original(&pack, "spot02", CHILD_NIGHT, (Vec3::from(at), 0), 1, vec![dampe, spot]).unwrap();
     ground.but = but.to_vec();
-    let start = Start { child: true, all_items, at: None, target: None, items: None, hour: 19 };
+    let start = Start { child: true, all_items, at: None, target: None, items: None, hour: 19, strength: None };
     let (c, d) = kit_compare::run(&pack, &ground, start, &pads::parse(pad)).unwrap();
     assert!(d.is_none(), "{pad}: {}", d.unwrap());
     Some(c)

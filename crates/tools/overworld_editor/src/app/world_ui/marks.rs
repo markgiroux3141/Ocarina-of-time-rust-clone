@@ -87,6 +87,16 @@ pub struct MarkDrag {
     over: Option<f64>,
 }
 
+/// Whether it joins two rooms: a door or a passage.
+pub fn joins(prefab: &str) -> bool {
+    matches!(group_of(prefab), "doors" | "sliding_doors" | "passages")
+}
+
+/// Whether it's a passage down.
+pub fn is_hole(prefab: &str) -> bool {
+    prefab.contains("shaft") || prefab.contains("pit")
+}
+
 /// Which way `f` is in the plan.
 fn ahead(f: Facing) -> P2 {
     let (s, c) = (f.0 as f64).to_radians().sin_cos();
@@ -224,6 +234,30 @@ impl App {
             Sel::Walk(k) => p.paths.values_mut().nth(k)?.first_mut(),
             _ => None,
         }
+    }
+
+    /// The shape of the place being edited, if the builder doesn't draw it.
+    pub(super) fn shape(&self) -> Option<&std::sync::Arc<crate::world::shape::Fixed>> {
+        self.wui.shape.as_ref().filter(|_| !self.drawn())
+    }
+
+    /// The rooms something is in, by where it stands; a door or a passage is between two, the one
+    /// behind it first, and a hole between the one above and the one below. None in a place of one.
+    pub(super) fn rooms_here(&self, prefab: &str, at: [f32; 3], facing: Facing) -> Vec<u8> {
+        let Some(s) = self.shape().filter(|s| s.count() > 1) else { return vec![] };
+        if !joins(prefab) {
+            return vec![s.room_at(at)];
+        }
+        if is_hole(prefab) {
+            let above = s.room_near(at);
+            return vec![above, s.rooms_under(at).into_iter().find(|r| *r != above).unwrap_or(above)];
+        }
+        let [x, z] = ahead(facing);
+        // (The game's z is the plan's y the other way round.)
+        let by = |d: f32| s.room_at([at[0] + x as f32 * d, at[1] + 20.0, at[2] - z as f32 * d]);
+        // A passage may be in the middle of a corridor that's all of one of them.
+        let two = [60.0, 120.0, 200.0, 300.0, 450.0, 600.0].map(|d| vec![by(-d), by(d)]);
+        two.iter().find(|r| r[0] != r[1]).unwrap_or(&two[0]).clone()
     }
 
     pub(super) fn faces(&mut self, sel: Sel) -> Option<&mut Facing> {
@@ -467,10 +501,11 @@ impl App {
         let y = z.or_else(|| self.floor_here(p)).unwrap_or(0.0);
         let at = game(p.map(f64::round), y);
         let (prefab, facing) = (self.wui.prefab.clone(), Facing(self.wui.facing));
+        let rooms = self.rooms_here(if self.tool == Tool::Spawn { "" } else { &prefab }, at, facing);
         let Some(w) = &mut self.world else { return };
         if self.tool == Tool::Spawn {
             let place = w.place_mut();
-            let room = place.room_at(at);
+            let room = rooms.first().copied().unwrap_or(0);
             let id = free_id(kit_project::DEFAULT_SPAWN, |s| place.spawns.contains_key(s));
             place.spawns.insert(id.clone(), Spawn { at, facing, room, ..Default::default() });
             self.sel = Sel::Spawn(place.spawns.keys().position(|k| *k == id).unwrap_or(0));
@@ -488,7 +523,7 @@ impl App {
             None => format!("{id} placed: drag to move, its handle turns it (Q / E), PgUp / PgDn raise it"),
         };
         let things = &mut w.place_mut().things;
-        things.push(Thing { id, prefab, at, facing, when: None, settings: Default::default() });
+        things.push(Thing { id, prefab, at, facing, when: None, rooms, settings: Default::default() });
         self.sel = Sel::Thing(things.len() - 1);
     }
 

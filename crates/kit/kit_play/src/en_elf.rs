@@ -38,7 +38,7 @@ use kit_world::audio::sfx::*;
 use kit_world::cutscene::CS_STATE_IDLE;
 use kit_world::lights::{LightInfo, LightNode};
 use kit_world::pack::{BakeBody, BakeSegment, MeshBake, keys};
-use kit_world::play::{DrawOut, PlayState, RenderState, VIEWPOINT_PIVOT, ViewInfo};
+use kit_world::play::{DrawOut, PlayState, RenderState, ViewInfo};
 use kit_world::skelanime_std::SkelAnimeStd;
 
 pub const ACTOR_EN_ELF: i16 = 0x0018;
@@ -298,7 +298,7 @@ struct PlayerSnap {
     target: Option<ActorHandle>,
     state1: u32,
     state2: u32,
-    navi_text_id: i16,
+    navi_text_id: i32,
 }
 
 fn player(play: &PlayState) -> Option<PlayerSnap> {
@@ -331,7 +331,7 @@ fn player_projected_z(play: &PlayState) -> f32 {
     play.player.and_then(|h| play.actors.actor(h)).map_or(0.0, |p| p.projected_pos.z)
 }
 
-fn set_navi_text_id(play: &mut PlayState, id: i16) {
+fn set_navi_text_id(play: &mut PlayState, id: i32) {
     if let Some(pi) = play.player.and_then(|h| play.actors.get_mut(h)).and_then(|p| p.as_player_mut()) {
         pi.set_navi_text_id(id);
     }
@@ -1152,8 +1152,8 @@ impl EnElf {
             }
         } else {
             let arrow = play.target_ctx.arrow_pointed.and_then(|h| play.actors.actor(h).map(|a| a.category));
-            // R_SCENE_CAM_TYPE & 0x10 with VIEWPOINT_PIVOT: only the shop kind is used with it.
-            if pl.state1 & PLAYER_STATE1_10 != 0 || ((play.scene_cam_type & 0x10) != 0 && play.viewpoint == VIEWPOINT_PIVOT) {
+            // R_SCENE_CAM_TYPE & 0x10 with VIEWPOINT_PIVOT: Link browses a shop.
+            if pl.state1 & PLAYER_STATE1_10 != 0 || play.shelves.is_some() {
                 temp = 12;
                 self.unk_2c0 = 100;
             } else if arrow.is_none() || arrow == Some(ACTORCAT_NPC) {
@@ -1384,7 +1384,7 @@ impl EnElf {
         if pl.navi_text_id == 0 {
             if pl.target.is_none() && play.save.navi_timer >= 600 && play.save.navi_timer <= 3000 {
                 // (Or nREG(89), a debug register: 0.)
-                let mut t = play.elf_message_get_c_up_text() as i16;
+                let mut t = play.elf_message_get_c_up_text() as i32;
                 if t == 0x15F {
                     t = 0;
                 }

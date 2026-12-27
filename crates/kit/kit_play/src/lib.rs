@@ -26,10 +26,17 @@ pub mod arrow_elements;
 pub mod arrow_fire;
 pub mod arrow_ice;
 pub mod arrow_light;
+pub mod bg_breakwall;
+pub mod bg_ydan_hasi;
+pub mod bg_ydan_maruta;
+pub mod bg_ydan_sp;
 pub mod demo_kankyo;
 pub mod demo_tre_lgt;
+pub mod door_shutter;
 pub mod dummy_target;
 pub mod eff_dust;
+pub mod elf_msg;
+pub mod en_a_obj;
 pub mod en_arrow;
 pub mod en_bom;
 pub mod en_bom_chu;
@@ -37,31 +44,66 @@ pub mod en_boom;
 pub mod en_box;
 pub mod en_door;
 pub mod en_elf;
+pub mod en_holl;
+pub mod en_goroiwa;
+pub mod en_gs;
 pub mod en_horse;
 pub mod en_firefly;
+pub mod en_dekubaba;
+pub mod en_dekunuts;
+pub mod en_hintnuts;
+pub mod en_st;
+pub mod en_sw;
+pub mod en_goma;
+pub mod en_okuta;
+pub mod boss_goma;
+pub mod obj_makekinsuta;
 pub mod en_fish;
 pub mod en_ice_hono;
 pub mod en_insect;
 pub mod en_it;
+pub mod en_karebaba;
+pub mod en_ishi;
 pub mod en_item00;
 pub mod en_kanban;
+pub mod en_kusa;
 pub mod en_m_fire1;
 pub mod en_m_thunder;
+pub mod en_nutsball;
+pub mod en_river_sound;
+pub mod en_si;
 pub mod en_tk;
+pub mod en_ko;
+pub mod en_md;
+pub mod en_sa;
+pub mod en_girla;
+pub mod en_ossan;
+pub mod en_cow;
+pub mod en_tana;
+pub mod en_wonder_item;
+pub mod en_wonder_talk2;
 pub mod enemy;
 pub mod exit;
+pub mod door_warp1;
 pub mod gate;
 pub mod helpers;
 pub mod item_b_heart;
 pub mod item_etcetera;
 pub mod item_inbox;
 pub mod item_shield;
+pub mod loot;
 pub mod magic_dark;
 pub mod magic_fire;
 pub mod magic_wind;
+pub mod obj_hana;
+pub mod obj_lift;
+pub mod obj_mure2;
+pub mod obj_mure3;
+pub mod obj_oshihiki;
 pub mod obj_switch;
 pub mod obj_syokudai;
 pub mod obj_tsubo;
+pub mod object_kankyo;
 pub mod oceff_spot;
 pub mod oceff_storm;
 pub mod oceff_wipe;
@@ -97,7 +139,7 @@ pub const PROFILES: &[ActorProfile] = &[
     en_item00::PROFILE,
     en_m_fire1::PROFILE,
     en_m_thunder::PROFILE,
-    item_b_heart::PROFILE,
+    en_nutsball::PROFILE,
     item_etcetera::PROFILE,
     item_inbox::PROFILE,
     item_shield::PROFILE,
@@ -123,6 +165,7 @@ pub fn overlays() -> Overlays {
     o.register(demo_kankyo::ACTOR_DEMO_KANKYO, demo_kankyo::DemoKankyo::init);
     o.register(demo_tre_lgt::ACTOR_DEMO_TRE_LGT, demo_tre_lgt::DemoTreLgt::init);
     o.register(eff_dust::ACTOR_EFF_DUST, eff_dust::EffDust::init);
+    o.register(en_a_obj::ACTOR_EN_A_OBJ, en_a_obj::EnAObj::piece);
     o.register(en_arrow::ACTOR_EN_ARROW, en_arrow::EnArrow::init);
     o.register(en_bom::ACTOR_EN_BOM, en_bom::EnBom::init);
     o.register(en_bom_chu::ACTOR_EN_BOM_CHU, en_bom_chu::EnBomChu::init);
@@ -130,13 +173,15 @@ pub fn overlays() -> Overlays {
     o.register(en_elf::ACTOR_EN_ELF, en_elf::EnElf::init);
     o.register(kit_world::horse::ACTOR_EN_HORSE, en_horse::EnHorse::init);
     o.register(en_fish::ACTOR_EN_FISH, en_fish::EnFish::init);
+    o.register(en_goma::ACTOR_EN_GOMA, en_goma::EnGoma::piece);
     o.register(en_ice_hono::ACTOR_EN_ICE_HONO, en_ice_hono::EnIceHono::init);
     o.register(en_insect::ACTOR_EN_INSECT, en_insect::EnInsect::init);
     o.register(en_item00::ACTOR_EN_ITEM00, en_item00::EnItem00::init);
     o.register(en_kanban::ACTOR_EN_KANBAN, en_kanban::EnKanban::piece);
     o.register(en_m_fire1::ACTOR_EN_M_FIRE1, en_m_fire1::EnMFire1::init);
     o.register(en_m_thunder::ACTOR_EN_M_THUNDER, en_m_thunder::EnMThunder::init);
-    o.register(helpers::ACTOR_ITEM_B_HEART, item_b_heart::ItemBHeart::init);
+    o.register(en_nutsball::ACTOR_EN_NUTSBALL, en_nutsball::EnNutsball::init);
+    o.register(en_okuta::ACTOR_EN_OKUTA, en_okuta::EnOkuta::rock);
     o.register(item_etcetera::ACTOR_ITEM_ETCETERA, item_etcetera::ItemEtcetera::init);
     o.register(item_inbox::ACTOR_ITEM_INBOX, item_inbox::ItemInbox::init);
     o.register(item_shield::ACTOR_ITEM_SHIELD, item_shield::ItemShield::init);
@@ -155,18 +200,56 @@ pub fn overlays() -> Overlays {
 
 /// What can be placed in a place, in the order the editor lists it.
 pub fn kinds() -> impl Iterator<Item = &'static ThingKind> {
-    let all: [&[ThingKind]; 12] = [
+    let all: [&[ThingKind]; 50] = [
         &obj_switch::KINDS,
         &gate::KINDS,
         &en_box::KINDS,
         &en_door::KINDS,
+        &door_shutter::KINDS,
+        &en_holl::KINDS,
         &obj_syokudai::KINDS,
+        &bg_ydan_sp::KINDS,
+        &bg_ydan_hasi::KINDS,
+        &obj_lift::KINDS,
+        &obj_oshihiki::KINDS,
+        &bg_breakwall::KINDS,
+        &bg_ydan_maruta::KINDS,
         &obj_tsubo::KINDS,
+        &en_kusa::KINDS,
+        &obj_hana::KINDS,
+        &obj_mure2::KINDS,
+        &en_ishi::KINDS,
+        &en_a_obj::KINDS,
         &en_kanban::KINDS,
+        &en_item00::KINDS,
+        &obj_mure3::KINDS,
+        &en_wonder_item::KINDS,
+        &en_wonder_talk2::KINDS,
+        &elf_msg::KINDS,
+        &en_gs::KINDS,
+        &en_goroiwa::KINDS,
+        &en_river_sound::KINDS,
+        &object_kankyo::KINDS,
         &exit::KINDS,
+        &door_warp1::KINDS,
         &en_tk::KINDS,
+        &en_ko::KINDS,
+        &en_md::KINDS,
+        &en_sa::KINDS,
+        &en_ossan::KINDS,
+        &en_cow::KINDS,
         &en_it::KINDS,
+        &obj_makekinsuta::KINDS,
         &en_firefly::KINDS,
+        &en_dekubaba::KINDS,
+        &en_dekunuts::KINDS,
+        &en_hintnuts::KINDS,
+        &en_st::KINDS,
+        &en_sw::KINDS,
+        &en_goma::KINDS,
+        &en_okuta::KINDS,
+        &boss_goma::KINDS,
+        &en_karebaba::KINDS,
         &scripted::KINDS,
     ];
     all.into_iter().flatten()

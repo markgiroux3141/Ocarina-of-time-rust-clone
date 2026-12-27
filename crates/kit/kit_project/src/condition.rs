@@ -277,7 +277,7 @@ impl Parser {
             }
             return Ok(Condition::Time(from, self.time()?));
         }
-        for (w, what, of) in [("has", "an item", Condition::Has as fn(String) -> Condition), ("wears", "a mask", Condition::Wears)] {
+        for (w, what, of) in [("has", "an item", Condition::Has as fn(String) -> Condition), ("wears", "something to wear", Condition::Wears)] {
             if self.take(w) {
                 return match self.peek().filter(|w| crate::is_id(w) && !WORDS.contains(w)).map(str::to_string) {
                     Some(i) => {

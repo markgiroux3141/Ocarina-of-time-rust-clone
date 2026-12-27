@@ -180,6 +180,15 @@ impl World {
         self.keys.insert(id.into(), key);
     }
 
+    /// Adds one of the original's, with what's said there: its ground and the others' lead to each
+    /// other.
+    pub fn add_ready(&mut self, id: &str, place: Place, talks: BTreeMap<String, kit_project::Conversation>, facts: BTreeMap<String, kit_project::FactInfo>) -> Result<(), String> {
+        self.project.add_ready(id, place, talks, facts).map_err(|e| format!("{e:#}"))?;
+        let key = self.disk.new_key();
+        self.keys.insert(id.into(), key);
+        Ok(())
+    }
+
     /// Takes a place out (not the one being edited). Its folder goes to the world's `.deleted`.
     pub fn remove(&mut self, id: &str) {
         self.project.places.remove(id);

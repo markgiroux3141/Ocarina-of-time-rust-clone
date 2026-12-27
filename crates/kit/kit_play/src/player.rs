@@ -1344,7 +1344,7 @@ pub struct Env<'a> {
     pub exits: &'a [u16],
     pub entrances: &'a [EntranceInfo],
     /// `transiActorCtx.list`, and `roomCtx.prevRoom.num`.
-    pub transi_actors: &'a [kit_world::scene::TransitionActorEntry],
+    pub things: &'a [kit_world::things::Placed],
     pub prev_room: i8,
     /// The entrance of the way out Link stands in (`crate::exit`).
     pub way_out: Option<u16>,
@@ -1412,7 +1412,7 @@ impl<'a> Env<'a> {
             io: &io,
             exits: play.exit_list(),
             entrances: assets.as_ref().map(|a| a.scenes.entrances.as_slice()).unwrap_or(&[]),
-            transi_actors: &play.transi_actors,
+            things: &play.things,
             prev_room: play.room_ctx.prev.num,
             way_out: play.way_out,
             cam_state_flags: play.game_camera.state_flags,
@@ -1731,7 +1731,8 @@ pub struct Player {
     pub hidden: bool,
     /// `naviTextId`: what Navi says when C-Up talks to her (her update sets it; negative: she
     /// speaks at once), cleared at the end of every update.
-    pub navi_text_id: i16,
+    /// Wider than the original's: a project's own words have ids from 0x8000 on.
+    pub navi_text_id: i32,
     /// `naviActor`: Navi (`Player_SpawnFairy`).
     pub navi_actor: Option<ActorHandle>,
     /// `textboxBtnCooldownTimer`: frames after a talk that A, B and C-Up are ignored.
@@ -10471,7 +10472,10 @@ impl Player {
                 io.trigger_void_out();
                 io.set_transition_for_next_entrance(env.entrances);
             } else {
-                let Some(next) = way.or_else(|| env.exits.get(exit_index as usize - 1).copied()) else {
+                let Some(next) = way.or_else(|| env.exits.get(exit_index as usize - 1).copied()).filter(|&e| e != kit_world::play_scene::EXIT_NOWHERE) else {
+                    if exit_index as usize <= env.exits.len() {
+                        return false;
+                    }
                     drop(io);
                     self.note(format!("exit {exit_index} is past the exit list ({})", env.exits.len()));
                     return false;
@@ -10711,9 +10715,7 @@ impl Player {
         }
         let mut door_direction = self.door_direction as i32;
         let (sp78, sp74) = (cos_s(door.shape_rot.y), sin_s(door.shape_rot.y));
-        // schema: the transition actor's index, put in the params' top bits at spawn
-        let (door_params, door_category) = (door.params, door.category);
-        let entry = env.transi_actors.get((door_params as u16 >> kit_world::scene::TRANSITION_ACTOR_PARAMS_INDEX_SHIFT) as usize).copied();
+        let between = kit_world::things::between(env.things, dh, door);
         if self.door_type == PLAYER_DOORTYPE_SLIDING {
             // A Door_Shutter: Link walks up to it, 20 on, and through, to 120 past it
             // (Player_Action_80845CA4), facing the way it leads.
@@ -10747,21 +10749,16 @@ impl Player {
             } else {
                 self.linear_velocity = 0.1;
             }
-            if door_category == kit_world::actor_ctx::ACTORCAT_DOOR
-                && let Some(t) = entry
-            {
-                self.sliding_door_bg_cam_index = t.sides[if door_direction > 0 { 0 } else { 1 }].1 as i16;
-                self.play_requests.push(PlayRequest::DisableLens);
-            }
+            self.sliding_door_bg_cam_index = -1;
+            self.play_requests.push(PlayRequest::DisableLens);
         } else {
-            self.open_door_with_handle(env, dh, &mut door_direction, sp78, sp74, entry);
+            self.open_door_with_handle(env, dh, &mut door_direction, sp78, sp74);
         }
         let side = if door_direction > 0 { 0 } else { 1 };
         if self.door_type != PLAYER_DOORTYPE_FAKE
-            && door_category == kit_world::actor_ctx::ACTORCAT_DOOR
-            && let Some(t) = entry
+            && let Some(rooms) = between
         {
-            let front_room = t.sides[side].0;
+            let front_room = rooms[side];
             if front_room >= 0 && front_room != env.io.borrow().room {
                 self.play_requests.push(PlayRequest::RoomLoad(front_room));
             }
@@ -10772,7 +10769,7 @@ impl Player {
 
     /// `Player_ActionHandler_1`'s door with a handle (`En_Door`, or the false `Door_Killer`):
     /// Link lines up 22 in front and plays the opening for his side and age.
-    fn open_door_with_handle(&mut self, env: &Env, dh: ActorHandle, door_direction_out: &mut i32, sp78: f32, sp74: f32, entry: Option<kit_world::scene::TransitionActorEntry>) {
+    fn open_door_with_handle(&mut self, env: &Env, dh: ActorHandle, door_direction_out: &mut i32, sp78: f32, sp74: f32) {
         let Some(door) = env.actors.actor(dh) else { return };
         use crate::en_door::{DOOR_OPEN_ANIM_ADULT_L, DOOR_OPEN_ANIM_ADULT_R, DOOR_OPEN_ANIM_CHILD_L, DOOR_OPEN_ANIM_CHILD_R};
         let door_direction = *door_direction_out;
@@ -10819,7 +10816,6 @@ impl Player {
         }
         self.state1 |= STATE1_29;
         self.play_requests.push(PlayRequest::DisableLens);
-        let side = if door_direction > 0 { 0 } else { 1 };
         if way.is_some() {
             let check = Vec3::new(door_pos.x - sp6c * sp74, door_pos.y + 10.0, door_pos.z - sp6c * sp78);
             // BgCheck_EntityRaycastDown1. @bug (game): the poly's bgId is taken as BGCHECK_SCENE.
@@ -10829,10 +10825,8 @@ impl Player {
                 env.io.borrow_mut().save.entrance_sound = NA_SE_OC_DOOR_OPEN;
             }
         } else {
-            // 38, 26 and 10 frames times sInvWaterSpeedFactor (1). A door between two of a place's
-            // rooms can have a camera of its own on each side.
-            let bg_cam_index = entry.map_or(-1, |t| t.sides[side].1 as i16);
-            self.play_requests.push(PlayRequest::DoorCam { door: dh, bg_cam_index, timers: [38, 26, 10] });
+            // 38, 26 and 10 frames times sInvWaterSpeedFactor (1).
+            self.play_requests.push(PlayRequest::DoorCam { door: dh, bg_cam_index: -1, timers: [38, 26, 10] });
         }
         *door_direction_out = door_direction;
     }
@@ -12484,7 +12478,7 @@ impl Player {
         let mut sp28 = false;
         if sp24 || self.navi_text_id != 0 {
             // schema: 0x200, Navi's 0x2xx texts (the doors') compared, not shown
-            sp28 = self.navi_text_id < 0 && ((self.navi_text_id as i32).abs() & 0xFF00) != 0x200;
+            sp28 = self.navi_text_id < 0 && (self.navi_text_id.abs() & 0xFF00) != 0x200;
             if sp28 || !sp24 {
                 sp2c = navi_actor;
                 if sp28 {
@@ -15191,10 +15185,10 @@ impl PlayerIface for Player {
     fn body_part(&self, i: usize) -> Vec3 {
         self.body_parts_pos.get(i).copied().unwrap_or(self.actor.world_pos)
     }
-    fn navi_text_id(&self) -> i16 {
+    fn navi_text_id(&self) -> i32 {
         self.navi_text_id
     }
-    fn set_navi_text_id(&mut self, id: i16) {
+    fn set_navi_text_id(&mut self, id: i32) {
         self.navi_text_id = id;
     }
     fn navi_actor(&self) -> Option<ActorHandle> {
@@ -15262,7 +15256,7 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
         }
         PlayRequest::DoorRoom { door } => {
             let room = play.room_ctx.cur.num;
-            let attached = play.actors.actor_mut(door).and_then(|a| {
+            let attached = play.actors.actor_mut(door).filter(|a| a.room >= 0).and_then(|a| {
                 a.room = room;
                 a.child.or(a.parent)
             });

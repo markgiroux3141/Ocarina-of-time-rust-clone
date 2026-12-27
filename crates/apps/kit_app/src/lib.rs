@@ -18,12 +18,15 @@ use kit_world::play::scripted_input;
 
 use session::{Session, Start};
 
-/// The picture after `updates` updates with nobody at the pad, without a window.
-pub fn picture(start: Start, updates: usize, to: &Path) -> Result<()> {
+/// The picture after what's held on the `pad`, update by update, without a window. (A game saved
+/// meanwhile isn't written.)
+pub fn picture(start: Start, pad: &[PadState], to: &Path) -> Result<()> {
     const SIZE: (u32, u32) = (960, 720);
     let mut s = Session::new(start)?;
-    for _ in 0..updates {
-        s.play.tick_with(scripted_input(PadState::default(), PadState::default()));
+    let mut prev = PadState::default();
+    for &cur in pad {
+        s.play.tick_with(scripted_input(prev, cur));
+        prev = cur;
     }
     let (device, queue) = eng_render::headless_device()?;
     let mut r = eng_render::Renderer::new(&device, &queue);

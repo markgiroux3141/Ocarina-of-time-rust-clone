@@ -1333,6 +1333,9 @@ pub enum CamRequest {
 
 /// What `Camera_Update` is given each frame besides the camera data.
 pub struct CamFrame<'a> {
+    /// Where Link browses a shop's shelves from (`PlayState::browse_shelves`), and whether the place's a
+    /// shop with cameras of its own.
+    pub shelves: Option<(BgCamFuncData, bool)>,
     pub col: &'a CollisionContext,
     pub player: PlayerView,
     /// `Actor_GetFocus(camera->target)`, or `None` when there's no target or it was killed
@@ -3832,7 +3835,7 @@ impl GameCamera {
                 Some("CAM_FUNC_FIXD2") => self.fixed2(d, col, p),
                 Some("CAM_FUNC_FIXD3") => self.fixed3(d, col),
                 Some("CAM_FUNC_FIXD4") => self.fixed4(d, col, p),
-                Some("CAM_FUNC_DATA4") => self.data4(d, col, p),
+                Some("CAM_FUNC_DATA4") => self.data4(d, col, p, f.shelves.map(|s| s.0)),
                 Some("CAM_FUNC_UNIQ0") => self.unique0(d, col, p, &f.input),
                 Some("CAM_FUNC_UNIQ2") => self.unique2(d, col, p),
                 Some("CAM_FUNC_UNIQ3") => self.unique3(d, col, p, &f.input),
@@ -3988,7 +3991,8 @@ impl GameCamera {
                     self.next_bg_cam_index = idx as i16;
                 }
             }
-            if self.next_bg_cam_index != -1 && (cur.y - ground).abs() < 2.0 && (self.state_flags & CAM_STATE_PLAYER_IN_WATER == 0 || p.iron_boots) {
+            // (Not while Link browses a shop in a place that has no cameras for it.)
+            if self.next_bg_cam_index != -1 && f.shelves.is_none_or(|s| s.1) && (cur.y - ground).abs() < 2.0 && (self.state_flags & CAM_STATE_PLAYER_IN_WATER == 0 || p.iron_boots) {
                 let next = self.next_bg_cam_index as i32;
                 self.change_bg_cam_index(d, col, next);
                 self.next_bg_cam_index = -1;
@@ -6817,14 +6821,15 @@ impl GameCamera {
     }
 
     /// `Camera_Data4` (`PIVOT_SHOP_BROWSING`): the eye at the bg camera, `at` along the eye's
-    /// rotation plus `data2` / `data3` degrees when its flags say so.
-    fn data4(&mut self, d: &CameraData, col: &CollisionContext, p: &PlayerView) {
+    /// rotation plus `data2` / `data3` degrees when its flags say so. It's a shop's `shelves` it's at,
+    /// if one says where.
+    fn data4(&mut self, d: &CameraData, col: &CollisionContext, p: &PlayerView, shelves: Option<BgCamFuncData>) {
         let player_height = p.height();
         if matches!(self.anim_state, 0 | 10 | 20) {
             let key = self.cur();
             let v = |i: usize| d.value(key, i);
             let y_normal = Self::y_normal(d, player_height);
-            let b = self.bg_cam_data(col);
+            let b = shelves.unwrap_or_else(|| self.bg_cam_data(col));
             let f = &mut self.fixd;
             f.data4_y_offset = v(0) as f32 * 0.01 * player_height * y_normal;
             f.data4_fov = v(1) as f32;

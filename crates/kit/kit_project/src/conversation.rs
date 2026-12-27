@@ -41,6 +41,13 @@ pub struct Line {
     /// Only by the way: having heard it, Link hasn't talked to them (their fact `talked`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub aside: bool,
+    /// Said a first time only, to each Link by each of those who say it: then the lines below it have
+    /// their turn.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub once: bool,
+    /// What they do as they say it, box by box.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub gestures: Vec<Gesture>,
     /// Two or three answers.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub choices: Vec<Choice>,
@@ -52,6 +59,25 @@ pub struct Line {
     pub does: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub then: Option<String>,
+}
+
+/// Something they do as they speak: `{ "box": 3, "does": "scratch_head" }`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gesture {
+    /// As this box of the line's comes up, from 1.
+    #[serde(rename = "box", default = "first_box", skip_serializing_if = "is_first_box")]
+    pub at: u8,
+    /// One of the gestures their prefab has.
+    pub does: String,
+}
+
+fn first_box() -> u8 {
+    1
+}
+
+fn is_first_box(n: &u8) -> bool {
+    *n == 1
 }
 
 /// An answer, and what comes of it.
@@ -135,6 +161,9 @@ impl Conversation {
             if ![0, 2, 3].contains(&l.choices.len()) {
                 say(format!("it has {} choices: the message box shows two or three", l.choices.len()));
             }
+            if l.gestures.iter().any(|g| g.at == 0) {
+                say("its boxes are counted from 1".into());
+            }
             if !l.choices.is_empty() && (l.then.is_some() || l.does.is_some() || l.gives.is_some() || !l.sets.is_empty()) {
                 say("what comes of it is for its choices to say".into());
             }
@@ -188,10 +217,12 @@ impl Project {
                 self.condition(kinds, place, w).map_err(|e| say(format!("{}: when: {e}", c.name(i)))).ok()
             });
             out.push(when);
-            for d in std::iter::once(l.after()).chain(l.choices.iter().map(Choice::after)).filter_map(|a| a.does) {
-                if !acts.iter().any(|a| a.name == d) {
-                    let can: Vec<&str> = acts.iter().map(|a| a.name).collect();
-                    say(format!("{}: a {} can't \"{d}\"{}", c.name(i), thing.prefab, if can.is_empty() { String::new() } else { format!(", only {}", can.join(", ")) }));
+            let after = std::iter::once(l.after()).chain(l.choices.iter().map(Choice::after)).filter_map(|a| a.does);
+            for (d, gesture) in after.map(|d| (d, false)).chain(l.gestures.iter().map(|g| (g.does.as_str(), true))) {
+                if !acts.iter().any(|a| a.name == d && a.gesture == gesture) {
+                    let can: Vec<&str> = acts.iter().filter(|a| a.gesture == gesture).map(|a| a.name).collect();
+                    let how = if gesture { " as they speak" } else { "" };
+                    say(format!("{}: a {} can't \"{d}\"{how}{}", c.name(i), thing.prefab, if can.is_empty() { String::new() } else { format!(", only {}", can.join(", ")) }));
                 }
             }
         }

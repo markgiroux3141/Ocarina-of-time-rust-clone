@@ -85,7 +85,7 @@ pub static KINDS: [ThingKind; 1] = [ThingKind {
             Fact::new(FOUND, "his last dig found something"),
             Fact::new(TREASURE_TAKEN, "he has dug up his treasure"),
         ],
-        acts: &[Act { name: DIG, about: "he digs where he stands, and finds something if there's a ground/dig_spot" }],
+        acts: &[Act::new(DIG, "he digs where he stands, and finds something if there's a ground/dig_spot")],
     },
     id: ACTOR_EN_TK,
     category: ACTORCAT_NPC,
@@ -595,7 +595,7 @@ impl EnTk {
         self.reward_timer = self.reward_timer.wrapping_add(1);
         if self.skel.on_frame(self.skel.end_frame) {
             play.set_thing_fact(&self.thing, FOUND, self.current_reward >= 0);
-            self.talking.done(play);
+            self.talking.done(play, &self.thing);
             self.rest_anim(play);
             self.current_reward = -1;
             self.valid_dig_here = 0;

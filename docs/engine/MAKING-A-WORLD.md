@@ -58,6 +58,17 @@ there instead.
 A door's *Leads to*, or an exit's *To*, is a start in another place. Add the place, give it a start where Link should come
 in, and turn on *Walking* there if he comes in through a door. A way back is a door of its own.
 
+In a place of the original's the ground itself leads out, as it did. *Place…* lists each such piece of ground under *Where
+its ground leads*: *Show* finds it, the list says where it goes. Add the place it names, and the way there works, both ways.
+
+## Rooms
+
+Only the original's dungeons and larger places have more than one. What you put down belongs to the room whose floor it's on;
+its *Room* says which, and can be changed. A sliding door or a passage joins two, *Behind it* and *Before it*. If you turn or
+move one so that they no longer fit, a button offers the ones it stands between now.
+
+For a door that opens when everything in a room is beaten, choose `room_3.cleared` as its *Opens when*.
+
 ## What to know
 
 - **A place of the original's** can be looked at and filled, but its ground can't be redrawn. The same goes for a place whose

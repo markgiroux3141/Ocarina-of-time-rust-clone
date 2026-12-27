@@ -108,6 +108,7 @@ The program lays its files out like the examples here. A file that says the same
 | `spawns` | Where Link can start, by name | one, `start`, where the builder put it |
 | `paths` | Ways to walk, by name: points in order, `"round": [[0, 0, 0], [200, 0, 0], [200, 0, 300]]` | none |
 | `things` | What's placed here ([below](#things)) | nothing |
+| `exits` | Where the original's ground leads, for a place with `original` ([below](#the-originals-places)) | nowhere |
 
 - **The original's places** go by their name, such as `kokiri_forest` or `death_mountain_crater`, or by their
   scene file, such as `spot04`.
@@ -133,18 +134,86 @@ The program lays its files out like the examples here. A file that says the same
 | `prefab` | What it is, from [THINGS.md](THINGS.md) | needed |
 | `at`, `facing` | Where it stands and which way its front looks | needed; 0, north |
 | `when` | The condition under which it's there. As that changes, it comes and goes, out of Link's sight | always there |
+| `rooms` | In a place of several rooms, the one it's in: `[3]`. For a door or a passage, the two it joins: `[0, 1]`, the one behind it first; for a hole, the one above first | in every room |
 | `settings` | What it does. A setting it doesn't have, or a value that doesn't fit, is said by `kit check` | each has its own |
 
 - **Any thing works in any place,** and as many as you like.
 - **A door that leads somewhere stands against a solid wall,** like the original's houses. In an open doorway
   the camera backs into the gap behind it when Link comes out.
+- **Rooms** are the original's: only its places have more than one. Link is in one at a time. What's in the others
+  isn't there, and comes back as it was placed when he does, but for what its facts say. A **sliding door** and a
+  **passage** take him from one to the other.
 - **An enemy** stays beaten until Link leaves the place, or for good with `"remembered": true`. Its fact `beaten` can
   open a gate either way. `drops` is what it leaves: something by name, `nothing`, or left out, what the original leaves by
-  chance. `health` is in hits of the Kokiri Sword, `hurts` in hearts.
+  chance. The original's **mixtures** can be named as well: `mix_nuts` leaves Deku Nuts more often than anything else.
+  [THINGS.md](THINGS.md) lists them all. `health` is in hits of the Kokiri Sword, `hurts` in hearts.
+- **A boss** is an enemy with a room to itself: [below](#a-boss).
+- **What's cut, broken, picked up or found** is there again when Link comes back to the place. Where a thing has
+  `"remembered": true`, it's for good.
+- **A path** is a list of points. A boulder rolls along one, a river is heard along one, and a trail of hidden Rupees is one.
 - **Torches** burn, or are lit by fire, for good or for so many seconds. Those that name each other
   (`"lit_when": "left.lit and right.lit"`) stay lit once they all burn: the original's puzzle.
+- **For a while:** a switch with `"lasts": 13` ticks for 13 seconds and goes off, and with it goes all that waits for it:
+  platforms sink back, water rises, a gate shuts.
+- **A block to push** onto a switch that has to be held down stays there for good with `"stays_on_switch": true`. The
+  switch lies in a hollow a little deeper than it is high, for the block to slide over.
+  With `"stays_down": true` it stays where it falls, once Link has pushed it off an edge.
+- **Colours** are written `"#c08040"`: red, green and blue. **`leans` and `rolls`** tilt the few things that have them, in
+  degrees, on top of `facing`.
+- **Someone to talk to** has a conversation in `talks`, and a `pose`. A `when` each lets the same person stand here by day and there
+  by night, as two things.
 - **What no setting says** is a script's: [SCRIPTS.md](SCRIPTS.md).
 - **Words** (`says`): `\n` starts a new line, and an empty line starts a new box.
+
+### Shops
+
+A shopkeeper brings their counter and shelves, wherever you put them. `sells` is what stands there: the upper shelf from left to
+right, then the lower, up to eight things.
+
+```json
+{ "id": "keeper", "prefab": "people/goron_shopkeeper", "at": [0, 0, -300], "facing": 180,
+  "settings": {
+    "welcome": "Take your time!",
+    "talks": "keepers_gossip",
+    "sells": [
+      "deku_shield",
+      { "item": "bombs_10", "price": 30 },
+      { "item": "hookshot", "price": 400, "left": 1, "name": "Hookshot", "says": "It pulls you where you point it." },
+      null,
+      { "item": "heart_piece", "price": 200, "left": 1, "when": "switch.on" }
+    ]
+  } }
+```
+
+| Name | Means | Left out |
+|---|---|---|
+| `item` | What it is, by the names in [THINGS.md](THINGS.md#what-a-shop-can-sell-and-its-price-in-the-original). With no more to say, the name alone will do; `null` leaves the spot empty | needed |
+| `price` | In Rupees, up to 500 | the original's, if a shop of its sells it |
+| `left` | How many there are, for good. Then it's sold out | it never runs out |
+| `name`, `says` | What it's called and what's said of it | the original's, or its name |
+| `when` | The condition under which it stands there | always |
+
+What Link has bought is counted in the keeper's facts: `keeper.sold_3` is how many of the third spot's.
+
+### A boss
+
+A boss fights anywhere there's a flat floor. Place it in the middle of that. This is Gohma's room in a yard of your own:
+
+```json
+{ "id": "gohma", "prefab": "bosses/gohma", "at": [0, 0, -600],
+  "settings": { "meets_at": "met", "leads_to": "village.square", "gives": "kokiris_emerald" } },
+{ "id": "slab", "prefab": "gates/slab", "at": [0, 0, 120],
+  "settings": { "opens_when": "not gohma.awake", "quiet_when": "gohma.met" } }
+```
+
+- **`meets_at`** is one of the place's spawns, a little inside the way in. Link is stopped there the first time, and looks the way it
+  faces. Without it she wakes wherever he is, once he's near enough.
+- **Its facts:** `gohma.awake` while the fight is on, until Link leaves; `gohma.met` once they've met, and then there's no
+  introduction the next time; `gohma.beaten` for good, and `gohma.taken` for the heart container.
+- **The way in** shuts by any gate that waits for `not gohma.awake`. The slab is the original's.
+- **What's left:** a heart container, or what `drops` says, and a blue warp if there's a `leads_to`. Both are still there when Link
+  comes back. `exits/blue_warp` is the same light on its own, for anywhere else.
+- **`light`** is one of the lights of the place it's fought in, by number. Leave it out in a place of your own.
 
 ## Facts
 
@@ -152,8 +221,11 @@ What the world remembers is its facts, each a whole number with a name. 0 is no,
 
 - **A thing brings its own.** Every switch has `on`, every chest `opened`. In its own place it's called
   `switch.on`, from another place `yard.switch.on`.
+- **A room has one too:** `room_3.cleared`, once the last enemy in it is beaten. It's for good, and its enemies don't come
+  back. A door with `"opens_when": "room_3.cleared"` is the original's barred door. A room nothing asks about is never
+  cleared, and its enemies return with Link. In a place of one room it's `room_0.cleared`.
 - **They're remembered for good,** saved with the game, unless the thing says `"remembered": false`. Then they're
-  forgotten when Link leaves the place.
+  forgotten when Link leaves the place. A few, such as a boss's `awake`, are always for this time only.
 - **The story's are listed in `project.json`:**
 
 ```json
@@ -206,10 +278,14 @@ said when a `then` names it.
 | `does` | What the person does then, one of what [THINGS.md](THINGS.md) says they can be told to |
 | `then` | The line that's said next. Without one the talk is over |
 | `aside` | Only by the way: hearing it doesn't count as having talked |
+| `once` | Said a first time only, by each who says it. After that the lines below have their turn |
+| `gestures` | What the person does as they say it: `[{ "does": "halt" }, { "box": 2, "does": "wonder" }]`, by the box it comes with, from 1. [THINGS.md](THINGS.md) lists each one's |
 
 - **`me`** is whoever is speaking: `me.talked`, `me.found`. So two people can share a conversation and each remember
   their own.
 - **What comes of a line happens in this order:** `sets`, then `does` or `gives`, then `then`.
+- **One of the original's texts** with choices in it has them already: `choices` then only says what comes of each, and leaves
+  out `says`.
 
 ## Conditions
 
@@ -223,7 +299,7 @@ One small language says when something holds: a thing's `when`, a gate's `opens_
 | `day`, `night` | It is |
 | `time from 18:00 to 21:00` | From the first time up to the second, over midnight if the second is earlier |
 | `has hookshot` | Link has it, by the names in [THINGS.md](THINGS.md) |
-| `wears bunny_hood` | Link has that mask on |
+| `wears bunny_hood` | Link has that mask on, or that sword, shield, tunic or boots |
 
 They join with `not`, `and`, `or` and brackets: `child and not (guard.paid or has gerudos_card)`. `and` binds tighter than
 `or`.
@@ -249,15 +325,31 @@ original has inside an actor are written out in the files:
   "settings": { "talks": "dampe_tour", "treasure": "heart_piece", "walks": "path_0_child_night" } }
 ```
 
-Take out the `when`, and he's there at noon. The file has the original's positions in it, so keep a converted place in a
+Take out the `when`, and he's there at noon.
+
+Some of its ground leads elsewhere when Link steps on it: a gate, a cave, a doorstep. `exits` says where, by the number that
+ground has, from 1:
+
+```json
+"exits": ["", "deku_tree", "lost_woods.entrance_9", "links_house.entrance_1"]
+```
+
+`""` is nowhere. A way to a place the project doesn't have leads nowhere until it's added, and `kit check` notes it. What
+`kit place` adds under another name (`tree` for `deku_tree`) is found by both sides. A door of the original's without
+`leads_to` leads where the ground behind it does.
+
+The file has the original's positions in it, so keep a converted place in a
 folder of your own.
 
 ## What isn't there yet
 
-- A place of the original's: its ways out lead nowhere, and Link can't go from one of its rooms to another.
+- A place of the original's: the ways back out of its shops, fountains and grottos, which lead wherever Link came from,
+  lead nowhere.
 - People and moving things well out of the camera's view stand still until it comes back, as in the original.
 - Actors and texts placed in a level file for the port aren't read, and stay behind when the editor adds the level to a world.
-- Small keys are counted for the whole project, not by dungeon.
-- Switches of ice and ones that tilt; chests that wait for a song or for a room's enemies; doors that stand ajar.
-- People other than Dampé, and enemies other than Keese.
+- Small keys, the boss key, the map and the compass are the whole project's, not a dungeon's. The map and the compass show nothing.
+- Switches of ice and ones that tilt; chests that wait for a song; doors that stand ajar.
+- People other than Dampé, the Kokiri, the shopkeepers and the cow; enemies other than those in the Deku Tree and its forest; bosses
+  other than Gohma.
+- Cutscenes.
 - Scripts for a place or a conversation ([SCRIPTS.md](SCRIPTS.md#what-isnt-there-yet)).

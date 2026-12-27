@@ -28,6 +28,7 @@ fn update_with(c: &mut GameCamera, d: &CameraData, p: &PlayerView, waist: Vec3, 
     let col = CollisionContext::new(Default::default());
     let oc = crate::collision_check::OcLines::default();
     let f = CamFrame {
+        shelves: None,
         col: &col,
         player: *p,
         target_focus,

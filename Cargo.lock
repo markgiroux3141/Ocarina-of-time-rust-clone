@@ -1617,6 +1617,7 @@ dependencies = [
  "clap",
  "eng_asset",
  "eng_collision",
+ "eng_gfx",
  "eng_input",
  "eng_math",
  "glam",
@@ -1636,8 +1637,10 @@ name = "kit_convert"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "kit_play",
  "kit_project",
  "kit_world",
+ "serde_json",
 ]
 
 [[package]]

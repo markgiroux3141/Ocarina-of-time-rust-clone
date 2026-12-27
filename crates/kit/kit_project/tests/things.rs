@@ -22,13 +22,23 @@ static CHEST: Prefab = Prefab {
 static DIGGER: Prefab = Prefab {
     name: "people/digger",
     about: "",
-    settings: &[Setting::new("talks", Kind::Talk, ""), Setting::new("walks", Kind::Path, "")],
+    settings: &[Setting::new("talks", Kind::Talk, ""), Setting::new("walks", Kind::Path, "").points(2)],
     facts: &[Fact::new("talked", "")],
-    acts: &[Act { name: "dig", about: "" }],
+    acts: &[Act::new("dig", ""), Act::gesture("wave", "")],
 };
+static SHOP: Prefab = Prefab { name: "people/seller", about: "", settings: &[Setting::new("sells", Kind::Goods, "")], facts: &[], acts: &[] };
+static BAT: Prefab = Prefab { name: "enemies/bat", about: "", settings: &[], facts: &[Fact::new("beaten", "")], acts: &[] };
 
 fn kinds() -> Catalogue {
-    Catalogue { prefabs: vec![&SWITCH, &GATE, &CHEST, &DIGGER], items: vec!["hookshot", "small_key"], has: vec!["hookshot"], drops: vec!["heart"], wears: vec!["bunny_hood"] }
+    Catalogue {
+        prefabs: vec![&SWITCH, &GATE, &CHEST, &DIGGER, &BAT, &SHOP],
+        items: vec!["hookshot", "small_key"],
+        has: vec!["hookshot"],
+        drops: vec!["heart"],
+        mixes: vec![],
+        wears: vec!["bunny_hood"],
+        sells: vec![("deku_shield", Some(40)), ("hookshot", None)],
+    }
 }
 
 fn project(things: &str) -> Project {
@@ -107,6 +117,49 @@ fn mistakes_are_said_with_a_hint() {
     assert!(twice.len() == 2 && twice[0].contains("two things of this name") && twice[1].contains("too far out"), "{twice:?}");
 }
 
+#[test]
+fn a_shops_shelves_are_checked_spot_by_spot() {
+    let shop = |sells: &str| format!(r#"{{"id": "shop", "prefab": "people/seller", "at": [0, 0, 0], "settings": {{"sells": {sells}}}}}"#);
+    for (sells, says) in [
+        (r#""deku_shield""#, "should be a list of what's sold"),
+        (r#"["deku_sheild"]"#, "spot 1: there's no thing to sell \"deku_sheild\"; did you mean \"deku_shield\"?"),
+        (r#"[null, "hookshot"]"#, "spot 2: no shop of the original's sells hookshot, so it needs a price"),
+        (r#"[{"item": "hookshot", "price": 501}]"#, "from 0 to 500"),
+        (r#"[{"item": "deku_shield", "left": 0}]"#, "none left of it"),
+        (r#"[{"item": "deku_shield", "cost": 3}]"#, "unknown field `cost`"),
+        (r#"[{"item": "deku_shield", "when": "eggz >= 3"}]"#, "spot 1: when: "),
+        ("[null, null, null, null, null, null, null, null, null]", "room for 8 things, not 9"),
+    ] {
+        let p = problems(&shop(sells));
+        assert!(p.len() == 1 && p[0].starts_with("shop: ") && p[0].contains(says), "{sells}: {p:?}");
+    }
+    let sells = r#"["deku_shield", null, {"item": "hookshot", "price": 120, "name": "Old Hookshot", "left": 1, "when": "eggs >= 3"}]"#;
+    let mut p = project(&shop(sells));
+    assert_eq!(p.check_things(&kinds()), []);
+    assert!(p.fact_uses(&kinds()).iter().any(|u| u.name == "eggs" && !u.read_by.is_empty()));
+    // Written as short as it was, and asking the fact by its new name.
+    let good = |p: &Project| Good::read(&p.places["yard"].things[0].settings["sells"][2]).unwrap().unwrap();
+    assert_eq!(good(&p).write()["left"], 1);
+    assert_eq!(Good::read(&"deku_shield".into()).unwrap().unwrap().write(), "deku_shield");
+    p.rename(&kinds(), &names::Named::Fact, "eggs", "shells").unwrap();
+    assert_eq!(good(&p).when.unwrap().to_string(), "shells >= 3");
+}
+
+/// A room's cleared where there's something to beat in it: asked for, listed, and nowhere else.
+#[test]
+fn a_rooms_cleared_when_it_has_something_to_beat() {
+    let gate = |of: &str| format!(r#"{{"id": "gate", "prefab": "gates/grate", "at": [0, 0, 0], "settings": {{"opens_when": "{of}.cleared"}}}}, "#);
+    let bat = |rooms: &str| format!(r#"{{"id": "bat", "prefab": "enemies/bat", "at": [0, 0, 0]{rooms}}}"#);
+    for (of, rooms, fine) in [("room_0", "", true), ("yard.room_0", "", true), ("room_1", "", false), ("room_2", r#", "rooms": [2]"#, true), ("room_0", r#", "rooms": [2]"#, false)] {
+        let things = gate(of) + &bat(rooms);
+        let p = problems(&things);
+        assert_eq!(p.is_empty(), fine, "{of}{rooms}: {p:?}");
+        assert!(fine || p[0].contains("there's nothing to beat in room"), "{p:?}");
+        let uses = project(&things).fact_uses(&kinds());
+        assert_eq!(uses.iter().any(|u| of.ends_with(u.name.trim_start_matches("yard.").trim_end_matches(".cleared")) && !u.read_by.is_empty()), fine, "{uses:?}");
+    }
+}
+
 /// A digger in the yard with a path, who says `lines`.
 fn digger(settings: &str, lines: &str) -> Project {
     let mut p = project(&format!(r#"{{"id": "sam", "prefab": "people/digger", "at": [0, 0, 0], "settings": {settings}}}"#));
@@ -138,6 +191,9 @@ fn a_conversations_mistakes_are_said() {
             "places/yard/place.json: sam: walks: this place has no path \"rond\"; did you mean \"round\"?",
         ]
     );
+    let mut p = digger(r#"{"walks": "round"}"#, r#"{"says": "Hi."}"#);
+    p.places.get_mut("yard").unwrap().paths.get_mut("round").unwrap().pop();
+    assert_eq!(p.check_things(&kinds())[0].what, "sam: walks: the path \"round\" needs 2 points or more");
     let lines = r#"{"id": "a", "when": "me.taked", "says": "Hi.", "then": "b", "sets": {"yard.sam.talked": 1}},
         {"says": "One?", "does": "dance", "choices": [{"says": "Yes", "then": "a"}]},
         {"says": "Two?", "choices": [{"says": "Yes"}, {"gives": "hokshot"}]}"#;

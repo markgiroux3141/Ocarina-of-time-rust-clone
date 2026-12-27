@@ -101,6 +101,9 @@ const GIVEN: &[(&str, i16)] = &[
     ("heart_container", 0x3D),
     ("heart_piece", 0x3E),
     ("small_key", 0x42),
+    ("boss_key", 0x3F),
+    ("dungeon_map", 0x41),
+    ("compass", 0x40),
     ("small_magic_jar", 0x43),
     ("large_magic_jar", 0x44),
     ("recovery_heart", 0x48),
@@ -136,6 +139,29 @@ const DROPPED: &[(&str, i16)] = &[
     ("heart_container", 0x07),
 ];
 
+/// The original's mixtures (`sDropTable`): what's dropped by chance, sixteen entries each. A few come
+/// to nothing now and then.
+const MIXES: &[(&str, i16)] = &[
+    ("mix_rupees", 0),
+    ("mix_magic", 1),
+    ("mix_child", 2),
+    ("mix_nuts", 3),
+    ("mix_bombs", 4),
+    ("mix_hearts", 5),
+    ("mix_arrows", 6),
+    ("mix_adult", 7),
+    ("only_arrows", 8),
+    ("only_magic", 9),
+    ("mostly_bombs", 10),
+    ("three_hearts", 11),
+    ("many_rupees", 12),
+    ("mix_deku", 13),
+    ("mix_life", 14),
+    ("seeds_or_heart", SEEDS_OR_HEART),
+];
+/// The one that isn't in the table: what the grass that grows back drops.
+pub const SEEDS_OR_HEART: i16 = 15;
+
 /// The masks Link can have on, from `PLAYER_MASK_KEATON` (1) on.
 pub const MASKS: [&str; 8] = ["keaton_mask", "skull_mask", "spooky_mask", "bunny_hood", "goron_mask", "zora_mask", "gerudo_mask", "mask_of_truth"];
 
@@ -151,6 +177,8 @@ enum Has {
     Quest(u32),
     /// A small key to spend.
     Key,
+    /// What only a dungeon has: a bit of `dungeonItems`.
+    Dungeon(u32),
 }
 
 const HAS: &[(&str, Has)] = &[
@@ -207,7 +235,8 @@ const HAS: &[(&str, Has)] = &[
     ("bottle_with_big_poe", Has::Item(&[ITEM_BOTTLE_BIG_POE])),
     ("weird_egg", Has::Item(&[ITEM_WEIRD_EGG])),
     ("cucco", Has::Item(&[ITEM_CHICKEN])),
-    ("zeldas_letter", Has::Item(&[ITEM_ZELDAS_LETTER])),
+    // Shown to a soldier, it makes room for the masks.
+    ("zeldas_letter", Has::Item(&[ITEM_ZELDAS_LETTER, ITEM_MASK_KEATON, ITEM_MASK_SKULL, ITEM_MASK_SPOOKY, ITEM_MASK_BUNNY_HOOD, ITEM_MASK_GORON, ITEM_MASK_ZORA, ITEM_MASK_GERUDO, ITEM_MASK_TRUTH, ITEM_SOLD_OUT])),
     ("keaton_mask", Has::Item(&[ITEM_MASK_KEATON])),
     ("skull_mask", Has::Item(&[ITEM_MASK_SKULL])),
     ("spooky_mask", Has::Item(&[ITEM_MASK_SPOOKY])),
@@ -270,6 +299,9 @@ const HAS: &[(&str, Has)] = &[
     ("stone_of_agony", Has::Quest(0x15)),
     ("gerudos_card", Has::Quest(0x16)),
     ("small_key", Has::Key),
+    ("boss_key", Has::Dungeon(0)),
+    ("dungeon_map", Has::Dungeon(2)),
+    ("compass", Has::Dungeon(1)),
 ];
 
 /// The `GetItemID` of what's given by this name.
@@ -282,6 +314,30 @@ pub fn dropped(name: &str) -> Option<i16> {
     DROPPED.iter().find(|d| d.0 == name).map(|d| d.1)
 }
 
+/// The mixture called `name`.
+pub fn mix(name: &str) -> Option<i16> {
+    MIXES.iter().find(|m| m.0 == name).map(|m| m.1)
+}
+
+/// What the mixture `n` is called.
+pub fn mix_name(n: i16) -> Option<&'static str> {
+    MIXES.iter().find(|m| m.1 == n).map(|m| m.0)
+}
+
+/// What an `ITEM00_*` is called.
+pub fn drop_name(n: i16) -> Option<&'static str> {
+    DROPPED.iter().find(|d| d.1 == n).map(|d| d.0)
+}
+
+/// What a `GetItemID` is called.
+pub fn given_name(n: i16) -> Option<&'static str> {
+    GIVEN.iter().find(|g| g.1 == n).map(|g| g.0)
+}
+
+pub fn mixes() -> Vec<&'static str> {
+    MIXES.iter().map(|m| m.0).collect()
+}
+
 pub fn has(save: &SaveContext, name: &str) -> bool {
     let i = &save.inventory;
     match HAS.iter().find(|h| h.0 == name).map(|h| &h.1) {
@@ -289,9 +345,20 @@ pub fn has(save: &SaveContext, name: &str) -> bool {
         Some(&Has::Worn(of, which)) => save.check_owned_equip(of, which),
         Some(&Has::Upgrade(of, from)) => save.cur_upg_value(of) >= from,
         Some(&Has::Quest(q)) => save.check_quest_item(q),
+        Some(&Has::Dungeon(bit)) => i.dungeon_items.get(save.map_index as usize).is_some_and(|&d| d as u32 & 1 << bit != 0),
         Some(Has::Key) => i.dungeon_keys.get(save.map_index as usize).is_some_and(|&k| k > 0),
         None => false,
     }
+}
+
+/// What Link can wear besides the masks: a sword on B, a shield, a tunic and boots.
+pub fn worn() -> Vec<&'static str> {
+    HAS.iter().filter(|h| matches!(h.1, Has::Worn(..))).map(|h| h.0).collect()
+}
+
+/// Whether he wears `name`, one of `worn`'s.
+pub fn wears(save: &SaveContext, name: &str) -> bool {
+    HAS.iter().any(|h| h.0 == name && matches!(h.1, Has::Worn(of, which) if save.cur_equip_value(of) == which + 1))
 }
 
 /// All the names, for `kit_project::Catalogue`: given, asked after, dropped.
@@ -307,7 +374,7 @@ mod tests {
     #[test]
     fn the_numbers_are_the_originals() {
         let table = |t: &[(i32, &'static str)], n: i16| t.iter().find(|x| x.0 == n as i32).map(|x| x.1);
-        for (name, n) in [("hookshot", "GI_HOOKSHOT"), ("small_key", "GI_SMALL_KEY"), ("ice_trap", "GI_ICE_TRAP"), ("cojiro", "GI_COJIRO"), ("huge_rupee", "GI_RUPEE_GOLD")] {
+        for (name, n) in [("hookshot", "GI_HOOKSHOT"), ("small_key", "GI_SMALL_KEY"), ("boss_key", "GI_BOSS_KEY"), ("dungeon_map", "GI_DUNGEON_MAP"), ("compass", "GI_COMPASS"), ("ice_trap", "GI_ICE_TRAP"), ("cojiro", "GI_COJIRO"), ("huge_rupee", "GI_RUPEE_GOLD")] {
             assert_eq!(table(crate::actor_schema::GI_NAMES, given(name).unwrap()), Some(n));
         }
         for (name, n) in [("small_key", "ITEM00_SMALL_KEY"), ("fairy", "ITEM00_FLEXIBLE"), ("heart_piece", "ITEM00_HEART_PIECE")] {
@@ -327,13 +394,16 @@ mod tests {
         for i in ["bow", "hookshot", "bottle", "song_of_time", "mirror_shield", "bomb_bag"] {
             assert!(has(&all, i) && !has(&new, i), "{i}");
         }
-        for (gi, name) in [("longshot", "hookshot"), ("silver_gauntlets", "gorons_bracelet"), ("small_key", "small_key"), ("kokiri_sword", "kokiri_sword")] {
+        for (gi, name) in [("longshot", "hookshot"), ("silver_gauntlets", "gorons_bracelet"), ("small_key", "small_key"), ("boss_key", "boss_key"), ("dungeon_map", "dungeon_map"), ("compass", "compass"), ("kokiri_sword", "kokiri_sword")] {
             let mut s = new.clone();
             assert!(!has(&s, name));
             let item = match given(gi).unwrap() {
                 0x09 => ITEM_LONGSHOT,
                 0x35 => ITEM_STRENGTH_SILVER_GAUNTLETS,
                 0x42 => ITEM_SMALL_KEY,
+                0x3F => ITEM_DUNGEON_BOSS_KEY,
+                0x40 => ITEM_DUNGEON_COMPASS,
+                0x41 => ITEM_DUNGEON_MAP,
                 _ => ITEM_SWORD_KOKIRI,
             };
             item_give(&mut s, None, item);

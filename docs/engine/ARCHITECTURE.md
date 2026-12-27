@@ -3,7 +3,7 @@
 - **Status:** approved (2026-12-26, [ADR 0109](../adr/0109-a-general-engine-beside-the-port.md)). Slice 1 is built (projects, places, Link the same
   as the port's; facts, conditions, saving, the first things; Dampé, conversations and the original's graveyard converted; Keese, torches and scripts; all of it in the editor:
   [MAKING-A-WORLD.md](MAKING-A-WORLD.md), [PROJECT-FORMAT.md](PROJECT-FORMAT.md), [THINGS.md](THINGS.md), [SCRIPTS.md](SCRIPTS.md)) and waits to be played by hand
-  ([HAND-TESTS-OWED.md](../HAND-TESTS-OWED.md)). Slice 2, Kokiri Forest and the Deku Tree, is next.
+  ([HAND-TESTS-OWED.md](../HAND-TESTS-OWED.md)). Slice 2, Kokiri Forest and the Deku Tree with Gohma, is built and waits for the same, and for the decision to go on (section 8).
 - **Evidence:** [ACTOR-CENSUS.md](ACTOR-CENSUS.md), every actor of the original sorted by what it is.
 
 The port plays the original, hard-coding and all. This is the plan for a second game program beside it, one
@@ -190,7 +190,7 @@ published.
 ## 6. How we know it's right
 
 The port and the kit run the same pad input over the same place, and a tool compares them update by update: Link's
-position, speed and action, the camera, health, each thing's position.
+position, speed and action, the camera, health, each thing's position, and what each thing draws.
 
 - **Link alone** must match exactly. The port's scripted runs give the inputs.
 - **One thing at a time** (Dampé walking his round, a Keese attacking) must match exactly, from the same random
@@ -233,6 +233,17 @@ Each step ends with something you can play.
    4. One enemy, and one scripted thing.
    5. Placing and setting all of it in the editor.
 2. **Kokiri Forest and the Deku Tree with Gohma,** converted, edited and played. Here we decide whether to go on.
+   1. Rooms, the doors and passages between them, and where the original's ground leads
+      ([ADR 0112](../adr/0112-rooms-doors-between-them-and-ways-out.md)). *Built.*
+   2. What lies about: grass, rocks, rupees, signs, flowers, the boulder, chests, things to check. *Built.*
+   3. The Deku Tree's parts: webs, platforms, logs, the lift, blocks to push, switches, torches, the wall to bomb;
+      and the original's numbered switches turned into conditions as it's converted. *Built.*
+   4. The enemies: Deku Babas, Deku Scrubs, Gohma's larvae, Skulltulas, the Octorok. *Built.*
+   5. The people and the shop: the Kokiri with Mido, Saria and Fado, their words as conversations, and shops for any of the
+      original's keepers, selling what you like. *Built.*
+   6. Gohma, for any room: who meets her where, the slab behind him, the heart container and the blue warp. *Built.*
+   7. All of it converted together: every way between the eleven places leads back, and every start of all 110 converted places is
+      walked from with a random pad without a fault (`tests/walk.rs`). *Built; to be played through by hand.*
 3. **A small world of your own.** What gets in your way sets the next work.
 4. **The rest of the original,** by kind of actor, most used first; the decomp-free import on the way.
 

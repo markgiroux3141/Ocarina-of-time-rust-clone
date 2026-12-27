@@ -5,7 +5,7 @@ use std::sync::Arc;
 
 use eframe::egui::{self, Color32, Id, RichText, Vec2};
 use kit_project::condition::Compare;
-use kit_project::{Age, Asset, Board, Condition, FactInfo, Kind, Setting, TimeOfDay};
+use kit_project::{Age, Asset, Board, Condition, FactInfo, Good, HIGHEST_PRICE, Kind, SHELF_SPOTS, Setting, TimeOfDay};
 use kit_world::message_text;
 use serde_json::Value;
 
@@ -58,6 +58,7 @@ pub struct Here<'a> {
 }
 
 /// Something to choose.
+#[derive(Clone)]
 pub struct Opt {
     pub value: String,
     pub text: String,
@@ -586,7 +587,7 @@ pub fn setting(ui: &mut egui::Ui, here: &Here, tb: &mut Option<TextBoxes>, s: &S
         }
         Kind::Item => drop(choose(ui, v, "nothing", w, None, &|| names(&here.world.kinds.items))),
         Kind::Drop => drop(choose(ui, v, "nothing", w, None, &|| names(&here.world.kinds.drops))),
-        Kind::Loot => drop(choose(ui, v, "something by chance", w, None, &|| std::iter::once(Opt::plain("nothing")).chain(names(&here.world.kinds.drops)).collect())),
+        Kind::Loot => drop(choose(ui, v, "something by chance", w, None, &|| std::iter::once(Opt::plain("nothing")).chain(names(&here.world.kinds.drops)).chain(names(&here.world.kinds.mixes)).collect())),
         Kind::Text(board) => {
             let mut t = now.clone();
             if words_field(ui, &mut t, if s.needed { "Words" } else { "Nothing" }).changed() {
@@ -614,11 +615,21 @@ pub fn setting(ui: &mut egui::Ui, here: &Here, tb: &mut Option<TextBoxes>, s: &S
                 ask = Some(Ask::Walk(s.name));
             }
         }
+        Kind::Spawn => {
+            let place = here.world.place();
+            choose(ui, v, "none", w, None, &|| place.spawns.keys().map(|c| Opt::plain(c)).collect());
+        }
         Kind::Way => {
             choose(ui, v, "nowhere", w, None, &|| ways(here.world));
             let to = now.split('.').next().unwrap_or_default();
             if here.world.project.places.contains_key(to) && widgets::button(ui, None, &format!("Go to {to}"), Some(w), false).clicked() {
                 ask = Some(Ask::Place(to.into()));
+            }
+        }
+        Kind::Color(left_out) => {
+            let mut c = now.parse().unwrap_or(kit_project::Color(left_out));
+            if ui.color_edit_button_srgb(&mut c.0).changed() {
+                *v = (c.0 != left_out).then(|| c.to_string().into());
             }
         }
         Kind::Size(left_out) => {
@@ -648,6 +659,7 @@ pub fn setting(ui: &mut egui::Ui, here: &Here, tb: &mut Option<TextBoxes>, s: &S
             choose(ui, v, "none", w, None, &|| assets(here.original, of, &file));
         }
         Kind::Values => values(ui, v),
+        Kind::Goods => goods(ui, here, tb, v),
     }
     ask
 }
@@ -700,6 +712,111 @@ fn values(ui: &mut egui::Ui, v: &mut Option<Value>) {
     if rows != was {
         *v = (!rows.is_empty()).then_some(Value::Object(rows));
     }
+}
+
+/// A shop's shelves: the two rows as Link sees them, and what's in the spot chosen.
+fn goods(ui: &mut egui::Ui, here: &Here, tb: &mut Option<TextBoxes>, v: &mut Option<Value>) {
+    let list = v.as_ref().and_then(Value::as_array).cloned().unwrap_or_default();
+    let mut spots: Vec<Option<Good>> = vec![];
+    for (i, g) in list.iter().enumerate() {
+        match Good::read(g) {
+            Ok(g) => spots.push(g),
+            Err(e) => {
+                ui.label(RichText::new(format!("Spot {}: {e}", i + 1)).size(11.5).color(BAD));
+                return;
+            }
+        }
+    }
+    spots.resize(spots.len().max(SHELF_SPOTS), None);
+    let was = spots.clone();
+    let id = ui.id().with("spot");
+    let mut on: usize = ui.data(|d| d.get_temp(id)).unwrap_or(0);
+    let row = SHELF_SPOTS / 2;
+    let gap = 4.0;
+    let w = (ui.available_width() - gap * (row - 1) as f32) / row as f32;
+    for first in [0, row] {
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = gap;
+            for (i, g) in spots.iter().enumerate().skip(first).take(row) {
+                let shown = g.as_ref().map_or("–".into(), |g| g.name.clone().unwrap_or_else(|| g.item.replace('_', " ")));
+                let text = RichText::new(&shown).size(11.0).color(if g.is_some() { TEXT } else { FAINT });
+                let r = ui.add_sized([w, 30.0], egui::Button::new(text).wrap_mode(egui::TextWrapMode::Truncate).selected(on == i));
+                if r.on_hover_text(g.as_ref().map_or("Nothing".into(), |g| format!("{shown}, {} rupees", price(here, g)))).clicked() {
+                    on = i;
+                }
+            }
+        });
+    }
+    ui.data_mut(|d| d.insert_temp(id, on));
+    ui.push_id(on, |ui| good(ui, here, tb, &mut spots[on]));
+    if spots != was {
+        while spots.last().is_some_and(Option::is_none) {
+            spots.pop();
+        }
+        *v = (!spots.is_empty()).then(|| spots.iter().map(|g| g.as_ref().map_or(Value::Null, Good::write)).collect());
+    }
+}
+
+/// One spot on the shelves.
+fn good(ui: &mut egui::Ui, here: &Here, tb: &mut Option<TextBoxes>, spot: &mut Option<Good>) {
+    let w = ui.available_width();
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        let shown = spot.as_ref().map_or("nothing in this spot".into(), |g| g.item.replace('_', " "));
+        let all = || here.world.kinds.sells.iter().map(|(n, p)| Opt { about: p.map_or(String::new(), |p| format!("{p} rupees")), ..Opt::of(n, &n.replace('_', " ")) }).collect();
+        if let Some(Picked::One(item)) = pick(ui, "item", &shown, spot.is_none(), w - if spot.is_some() { 24.0 } else { 0.0 }, None, all) {
+            // What no shop of the original's sells has to have a price.
+            let price = usual(here, &item).is_none().then_some(20);
+            // (The one before it had its own words and price.)
+            let (left, when) = spot.take().map(|g| (g.left, g.when)).unwrap_or_default();
+            *spot = Some(Good { item, price, left, when, ..Default::default() });
+        }
+        if spot.is_some() && remove(ui) {
+            *spot = None;
+        }
+    });
+    let Some(g) = spot else { return };
+    widgets::field(ui, "Price", Some("In rupees. A child's first purse holds 99, the biggest 500"), |ui| {
+        let mut p = price(here, g);
+        if ui.add(egui::DragValue::new(&mut p).range(0..=HIGHEST_PRICE).speed(0.5)).changed() {
+            g.price = (Some(p) != usual(here, &g.item)).then_some(p);
+        }
+    });
+    widgets::field(ui, "Runs out", Some("How many there are to sell. After that there's a sold-out sign, for good"), |ui| {
+        ui.horizontal(|ui| {
+            let mut runs = g.left.is_some();
+            let shown = if runs { "after" } else { "never" };
+            if widgets::toggle(ui, &mut runs, shown).changed() {
+                g.left = runs.then_some(1);
+            }
+            if let Some(n) = &mut g.left {
+                ui.add(egui::DragValue::new(n).range(1..=999).speed(0.05));
+            }
+        });
+    });
+    widgets::field(ui, "On sale", Some("When it's on the shelf"), |ui| condition(ui, "when", here, &mut g.when, "always"));
+    widgets::field(ui, "Called", Some("What the shop calls it"), |ui| {
+        let mut name = g.name.clone().unwrap_or_default();
+        if ui.add(egui::TextEdit::singleline(&mut name).desired_width(ui.available_width()).hint_text(RichText::new("as in the original").color(FAINT))).changed() {
+            g.name = (!name.is_empty()).then_some(name);
+        }
+    });
+    let mut says = g.says.clone().unwrap_or_default();
+    if words_field(ui, &mut says, "What the shop says of it: as in the original").changed() {
+        g.says = (!says.is_empty()).then(|| says.clone());
+    }
+    if !says.is_empty() {
+        boxes(ui, tb, kit_world::things::message(&says).map_err(|e| e.what), Board::Talk);
+    }
+}
+
+/// What `item` costs in the original, if a shop there sells it.
+fn usual(here: &Here, item: &str) -> Option<i16> {
+    here.world.kinds.sells.iter().find(|s| s.0 == item).and_then(|s| s.1)
+}
+
+fn price(here: &Here, g: &Good) -> i16 {
+    g.price.or_else(|| usual(here, &g.item)).unwrap_or_default()
 }
 
 /// The story's facts, to choose one that's changed.
