@@ -36,6 +36,11 @@ impl SceneGfx {
         Ok(SceneGfx { cache: MeshCache::new(), link: meshes::LinkGfx::load(pack)?, wire: Vec::new(), wire_for: u32::MAX })
     }
 
+    /// What the kit's own things draw: anything but a place's rooms.
+    pub(crate) fn mesh(&self, assets: &GameAssets, key: &MeshKey) -> Option<DrawList> {
+        Meshes { link: &self.link, assets: Some(assets), scene: None }.mesh(key)
+    }
+
     /// Forgets the meshes: a place's shape has changed.
     pub fn forget(&mut self) {
         self.cache = MeshCache::new();

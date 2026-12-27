@@ -2655,6 +2655,7 @@ dependencies = [
 name = "overworld_editor"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "bytemuck",
  "eframe",
  "eng_collision",
@@ -2662,6 +2663,10 @@ dependencies = [
  "eng_render",
  "glam",
  "image",
+ "kit_convert",
+ "kit_play",
+ "kit_project",
+ "kit_world",
  "oot_actors",
  "oot_game",
  "overworld",

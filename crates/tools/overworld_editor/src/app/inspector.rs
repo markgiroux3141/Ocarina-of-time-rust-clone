@@ -11,20 +11,20 @@ use eframe::egui::{self, Color32, Margin, Pos2, Rect, RichText, Sense, Stroke, S
 use overworld::doc::{rock_looks, stack_looks, Ceiling, Contour, Cover, Layers, Noise, Part, Profile, Prop, RockLook, Section, Skyline, StackLook, Switchbacks};
 
 /// What the header card shows on the left.
-enum Tile {
+pub(super) enum Tile {
     Icon(Icon),
     Thumb(Option<egui::TextureId>),
 }
 
 /// The header's name: editable, or fixed.
-enum Name<'a> {
+pub(super) enum Name<'a> {
     Edit(&'a mut String),
     Fixed(String),
 }
 
 /// The header card: the thing's icon (or thumbnail), what it is, its name, and a delete button.
 /// Returns whether delete was clicked.
-fn header(ui: &mut egui::Ui, tile: Tile, eyebrow: &str, col: Color32, name: Name, deletable: bool) -> bool {
+pub(super) fn header(ui: &mut egui::Ui, tile: Tile, eyebrow: &str, col: Color32, name: Name, deletable: bool) -> bool {
     let mut delete = false;
     egui::Frame::new().inner_margin(Margin { left: 14, right: 12, top: 13, bottom: 12 }).show(ui, |ui| {
         ui.horizontal(|ui| {
@@ -43,7 +43,7 @@ fn header(ui: &mut egui::Ui, tile: Tile, eyebrow: &str, col: Color32, name: Name
                     }
                 }
             }
-            let right = if deletable { 36.0 } else { 0.0 };
+            let right = if deletable { 32.0 + ui.spacing().item_spacing.x } else { 0.0 };
             ui.vertical(|ui| {
                 ui.set_width(ui.available_width() - right);
                 ui.spacing_mut().item_spacing.y = 1.0;
@@ -96,12 +96,16 @@ impl App {
             return;
         }
         match self.sel {
-            Sel::None => empty(ui),
+            Sel::None => empty(ui, self.drawn()),
             Sel::Loop(l) | Sel::Node(NodeRef::Loop(l, _)) | Sel::Edge(l, _) => self.loop_ui(ui, l),
             Sel::Path(k) | Sel::Node(NodeRef::Path(k, _)) => self.path_ui(ui, k),
             Sel::Line(k) | Sel::Node(NodeRef::Line(k, _)) => self.line_ui(ui, k),
             Sel::Prop(i) => self.prop_ui(ui, i),
             Sel::Actor(i) => self.actor_ui(ui, i),
+            Sel::Thing(i) => self.thing_ui(ui, i),
+            Sel::Spawn(i) => self.spawn_ui(ui, i),
+            Sel::Walk(k) => self.walk_ui(ui, k, None),
+            Sel::Step(k, i) => self.walk_ui(ui, k, Some(i)),
         }
     }
 
@@ -981,15 +985,17 @@ fn section_numbers(ui: &mut egui::Ui, s: &mut Section) -> bool {
     changed
 }
 
-fn empty(ui: &mut egui::Ui) {
+fn empty(ui: &mut egui::Ui, drawn: bool) {
     egui::Frame::new().inner_margin(Margin { left: 18, right: 18, top: 20, bottom: 16 }).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 8.0;
         let (r, _) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::hover());
         ui.painter().rect(r, 10.0, PANEL2, Stroke::new(1.0, LINE), StrokeKind::Inside);
         icons::paint(ui.painter(), r.shrink(10.0), Icon::Select, MUTED, 1.8);
         ui.label(RichText::new("Nothing selected").font(style::semibold(14.5)).color(TEXT));
-        ui.add(egui::Label::new(RichText::new("Click a region, path, line or prop in the plan or in 3D, or pick one in the list below.").size(12.5).color(MUTED)).wrap());
-        for (k, what) in [("V", "the select tool"), ("Shift", "click to select several regions"), ("F", "fit the level in view"), ("?", "every key")] {
+        let click = if drawn { "Click a region, path, line or prop in the plan or in 3D, or pick one in the list below." } else { "Click a thing, a start or a path in the plan or in 3D, or pick one in the list below." };
+        ui.add(egui::Label::new(RichText::new(click).size(12.5).color(MUTED)).wrap());
+        let keys = [("V", "the select tool"), ("Shift", "click to select several regions"), ("F", "fit the level in view"), ("?", "every key")];
+        for (k, what) in keys.into_iter().filter(|k| drawn || k.0 != "Shift") {
             ui.horizontal(|ui| {
                 widgets::kbd(ui, k);
                 ui.label(RichText::new(what).size(12.5).color(MUTED));

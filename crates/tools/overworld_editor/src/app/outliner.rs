@@ -20,10 +20,13 @@ struct Row {
 
 impl App {
     pub(super) fn outliner(&mut self, ui: &mut egui::Ui) {
-        let total = 1 + self.doc.regions.len() + self.doc.paths.len() + self.doc.lines.len() + self.doc.props.len() + self.doc.actors.len();
+        // a place whose shape isn't drawn here has only what's placed in it
+        let drawn = self.drawn();
+        let placed = self.placed_rows();
+        let total = placed.iter().map(|g| g.3.len()).sum::<usize>() + if drawn { 1 } else { 0 } + self.doc.regions.len() + self.doc.paths.len() + self.doc.lines.len() + self.doc.props.len() + self.doc.actors.len();
         ui.horizontal(|ui| {
             ui.add_space(14.0);
-            let g = ui.painter().layout_job(widgets::caps("Level contents", 10.5, MUTED));
+            let g = ui.painter().layout_job(widgets::caps(if self.world.is_some() { "In this place" } else { "Level contents" }, 10.5, MUTED));
             let (r, _) = ui.allocate_exact_size(Vec2::new(g.size().x, 30.0), Sense::hover());
             ui.painter().galley(Pos2::new(r.left(), r.center().y - g.size().y / 2.0), g, MUTED);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -35,13 +38,15 @@ impl App {
             widgets::search(ui, &mut self.filter, "Filter by name");
         });
         let q = self.filter.to_lowercase();
-        let flagged: Vec<Sel> = self.problems.iter().filter_map(|p| self.problem_target(p)).collect();
+        let mut flagged: Vec<Sel> = self.problems.iter().filter_map(|p| self.problem_target(p)).collect();
+        flagged.extend(self.flagged());
         let cur = match self.sel {
             Sel::Loop(l) | Sel::Node(NodeRef::Loop(l, _)) | Sel::Edge(l, _) => Some(Sel::Loop(l)),
             Sel::Path(p) | Sel::Node(NodeRef::Path(p, _)) => Some(Sel::Path(p)),
             Sel::Line(k) | Sel::Node(NodeRef::Line(k, _)) => Some(Sel::Line(k)),
             Sel::Prop(i) => Some(Sel::Prop(i)),
-            Sel::Actor(i) => Some(Sel::Actor(i)),
+            Sel::Step(k, _) => Some(Sel::Walk(k)),
+            s @ (Sel::Actor(_) | Sel::Thing(_) | Sel::Spawn(_) | Sel::Walk(_)) => Some(s),
             Sel::None => None,
         };
         let loops = self.selected_loops();
@@ -121,6 +126,16 @@ impl App {
                 }
             };
             let count = |rows: &[Row]| rows.iter().filter(|r| q.is_empty() || r.name.to_lowercase().contains(&q)).count();
+            for (id, icon, title, rows) in &placed {
+                let rows: Vec<Row> = rows.iter().map(|(sel, name, meta, col)| Row { sel: *sel, name: name.clone(), meta: meta.clone(), col: *col }).collect();
+                let n = count(&rows);
+                if (n > 0 || q.is_empty()) && group(ui, id, Some(*icon), title, n, 0.0, !q.is_empty()) {
+                    show(ui, &rows, 1.0);
+                }
+            }
+            if !drawn {
+                return;
+            }
             for (id, icon, title, rows) in [("terrain", Icon::Region, "Terrain", &terrain), ("paths", Icon::Path, "Paths", &paths), ("lines", Icon::Dirt, "Lines", &lines)] {
                 let n = count(rows);
                 if n == 0 && !q.is_empty() {
@@ -143,7 +158,7 @@ impl App {
                 }
             }
             let n: usize = groups.iter().map(|g| count(&g.1)).sum();
-            if (n > 0 || q.is_empty()) && group(ui, "actors", Some(Icon::Actor), "Actors", n, 0.0, !q.is_empty()) {
+            if (n > 0 || q.is_empty()) && placed.is_empty() && group(ui, "actors", Some(Icon::Actor), "Actors", n, 0.0, !q.is_empty()) {
                 for (g, rows) in &groups {
                     let m = count(rows);
                     if m == 0 {
@@ -173,6 +188,8 @@ impl App {
             Sel::Line(k) | Sel::Node(NodeRef::Line(k, _)) => self.shapes.lines.get(k).map(|c| c.iter().map(|x| x.0).collect()).unwrap_or_default(),
             Sel::Prop(i) if i < self.doc.props.len() => self.prop_footprint(i),
             Sel::Actor(i) if i < self.doc.actors.len() => vec![self.doc.actors[i].at],
+            Sel::Walk(k) => self.walk_points(k),
+            s @ (Sel::Thing(_) | Sel::Spawn(_) | Sel::Step(..)) => self.mark_point(s).map(|p| [p[0], p[1]]).into_iter().collect(),
             _ => vec![],
         };
         if pts.is_empty() {
@@ -189,6 +206,7 @@ impl App {
             Sel::Loop(l) => edit::loop_z(&self.doc, l),
             Sel::Prop(i) => self.prop_z(i).unwrap_or(self.doc.outline.z),
             Sel::Actor(i) => self.actor_z(i).unwrap_or(self.doc.outline.z),
+            s @ (Sel::Thing(_) | Sel::Spawn(_) | Sel::Walk(_) | Sel::Step(..)) => self.mark_point(s).map_or(0.0, |p| p[2]),
             _ => self.doc.outline.z,
         };
         if let Some(v) = &mut self.v3 {

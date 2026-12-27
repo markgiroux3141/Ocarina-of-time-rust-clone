@@ -12,6 +12,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 pub struct Job {
+    /// The place it's of, in a world.
+    pub place: crate::world::Key,
     pub doc: Doc,
     pub theme: Arc<Theme>,
     pub lib: Option<Arc<Library>>,
@@ -21,6 +23,7 @@ pub struct Job {
 }
 
 pub struct Done {
+    pub place: crate::world::Key,
     pub doc: Doc,
     pub level: Result<Arc<Level>, String>,
     pub problems: Vec<String>,
@@ -60,7 +63,7 @@ impl Worker {
                 let problems = level.as_ref().map(|l| l.problems.clone()).unwrap_or_default();
                 let ms = t.elapsed().as_secs_f64() * 1000.0;
                 let built = level.as_ref().ok().cloned();
-                if done.send(Msg::Built(Done { doc: job.doc.clone(), level, problems, ms })).is_err() {
+                if done.send(Msg::Built(Done { place: job.place, doc: job.doc.clone(), level, problems, ms })).is_err() {
                     break;
                 }
                 wake();

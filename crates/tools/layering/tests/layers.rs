@@ -12,8 +12,9 @@
 //!   Nothing in the game depends on it: the runtime never
 //!   reads the ROM or the decomp.
 //! - `apps/`: anything below, and the `oot` client library.
-//! - `tools/`: anything below except apps. Of tools and apps, only what checks the kit against the
-//!   port uses both.
+//! - `tools/`: anything below except apps. Of tools and apps, only two use both the port and the
+//!   kit: `kit_compare`, which checks one against the other, and `overworld_editor`, which edits levels for the
+//!   port and worlds for the kit.
 //!
 //! On top of that, the GPU, windowing and device crates stay out of the game: only
 //! `eng_render`, `eng_app`, apps and tools may use wgpu/eframe/egui, only `eng_input` (and
@@ -172,8 +173,8 @@ fn the_port_and_the_kit_stay_apart() {
     let kit = |d: &str| pkgs.iter().any(|p| p.layer == Layer::Kit && p.name == d);
     for p in &pkgs {
         let built: Vec<&str> = p.deps.iter().filter(|(_, kind)| kind != "dev" || !COMPARES.contains(&p.name.as_str())).map(|(d, _)| d.as_str()).collect();
-        // The tool that compares is for that.
-        if p.name != "kit_compare" {
+        // One compares them, the other edits for both.
+        if !["kit_compare", "overworld_editor"].contains(&p.name.as_str()) {
             assert!(!(built.iter().any(|d| port(d)) && built.iter().any(|d| kit(d))), "{} is built on both the port and the kit", p.name);
         }
     }

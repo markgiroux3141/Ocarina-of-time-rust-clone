@@ -1,6 +1,7 @@
 # The project format
 
-A project is a world as a folder of text files. `kit` makes, checks and plays them
+A project is a world as a folder of text files. The editor makes and changes them
+([MAKING-A-WORLD.md](MAKING-A-WORLD.md)); so can you, by hand. `kit` makes, checks and plays them
 ([ADR 0109](../adr/0109-a-general-engine-beside-the-port.md), [ARCHITECTURE.md](ARCHITECTURE.md)). This page
 says what the files hold today: places, the things, people and enemies in them, what people say, what the world
 remembers, and where a new game starts.
@@ -12,6 +13,7 @@ my_world/
   places/
     yard/
       place.json             what the place is like, where Link can start, the things in it
+      shape.json             the drawing its shape is made from, if the editor draws it
       model/                 its shape, as the level builder exports it
         level.json
         textures/
@@ -19,7 +21,11 @@ my_world/
     yard_tour.json           what someone says
   scripts/
     giant.luau               what something does that no setting says
+  .deleted/                  places you deleted in the editor, in case you want one back
 ```
+
+The game doesn't read `shape.json`. When the editor saves a place that has one, it makes `model/` anew, so change such a
+place's shape there and not in `model/`.
 
 A project names the original's assets (`"like": "spot04"`) and never contains them. They come from the pack made
 of each player's own ROM.
@@ -39,6 +45,7 @@ kit play out/worlds/my_world
 | `kit check FOLDER` | Says what's wrong, by file, with the nearest name when one is misspelled |
 | `kit play FOLDER` | Plays it. `--place`, `--spawn`, `--at x,y,z,facing`, `--child`, `--adult`, `--time 18:30` and `--all-items` start it another way without changing the files. `--continue` carries on with the saved game |
 | `kit things` | Says what there is to place, with its settings. `kit things doors` says only the doors |
+| `kit looks FOLDER` | Draws the pictures the editor shows of things into a folder; the editor runs it by itself |
 | `kit find NAME` | The original's models, animations, shapes and sounds with that in their name, for [scripts](SCRIPTS.md) |
 
 `kit play` follows the files as they change. Save one and the place is there again within a second, with Link where
@@ -249,7 +256,7 @@ folder of your own.
 
 - A place of the original's: its ways out lead nowhere, and Link can't go from one of its rooms to another.
 - People and moving things well out of the camera's view stand still until it comes back, as in the original.
-- Actors and texts placed in the level builder aren't read. Place things in `place.json`, until the editor does.
+- Actors and texts placed in a level file for the port aren't read, and stay behind when the editor adds the level to a world.
 - Small keys are counted for the whole project, not by dungeon.
 - Switches of ice and ones that tilt; chests that wait for a song or for a room's enemies; doors that stand ajar.
 - People other than Dampé, and enemies other than Keese.

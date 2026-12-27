@@ -37,6 +37,7 @@ pub fn place(pack: &GamePack, name: &str) -> Result<Converted> {
 
     let mut out = Converted::default();
     out.place.original = Some(name.into());
+    out.place.model = kit_project::MODEL.into();
     for (i, s) in layers[0].entrances.iter().enumerate() {
         let Some(p) = layers[0].spawns.get(s.spawn as usize) else { continue };
         let name = if i == 0 { kit_project::DEFAULT_SPAWN.into() } else { format!("entrance_{i}") };

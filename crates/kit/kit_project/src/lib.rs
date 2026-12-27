@@ -23,10 +23,12 @@ use serde::{Deserialize, Serialize};
 pub mod condition;
 pub mod conversation;
 mod layout;
+pub mod names;
 mod things;
 mod values;
 pub use condition::{Asked, Condition};
 pub use conversation::Conversation;
+pub use names::{FactUse, Named, Spot};
 pub use things::{Act, Asset, Board, Catalogue, Fact, FactInfo, Kind, Lasts, Prefab, REMEMBERED, Setting, Settings, Thing, Value};
 pub use values::{Age, Facing, TimeOfDay};
 
@@ -35,6 +37,9 @@ pub const FORMAT: u32 = 1;
 
 /// What a script's file ends in.
 pub const SCRIPT: &str = "luau";
+
+/// The folder a place's model is in, unless its file says another.
+pub const MODEL: &str = "model";
 
 /// The spawn a place has without naming any: where its model says Link starts.
 pub const DEFAULT_SPAWN: &str = "start";
@@ -135,11 +140,11 @@ fn is_default_spawn(s: &str) -> bool {
 }
 
 fn default_model() -> String {
-    "model".into()
+    MODEL.into()
 }
 
 fn is_default_model(s: &str) -> bool {
-    s == "model" || s.is_empty()
+    s == MODEL || s.is_empty()
 }
 
 /// A project read from its folder.
@@ -297,16 +302,18 @@ impl Project {
         if folder.exists() && std::fs::read_dir(folder).with_context(|| format!("reading {}", folder.display()))?.next().is_some() {
             bail!("{} isn't empty", folder.display());
         }
-        let info = Info {
-            format: FORMAT,
-            name: name.into(),
-            start: NewGame { place: place.into(), spawn: default_spawn(), link: Age::default(), time: TimeOfDay::default(), all_items: false },
-            facts: BTreeMap::new(),
-        };
-        let mut p = Project { folder: folder.to_path_buf(), info, places: BTreeMap::new(), conversations: BTreeMap::new(), scripts: BTreeMap::new() };
+        let mut p = Project::create_empty(folder, name, place);
         p.add_place(place, model)?;
         p.write()?;
         Ok(p)
+    }
+
+    /// A project with nothing in it yet, where a new game starts in the place `start`. Nothing is
+    /// written.
+    pub fn create_empty(folder: &Path, name: &str, start: &str) -> Project {
+        let start = NewGame { place: start.into(), spawn: default_spawn(), link: Age::default(), time: TimeOfDay::default(), all_items: false };
+        let info = Info { format: FORMAT, name: name.into(), start, facts: BTreeMap::new() };
+        Project { folder: folder.to_path_buf(), info, places: BTreeMap::new(), conversations: BTreeMap::new(), scripts: BTreeMap::new() }
     }
 
     /// Adds a place with a copy of `model`'s `level.json` and textures. `write` writes its file.

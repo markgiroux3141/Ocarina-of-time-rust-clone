@@ -83,6 +83,10 @@ impl Captures {
             return;
         }
         let exe = game_exe(root);
+        // the tests look at what's been captured already
+        if cfg!(test) {
+            return;
+        }
         if !exe.exists() {
             self.status = "the actors' models need the game built (cargo build --release -p oot)".into();
             return;

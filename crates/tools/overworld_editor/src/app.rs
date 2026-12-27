@@ -9,6 +9,7 @@ use crate::profile::ProfileView;
 use crate::scene::{self, Scene, Shading, View};
 use crate::view3d::{View3d, FOV};
 use crate::worker::{Done, Job, Msg, Worker};
+use crate::world::{Kept, World};
 use eframe::egui::{self, Align2, Color32, FontId, Key, KeyboardShortcut, Modifiers, PointerButton, Pos2, Sense, Shape, Stroke, Vec2};
 use overworld::doc::Prop;
 use overworld::geom::{dist, dist_to_loop, point_in_poly, signed_area, P2};
@@ -34,6 +35,7 @@ mod reference_ui;
 mod style;
 mod thumbs;
 mod widgets;
+mod world_ui;
 
 /// The repository root (the editor lives in crates/tools/overworld_editor).
 pub const ROOT: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../..");
@@ -51,6 +53,10 @@ enum Tool {
     Prop,
     /// Placing the game's actors.
     Actor,
+    /// In a world: placing its things, where Link can start, and drawing paths to walk.
+    Thing,
+    Spawn,
+    Walk,
     /// Drawing a line of a kind: "dirt", "fence", "bridge", "hedge" (a closed shape), "tunnel",
     /// "rock" (a closed shape) or "arch".
     Line(&'static str),
@@ -65,6 +71,12 @@ enum Sel {
     Prop(usize),
     /// One of `doc.actors`.
     Actor(usize),
+    /// In a world, of the place being edited: a thing, a spawn (by its order), a path to walk (by
+    /// its), and one of its points.
+    Thing(usize),
+    Spawn(usize),
+    Walk(usize),
+    Step(usize, usize),
     Line(usize),
     /// A region's edges, to give them a profile: (loop, the edge clicked, by the node it starts
     /// from). Shift-clicked edges of the same loop are in `edge_multi`.
@@ -79,6 +91,7 @@ enum Gesture {
     Pan,
     Prop(PropDrag),
     Actor(ActorDrag),
+    Mark(world_ui::MarkDrag),
 }
 
 /// Dragging an actor in the plan: moving it (the grab point's offset), or turning it by its
@@ -114,6 +127,8 @@ enum Gesture3 {
     WallProp { i: usize },
     /// Moving an actor over the plane at its height.
     Actor { i: usize, off: P2, z: f64 },
+    /// Moving a thing, a spawn or a path's point over the plane at the height it's at.
+    Mark { drag: world_ui::MarkDrag, z: f64 },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -145,11 +160,14 @@ pub struct Options {
 pub struct App {
     doc: Doc,
     file: Option<PathBuf>,
-    saved: Doc,
-    /// Undo: `committed` is the last settled document; edits since then become one step.
-    committed: Doc,
-    undo: Vec<Doc>,
-    redo: Vec<Doc>,
+    /// The world being edited (`crate::world`): `doc` is then its current place's.
+    world: Option<World>,
+    wui: world_ui::WorldUi,
+    saved: Kept,
+    /// Undo: `committed` is the last settled state; edits since then become one step.
+    committed: Kept,
+    undo: Vec<Kept>,
+    redo: Vec<Kept>,
     shapes: Shapes,
     shapes_doc: Doc,
     /// The storey under the one being edited (`Doc::storeys`): its name and its loops, drawn faded
@@ -174,6 +192,8 @@ pub struct App {
     /// The last build's floors, for fitting wall pieces where they'd go (the ghost).
     ground: Option<Arc<Ground>>,
     scene: Option<Arc<Scene>>,
+    /// Every storey's floors, for what stands on them (`scene` has only the edited one's).
+    floors: Option<Arc<Scene>>,
     build_error: Option<String>,
     problems: Vec<String>,
     build_ms: f64,
@@ -359,7 +379,18 @@ impl App {
         let ctx = cc.egui_ctx.clone();
         let worker = Worker::new(move || ctx.request_repaint());
         let mut status = String::new();
+        let mut world = None;
         let (doc, file) = match &opts.doc {
+            Some(p) if world_ui::folder_of(p).is_some() => match World::open(&world_ui::folder_of(p).unwrap()) {
+                Ok((w, d)) => {
+                    world = Some(w);
+                    (d.unwrap_or_else(edit::blank_doc), None)
+                }
+                Err(e) => {
+                    status = e;
+                    (edit::blank_doc(), None)
+                }
+            },
             Some(p) => match load_doc(p) {
                 Ok(d) => (d, Some(p.clone())),
                 Err(e) => {
@@ -457,13 +488,16 @@ impl App {
             },
             None => Sel::None,
         };
-        App {
+        let kept = Kept::of(&doc, world.as_ref(), None);
+        let mut app = App {
             shapes: Shapes::new(&doc),
             shapes_doc: doc.clone(),
             below: None,
             above_holes: None,
-            saved: doc.clone(),
-            committed: doc.clone(),
+            saved: kept.clone(),
+            committed: kept,
+            world,
+            wui: world_ui::WorldUi::default(),
             doc,
             file,
             undo: vec![],
@@ -484,6 +518,7 @@ impl App {
             level: None,
             ground: None,
             scene: None,
+            floors: None,
             build_error: None,
             problems: vec![],
             build_ms: 0.0,
@@ -537,7 +572,9 @@ impl App {
             actor_found: vec![],
             actor_wanted: vec![],
             reference: reference_ui::Reference::new(cc.wgpu_render_state.as_ref()),
-        }
+        };
+        app.arrive();
+        app
     }
 
     // ---- document state -------------------------------------------------------------------
@@ -570,10 +607,13 @@ impl App {
     fn to_storey(&mut self, i: usize) {
         self.commit();
         self.doc.swap_storey(i);
-        self.committed.swap_storey(i);
-        if i < self.saved.storeys.len() {
-            self.saved.swap_storey(i);
-        }
+        let at = self.committed.at.clone();
+        self.committed.change_doc(&at, |d| d.swap_storey(i));
+        self.saved.change_doc(&at, |d| {
+            if i < d.storeys.len() {
+                d.swap_storey(i);
+            }
+        });
         self.sel = Sel::None;
         self.multi.clear();
         self.edge_multi.clear();
@@ -611,15 +651,25 @@ impl App {
             Sel::Line(k) => k < self.doc.lines.len(),
             Sel::Node(NodeRef::Line(k, i)) => k < self.doc.lines.len() && i < self.doc.lines[k].nodes.len(),
             Sel::Edge(l, k) => l < edit::loop_count(&self.doc) && k < edit::loop_nodes(&self.doc, l).len(),
+            Sel::Thing(_) | Sel::Spawn(_) | Sel::Walk(_) | Sel::Step(..) => self.standing_there(self.sel),
         };
         if !ok {
             self.sel = Sel::None;
         }
     }
 
+    /// Everything as it is now.
+    fn now(&self) -> Kept {
+        Kept::of(&self.doc, self.world.as_ref(), Some(&self.committed))
+    }
+
     fn commit(&mut self) {
-        if self.doc != self.committed {
-            self.undo.push(std::mem::replace(&mut self.committed, self.doc.clone()));
+        let now = self.now();
+        if now.same(&self.committed) {
+            // where it's being edited may be another place
+            self.committed = now;
+        } else {
+            self.undo.push(std::mem::replace(&mut self.committed, now));
             self.redo.clear();
             if self.undo.len() > 300 {
                 self.undo.remove(0);
@@ -627,50 +677,65 @@ impl App {
         }
     }
 
+    /// Makes everything as it was when `committed` was kept.
+    fn restore(&mut self) {
+        let k = self.committed.clone();
+        match &mut self.world {
+            Some(w) => {
+                let was = w.key();
+                self.doc = w.restore(&k).unwrap_or_else(edit::blank_doc);
+                if w.key() != was {
+                    self.arrive();
+                }
+            }
+            None => self.doc = k.doc().cloned().unwrap_or_else(edit::blank_doc),
+        }
+        self.drawing.clear();
+        self.fix_sel();
+    }
+
     fn undo(&mut self) {
         self.commit();
         if let Some(prev) = self.undo.pop() {
-            self.redo.push(std::mem::replace(&mut self.doc, prev.clone()));
-            self.committed = prev;
-            self.drawing.clear();
-            self.fix_sel();
+            self.redo.push(std::mem::replace(&mut self.committed, prev));
+            self.restore();
         }
     }
 
     fn redo(&mut self) {
         if let Some(next) = self.redo.pop() {
-            self.undo.push(std::mem::replace(&mut self.doc, next.clone()));
-            self.committed = next;
-            self.fix_sel();
+            self.undo.push(std::mem::replace(&mut self.committed, next));
+            self.restore();
         }
     }
 
     fn dirty(&self) -> bool {
-        self.doc != self.saved
+        !self.now().same(&self.saved)
     }
 
     fn replace_doc(&mut self, doc: Doc, file: Option<PathBuf>) {
         self.out_dir = out_dir_for(&doc);
-        self.saved = doc.clone();
-        self.committed = doc.clone();
         self.doc = doc;
         self.file = file;
+        self.world = None;
+        self.keep_as_saved();
         self.undo.clear();
         self.redo.clear();
-        self.sel = Sel::None;
-        self.drawing.clear();
-        self.fit_pending = true;
         self.live = false;
-        if let Some(v) = &mut self.v3 {
-            v.framed = false;
-        }
+        self.arrive();
+    }
+
+    /// What there is now is what's on disk.
+    fn keep_as_saved(&mut self) {
+        self.committed = self.now();
+        self.saved = self.committed.clone();
     }
 
     fn confirm_discard(&self) -> bool {
         !self.dirty()
             || rfd::MessageDialog::new()
                 .set_title("Unsaved changes")
-                .set_description(format!("Discard the changes to {}?", self.doc.name))
+                .set_description(format!("Discard the changes to {}?", self.world.as_ref().map_or(&self.doc.name, |w| &w.project.info.name)))
                 .set_buttons(rfd::MessageButtons::YesNo)
                 .show()
                 == rfd::MessageDialogResult::Yes
@@ -705,6 +770,10 @@ impl App {
     }
 
     fn save(&mut self, ask: bool) {
+        if self.world.is_some() {
+            self.save_world();
+            return;
+        }
         let path = match (&self.file, ask) {
             (Some(f), false) => f.clone(),
             _ => {
@@ -720,7 +789,7 @@ impl App {
         };
         match std::fs::write(&path, edit::to_json(&self.doc)) {
             Ok(()) => {
-                self.saved = self.doc.clone();
+                self.saved = self.now();
                 self.status = format!("saved {}", path.display());
                 self.file = Some(path);
             }
@@ -745,12 +814,16 @@ impl App {
     }
 
     fn send_build(&mut self) {
+        if self.world.as_ref().is_some_and(|w| !w.drawn) {
+            return;
+        }
         self.sync_theme();
         let key = (self.doc.clone(), self.live);
         if self.sent.as_ref() == Some(&key) {
             return;
         }
         self.worker.send(Job {
+            place: self.world.as_ref().map_or(0, |w| w.key()),
             doc: self.doc.clone(),
             theme: self.theme.clone(),
             lib: self.lib.clone(),
@@ -761,7 +834,9 @@ impl App {
     }
 
     fn receive_build(&mut self) {
-        let msgs = self.worker.poll();
+        // one of another place, left since, is of no use
+        let place = self.world.as_ref().map_or(0, |w| w.key());
+        let msgs: Vec<Msg> = self.worker.poll().into_iter().filter(|m| !matches!(m, Msg::Built(d) if d.place != place)).collect();
         // only the newest build is worth showing; export problems apply in order
         let last = msgs.iter().rposition(|m| matches!(m, Msg::Built(_)));
         for (i, m) in msgs.into_iter().enumerate() {
@@ -795,7 +870,11 @@ impl App {
                     if std::env::var_os("OW_TIMING").is_some() {
                         eprintln!("build {:.1} ms, plan scene {t_scene:.1} ms, 3D upload {:.1} ms", d.ms, t.elapsed().as_secs_f64() * 1000.0 - t_scene);
                     }
-                    self.scene = Some(Arc::new(scene));
+                    let scene = Arc::new(scene);
+                    let floors = if band.is_some() { Arc::new(Scene::new(&l, &self.theme, None, None)) } else { scene.clone() };
+                    self.stand_on(&floors);
+                    self.floors = Some(floors);
+                    self.scene = Some(scene);
                     self.ground = Some(Arc::new(Ground::new_in(&l.mesh, band)));
                     self.level = Some(l);
                     self.build_error = None;
@@ -809,7 +888,7 @@ impl App {
     }
 
     fn building(&self) -> bool {
-        self.sent.as_ref().map(|s| &s.0) != self.built.as_ref()
+        self.world.as_ref().is_none_or(|w| w.drawn) && self.sent.as_ref().map(|s| &s.0) != self.built.as_ref()
     }
 
     /// Writes the last good build and plays it in the game (`oot --level`): entered by `Play_Init`
@@ -818,6 +897,10 @@ impl App {
     /// there). Live export then keeps it up to date, and the game reloads each rebuild with Link
     /// where he stands.
     fn play(&mut self, at: Option<P2>) {
+        if self.world.is_some() {
+            self.play_world(at);
+            return;
+        }
         // the game built beside the editor (scripts\run\editor.bat builds both into the scripts'
         // target), else the default release build's
         let name = if cfg!(windows) { "oot.exe" } else { "oot" };
@@ -905,6 +988,7 @@ impl App {
                 self.doc.lines.remove(k);
                 self.sel = Sel::None;
             }
+            Sel::Thing(_) | Sel::Spawn(_) | Sel::Walk(_) | Sel::Step(..) => self.delete_mark(),
             // an edge isn't deleted: it goes back to its region's profile (the outline's to the forest)
             Sel::Edge(0, _) => {
                 let ks = self.selected_edges();
@@ -1092,6 +1176,7 @@ impl App {
                 let z = self.actor_z(i).unwrap_or(0.0);
                 self.doc.actors[i].z = Some((z + dz).round());
             }
+            Sel::Thing(_) | Sel::Spawn(_) | Sel::Step(..) => self.raise_mark(dz),
             // a rock grows taller (its contours keep their proportions), an arch's crown rises
             Sel::Line(k) if self.doc.lines[k].kind == "rock" => edit::rock_taller(&mut self.doc.lines[k], dz),
             Sel::Line(k) if self.doc.lines[k].kind == "arch" => {
@@ -1201,6 +1286,9 @@ impl App {
     /// Inserts a node on the nearest curve or path line at w, if one is close.
     fn insert_at(&mut self, w: P2) -> bool {
         let tol = PICK / self.view.scale;
+        if self.insert_step(w, tol) {
+            return true;
+        }
         if let Some((k, i, q)) = self.shapes.line_near(&self.doc, w, tol, false) {
             self.sel = Sel::Node(edit::insert_line_node(&mut self.doc, k, i, q));
             return true;
@@ -1258,6 +1346,14 @@ impl App {
     fn pick(&self, w: P2) -> Sel {
         let tol = PICK / self.view.scale;
         let pk = &self.pickable;
+        if self.world.is_some() {
+            if let Some(s) = self.mark_at(w).filter(|_| pk.actors) {
+                return s;
+            }
+            if !self.drawn() {
+                return Sel::None;
+            }
+        }
         if let Some(r) = edit::node_near(&self.doc, w, tol).filter(|r| self.show_nodes && pk.node(r)) {
             return Sel::Node(r);
         }
@@ -1314,7 +1410,7 @@ impl App {
             self.finish_drawing();
             return;
         }
-        if matches!(self.tool, Tool::Path | Tool::Line(_)) {
+        if matches!(self.tool, Tool::Path | Tool::Line(_) | Tool::Walk) {
             // no snapping: a path end exactly on a region's edge could take either side's height.
             // Ends go inside the floor they start from: a ramp slopes on to its end (cutting into a
             // plateau it runs into), a bridge's floating end lands at the floor's edge.
@@ -1435,13 +1531,19 @@ impl App {
                 self.sel = Sel::Line(self.doc.lines.len() - 1);
                 self.tool = Tool::Select;
             }
+            Tool::Walk if !pts.is_empty() => self.finish_walk(pts),
             Tool::Region => self.status = "a region needs 3 points".into(),
             Tool::Path | Tool::Line(_) => self.status = "it needs 2 points".into(),
-            Tool::Select | Tool::Brush | Tool::Prop | Tool::Actor => {}
+            Tool::Select | Tool::Brush | Tool::Prop | Tool::Actor | Tool::Thing | Tool::Spawn | Tool::Walk => {}
         }
     }
 
     fn set_tool(&mut self, t: Tool) {
+        // a place the builder doesn't draw keeps its shape
+        if !self.drawn() && !chrome::PLACING.contains(&t) && t != Tool::Select {
+            self.status = "this place's shape isn't drawn here: only things, starts and paths can be placed in it".into();
+            return;
+        }
         self.tool = t;
         self.drawing.clear();
     }
@@ -1452,6 +1554,9 @@ impl App {
         let mut bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
         for p in &pts {
             bb = [bb[0].min(p[0]), bb[1].min(p[1]), bb[2].max(p[0]), bb[3].max(p[1])];
+        }
+        if !self.drawn() {
+            bb = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
         }
         if let Some(s) = &self.scene {
             bb = [bb[0].min(s.bounds[0]), bb[1].min(s.bounds[1]), bb[2].max(s.bounds[2]), bb[3].max(s.bounds[3])];
@@ -1495,6 +1600,7 @@ impl App {
         if sc(Modifiers::COMMAND, Key::D) {
             self.duplicate_prop();
             self.duplicate_actor();
+            self.duplicate_mark();
         }
         if ctx.egui_wants_keyboard_input() {
             return;
@@ -1538,7 +1644,15 @@ impl App {
             self.set_tool(Tool::Prop);
         }
         if pressed(Key::C) {
-            self.set_tool(Tool::Actor);
+            self.set_tool(if self.world.is_some() { Tool::Thing } else { Tool::Actor });
+        }
+        if self.world.is_some() {
+            if pressed(Key::X) {
+                self.set_tool(Tool::Spawn);
+            }
+            if pressed(Key::L) {
+                self.set_tool(Tool::Walk);
+            }
         }
         if pressed(Key::D) {
             self.set_tool(Tool::Line("dirt"));
@@ -1565,10 +1679,12 @@ impl App {
         if pressed(Key::Q) {
             self.turn_prop(fine);
             self.turn_actor(fine);
+            self.turn_mark(fine);
         }
         if pressed(Key::E) {
             self.turn_prop(-fine);
             self.turn_actor(-fine);
+            self.turn_mark(-fine);
         }
         if self.tool == Tool::Brush {
             for (k, m) in [(Key::Num1, Mode::Raise), (Key::Num2, Mode::Lower), (Key::Num3, Mode::Smooth), (Key::Num4, Mode::Flatten), (Key::Num5, Mode::Bumps), (Key::Num6, Mode::Erase)] {
@@ -1654,7 +1770,10 @@ impl App {
                 Sel::Actor(i) => self.actor_handle(i).map(|h| (i, h)),
                 _ => None,
             };
-            if let (Tool::Select | Tool::Prop | Tool::Actor, Some(o)) = (self.tool, origin) {
+            let mark = origin.filter(|_| self.world.is_some()).and_then(|o| self.grab_mark(o));
+            if let Some(d) = mark {
+                self.gesture = Gesture::Mark(d);
+            } else if let (Tool::Select | Tool::Prop | Tool::Actor, Some(o)) = (self.tool, origin.filter(|_| self.drawn())) {
                 // the selected actor's handle and the actors (small, drawn on top), then the selected
                 // prop's handles, then nodes, then any prop's footprint
                 let handles = match self.sel {
@@ -1716,6 +1835,13 @@ impl App {
                         self.drag_actor(*d, w, alt);
                     }
                 }
+                Gesture::Mark(d) => {
+                    let d = *d;
+                    if let Some(p) = resp.interact_pointer_pos() {
+                        let (w, alt) = (self.view.to_world(p), ctx.input(|i| i.modifiers.alt));
+                        self.drag_mark(d, w, alt);
+                    }
+                }
                 Gesture::Whole { start, from } => {
                     if let Some(p) = resp.interact_pointer_pos() {
                         let w = self.view.to_world(p);
@@ -1753,6 +1879,11 @@ impl App {
                         Some(i) => self.sel = Sel::Actor(i),
                         None => self.place_actor(w),
                     },
+                    Tool::Thing | Tool::Spawn => match self.mark_at(w) {
+                        Some(s) => self.sel = s,
+                        None => self.place_mark(w, None),
+                    },
+                    Tool::Walk if resp.double_clicked() => self.finish_drawing(),
                     Tool::Path | Tool::Line(_) if resp.double_clicked() => self.finish_drawing(),
                     _ => self.draw_click(w),
                 }
@@ -1763,8 +1894,8 @@ impl App {
         }
         let mut action = None;
         if let Some(at) = self.menu_at {
-            let near_node = edit::node_near(&self.doc, at, tol);
-            let near_line = self.shapes.loop_edge_near(at, tol).is_some() || self.shapes.path_near(&self.doc, at, tol, false).is_some();
+            let near_node = edit::node_near(&self.doc, at, tol).filter(|_| self.drawn());
+            let near_line = self.drawn() && self.shapes.loop_edge_near(at, tol).is_some() || self.shapes.path_near(&self.doc, at, tol, false).is_some();
             resp.context_menu(|ui| {
                 if ui.button("Play from here").clicked() {
                     action = Some(Action::PlayAt(at));
@@ -1784,7 +1915,7 @@ impl App {
                     action = Some(Action::Insert(at));
                     ui.close();
                 }
-                if near_node.is_none() {
+                if near_node.is_none() && self.drawn() {
                     if let Some(l) = self.shapes.loop_at(at) {
                         ui.separator();
                         ui.label(edit::loop_name(&self.doc, l));
@@ -1909,6 +2040,14 @@ impl App {
             let origin = ctx.input(|i| i.pointer.press_origin());
             // dragging an actor or a prop moves it, over the plane at its height; a wall piece or
             // opening slides along the walls under the pointer
+            let mark = origin.filter(|_| !painting && self.world.is_some() && (self.pickable.actors || self.tool != Tool::Select)).and_then(|o| self.mark_at_3d(&cam, rect, o));
+            if let Some(s) = mark {
+                let at = self.mark_point(s).unwrap_or_default();
+                let q = origin.map(|o| ray(&cam, o)).and_then(|(o, d)| (d[2].abs() > 1e-6).then(|| (at[2] - o[2]) / d[2]).filter(|&t| t > 0.0).map(|t| [o[0] + d[0] * t, o[1] + d[1] * t])).unwrap_or([at[0], at[1]]);
+                self.sel = s;
+                self.gesture3 = Gesture3::Mark { drag: self.move_from(s, [at[0] - q[0], at[1] - q[1]]), z: at[2] };
+            }
+            let origin = origin.filter(|_| mark.is_none() && self.drawn());
             let actor = origin.filter(|_| !painting && (self.pickable.actors || self.tool == Tool::Actor)).and_then(|o| self.actor_at_3d(&cam, rect, o));
             if let Some(i) = actor {
                 let a = &self.doc.actors[i];
@@ -1990,6 +2129,17 @@ impl App {
                         }
                     }
                 }
+                Gesture3::Mark { drag, z } => {
+                    let (drag, z) = (*drag, *z);
+                    if let Some(p) = resp.interact_pointer_pos() {
+                        let (o, d) = ray(&cam, p);
+                        let t = (z - o[2]) / d[2];
+                        if d[2].abs() > 1e-6 && t > 0.0 {
+                            let alt = ctx.input(|i| i.modifiers.alt);
+                            self.drag_mark(drag, [o[0] + d[0] * t, o[1] + d[1] * t], alt);
+                        }
+                    }
+                }
                 Gesture3::Paint | Gesture3::None => {}
             }
         }
@@ -2025,7 +2175,18 @@ impl App {
                 (None, None) => Sel::None,
             };
             let shift = ctx.input(|i| i.modifiers.shift);
+            let mark = resp.interact_pointer_pos().filter(|_| self.world.is_some() && (self.pickable.actors || self.tool != Tool::Select)).and_then(|p| self.mark_at_3d(&cam, rect, p));
             match (self.tool, hit, s) {
+                (Tool::Walk, Some((_, q)), _) => {
+                    if resp.double_clicked() {
+                        self.finish_drawing();
+                    } else {
+                        self.draw_click([q[0], q[1]]);
+                    }
+                }
+                _ if mark.is_some() => self.sel = mark.unwrap(),
+                (Tool::Thing | Tool::Spawn, Some((_, q)), _) => self.place_mark([q[0], q[1]], Some(q[2])),
+                _ if !self.drawn() => self.sel = Sel::None,
                 (Tool::Prop, _, Sel::Loop(_) | Sel::Path(_) | Sel::Line(_) | Sel::None) if wall_tool => {
                     if let Some((_, at)) = spot {
                         self.place_prop(at);
@@ -2060,10 +2221,11 @@ impl App {
             }
         });
 
-        let draws = self.actor_draws();
+        let draws = if self.world.is_some() { self.mark_draws() } else { self.actor_draws() };
+        let generation = self.looks_generation();
         let v3 = self.v3.as_mut().unwrap();
         v3.cam = cam;
-        v3.set_actors(self.captures.generation, &draws);
+        v3.set_actors(generation, &draws);
         let ppp = ctx.pixels_per_point();
         let id = v3.render((rect.width() * ppp) as u32, (rect.height() * ppp) as u32);
         painter.image(id, rect, egui::Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0)), Color32::WHITE);
@@ -2232,7 +2394,11 @@ impl App {
             let r = pts.iter().map(|q| (q[0] - prop.at[0]).hypot(q[1] - prop.at[1])).fold(40.0, f64::max);
             line3(&[[prop.at[0], prop.at[1], z], [prop.at[0] + f[0] * r * 1.15, prop.at[1] + f[1] * r * 1.15, z]], false, Stroke::new(2.0, PROP_COLOUR));
         }
-        self.paint_actors_3d(&painter, &cam, rect, resp.hover_pos());
+        if self.world.is_some() {
+            self.paint_marks_3d(&painter, &cam, rect, resp.hover_pos());
+        } else {
+            self.paint_actors_3d(&painter, &cam, rect, resp.hover_pos());
+        }
         // the ghost: where a wall piece would go (the one being put down, or dragged), or why not
         let ghost = match (&self.gesture3, resp.hover_pos()) {
             (Gesture3::WallProp { i }, _) => self.doc.props.get(*i).cloned().zip(resp.interact_pointer_pos()),
@@ -2277,23 +2443,27 @@ impl App {
                 None => {}
             }
         }
-        painter.text(
-            rect.left_bottom() + Vec2::new(10.0, -8.0),
-            Align2::LEFT_BOTTOM,
+        let hint = {
             if self.tool == Tool::Brush {
                 "drag: paint · Alt-drag or middle-drag: orbit · right-drag: pan · wheel: zoom · Ctrl: lower · Shift: smooth"
             } else if wall_tool {
                 "hover a wall: the ghost shows where it goes (red: why it can't) · click: put it there · drag one along the walls · drag elsewhere: orbit"
             } else if self.tool == Tool::Prop {
                 "click: place the Kit panel's piece · drag a prop: move it · Q / E: turn · drag elsewhere: orbit · right-drag: pan"
+            } else if matches!(self.tool, Tool::Thing | Tool::Spawn) {
+                "click the ground: place it · drag one: move it · Q / E: turn · PgUp / PgDn: raise · drag elsewhere: orbit · right-drag: pan"
+            } else if self.tool == Tool::Walk {
+                "click the ground: a point of the path · double-click or Enter: finish · drag: orbit · right-drag: pan"
             } else if self.tool == Tool::Actor {
                 "click the ground: place the palette's actor · drag an actor: move it · Q / E: turn · PgUp / PgDn: raise · drag elsewhere: orbit"
             } else {
                 "drag: orbit · right-drag: pan · wheel: zoom · double-click: orbit round that spot · drag the selected regions: raise / sink"
-            },
-            FontId::proportional(11.0),
-            Color32::from_black_alpha(200),
-        );
+            }
+        };
+        // over the sky and over dark ground alike
+        for (by, col) in [(1.0, Color32::from_black_alpha(200)), (0.0, Color32::from_white_alpha(225))] {
+            painter.text(rect.left_bottom() + Vec2::new(10.0 + by, -8.0 + by), Align2::LEFT_BOTTOM, hint, FontId::proportional(11.0), col);
+        }
         if let Some(at) = walk_at {
             self.play(Some(at));
         }
@@ -2490,6 +2660,12 @@ impl App {
         let v = self.view;
         if let Some(s) = &self.scene {
             s.paint(painter, &v, self.shading, &|m| ids.get(m).copied().flatten());
+        }
+        if !self.drawn() {
+            self.paint_marks(painter, hover);
+            self.paint_drawing(painter, hover);
+            self.paint_scale(painter);
+            return;
         }
         let font = FontId::proportional(12.0);
         let label = |p: Pos2, text: &str, col: Color32| {
@@ -2773,7 +2949,11 @@ impl App {
                 }
             }
         }
-        self.paint_actors(painter, hover);
+        if self.world.is_some() {
+            self.paint_marks(painter, hover);
+        } else {
+            self.paint_actors(painter, hover);
+        }
         // the ghost of a wall piece about to be put down: where it fits, or why it can't
         if let (Tool::Prop, true, Some(h), Gesture::None) = (self.tool, self.chosen_on_wall(), hover, &self.gesture) {
             let probe = Prop { level: None, piece: self.piece.clone(), at: v.to_world(h), z: None, yaw: 0.0, scale: [1.0; 3] };
@@ -2792,27 +2972,7 @@ impl App {
                 _ => {}
             }
         }
-        // drawing in progress
-        if !self.drawing.is_empty() {
-            let col = match self.tool {
-                Tool::Region => Color32::from_rgb(255, 230, 120),
-                Tool::Line(kind) => line_colour(kind),
-                _ => Color32::from_rgb(235, 130, 255),
-            };
-            let mut pts: Vec<Pos2> = self.drawing.iter().map(|&p| v.to_screen(p)).collect();
-            if let Some(h) = hover {
-                pts.push(h);
-            }
-            painter.add(Shape::line(pts.clone(), Stroke::new(2.0, col)));
-            for p in &pts[..self.drawing.len()] {
-                painter.circle_filled(*p, 4.0, col);
-            }
-            if matches!(self.tool, Tool::Region | Tool::Line("hedge" | "rock")) && self.drawing.len() >= 3 {
-                let first = v.to_screen(self.drawing[0]);
-                let close = hover.is_some_and(|h| h.distance(first) as f64 <= PICK);
-                painter.circle_stroke(first, if close { 10.0 } else { 7.0 }, Stroke::new(2.0, col));
-            }
-        }
+        self.paint_drawing(painter, hover);
         // the brush
         if let (Tool::Brush, Some(h)) = (self.tool, hover) {
             let col = brush_colour(self.brush.mode);
@@ -2833,7 +2993,38 @@ impl App {
                 painter.circle_stroke(s, 22.0, Stroke::new(1.5, Color32::from_rgb(255, 60, 60)));
             }
         }
-        // scale bar
+        self.paint_scale(painter);
+    }
+
+    /// What's being drawn, a click at a time.
+    fn paint_drawing(&self, painter: &egui::Painter, hover: Option<Pos2>) {
+        let v = self.view;
+        // drawing in progress
+        if !self.drawing.is_empty() {
+            let col = match self.tool {
+                Tool::Region => Color32::from_rgb(255, 230, 120),
+                Tool::Line(kind) => line_colour(kind),
+                Tool::Walk => world_ui::WALK_COLOUR,
+                _ => Color32::from_rgb(235, 130, 255),
+            };
+            let mut pts: Vec<Pos2> = self.drawing.iter().map(|&p| v.to_screen(p)).collect();
+            if let Some(h) = hover {
+                pts.push(h);
+            }
+            painter.add(Shape::line(pts.clone(), Stroke::new(2.0, col)));
+            for p in &pts[..self.drawing.len()] {
+                painter.circle_filled(*p, 4.0, col);
+            }
+            if matches!(self.tool, Tool::Region | Tool::Line("hedge" | "rock")) && self.drawing.len() >= 3 {
+                let first = v.to_screen(self.drawing[0]);
+                let close = hover.is_some_and(|h| h.distance(first) as f64 <= PICK);
+                painter.circle_stroke(first, if close { 10.0 } else { 7.0 }, Stroke::new(2.0, col));
+            }
+        }
+    }
+
+    fn paint_scale(&self, painter: &egui::Painter) {
+        let (v, rect) = (self.view, self.view.rect);
         let target = 140.0 / v.scale;
         let len = [10.0, 25.0, 50.0, 100.0, 250.0, 500.0, 1000.0, 2500.0, 5000.0, 10000.0].into_iter().rfind(|&l| l <= target).unwrap_or(10.0);
         let a = rect.left_bottom() + Vec2::new(16.0, -18.0);
@@ -2921,6 +3112,7 @@ impl eframe::App for App {
         }
         self.refresh_shapes();
         self.refresh_captures(&ctx);
+        self.refresh_world(&ctx);
 
         egui::Panel::top("top").frame(chrome::panel_frame(style::PANEL, egui::Margin::symmetric(10, 6))).show(ui, |ui| self.top_bar(ui));
         egui::Panel::bottom("status").frame(chrome::panel_frame(style::BG, egui::Margin::symmetric(12, 4))).show(ui, |ui| self.status_bar(ui));
@@ -3003,7 +3195,11 @@ impl App {
         }
         self.send_build();
 
-        let title = format!("{}{} — Overworld editor", self.file.as_ref().and_then(|f| f.file_name()).map_or(self.doc.name.clone(), |f| f.to_string_lossy().into()), if self.dirty() { " *" } else { "" });
+        let name = match &self.world {
+            Some(w) => w.project.info.name.clone(),
+            None => self.file.as_ref().and_then(|f| f.file_name()).map_or(self.doc.name.clone(), |f| f.to_string_lossy().into()),
+        };
+        let title = format!("{name}{} — Overworld editor", if self.dirty() { " *" } else { "" });
         if title != self.title {
             ctx.send_viewport_cmd(egui::ViewportCommand::Title(title.clone()));
             self.title = title;

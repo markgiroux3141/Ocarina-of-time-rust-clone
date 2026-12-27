@@ -1,0 +1,68 @@
+# Making a world
+
+How to make a world of your own in the editor: draw a place, put things in it, say what they do, and play it. The files
+it writes are described in [PROJECT-FORMAT.md](PROJECT-FORMAT.md), but you don't need to open them.
+
+`scripts\run\editor.bat` (menu 147) opens the editor. `scripts\run\editor.bat yard` opens the world `yard` in
+`out\worlds`.
+
+## A yard, from nothing
+
+1. **File > New world…** and name it. It has one place, `start`: an open field with somewhere for Link to start.
+2. **Draw a wall.** Press R, click its corners, press Enter. PgUp raises it by 20: five times is as high as a gate. Do it
+   twice, side by side with 100 between them, and there's a gateway.
+3. **Put a gate in it.** Press C, choose *Small bars* and click in the gateway, in the plan or in 3D. The editor warns that
+   a gate needs to know when it opens.
+4. **Put a floor switch** somewhere in front.
+5. **Join them.** Select the gate (V, then click it). Under *Opens when*, choose `switch.on`.
+6. **Put Dampé down.** Under *Talks*, type a name for a new conversation and press Enter. Its window opens: write what he
+   says, with the message box drawn under it as the game shows it.
+7. **Play.** It saves, and Link starts here. Leave the game open and go on editing: it follows.
+
+## The parts of the screen
+
+| Where | What |
+|---|---|
+| The world's place, at the top (`start ⏷`) | The place being edited, the others to go to, and adding one: a blank one, one of your level files, or one of the original's |
+| **World…** | The world's name, and where, when and as whom a new game starts |
+| **Story…** | Every fact, who sets it and who asks for it; the conversations and scripts |
+| **Place…** | The place's name, light, sky, music, and how it's drawn |
+| The warning sign, at the top | What's wrong, with a click to go there |
+| ⏷ beside **Play** | Start here or as a new game, as a child or an adult, at what time, with every item |
+
+## Tools for a world
+
+They're beside the ones that draw the ground.
+
+| Key | Tool | What it does |
+|---|---|---|
+| C | Things | Puts down what's chosen in the list: chests, doors, enemies, people |
+| X | Starts | Puts down somewhere Link can start, or come in from another place |
+| L | Walk | Draws a path for somebody to walk: click its points, and double-click the last |
+| V | Select | Picks any of them. Drag it to move it and drag its handle to turn it. Q and E turn, PgUp and PgDn raise, Ctrl+D duplicates, Del deletes |
+
+- **What stands on the ground stays on it** when you move it, or change the ground under it.
+- **Whatever has a name can be renamed**, and everything that names it follows: conditions, doors, conversations. Scripts are
+  the one exception, and the editor says which to look at.
+- **Undo** goes back through everything, in every place, and past a save.
+
+## Saying when
+
+Wherever something depends on something (*Is there*, *Opens when*, *Appears when*, a line's *When*), you choose from a list:
+a thing's fact (`switch.on`), one of the story's, day or night, child or adult, what Link has or wears. *and…* and *or…*
+add another, and *not* turns one round. The line under it is the same condition as it's written in the file. You can type
+there instead.
+
+## Going from place to place
+
+A door's *Leads to*, or an exit's *To*, is a start in another place. Add the place, give it a start where Link should come
+in, and turn on *Walking* there if he comes in through a door. A way back is a door of its own.
+
+## What to know
+
+- **A place of the original's** can be looked at and filled, but its ground can't be redrawn. The same goes for a place whose
+  model was made outside the editor.
+- **Deleting a place** moves its folder into the world's `.deleted` when you save. Nothing is thrown away.
+- **Another program changing the files** (VS Code, say) is noticed within a second, and what it wrote is read as a step
+  you can undo. If you have unsaved changes too, saving asks which to keep.
+- **While the game runs,** what you change is saved as you go.

@@ -253,7 +253,7 @@ fn new_game(project: &Project, world: &World) -> Result<PlayState> {
     enter(world, world.new_game(&project.info.start)?)
 }
 
-fn enter(world: &World, save: kit_world::save::SaveContext) -> Result<PlayState> {
+pub(crate) fn enter(world: &World, save: kit_world::save::SaveContext) -> Result<PlayState> {
     let g = world.assets.clone();
     let (data, rules) = (Arc::new(g.pack.game_data()?), Arc::new(g.pack.player_rules()?));
     let audio = GameAudio::boot(g.audio.clone(), g.audio_tables.clone());

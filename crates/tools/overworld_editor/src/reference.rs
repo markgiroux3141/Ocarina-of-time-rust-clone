@@ -482,10 +482,15 @@ pub fn floor_at(floors: &[Floor], y: f32) -> Option<usize> {
 /// Reads dungeon `i` of `DUNGEONS`: its rooms, its floors.
 pub fn load(pack: &GamePack, i: usize) -> Result<Loaded, String> {
     let dg = &DUNGEONS[i];
+    load_scene(pack, dg.scene, dg.child).map(|l| Loaded { dungeon: i, ..l.0 })
+}
+
+/// Reads any of the game's scenes as it is at noon for a child or an adult, with its collision.
+pub fn load_scene(pack: &GamePack, name: &str, child: bool) -> Result<(Loaded, CollisionHeader), String> {
     let env = pack.env_tables().map_err(|e| format!("the environment tables: {e:#}"))?;
     // noon, the layer the game picks for an entrance at that age
     let day = 0x8000;
-    let mut scene = SceneState::load(pack, &env, dg.scene, layer_for(dg.child, false), dg.child, false, day).map_err(|e| format!("{}: {e:#}", dg.scene))?;
+    let mut scene = SceneState::load(pack, &env, name, layer_for(child, false), child, false, day).map_err(|e| format!("{name}: {e:#}"))?;
     scene.all_rooms = true;
     scene.run_draw_config(0);
     let mut rooms = vec![];
@@ -543,7 +548,7 @@ pub fn load(pack: &GamePack, i: usize) -> Result<Loaded, String> {
         r.floors = floors.iter().enumerate().filter(|(_, f)| f.rooms.contains(&r.index)).map(|(i, _)| i).collect();
     }
     let ld = scene.layer_data().clone();
-    let col: CollisionHeader = pack.collision(&ld.collision).map_err(|e| format!("{}'s collision: {e:#}", dg.scene))?;
+    let col: CollisionHeader = pack.collision(&ld.collision).map_err(|e| format!("{name}'s collision: {e:#}"))?;
     let polys = col
         .polys
         .iter()
@@ -581,7 +586,7 @@ pub fn load(pack: &GamePack, i: usize) -> Result<Loaded, String> {
         room: None,
         sides: Some([t.sides[0].0, t.sides[1].0]),
     }));
-    Ok(Loaded { dungeon: i, scene, rooms, floors, lo, hi, polys, water, actors, exits: ld.exits.clone() })
+    Ok((Loaded { dungeon: 0, scene, rooms, floors, lo, hi, polys, water, actors, exits: ld.exits.clone() }, col))
 }
 
 #[cfg(test)]

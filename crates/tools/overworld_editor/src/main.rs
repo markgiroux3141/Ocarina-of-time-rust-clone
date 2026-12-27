@@ -1,4 +1,4 @@
-//! overworld-editor [level.json] [--theme <theme.json>] [--textures <dir>] [--kit <dir>] [--select <region, path or prop:N>]
+//! overworld-editor [level.json, or a world's folder] [--theme <theme.json>] [--textures <dir>] [--kit <dir>] [--select <region, path or prop:N>]
 //!
 //! Draw an overworld level's outline, regions, paths and props over a plan of the built level, which
 //! rebuilds in the background as you edit. Walk it in pd-walk from the editor. See README.md.
@@ -13,6 +13,7 @@ mod scene;
 mod text_box;
 mod view3d;
 mod worker;
+mod world;
 
 use std::path::PathBuf;
 
@@ -27,7 +28,7 @@ fn main() -> eframe::Result {
             "--kit" => opts.kit = it.next().map(PathBuf::from),
             "--select" => opts.select = it.next(),
             "-h" | "--help" => {
-                println!("usage: overworld-editor [level.json] [--theme <theme.json>] [--textures <dir>] [--kit <dir>] [--select <region, path or prop:N>]");
+                println!("usage: overworld-editor [level.json, or a world's folder] [--theme <theme.json>] [--textures <dir>] [--kit <dir>] [--select <region, path or prop:N>]");
                 return Ok(());
             }
             _ => opts.doc = Some(PathBuf::from(a)),

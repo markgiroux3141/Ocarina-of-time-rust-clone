@@ -65,6 +65,14 @@ enum Cmd {
         #[arg(long)]
         pack: Option<PathBuf>,
     },
+    /// Makes what the editor shows of each thing: as its own code draws it.
+    Looks {
+        /// The folder they're in.
+        folder: PathBuf,
+        /// An asset pack other than the current one.
+        #[arg(long)]
+        pack: Option<PathBuf>,
+    },
     /// Plays a project. It follows your changes to the files as it runs.
     Play(Play),
 }
@@ -169,6 +177,10 @@ fn main() -> Result<()> {
             let found = kit_app::things_page::find(&session::open_pack(pack.as_deref())?, &name)?;
             ensure!(!found.is_empty(), "the original has nothing with \"{name}\" in its name");
             print!("{found}");
+        }
+        Cmd::Looks { folder, pack } => {
+            let looks = kit_app::looks::make(&folder, pack.as_deref(), |n, all| println!("{n}/{all}"))?;
+            println!("{} looks.", looks.made.iter().filter(|m| m.nothing.is_none()).count());
         }
         Cmd::Play(o) => {
             let at = match o.at[..] {

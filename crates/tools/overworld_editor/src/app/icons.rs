@@ -38,6 +38,9 @@ pub enum Icon {
     Keys,
     Leaf,
     Actor,
+    Spawn,
+    Walk,
+    Thing,
 }
 
 /// Draws `icon` into `rect` (its square middle) in `color`, `width` thick at 24 units.
@@ -269,6 +272,21 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32, width: f32) {
             ring(12.0, 6.5, 3.3);
             line(&[(6.0, 19.0), (7.5, 13.5), (16.5, 13.5), (18.0, 19.0)], st);
             seg((4.0, 20.5), (20.0, 20.5));
+        }
+        Icon::Spawn => {
+            ring(12.0, 12.0, 8.5);
+            fill(&[(12.0, 6.0), (16.0, 15.5), (12.0, 13.5), (8.0, 15.5)]);
+        }
+        Icon::Walk => {
+            line(&[(4.0, 19.0), (9.0, 9.0), (15.0, 14.0), (20.0, 5.0)], faint);
+            for (x, y) in [(4.0, 19.0), (9.0, 9.0), (15.0, 14.0), (20.0, 5.0)] {
+                dot(x, y, 2.1);
+            }
+        }
+        Icon::Thing => {
+            closed(&[(5.0, 10.0), (19.0, 10.0), (19.0, 19.5), (5.0, 19.5)], st);
+            line(&[(5.0, 10.0), (7.0, 5.0), (17.0, 5.0), (19.0, 10.0)], st);
+            seg((12.0, 10.0), (12.0, 13.5));
         }
     }
 }

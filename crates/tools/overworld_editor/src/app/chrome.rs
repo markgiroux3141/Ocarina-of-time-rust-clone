@@ -33,6 +33,9 @@ pub const RAIL: [&[Tool]; 7] = [
     &[Tool::Line("dirt"), Tool::Line("fence"), Tool::Line("bridge"), Tool::Line("hedge"), Tool::Line("tunnel")],
 ];
 
+/// The tools for a place whose shape isn't drawn here (`crate::world`).
+pub const PLACING: [Tool; 3] = [Tool::Thing, Tool::Spawn, Tool::Walk];
+
 pub fn tool_info(t: Tool) -> ToolInfo {
     let line = "click points along it · double-click or Enter to finish · Backspace: undo point · Esc: cancel";
     match t {
@@ -78,6 +81,21 @@ pub fn tool_info(t: Tool) -> ToolInfo {
             about: "The game's own actors: pots, bushes, signs, enemies, characters, chests, switches. Each set up with its own settings.",
             hint: "click: place the palette's actor · drag one: move · its handle: turn (Q / E) · PgUp / PgDn: raise · Ctrl+D: duplicate · Del: delete",
         },
+        Tool::Thing => ToolInfo {
+            icon: Icon::Thing,
+            name: "Things",
+            key: "C",
+            about: "What there is to meet, open, break and fight, each with settings of its own.",
+            hint: "click: place the palette's thing · drag one: move · its handle: turn (Q / E) · PgUp / PgDn: raise · Ctrl+D: duplicate · Del: delete",
+        },
+        Tool::Spawn => ToolInfo {
+            icon: Icon::Spawn,
+            name: "Starts",
+            key: "X",
+            about: "Where Link can start, or come in from another place.",
+            hint: "click: put one down · drag one: move · its handle: turn (Q / E) · Del: delete",
+        },
+        Tool::Walk => ToolInfo { icon: Icon::Walk, name: "Walk", key: "L", about: "A path for somebody to walk.", hint: line },
         Tool::Line("dirt") => ToolInfo { icon: Icon::Dirt, name: "Dirt path", key: "D", about: "Dirt painted into the floor, with dirt footsteps.", hint: line },
         Tool::Line("fence") => ToolInfo { icon: Icon::Fence, name: "Fence", key: "G", about: "Straight between its nodes, a post at every node.", hint: line },
         Tool::Line("bridge") => ToolInfo { icon: Icon::Bridge, name: "Rope bridge", key: "H", about: "Planks and ropes sagging from one floor to another.", hint: line },
@@ -158,7 +176,8 @@ impl App {
             icons::paint(ui.painter(), r, Icon::Leaf, ACCENT, 2.0);
             ui.label(RichText::new("Overworld Editor").font(style::semibold(14.0)).color(TEXT));
             ui.add_space(4.0);
-            let name = self.file.as_ref().and_then(|f| f.file_name()).map_or(format!("{}.json", self.doc.name), |f| f.to_string_lossy().into());
+            let of_world = self.world.as_ref().map(|w| w.project.info.name.clone());
+            let name = of_world.unwrap_or_else(|| self.file.as_ref().and_then(|f| f.file_name()).map_or(format!("{}.json", self.doc.name), |f| f.to_string_lossy().into()));
             let dirty = self.dirty();
             egui::Frame::new()
                 .fill(PANEL2)
@@ -178,13 +197,14 @@ impl App {
                 .on_hover_text(if dirty { "Unsaved changes (Ctrl+S saves)" } else { "Saved" });
             vsep(ui);
             ui.menu_button("File", |ui| self.file_menu(ui));
+            self.places_menu(ui);
             if ui.add(egui::Button::selectable(self.reference.on, "Reference")).on_hover_text("The game's own dungeons, to orbit a floor at a time (the level stays as it is; click again to go back to it)").clicked() {
                 self.reference.on = !self.reference.on;
             }
-            if ui.add(egui::Button::selectable(self.show_level, "Level settings…")).on_hover_text("Detail, edges, walls, how it plays in the game, the edge of the world and sampling").clicked() {
+            if ui.add(egui::Button::selectable(self.show_level, if self.world.is_some() { "Place…" } else { "Level settings…" })).on_hover_text("Detail, edges, walls, how it plays in the game, the edge of the world and sampling").clicked() {
                 self.show_level = !self.show_level;
             }
-            let can_undo = !self.undo.is_empty() || self.doc != self.committed;
+            let can_undo = !self.undo.is_empty() || !self.now().same(&self.committed);
             if undo_button(ui, Icon::Undo, can_undo).on_hover_text("Undo (Ctrl+Z)").clicked() && can_undo {
                 self.undo();
             }
@@ -194,10 +214,10 @@ impl App {
             }
             ui.with_layout(egui::Layout::right_to_left(Align::Center), |ui| {
                 ui.spacing_mut().item_spacing.x = 6.0;
-                if play_button(ui).on_hover_text("Play the level in the game (W plays from the cursor; right-click: play from here)").clicked() {
+                if play_button(ui).on_hover_text("Play it in the game (W plays from the cursor; right-click: play from here)").clicked() {
                     self.play(None);
                 }
-                ui.menu_button("▾", |ui| self.play_menu(ui)).response.on_hover_text("How Play starts the game: Link, the time of day, the save");
+                ui.menu_button("⏷", |ui| self.play_menu(ui)).response.on_hover_text("How Play starts the game: Link, the time of day, the save");
                 if widgets::icon_button(ui, Icon::Keys, 28.0, self.show_keys).on_hover_text("All keys (?)").clicked() {
                     self.show_keys = !self.show_keys;
                 }
@@ -211,6 +231,9 @@ impl App {
 
     /// How ▶ Play starts the game; a change takes effect at the next Play (which restarts the game).
     fn play_menu(&mut self, ui: &mut egui::Ui) {
+        if self.world.is_some() {
+            return self.play_world_menu(ui);
+        }
         ui.set_min_width(220.0);
         let o = &mut self.play_opts;
         ui.label(RichText::new("LINK").size(10.5).color(FAINT));
@@ -231,7 +254,33 @@ impl App {
     fn file_menu(&mut self, ui: &mut egui::Ui) {
         ui.set_min_width(250.0);
         ui.set_max_width(330.0);
-        if ui.add(egui::Button::new("New").shortcut_text("Ctrl+N")).clicked() {
+        if ui.button("New world…").on_hover_text("A game of your own: places, and everything in them").clicked() {
+            ui.close();
+            self.ask_new_world();
+        }
+        if ui.button("Open world…").clicked() {
+            ui.close();
+            self.ask_open_world();
+        }
+        let in_world = self.world.is_some();
+        if in_world {
+            if ui.add(egui::Button::new("Save").shortcut_text("Ctrl+S")).clicked() {
+                ui.close();
+                self.save(false);
+            }
+            ui.separator();
+            if ui.button("New level file").on_hover_text("One level by itself, for the original game or to add to a world later").clicked() {
+                ui.close();
+                self.new_doc();
+            }
+            if ui.button("Open a level file…").clicked() {
+                ui.close();
+                self.open();
+            }
+            return;
+        }
+        ui.separator();
+        if ui.add(egui::Button::new("New level").shortcut_text("Ctrl+N")).clicked() {
             ui.close();
             self.new_doc();
         }
@@ -313,6 +362,9 @@ impl App {
 
     /// Built, building or failed; click for the build's numbers (triangles by object).
     fn build_pill(&mut self, ui: &mut egui::Ui) {
+        if !self.drawn() {
+            return;
+        }
         let (dot, text) = if self.building() {
             (MUTED, "Building…".to_string())
         } else if self.build_error.is_some() {
@@ -421,7 +473,8 @@ impl App {
     /// The problems: a warning button with their count, opening the list (click one to select
     /// what it's about).
     fn problems_button(&mut self, ui: &mut egui::Ui) {
-        let n = self.problems.len() + self.build_error.is_some() as usize;
+        let world = self.world_problems();
+        let n = self.problems.len() + world.len() + self.build_error.is_some() as usize;
         if n == 0 {
             return;
         }
@@ -436,8 +489,8 @@ impl App {
         let badge = Rect::from_min_size(Pos2::new(rect.left() + 25.0, rect.center().y - 8.0), Vec2::new(g.size().x + 9.0, 16.0));
         p.rect_filled(badge, 8.0, col);
         p.galley(badge.center() - g.size() / 2.0, g, Color32::from_rgb(0x24, 0x17, 0x03));
-        let resp = resp.on_hover_text("Problems in the build");
-        let mut go = None;
+        let resp = resp.on_hover_text("Problems");
+        let (mut go, mut to) = (None, None);
         egui::Popup::from_toggle_button_response(&resp).show(|ui| {
             ui.set_width(360.0);
             let g = ui.painter().layout_job(widgets::caps("Problems", 10.0, FAINT));
@@ -445,6 +498,17 @@ impl App {
             ui.painter().galley(r.min, g, FAINT);
             if let Some(e) = &self.build_error {
                 widgets::callout(ui, e, BAD);
+            }
+            for p in &world {
+                let r = ui.horizontal_top(|ui| {
+                    let (r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
+                    icons::paint(ui.painter(), r, Icon::Warn, WARN, 1.9);
+                    ui.add(egui::Label::new(RichText::new(&p.what).color(TEXT).size(12.5)).wrap().sense(Sense::click()))
+                });
+                if r.inner.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text(format!("{} (click to go there)", p.file)).clicked() {
+                    to = Some(p.clone());
+                    ui.close();
+                }
             }
             for prob in &self.problems {
                 let target = self.problem_target(prob);
@@ -463,6 +527,9 @@ impl App {
                 }
             }
         });
+        if let Some(p) = to {
+            self.go_to_problem(&p);
+        }
         if let Some(t) = go {
             self.click_select(t, false);
             self.frame_sel();
@@ -475,7 +542,16 @@ impl App {
         ui.vertical_centered(|ui| {
             ui.spacing_mut().item_spacing.y = 3.0;
             ui.add_space(4.0);
-            for (g, tools) in RAIL.iter().enumerate() {
+            let world: Vec<&[Tool]>;
+            let rail: &[&[Tool]] = if !self.drawn() {
+                &[&[Tool::Select], &PLACING]
+            } else if self.world.is_some() {
+                world = RAIL.iter().map(|g| if *g == [Tool::Actor] { &PLACING[..] } else { *g }).collect();
+                &world
+            } else {
+                &RAIL
+            };
+            for (g, tools) in rail.iter().enumerate() {
                 if g > 0 {
                     ui.add_space(3.0);
                     let (r, _) = ui.allocate_exact_size(Vec2::new(26.0, 1.0), Sense::hover());
@@ -541,6 +617,8 @@ impl App {
                     ui.add_space(4.0);
                     let hint = if self.tool == Tool::Prop && self.chosen_on_wall() {
                         "hover a wall (best in 3D): the ghost shows where it goes, or why it can't · click: put it there · drag one along the walls to move it · Del: delete"
+                    } else if self.tool == Tool::Select && !self.drawn() {
+                        "click: pick a thing, a start or a path · drag: move · its handle: turn (Q / E) · PgUp / PgDn: raise · Ctrl+D: duplicate · Del: delete · right-drag: pan · wheel: zoom"
                     } else {
                         info.hint
                     };
@@ -570,7 +648,9 @@ impl App {
                 }
             });
         });
-        self.storey_bar(ui, rect);
+        if self.drawn() {
+            self.storey_bar(ui, rect);
+        }
         overlay(ui, "plan zoom", Align2::RIGHT_BOTTOM, rect.right_bottom() - Vec2::new(10.0, 10.0), |ui| {
             glass().show(ui, |ui| {
                 let c = self.view.rect.center();
@@ -741,9 +821,10 @@ impl App {
                 self.show_keys = false;
             }
         }
+        self.world_windows(ctx);
         if self.show_level {
             let mut open = true;
-            egui::Window::new(RichText::new("Level settings").font(style::semibold(15.0)))
+            egui::Window::new(RichText::new(if self.world.is_some() { "Place settings" } else { "Level settings" }).font(style::semibold(15.0)))
                 .id(Id::new("level settings"))
                 .open(&mut open)
                 .collapsible(false)
@@ -759,8 +840,15 @@ impl App {
     }
 
     fn level_settings(&mut self, ui: &mut egui::Ui) {
-        section(ui, "level", "Level", None, true, |ui| {
-            field(ui, "Name", Some("Also the export folder's name"), |ui| ui.add(egui::TextEdit::singleline(&mut self.doc.name).desired_width(ui.available_width())));
+        let in_world = self.world.is_some();
+        self.place_settings(ui);
+        if !self.drawn() {
+            return;
+        }
+        section(ui, "level", if in_world { "Its shape" } else { "Level" }, None, true, |ui| {
+            if !in_world {
+                field(ui, "Name", Some("Also the export folder's name"), |ui| ui.add(egui::TextEdit::singleline(&mut self.doc.name).desired_width(ui.available_width())));
+            }
             let themes: Vec<(String, String)> = overworld::theme::BUILTIN.iter().map(|&t| (t.to_string(), overworld::kit::label(t))).collect();
             let label = |t: &str| themes.iter().find(|x| x.0 == t).map_or(t.to_string(), |x| x.1.clone());
             if field(
@@ -807,6 +895,32 @@ impl App {
                 s.wall_texture = walls;
             }
         });
+        if !in_world {
+            self.game_settings(ui);
+        }
+        section(ui, "boundary", "Edge of the world", None, true, |ui| {
+            let b = &mut self.doc.boundary;
+            let row = |ui: &mut egui::Ui, name: &str, tip: &str, v: &mut f64, speed: f64| {
+                field(ui, name, Some(tip), |ui| ui.add(egui::DragValue::new(v).speed(speed).range(0.0..=100000.0)));
+            };
+            row(ui, "Cliff", "The rim stands at least this far above the floors at the edge", &mut b.cliff_min, 1.0);
+            row(ui, "Bank depth", "How far the bank reaches back to the tree line", &mut b.bank, 1.0);
+            row(ui, "Bank rise", "The bank's rise above the rim, over its depth", &mut b.bank_rise, 1.0);
+            row(ui, "Rise slope", "How fast the rim may climb along the edge (1 in 4 = 0.25)", &mut b.rise_slope, 0.005);
+            row(ui, "Reach", "Floors this close to the edge raise the rim", &mut b.reach, 1.0);
+            row(ui, "Panels", "How far the tree line's straight panels may stray from the bank", &mut b.panel_tol, 1.0);
+        });
+        section(ui, "sampling", "Sampling", None, true, |ui| {
+            let s = &mut self.doc.settings;
+            field(ui, "Curve sample", Some("Curves are sampled about this often"), |ui| ui.add(egui::DragValue::new(&mut s.sample).speed(1.0).range(10.0..=1000.0)));
+            field(ui, "Floor points", Some("Interior points in floors, this far apart"), |ui| ui.add(egui::DragValue::new(&mut s.steiner).speed(1.0).range(50.0..=5000.0)));
+            field(ui, "Weld", Some("Nodes closer than this are one node"), |ui| ui.add(egui::DragValue::new(&mut s.weld).speed(0.1).range(0.0..=50.0)));
+            field(ui, "Seed", Some("Varies the texture and shade noise"), |ui| ui.add(egui::DragValue::new(&mut s.seed)));
+        });
+    }
+
+    /// How a level by itself plays in the original's game.
+    fn game_settings(&mut self, ui: &mut egui::Ui) {
         section(ui, "game", "In the game", None, true, |ui| {
             // the regions with a game scene: what a level can play as, and whose music it can take
             let regions: Vec<(String, String)> = overworld::kit::scenes().iter().filter(|s| s.game_scene().is_some()).map(|s| (s.theme.clone(), s.label.clone())).collect();
@@ -845,25 +959,6 @@ impl App {
             field(ui, "Hot", Some("The heat timer runs, as in Death Mountain Crater"), |ui| widgets::segmented(ui, &mut g.hot, &tri));
             field(ui, "Sky", Some("The sky drawn (off for a cave)"), |ui| widgets::segmented(ui, &mut g.sky, &tri));
             field(ui, "Clock", Some("The time of day passing, or standing still"), |ui| widgets::segmented(ui, &mut g.clock, &tri));
-        });
-        section(ui, "boundary", "Edge of the world", None, true, |ui| {
-            let b = &mut self.doc.boundary;
-            let row = |ui: &mut egui::Ui, name: &str, tip: &str, v: &mut f64, speed: f64| {
-                field(ui, name, Some(tip), |ui| ui.add(egui::DragValue::new(v).speed(speed).range(0.0..=100000.0)));
-            };
-            row(ui, "Cliff", "The rim stands at least this far above the floors at the edge", &mut b.cliff_min, 1.0);
-            row(ui, "Bank depth", "How far the bank reaches back to the tree line", &mut b.bank, 1.0);
-            row(ui, "Bank rise", "The bank's rise above the rim, over its depth", &mut b.bank_rise, 1.0);
-            row(ui, "Rise slope", "How fast the rim may climb along the edge (1 in 4 = 0.25)", &mut b.rise_slope, 0.005);
-            row(ui, "Reach", "Floors this close to the edge raise the rim", &mut b.reach, 1.0);
-            row(ui, "Panels", "How far the tree line's straight panels may stray from the bank", &mut b.panel_tol, 1.0);
-        });
-        section(ui, "sampling", "Sampling", None, true, |ui| {
-            let s = &mut self.doc.settings;
-            field(ui, "Curve sample", Some("Curves are sampled about this often"), |ui| ui.add(egui::DragValue::new(&mut s.sample).speed(1.0).range(10.0..=1000.0)));
-            field(ui, "Floor points", Some("Interior points in floors, this far apart"), |ui| ui.add(egui::DragValue::new(&mut s.steiner).speed(1.0).range(50.0..=5000.0)));
-            field(ui, "Weld", Some("Nodes closer than this are one node"), |ui| ui.add(egui::DragValue::new(&mut s.weld).speed(0.1).range(0.0..=50.0)));
-            field(ui, "Seed", Some("Varies the texture and shade noise"), |ui| ui.add(egui::DragValue::new(&mut s.seed)));
         });
     }
 
@@ -925,7 +1020,7 @@ fn play_button(ui: &mut egui::Ui) -> egui::Response {
 /// Every key, by what it's for.
 fn keys_sheet(ui: &mut egui::Ui) {
     let groups: [(&str, &[(&str, &str)]); 6] = [
-        ("Tools", &[("V", "Select"), ("R", "Draw a region"), ("P", "Draw a path"), ("B", "Brush"), ("K", "Props"), ("C", "Actors"), ("D", "Dirt path"), ("G", "Fence"), ("H", "Rope bridge"), ("J", "Hedge"), ("U", "Tunnel"), ("O", "Rock"), ("A", "Arch")]),
+        ("Tools", &[("V", "Select"), ("R", "Draw a region"), ("P", "Draw a path"), ("B", "Brush"), ("K", "Props"), ("C", "Actors, or things"), ("X", "Where Link starts"), ("L", "A path to walk"), ("D", "Dirt path"), ("G", "Fence"), ("H", "Rope bridge"), ("J", "Hedge"), ("U", "Tunnel"), ("O", "Rock"), ("A", "Arch")]),
         (
             "Editing",
             &[

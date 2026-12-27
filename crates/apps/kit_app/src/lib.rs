@@ -2,6 +2,7 @@
 //! client (`oot`); the binary, `kit`, also makes and checks projects.
 
 pub mod draw;
+pub mod looks;
 pub mod meshes;
 pub mod rooms;
 pub mod save;

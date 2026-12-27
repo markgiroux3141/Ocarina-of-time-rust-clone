@@ -92,7 +92,7 @@ fn flag_users(app: &App) -> BTreeMap<(&'static str, i32), Vec<(usize, String)>> 
 }
 
 /// Where a ray (`o` + t `d`) first meets the box `lo`..`hi`, if it does (t from 0).
-fn ray_box(o: Vec3, d: Vec3, lo: Vec3, hi: Vec3) -> Option<f32> {
+pub(super) fn ray_box(o: Vec3, d: Vec3, lo: Vec3, hi: Vec3) -> Option<f32> {
     let (mut t0, mut t1) = (0.0f32, f32::MAX);
     for k in 0..3 {
         if d[k].abs() < 1e-9 {
@@ -132,8 +132,9 @@ impl App {
         }
         if let Some(v3) = self.v3.as_mut() {
             v3.new_frame();
-            if let Some(m) = &self.captures.manifest {
-                v3.set_capture_light(&m.light);
+            let of_things = self.world.as_ref().and_then(|w| w.looks.light());
+            if let Some(l) = of_things.or(self.captures.manifest.as_ref().map(|m| m.light.clone())) {
+                v3.set_capture_light(&l);
             }
         }
         if !ctx.input(|i| i.pointer.any_down()) {
@@ -181,7 +182,7 @@ impl App {
                 self.captures.area(name, params, rot, area, [c.r(), c.g(), c.b()])
             }
         };
-        let g = self.captures.generation;
+        let g = self.looks_generation();
         self.v3.as_mut()?.actor_thumb(g, &f)
     }
 
@@ -736,7 +737,7 @@ impl App {
         let loose = actors::loose_bits(e.schema, a.params);
         let drawn = self.drawn_note(i, &e);
         let thumb = self.found(i).cloned().and_then(|f| {
-            let g = self.captures.generation;
+            let g = self.looks_generation();
             self.v3.as_mut()?.actor_thumb(g, &f)
         });
         pad(ui, |ui| {
@@ -1211,7 +1212,7 @@ fn field_widget(
 }
 
 /// A frame with the panels' side margins.
-fn pad(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+pub(super) fn pad(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
     egui::Frame::new().inner_margin(Margin { left: 14, right: 14, top: 0, bottom: 10 }).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 6.0;
         add(ui);
@@ -1221,7 +1222,7 @@ fn pad(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
 /// A row of the palette's actor list: its thumbnail (as the game draws it) with its group's dot,
 /// its name and overlay, and how often the game places it. Dimmed when it can't be placed.
 #[allow(clippy::too_many_arguments)]
-fn list_row(ui: &mut egui::Ui, label: &str, name: &str, col: Color32, count: usize, on: bool, dim: bool, thumb: Option<egui::TextureId>) -> egui::Response {
+pub(super) fn list_row(ui: &mut egui::Ui, label: &str, name: &str, col: Color32, count: usize, on: bool, dim: bool, thumb: Option<egui::TextureId>) -> egui::Response {
     let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 48.0), Sense::click());
     let p = ui.painter();
     if on {

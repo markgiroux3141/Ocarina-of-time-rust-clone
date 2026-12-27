@@ -46,7 +46,7 @@ pub enum Compare {
 }
 
 impl Compare {
-    const ALL: [(Compare, &'static str); 6] = [(Compare::Is, "="), (Compare::IsNot, "!="), (Compare::AtMost, "<="), (Compare::AtLeast, ">="), (Compare::Less, "<"), (Compare::More, ">")];
+    pub const ALL: [(Compare, &'static str); 6] = [(Compare::Is, "="), (Compare::IsNot, "!="), (Compare::AtMost, "<="), (Compare::AtLeast, ">="), (Compare::Less, "<"), (Compare::More, ">")];
 
     pub fn holds(self, a: i32, b: i32) -> bool {
         match self {
@@ -59,7 +59,7 @@ impl Compare {
         }
     }
 
-    fn sign(self) -> &'static str {
+    pub fn sign(self) -> &'static str {
         Compare::ALL.iter().find(|c| c.0 == self).map_or("", |c| c.1)
     }
 }

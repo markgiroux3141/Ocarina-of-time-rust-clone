@@ -1,10 +1,18 @@
 @echo off
-rem The game editor (crates\tools\overworld_editor): builds it and the game (release) into the
-rem scripts' target, then opens it with the scripts' pack, so the actors palette reads how the
+rem The game editor (crates\tools\overworld_editor): builds it, the game and the kit (release) into
+rem the scripts' target, then opens it with the scripts' pack, so the actors palette reads how the
 rem game places its actors and Play runs the game built beside it (docs\EDITOR-ACTORS.md).
-rem Arguments go to the editor: a level file, --select actor:N.
+rem The first argument is what to open: a world's name in out\worlds (yard), a world's folder, or a
+rem level file. Extra arguments go to the editor: --select actor:N.
 setlocal
 call "%~dp0_env.bat"
-cargo build --release -p oot -p overworld_editor || exit /b 1
+cargo build --release -p oot -p kit_app -p overworld_editor || exit /b 1
+if "%~1"=="" goto plain
+if not exist "out\worlds\%~1\project.json" goto plain
+set "rest="
+for /f "tokens=1,*" %%A in ("%*") do set "rest=%%B"
+start "" "%BIN%\overworld_editor.exe" "out\worlds\%~1" %rest%
+exit /b 0
+:plain
 start "" "%BIN%\overworld_editor.exe" %*
 exit /b 0

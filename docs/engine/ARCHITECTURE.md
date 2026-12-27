@@ -1,8 +1,9 @@
 # The general engine: architecture
 
-- **Status:** approved (2026-12-26, [ADR 0109](../adr/0109-a-general-engine-beside-the-port.md)). Slice 1 is being built: steps 1 to 4 are
-  done (projects, places, Link the same as the port's; facts, conditions, saving, the first things; Dampé, conversations and the original's graveyard converted; Keese, torches and scripts:
-  [PROJECT-FORMAT.md](PROJECT-FORMAT.md), [THINGS.md](THINGS.md), [SCRIPTS.md](SCRIPTS.md)), step 5, all of it in the editor, is next.
+- **Status:** approved (2026-12-26, [ADR 0109](../adr/0109-a-general-engine-beside-the-port.md)). Slice 1 is built (projects, places, Link the same
+  as the port's; facts, conditions, saving, the first things; Dampé, conversations and the original's graveyard converted; Keese, torches and scripts; all of it in the editor:
+  [MAKING-A-WORLD.md](MAKING-A-WORLD.md), [PROJECT-FORMAT.md](PROJECT-FORMAT.md), [THINGS.md](THINGS.md), [SCRIPTS.md](SCRIPTS.md)) and waits to be played by hand
+  ([HAND-TESTS-OWED.md](../HAND-TESTS-OWED.md)). Slice 2, Kokiri Forest and the Deku Tree, is next.
 - **Evidence:** [ACTOR-CENSUS.md](ACTOR-CENSUS.md), every actor of the original sorted by what it is.
 
 The port plays the original, hard-coding and all. This is the plan for a second game program beside it, one
@@ -208,17 +209,18 @@ is tested before its content is converted.
 It grows from an editor of one level into an editor of a project. The level builder, the 3D view, the captured
 models, the message box and Play all stay.
 
-| Part | Now | Then |
+| Part | Before | With a world open ([ADR 0111](../adr/0111-the-editor-edits-worlds.md)) |
 |---|---|---|
 | Document | one level; actors as the original's packed settings | a project: places, prefabs, conversations, facts, scripts |
 | Placing | an actor from the original's list | a prefab, with its settings by name |
 | Flags | a number picker | nothing to do for most; a page listing every fact, who sets it and who reads it |
 | Conditions | - | built from menus, or typed |
 | Words | the original's texts, overridden by number | conversations |
-| Rooms and doors | planned | rooms, doors and exits between places |
+| Rooms and doors | planned | doors and exits between places; rooms within one are still to come |
 | Scripts | - | opened in VS Code, reloaded as you save |
 
-Your existing level files keep opening. Their placed actors are converted by the census's table.
+Your existing level files keep opening, and can be added to a world as places. Their placed actors stay behind for now;
+converting them by the census's table is still to come.
 
 ## 8. The order of work
 

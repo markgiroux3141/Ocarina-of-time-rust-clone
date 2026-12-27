@@ -36,6 +36,7 @@ fn cat_name(kind: &str) -> &str {
 impl App {
     pub(super) fn palette(&mut self, ui: &mut egui::Ui) {
         let info = tool_info(self.tool);
+        let about = if self.tool == Tool::Select && !self.drawn() { "Pick and move what's placed here." } else { info.about };
         egui::Frame::new().inner_margin(Margin { left: 14, right: 14, top: 14, bottom: 12 }).show(ui, |ui| {
             ui.horizontal(|ui| {
                 let (r, _) = ui.allocate_exact_size(Vec2::splat(38.0), Sense::hover());
@@ -47,7 +48,7 @@ impl App {
                         ui.label(RichText::new(info.name).font(style::semibold(15.0)).color(TEXT));
                         widgets::kbd(ui, info.key);
                     });
-                    ui.add(egui::Label::new(RichText::new(info.about).size(12.0).color(MUTED)).wrap());
+                    ui.add(egui::Label::new(RichText::new(about).size(12.0).color(MUTED)).wrap());
                 });
             });
         });
@@ -58,16 +59,25 @@ impl App {
             Tool::Brush => self.brush_palette(ui),
             Tool::Prop => self.kit_palette(ui),
             Tool::Actor => self.actor_palette(ui),
+            Tool::Thing => self.thing_palette(ui),
+            Tool::Spawn => self.spawn_palette(ui),
+            Tool::Walk => self.walk_palette(ui),
             Tool::Line(kind) => self.line_palette(ui, kind),
         }
     }
 
     fn select_palette(&mut self, ui: &mut egui::Ui) {
+        // of a place whose shape isn't drawn here there's only what's placed in it to pick
+        if !self.drawn() {
+            section(ui, "pal pick", "Here", None, true, |ui| widgets::hint(ui, "This place has the original's shape, or a model made elsewhere: what's placed in it is yours to change, the ground isn't. Click a thing, a start or a path to pick it."));
+            return;
+        }
         section(ui, "pal pick", "Clicks pick", None, true, |ui| {
             ui.horizontal_wrapped(|ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(5.0, 5.0);
+                let placed = if self.world.is_some() { "Things" } else { "Actors" };
                 let p = &mut self.pickable;
-                for (on, name) in [(&mut p.regions, "Regions"), (&mut p.edges, "Edges"), (&mut p.paths, "Paths"), (&mut p.lines, "Lines"), (&mut p.props, "Props"), (&mut p.actors, "Actors")] {
+                for (on, name) in [(&mut p.regions, "Regions"), (&mut p.edges, "Edges"), (&mut p.paths, "Paths"), (&mut p.lines, "Lines"), (&mut p.props, "Props"), (&mut p.actors, placed)] {
                     if widgets::chip(ui, name, None, *on).on_hover_text("Off: clicks in the plan go through it").clicked() {
                         *on = !*on;
                     }

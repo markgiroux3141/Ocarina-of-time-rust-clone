@@ -448,25 +448,52 @@ impl View3d {
     /// The rooms to draw: every room of a dungeon of the game's, each entry's lists uploaded once,
     /// in the editor's axes; the scene's lights (no fog). All are shown to begin with.
     pub fn set_rooms(&mut self, l: &crate::reference::Loaded) {
-        let device = self.rs.device.clone();
-        let queue = self.rs.queue.clone();
-        self.rooms.clear();
-        self.room_textures = Default::default();
+        self.clear_rooms();
         for r in &l.rooms {
-            for (xlu, lists) in [(false, &r.opa), (true, &r.xlu)] {
-                for d in lists {
-                    let model = self.game.upload(&device, &queue, d);
-                    let sites = d.site_bases.iter().map(Mat4::from_cols_array).collect();
-                    self.rooms.push(RoomModel { room: r.index, xlu, model, sites });
-                }
-            }
+            self.add_room(r.index, &r.opa, &r.xlu);
         }
-        self.rooms_shown = vec![true; l.rooms.iter().map(|r| r.index + 1).max().unwrap_or(0)];
         let e = &l.scene.lights;
         let c = |v: [u8; 3]| Vec3::new(v[0] as f32, v[1] as f32, v[2] as f32) / 255.0;
         let d = |v: [i8; 3]| GAME_TO_EDITOR.transform_vector3(Vec3::new(v[0] as f32, v[1] as f32, v[2] as f32));
         self.room_light = eng_render::Lighting { dir: d(e.light1_dir), color: c(e.light1_color), dir2: d(e.light2_dir), color2: c(e.light2_color), ambient: c(e.ambient), fog: None };
         self.set_room_values(&l.scene, true);
+    }
+
+    /// A level's own triangles, lit already: one room.
+    pub fn set_level_room(&mut self, opa: &[eng_gfx::DrawList], xlu: &[eng_gfx::DrawList]) {
+        self.clear_rooms();
+        self.add_room(0, opa, xlu);
+        let l = &self.capture_light;
+        let to = |v: Vec3| GAME_TO_EDITOR.transform_vector3(v);
+        self.room_light = eng_render::Lighting { dir: to(l.dir), color: l.color, dir2: to(l.dir2), color2: l.color2, ambient: l.ambient, fog: None };
+        for m in &mut self.rooms {
+            let bones: Vec<Mat4> = m.sites.clone();
+            m.model.pose(&bones, GAME_TO_EDITOR);
+        }
+    }
+
+    pub fn clear_rooms(&mut self) {
+        self.rooms.clear();
+        self.rooms_shown.clear();
+        self.room_textures = Default::default();
+    }
+
+    /// No level of the builder's to draw.
+    pub fn clear_level(&mut self) {
+        self.batches.clear();
+        self.fog = None;
+        self.cut = None;
+    }
+
+    fn add_room(&mut self, room: usize, opa: &[eng_gfx::DrawList], xlu: &[eng_gfx::DrawList]) {
+        for (xlu, lists) in [(false, opa), (true, xlu)] {
+            for d in lists {
+                let model = self.game.upload(&self.rs.device, &self.rs.queue, d);
+                let sites = d.site_bases.iter().map(Mat4::from_cols_array).collect();
+                self.rooms.push(RoomModel { room, xlu, model, sites });
+            }
+        }
+        self.rooms_shown.resize(self.rooms_shown.len().max(room + 1), true);
     }
 
     /// An overlay's triangles, in place of what it had: a batch per room, opaque and blended apart.

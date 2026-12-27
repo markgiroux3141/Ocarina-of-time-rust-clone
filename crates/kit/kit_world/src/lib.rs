@@ -13,7 +13,6 @@
 //! world units; Link's model is drawn at actor scale 0.01.
 
 pub mod actor;
-pub mod actor_capture;
 pub mod actor_ctx;
 pub mod actor_schema;
 pub mod actor_table;
@@ -47,6 +46,7 @@ pub mod kaleido;
 pub mod letterbox;
 pub mod magic;
 pub mod lights;
+pub mod looks;
 pub mod map;
 pub mod message;
 pub mod message_text;

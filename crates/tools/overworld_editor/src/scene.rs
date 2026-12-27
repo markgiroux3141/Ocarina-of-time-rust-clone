@@ -120,7 +120,6 @@ impl Scene {
             })
             .collect();
         let (mut tris, mut floors, mut walls) = (vec![], vec![], vec![]);
-        let mut cells: std::collections::HashMap<(i32, i32), Vec<u32>> = Default::default();
         let mut bounds = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
         let mut zr = (f32::INFINITY, f32::NEG_INFINITY);
         // the plan shows what's under ceilings and roofs (`ceilings.rs`): the floors you edit
@@ -147,15 +146,7 @@ impl Scene {
                 }
                 // collision floors (props' too, though their collision isn't drawn)
                 if o.surf[t] >= 0 && up > 0.0 {
-                    let i = floors.len() as u32;
                     floors.push(p);
-                    let (x0, x1) = (p.iter().map(|q| q[0]).fold(f64::INFINITY, f64::min), p.iter().map(|q| q[0]).fold(f64::NEG_INFINITY, f64::max));
-                    let (y0, y1) = (p.iter().map(|q| q[1]).fold(f64::INFINITY, f64::min), p.iter().map(|q| q[1]).fold(f64::NEG_INFINITY, f64::max));
-                    for cx in (x0 / CELL).floor() as i32..=(x1 / CELL).floor() as i32 {
-                        for cy in (y0 / CELL).floor() as i32..=(y1 / CELL).floor() as i32 {
-                            cells.entry((cx, cy)).or_default().push(i);
-                        }
-                    }
                 }
                 if o.collision_only {
                     continue;
@@ -192,14 +183,94 @@ impl Scene {
             let b = if zr.0.is_finite() { zr.0 } else { 0.0 };
             zr = (b, b + 100.0);
         }
-        Scene { tris, mats, zr, floors, walls, cells, bounds, triangles: lvl.mesh.triangles(), rim: lvl.rim }
+        let mut s = Scene { tris, mats, zr, floors: vec![], walls, cells: Default::default(), bounds, triangles: lvl.mesh.triangles(), rim: lvl.rim };
+        for p in floors {
+            s.add_floor(p);
+        }
+        s
+    }
+
+    /// A scene of the game's, or a level read back: its collision, seen from above by its heights
+    /// (there's no texture), its ponds over it.
+    pub fn of_collision(col: &eng_collision::collision::CollisionHeader) -> Scene {
+        let mats = ["ground", "water"].map(|role| Mat { role: role.into(), name: String::new(), info: TexInfo::plain(role), overlay: None }).into();
+        let mut s = Scene { tris: vec![], mats, zr: (f32::INFINITY, f32::NEG_INFINITY), floors: vec![], walls: vec![], cells: Default::default(), bounds: [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], triangles: col.polys.len(), rim: (0.0, 0.0) };
+        // the game's x east, y up, z south
+        let at = |v: glam::Vec3| [v.x as f64, -v.z as f64, v.y as f64];
+        for poly in &col.polys {
+            let up = poly.normal[1] as f32 / 32767.0;
+            let p = col.triangle(poly).map(at);
+            for q in &p {
+                s.bounds = [s.bounds[0].min(q[0]), s.bounds[1].min(q[1]), s.bounds[2].max(q[0]), s.bounds[3].max(q[1])];
+            }
+            // `COLPOLY_IS_FLOOR`'s and the walls' slopes
+            if up > 0.5 {
+                s.add_floor(p);
+                for q in &p {
+                    s.zr = (s.zr.0.min(q[2] as f32), s.zr.1.max(q[2] as f32));
+                }
+                let shade = [(200.0 * up) as u8; 3];
+                s.add_tri(p, shade, 0);
+            } else if up > -0.8 {
+                s.walls.push(p);
+            }
+        }
+        for w in &col.water_boxes {
+            let (x, z, y) = (w.x_min as f64, w.z_min as f64, w.y_surface as f64);
+            let c = [[x, -z, y], [x + w.x_length as f64, -z, y], [x + w.x_length as f64, -z - w.z_length as f64, y], [x, -z - w.z_length as f64, y]];
+            s.add_tri([c[0], c[3], c[2]], [160; 3], 1);
+            s.add_tri([c[0], c[2], c[1]], [160; 3], 1);
+        }
+        if s.zr.1 - s.zr.0 < 1.0 || !s.zr.0.is_finite() {
+            let b = if s.zr.0.is_finite() { s.zr.0 } else { 0.0 };
+            s.zr = (b, b + 100.0);
+        }
+        if !s.bounds[0].is_finite() {
+            s.bounds = [-500.0, -500.0, 500.0, 500.0];
+        }
+        let z = |t: &Tri| t.p.iter().map(|q| q[2]).sum::<f32>();
+        s.tris.sort_by(|a, b| z(a).total_cmp(&z(b)));
+        s
+    }
+
+    /// Colours the heights as if there were more over the highest: `by` as much again.
+    pub fn widen_heights(&mut self, by: f32) {
+        self.zr.1 += (self.zr.1 - self.zr.0) * by;
+    }
+
+    fn add_tri(&mut self, p: [[f64; 3]; 3], shade: [u8; 3], mat: u16) {
+        let p = p.map(|q| q.map(|v| v as f32));
+        let (low, high) = (|k: usize| p.iter().map(|q| q[k]).fold(f32::INFINITY, f32::min), |k: usize| p.iter().map(|q| q[k]).fold(f32::NEG_INFINITY, f32::max));
+        self.tris.push(Tri { p, uv: [[0.0; 2]; 3], c: [shade; 3], mat, bb: [low(0), low(1), high(0), high(1)] });
+    }
+
+    fn add_floor(&mut self, p: [[f64; 3]; 3]) {
+        let i = self.floors.len() as u32;
+        self.floors.push(p);
+        let (low, high) = (|k: usize| p.iter().map(|q| q[k]).fold(f64::INFINITY, f64::min), |k: usize| p.iter().map(|q| q[k]).fold(f64::NEG_INFINITY, f64::max));
+        for cx in (low(0) / CELL).floor() as i32..=(high(0) / CELL).floor() as i32 {
+            for cy in (low(1) / CELL).floor() as i32..=(high(1) / CELL).floor() as i32 {
+                self.cells.entry((cx, cy)).or_default().push(i);
+            }
+        }
     }
 
     /// The highest collision floor at p.
     pub fn floor_z(&self, p: P2) -> Option<f64> {
+        self.floors_at(p).into_iter().reduce(f64::max)
+    }
+
+    /// The collision floor at p nearest the height `z`: the one something there stands on, with floors
+    /// over and under it.
+    pub fn floor_near(&self, p: P2, z: f64) -> Option<f64> {
+        self.floors_at(p).into_iter().min_by(|a, b| (a - z).abs().total_cmp(&(b - z).abs()))
+    }
+
+    /// The heights of every collision floor at p.
+    fn floors_at(&self, p: P2) -> Vec<f64> {
         let key = ((p[0] / CELL).floor() as i32, (p[1] / CELL).floor() as i32);
-        let mut best: Option<f64> = None;
-        for &i in self.cells.get(&key)? {
+        let mut out = vec![];
+        for &i in self.cells.get(&key).into_iter().flatten() {
             let [a, b, c] = self.floors[i as usize];
             let d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
             if d.abs() < 1e-9 {
@@ -209,11 +280,10 @@ impl Scene {
             let l2 = ((c[1] - a[1]) * (p[0] - c[0]) + (a[0] - c[0]) * (p[1] - c[1])) / d;
             let l3 = 1.0 - l1 - l2;
             if l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6 {
-                let z = l1 * a[2] + l2 * b[2] + l3 * c[2];
-                best = Some(best.map_or(z, |m: f64| m.max(z)));
+                out.push(l1 * a[2] + l2 * b[2] + l3 * c[2]);
             }
         }
-        best
+        out
     }
 
     /// The nearest collision floor a ray from `o` along `d` hits: (distance along d, point).

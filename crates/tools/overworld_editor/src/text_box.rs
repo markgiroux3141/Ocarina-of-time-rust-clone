@@ -105,6 +105,24 @@ impl TextBoxes {
         Some(drawn)
     }
 
+    /// Words that are in no table, in a box of this `TEXTBOX_TYPE_*`; `None` until they're drawn.
+    pub fn words(&mut self, bytes: Vec<u8>, box_type: u8) -> Option<Vec<Drawn>> {
+        use std::hash::{Hash, Hasher};
+        const TEXT: u16 = 0x7FF0;
+        let game = self.table.clone()?;
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        ("words", box_type, &bytes).hash(&mut h);
+        let key = h.finish();
+        if let Some(d) = self.made.get(&key) {
+            return Some(d.clone());
+        }
+        if self.budget == 0 {
+            return None;
+        }
+        let with = game.layered(&[TextOverride { text_id: TEXT, type_pos: box_type << 4, bytes }]);
+        self.boxes(&with, TEXT, key, 24)
+    }
+
     /// The messages as the level plays them: the game's, with the level's texts that encode over
     /// them (`MessageTable::layered`, as `Play_Init` lays them out). Made again when they change.
     pub fn level_table(&mut self, texts: &[overworld::doc::Text]) -> Option<Arc<MessageTable>> {
