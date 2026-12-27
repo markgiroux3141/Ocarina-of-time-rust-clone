@@ -57,6 +57,21 @@ pub struct Doc {
     /// kept: any of them can be swapped into the document's own fields (`swap_storey`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub storeys: Vec<Storey>,
+    /// The room the document's own fields are, when the place has several (`rooms`): the number it
+    /// goes by in the game, and its name for whoever edits it.
+    #[serde(default, skip_serializing_if = "is_0")]
+    pub room: u8,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub room_name: String,
+    /// The place's other rooms (docs/adr/0113), each a drawing of its own, storeys and all, where it
+    /// stands in the place: Link is in one at a time. Any of them can be swapped into the document's
+    /// own fields (`swap_room`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rooms: Vec<Room>,
+    /// The openings between the rooms. Never in the file: whoever builds a place puts them here, from
+    /// the doors that stand in it.
+    #[serde(skip)]
+    pub doorways: Vec<crate::doorways::Doorway>,
     /// Its own texts: what the game's text ids say while the level is played (the actors' lines
     /// edited in the editor's Dialogue section), and new ids of its own. By id, one each.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -108,6 +123,45 @@ pub struct Storey {
     pub terrain: Option<crate::terrain::Terrain>,
 }
 
+/// One of a place's rooms (`Doc::rooms`): what the document's own fields hold for the room that's in
+/// them. Its walls are its outline's; with a ceiling it's enclosed, without one it's in the open.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Room {
+    /// What the game knows it by. It keeps it whatever other rooms come and go.
+    pub room: u8,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub name: String,
+    pub outline: Outline,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub regions: Vec<Region>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub paths: Vec<Path>,
+    #[serde(default, skip_serializing_if = "BoundaryDesign::is_default")]
+    pub boundary: BoundaryDesign,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub terrain: Option<crate::terrain::Terrain>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub props: Vec<Prop>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lines: Vec<Line>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub actors: Vec<Actor>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub storey: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slab: Option<f64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub storeys: Vec<Storey>,
+}
+
+/// As many rooms as a place can have: the game keeps their numbers in a few bits, one of which says
+/// "every room".
+pub const MAX_ROOMS: usize = 63;
+
+fn is_0(n: &u8) -> bool {
+    *n == 0
+}
+
 /// How thick a storey's floor is (the slab between it and the ceiling of the storey below), unless
 /// it says.
 pub const SLAB: f64 = 60.0;
@@ -137,6 +191,81 @@ impl Doc {
         std::mem::swap(&mut self.props, &mut s.props);
         std::mem::swap(&mut self.actors, &mut s.actors);
         std::mem::swap(&mut self.terrain, &mut s.terrain);
+    }
+
+    /// Swaps room `i` (`rooms[i]`) with the one in the document's own fields, as `swap_storey` does a
+    /// storey: every tool then works on it.
+    pub fn swap_room(&mut self, i: usize) {
+        let r = &mut self.rooms[i];
+        std::mem::swap(&mut self.room, &mut r.room);
+        std::mem::swap(&mut self.room_name, &mut r.name);
+        std::mem::swap(&mut self.outline, &mut r.outline);
+        std::mem::swap(&mut self.regions, &mut r.regions);
+        std::mem::swap(&mut self.paths, &mut r.paths);
+        std::mem::swap(&mut self.boundary, &mut r.boundary);
+        std::mem::swap(&mut self.terrain, &mut r.terrain);
+        std::mem::swap(&mut self.props, &mut r.props);
+        std::mem::swap(&mut self.lines, &mut r.lines);
+        std::mem::swap(&mut self.actors, &mut r.actors);
+        std::mem::swap(&mut self.storey, &mut r.storey);
+        std::mem::swap(&mut self.slab, &mut r.slab);
+        std::mem::swap(&mut self.storeys, &mut r.storeys);
+    }
+
+    /// Every room by its number, with where it's kept (None: the document's own fields).
+    pub fn room_numbers(&self) -> Vec<(u8, Option<usize>)> {
+        let mut out = vec![(self.room, None)];
+        out.extend(self.rooms.iter().enumerate().map(|(i, r)| (r.room, Some(i))));
+        out.sort_by_key(|r| r.0);
+        out
+    }
+
+    /// Whether its rooms have numbers that count: there are several, or there were.
+    pub fn has_rooms(&self) -> bool {
+        !self.rooms.is_empty() || self.room != 0
+    }
+
+    /// Where the room `n` is kept, if there is one: `Some(None)` is the document's own fields.
+    pub fn room_at(&self, n: u8) -> Option<Option<usize>> {
+        if n == self.room { Some(None) } else { self.rooms.iter().position(|r| r.room == n).map(Some) }
+    }
+
+    /// Puts the room `n` in the document's own fields, if there is one.
+    pub fn to_front(&mut self, n: u8) {
+        if let Some(Some(i)) = self.room_at(n) {
+            self.swap_room(i);
+        }
+    }
+
+    /// The same place with its rooms in order, the first in the document's own fields: whichever is
+    /// being edited, its file says the same.
+    pub fn in_order(&self) -> Doc {
+        let mut d = self.clone();
+        if let Some((_, Some(i))) = d.room_numbers().first() {
+            d.swap_room(*i);
+        }
+        d.rooms.sort_by_key(|r| r.room);
+        d
+    }
+
+    /// What a room is called: its name, else its number ("room 2").
+    pub fn room_label(&self, at: Option<usize>) -> String {
+        let (n, name) = match at {
+            None => (self.room, &self.room_name),
+            Some(i) => (self.rooms[i].room, &self.rooms[i].name),
+        };
+        if name.is_empty() { format!("room {n}") } else { name.clone() }
+    }
+
+    /// The place as if the room kept at `at` were all there is.
+    pub fn room_doc(&self, at: Option<usize>) -> Doc {
+        let mut d = self.clone();
+        if let Some(i) = at {
+            d.swap_room(i);
+        }
+        d.rooms.clear();
+        d.doorways.clear();
+        d
     }
 
     /// The storeys bottom to top (one, the document's own, if it has no others).
@@ -1065,6 +1194,12 @@ pub struct BoundaryDesign {
     pub rise_slope: f64,
     pub reach: f64,
     pub panel_tol: f64,
+}
+
+impl BoundaryDesign {
+    fn is_default(&self) -> bool {
+        *self == BoundaryDesign::default()
+    }
 }
 
 impl Default for BoundaryDesign {

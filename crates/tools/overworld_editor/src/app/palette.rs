@@ -56,6 +56,7 @@ impl App {
             Tool::Select => self.select_palette(ui),
             Tool::Region => self.region_palette(ui),
             Tool::Path => self.path_palette(ui),
+            Tool::Room => self.room_palette(ui),
             Tool::Brush => self.brush_palette(ui),
             Tool::Prop => self.kit_palette(ui),
             Tool::Actor => self.actor_palette(ui),

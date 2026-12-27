@@ -17,7 +17,7 @@ use super::super::{App, Gesture, PICK, Sel, Tool};
 use super::still_named;
 use crate::captures::Found;
 use crate::view3d::{ActorDraw, Camera, actor_transform};
-use crate::world::{game, plan};
+use crate::world::{game, plan, rooms};
 
 pub const WALK_COLOUR: Color32 = Color32::from_rgb(120, 220, 255);
 const SPAWN_COLOUR: Color32 = Color32::from_rgb(140, 230, 110);
@@ -87,16 +87,6 @@ pub struct MarkDrag {
     over: Option<f64>,
 }
 
-/// Whether it joins two rooms: a door or a passage.
-pub fn joins(prefab: &str) -> bool {
-    matches!(group_of(prefab), "doors" | "sliding_doors" | "passages")
-}
-
-/// Whether it's a passage down.
-pub fn is_hole(prefab: &str) -> bool {
-    prefab.contains("shaft") || prefab.contains("pit")
-}
-
 /// Which way `f` is in the plan.
 fn ahead(f: Facing) -> P2 {
     let (s, c) = (f.0 as f64).to_radians().sin_cos();
@@ -147,6 +137,9 @@ fn shadowed(painter: &egui::Painter, p: Pos2, text: &str, size: f32, col: Color3
 impl App {
     /// Everything that stands here, as it is now.
     pub(super) fn place_marks(&mut self) {
+        // what's in the other rooms is fainter
+        let front = self.in_rooms().then_some(self.doc.room);
+        let shown = |col: Color32, rooms: &[u8]| if front.is_some_and(|r| !rooms.is_empty() && !rooms.contains(&r)) { col.gamma_multiply(0.4) } else { col };
         let Some(w) = self.world.as_mut() else { return };
         let place = &w.project.places[&w.at];
         let start = &w.project.info.start;
@@ -169,7 +162,7 @@ impl App {
         }
         for (i, (name, s)) in place.spawns.iter().enumerate() {
             let label = if start.place == w.at && start.spawn == *name { format!("{name} (a new game)") } else { name.clone() };
-            out.push(Mark { sel: Sel::Spawn(i), at: plan(s.at), z: s.at[1] as f64, facing: Some(s.facing), col: SPAWN_COLOUR, label, at_times: false, found: None, outline: vec![], area: None });
+            out.push(Mark { sel: Sel::Spawn(i), at: plan(s.at), z: s.at[1] as f64, facing: Some(s.facing), col: shown(SPAWN_COLOUR, &[s.room]), label, at_times: false, found: None, outline: vec![], area: None });
         }
         for (i, t) in place.things.iter().enumerate() {
             let at = plan(t.at);
@@ -186,7 +179,7 @@ impl App {
                 at,
                 z: t.at[1] as f64,
                 facing: Some(t.facing),
-                col: group_colour(group_of(&t.prefab)),
+                col: shown(group_colour(group_of(&t.prefab)), &t.rooms),
                 label: t.id.clone(),
                 at_times: t.when.is_some(),
                 found,
@@ -237,27 +230,8 @@ impl App {
     }
 
     /// The shape of the place being edited, if the builder doesn't draw it.
-    pub(super) fn shape(&self) -> Option<&std::sync::Arc<crate::world::shape::Fixed>> {
+    pub(in crate::app) fn shape(&self) -> Option<&std::sync::Arc<crate::world::shape::Fixed>> {
         self.wui.shape.as_ref().filter(|_| !self.drawn())
-    }
-
-    /// The rooms something is in, by where it stands; a door or a passage is between two, the one
-    /// behind it first, and a hole between the one above and the one below. None in a place of one.
-    pub(super) fn rooms_here(&self, prefab: &str, at: [f32; 3], facing: Facing) -> Vec<u8> {
-        let Some(s) = self.shape().filter(|s| s.count() > 1) else { return vec![] };
-        if !joins(prefab) {
-            return vec![s.room_at(at)];
-        }
-        if is_hole(prefab) {
-            let above = s.room_near(at);
-            return vec![above, s.rooms_under(at).into_iter().find(|r| *r != above).unwrap_or(above)];
-        }
-        let [x, z] = ahead(facing);
-        // (The game's z is the plan's y the other way round.)
-        let by = |d: f32| s.room_at([at[0] + x as f32 * d, at[1] + 20.0, at[2] - z as f32 * d]);
-        // A passage may be in the middle of a corridor that's all of one of them.
-        let two = [60.0, 120.0, 200.0, 300.0, 450.0, 600.0].map(|d| vec![by(-d), by(d)]);
-        two.iter().find(|r| r[0] != r[1]).unwrap_or(&two[0]).clone()
     }
 
     pub(super) fn faces(&mut self, sel: Sel) -> Option<&mut Facing> {
@@ -421,8 +395,62 @@ impl App {
                 let to = [from[0] + by[0], from[1] + by[1]];
                 *q = game(to, height(to, y, d.over));
             }
-        } else if let Some(q) = self.stands_at(d.sel) {
-            *q = game(p, height(p, q[1] as f64, d.over));
+        } else {
+            if let Some(t) = self.dragged(d.sel).filter(|_| !alt)
+                && let Some(g) = self.gap_for(&t.prefab, p, t.facing.0)
+            {
+                let mut t = t.clone();
+                self.fit_in(&mut t, &g);
+                self.wui.facing = t.facing.0;
+                if let (Sel::Thing(i), Some(w)) = (d.sel, &mut self.world) {
+                    w.place_mut().things[i] = t;
+                }
+                return;
+            }
+            let was = self.rooms_of(d.sel);
+            if let Some(q) = self.stands_at(d.sel) {
+                *q = game(p, height(p, q[1] as f64, d.over));
+            }
+            self.follow_rooms(d.sel, was);
+        }
+    }
+
+    fn dragged(&self, sel: Sel) -> Option<&Thing> {
+        if let Sel::Thing(i) = sel { self.thing_at(i) } else { None }
+    }
+
+    /// The rooms `sel` is in, if it's where it stands that says so: they change as it's moved.
+    fn rooms_of(&self, sel: Sel) -> Option<Vec<u8>> {
+        let place = self.world.as_ref()?.place();
+        let (prefab, at, facing, said) = match sel {
+            Sel::Thing(i) => place.things.get(i).map(|t| (t.prefab.as_str(), t.at, t.facing, t.rooms.clone()))?,
+            Sel::Spawn(i) => place.spawns.values().nth(i).map(|s| ("", s.at, s.facing, vec![s.room]))?,
+            _ => return None,
+        };
+        Some(self.rooms_here(prefab, at, facing)).filter(|r| !r.is_empty() && *r == said)
+    }
+
+    fn follow_rooms(&mut self, sel: Sel, was: Option<Vec<u8>>) {
+        if was.is_none() {
+            return;
+        }
+        let Some((prefab, at, facing)) = (match sel {
+            Sel::Thing(i) => self.thing_at(i).map(|t| (t.prefab.clone(), t.at, t.facing)),
+            Sel::Spawn(i) => self.world.as_ref().and_then(|w| w.place().spawns.values().nth(i)).map(|s| (String::new(), s.at, s.facing)),
+            _ => None,
+        }) else {
+            return;
+        };
+        let now = self.rooms_here(&prefab, at, facing);
+        let Some(p) = self.world.as_mut().map(|w| w.place_mut()) else { return };
+        match sel {
+            Sel::Thing(i) => p.things[i].rooms = now,
+            Sel::Spawn(i) => {
+                if let (Some(s), Some(r)) = (p.spawns.values_mut().nth(i), now.first()) {
+                    s.room = *r;
+                }
+            }
+            _ => {}
         }
     }
 
@@ -512,6 +540,8 @@ impl App {
             self.status = format!("{id}: Link can start here, or come in here from another place");
             return;
         }
+        let gap = self.gap_for(&prefab, p, facing.0);
+        let Some(w) = &self.world else { return };
         let Some(kind) = w.kinds.prefab(&prefab) else {
             self.status = "choose what to place in the palette".into();
             return;
@@ -522,8 +552,18 @@ impl App {
             Some(s) => format!("{id} placed: say {} (\"{}\") in its settings", s.about, s.name),
             None => format!("{id} placed: drag to move, its handle turns it (Q / E), PgUp / PgDn raise it"),
         };
+        // one opening's worth: a passage's own width is for the original's great gateways
+        let narrow = gap.is_some() && kind.settings.iter().any(|s| s.name == "width");
+        let mut t = Thing { id, prefab, at, facing, when: None, rooms, settings: Default::default() };
+        if let Some(g) = gap {
+            self.fit_in(&mut t, &g);
+            if narrow {
+                t.settings.insert("width".into(), rooms::PASSAGE.into());
+            }
+        }
+        let Some(w) = &mut self.world else { return };
         let things = &mut w.place_mut().things;
-        things.push(Thing { id, prefab, at, facing, when: None, rooms, settings: Default::default() });
+        things.push(t);
         self.sel = Sel::Thing(things.len() - 1);
     }
 

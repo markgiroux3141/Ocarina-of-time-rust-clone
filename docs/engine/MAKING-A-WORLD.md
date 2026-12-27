@@ -63,9 +63,22 @@ its ground leads*: *Show* finds it, the list says where it goes. Add the place i
 
 ## Rooms
 
-Only the original's dungeons and larger places have more than one. What you put down belongs to the room whose floor it's on;
-its *Room* says which, and can be changed. A sliding door or a passage joins two, *Behind it* and *Before it*. If you turn or
-move one so that they no longer fit, a button offers the ones it stands between now.
+A dungeon is a place of several rooms, of which Link is in one at a time. The original's have theirs. In a place you draw:
+
+1. **Start with a room.** Add a place and choose *A room*: a closed one with four walls. Draw it as you like.
+2. **Add another.** Press M and drag out its corners beside the first. It lines up with the rooms that are there and leaves
+   the 40 units between them that a door needs.
+3. **Put a door between them.** Press C, choose a sliding door or a passage, and click near the wall they share. It goes into
+   the wall, turns to face through it, and both walls open for it. Move it and its opening moves along.
+4. **Go from room to room** by clicking its number in the plan, or by double-clicking in it. You draw in one at a time; the
+   others stay in sight, fainter. Drag a room's number to move the room with everything in it. Right-click the room in the bar at
+   the side to name it, change its floor's height or delete it. The others keep their numbers when one is deleted.
+
+If a door can't open the wall (it's too near a corner, or the wall is too low), the warning sign says why.
+
+What you put down belongs to the room whose floor it's on; its *Room* says which, and can be changed. A sliding door or a
+passage joins two, *Behind it* and *Before it*. If you turn or move one so that they no longer fit, a button offers the ones it
+stands between now.
 
 For a door that opens when everything in a room is beaten, choose `room_3.cleared` as its *Opens when*.
 

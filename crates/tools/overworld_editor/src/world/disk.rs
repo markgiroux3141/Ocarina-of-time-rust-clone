@@ -12,7 +12,7 @@ use overworld::pieces::Kit;
 use overworld::textures::Library;
 use overworld::{Doc, Theme, build_with, export};
 
-use super::{Checks, Kept, Key, ThingLooks, World};
+use super::{Checks, Kept, Key, ThingLooks, World, rooms};
 
 /// The builder's document in a place's folder.
 pub const SHAPE: &str = "shape.json";
@@ -121,7 +121,7 @@ impl World {
             let time = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
             let model = project.model_folder(id).and_then(|m| time(m.join("level.json")));
             if model.is_some() && model >= time(project.place_folder(id).join(SHAPE)) {
-                disk.exported.insert(keys[id], d.clone());
+                disk.exported.insert(keys[id], rooms::shared_with_doorways(d, &project.places[id]));
             }
         }
         let start = &project.info.start.place;
@@ -152,12 +152,13 @@ impl World {
         for (id, d) in &now.docs {
             let to = self.project.place_folder(id).join(SHAPE);
             // As it's kept, unless it says the same already.
-            if read_doc(&to).is_ok_and(|old| old == **d) {
+            let d = d.in_order();
+            if read_doc(&to).is_ok_and(|old| old == d) {
                 continue;
             }
             std::fs::create_dir_all(self.project.place_folder(id)).map_err(|e| fail(&to, e))?;
             let tmp = to.with_extension("json.tmp");
-            std::fs::write(&tmp, crate::edit::to_json(d)).and_then(|_| std::fs::rename(&tmp, &to)).map_err(|e| fail(&to, e))?;
+            std::fs::write(&tmp, crate::edit::to_json(&d)).and_then(|_| std::fs::rename(&tmp, &to)).map_err(|e| fail(&to, e))?;
         }
         self.project.write().map_err(|e| format!("{e:#}"))?;
         for gone in self.disk.conversations.iter().filter(|c| !self.project.conversations.contains_key(*c)) {
@@ -171,6 +172,8 @@ impl World {
         self.disk.seen = stamp(&folder);
         for (id, d) in &now.docs {
             let key = self.keys[id];
+            // with the openings its doors stand in: one that's moved is a wall that's changed
+            let d = &rooms::shared_with_doorways(d, &self.project.places[id]);
             if self.disk.exported.get(&key).is_some_and(|e| Arc::ptr_eq(e, d) || e == d) {
                 continue;
             }

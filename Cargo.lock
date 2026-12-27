@@ -2663,6 +2663,8 @@ dependencies = [
  "eframe",
  "eng_collision",
  "eng_gfx",
+ "eng_input",
+ "eng_math",
  "eng_render",
  "glam",
  "image",

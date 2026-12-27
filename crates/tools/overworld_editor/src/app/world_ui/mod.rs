@@ -127,6 +127,7 @@ impl App {
         self.drawing.clear();
         (self.gesture, self.gesture3) = (Gesture::None, Gesture3::None);
         (self.scene, self.floors, self.level, self.ground) = (None, None, None, None);
+        self.others = None;
         (self.built, self.sent, self.build_error) = (None, None, None);
         self.problems.clear();
         self.fit_pending = true;
@@ -155,7 +156,7 @@ impl App {
                 if let Some(v) = &mut self.v3 {
                     match &f.rooms {
                         shape::Rooms::Original(l) => v.set_rooms(l),
-                        shape::Rooms::Level(opa, xlu) => v.set_level_room(opa, xlu),
+                        shape::Rooms::Level(rooms) => v.set_level_rooms(rooms),
                     }
                 }
                 self.scene = Some(f.scene.clone());
@@ -278,7 +279,9 @@ impl App {
         match w.read_again() {
             Ok(doc) => {
                 let moved = !w.drawn || (w.key(), w.drawn) != was;
+                let room = self.doc.room;
                 self.doc = doc.unwrap_or_else(edit::blank_doc);
+                self.doc.to_front(room);
                 self.commit();
                 self.saved = self.committed.clone();
                 self.wui.clash = false;

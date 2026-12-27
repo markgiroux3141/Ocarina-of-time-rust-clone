@@ -1,5 +1,5 @@
-//! A place's shape as the level builder exports it (`level.json` and its `textures/`): one room and
-//! its collision. Started as a copy of the port's reader (`oot_import::level`).
+//! A place's shape as the level builder exports it (`level.json` and its `textures/`): its rooms and
+//! their collision. Started as a copy of the port's reader (`oot_import::level`).
 //!
 //! The export is engine-neutral: x east, y north, z up, triangles counter-clockwise from the
 //! front, per-corner UVs with v up, baked vertex colours (0-255) and, per triangle, a material
@@ -19,10 +19,14 @@
 //!   vertices' weights (the object's `alpha`), two cycles as Kokiri's own ground:
 //!   (TEXEL1 - TEXEL0) x SHADE_ALPHA + TEXEL0, then x SHADE.
 //!
+//! - A place of several rooms has them all here, each object with its `room` (0 left out). Each
+//!   becomes a room of its own with only the textures it uses; their collision is one, as the
+//!   original's scenes have it, and their ponds are only there for whoever is in that room.
+//!
 //! The collision header indexes vertices in 13 bits, so a level's collision may have at most
 //! 8192 vertices; bigger levels are refused with a hint (build at a lower detail).
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
 
 use anyhow::{Context, Result, bail, ensure};
@@ -85,7 +89,8 @@ pub const MAX_COLLISION_VERTICES: usize = 1 << 13;
 /// A place's shape.
 pub struct Model {
     pub name: String,
-    pub room: RoomData,
+    /// By number. One that was taken out of the middle is there with nothing in it.
+    pub rooms: Vec<RoomData>,
     pub collision: CollisionHeader,
     /// Where Link starts unless the place says: feet position and facing (the game's angle).
     pub start: (Vec3, i16),
@@ -190,6 +195,62 @@ fn ints(v: &Value, key: &str) -> Vec<i64> {
     v[key].as_array().map(|a| a.iter().map(|x| x.as_i64().unwrap_or(-1)).collect()).unwrap_or_default()
 }
 
+/// What a material is before it's in a room's list: its pictures, and how it's drawn.
+struct Mat {
+    images: [Option<TextureImage>; 2],
+    wrap: [WrapMode; 2],
+    blend: BlendMode,
+    cull: CullMode,
+    decal: bool,
+    alpha: u8,
+}
+
+impl Mat {
+    fn xlu(&self) -> bool {
+        self.blend == BlendMode::Translucent
+    }
+
+    /// Puts it in `d`, with its pictures.
+    fn list(&self, d: &mut DrawList) -> usize {
+        let [a, b] = [0, 1].map(|k| self.images[k].as_ref().map(|i| d.intern_texture(i.hash, || i.clone())));
+        d.intern_material(material(a.unwrap_or(0), b, self.wrap[0], self.wrap[1], self.blend, self.cull, self.decal))
+    }
+}
+
+/// `WATERBOX_ROOM_ALL`: a water box that's there in every room. No room has this number.
+const EVERY_ROOM: u8 = 0x3F;
+
+/// Which room of the level in `dir` somebody at `at` is in: the one whose floor is the first below.
+pub fn room_at(dir: &Path, at: Vec3) -> Option<u8> {
+    /// How far into a floor he may be.
+    const IN: f32 = 20.0;
+    let j: Value = serde_json::from_slice(&std::fs::read(dir.join("level.json")).ok()?).ok()?;
+    let water = j["surfaces"].as_array().and_then(|a| a.iter().position(|s| s == "water")).map_or(-1, |i| i as i64);
+    let mut best: Option<(f32, u8)> = None;
+    for o in j["objects"].as_array()? {
+        let (verts, tris, surf) = (floats(o, "verts"), ints(o, "tris"), ints(o, "surface"));
+        let room = o["room"].as_u64().unwrap_or(0) as u8;
+        for (t, i) in tris.chunks_exact(3).enumerate() {
+            if surf.get(t).is_none_or(|&s| s < 0 || s == water) {
+                continue;
+            }
+            let corner = |i: i64| Some(game(verts.get(3 * i as usize..)?.first_chunk().copied()?));
+            let (Some(a), Some(b), Some(c)) = (corner(i[0]), corner(i[1]), corner(i[2])) else { continue };
+            let n = (b - a).cross(c - a);
+            if n.y <= 0.5 * n.length() {
+                continue;
+            }
+            let y = a.y - (n.x * (at.x - a.x) + n.z * (at.z - a.z)) / n.y;
+            let q = Vec3::new(at.x, y, at.z);
+            let within = [(a, b), (b, c), (c, a)].iter().all(|(u, v)| (*v - *u).cross(q - *u).y >= -1e-3);
+            if within && y <= at.y + IN && best.is_none_or(|b| y > b.0) {
+                best = Some((y, room));
+            }
+        }
+    }
+    best.map(|b| b.1)
+}
+
 /// Reads the level the builder exported into `dir`.
 pub fn read(dir: &Path) -> Result<Model> {
     let path = dir.join("level.json");
@@ -199,15 +260,6 @@ pub fn read(dir: &Path) -> Result<Model> {
     let mut notes = vec![];
 
     // materials: textures, how they wrap and blend
-    let mut opa = DrawList::default();
-    let mut xlu = DrawList::default();
-    struct Mat {
-        xlu: bool,
-        index: usize,
-        alpha: u8,
-        /// Blends a second texture by vertex weight.
-        blend: bool,
-    }
     let mut mats: Vec<Mat> = vec![];
     let mut open_image = |key: &str, m: &Value| {
         let file = dir.join(m[key].as_str().unwrap_or(""));
@@ -228,33 +280,29 @@ pub fn read(dir: &Path) -> Result<Model> {
             _ => (BlendMode::Opaque, 255),
         };
         let cull = if m["cull"].as_str() == Some("none") { CullMode::None } else { CullMode::Back };
-        let translucent = blend == BlendMode::Translucent;
-        let d = if translucent { &mut xlu } else { &mut opa };
-        let mut intern = |img: image::RgbaImage| {
+        let picture = |img: image::RgbaImage| {
             let h = hash(img.as_raw()) ^ (img.width() as u64) << 48;
-            let (w, ht) = img.dimensions();
-            d.intern_texture(h, || TextureImage {
-                image: DecodedImage { width: w, height: ht, rgba: img.into_raw() },
-                fmt: 0,
-                siz: 3,
-                hash: h,
-                source_segments: 0,
-                source_addr: None,
-            })
+            let (width, height) = img.dimensions();
+            TextureImage { image: DecodedImage { width, height, rgba: img.into_raw() }, fmt: 0, siz: 3, hash: h, source_segments: 0, source_addr: None }
         };
-        let tex = intern(img);
-        let tex2 = img2.map(&mut intern);
-        let decal = m["decal"].as_bool() == Some(true);
-        let index = d.intern_material(material(tex, tex2, wrap(m["wrap_u"].as_str().unwrap_or("")), wrap(m["wrap_v"].as_str().unwrap_or("")), blend, cull, decal));
-        mats.push(Mat { xlu: translucent, index, alpha, blend: tex2.is_some() });
+        mats.push(Mat {
+            images: [Some(picture(img)), img2.map(picture)],
+            wrap: ["wrap_u", "wrap_v"].map(|k| wrap(m[k].as_str().unwrap_or(""))),
+            blend,
+            cull,
+            decal: m["decal"].as_bool() == Some(true),
+            alpha,
+        });
     }
     let roles: Vec<String> = j["surfaces"].as_array().map(|a| a.iter().map(|s| s.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default();
 
     // geometry, collision and ponds
     let mut col = CollisionBuilder::new();
     let mut surfaces: HashMap<usize, Option<u16>> = HashMap::new();
-    let mut batches: HashMap<(bool, usize), Vec<Vertex>> = HashMap::new();
-    let mut water: Vec<[Vec3; 3]> = vec![];
+    // by room and material
+    let mut batches: BTreeMap<(u8, usize), Vec<Vertex>> = BTreeMap::new();
+    let mut water: BTreeMap<u8, Vec<[Vec3; 3]>> = BTreeMap::new();
+    let mut last = ints(&j, "rooms").into_iter().max().unwrap_or(0).max(0) as u64;
     let mut triangles = 0;
     let (mut lo, mut hi) = (Vec3::splat(f32::INFINITY), Vec3::splat(f32::NEG_INFINITY));
     for o in j["objects"].as_array().context("level.json: no objects")? {
@@ -262,6 +310,10 @@ pub fn read(dir: &Path) -> Result<Model> {
         let weights = ints(o, "alpha");
         let (mat, surf) = (ints(o, "material"), ints(o, "surface"));
         let render = o["render"].as_bool() != Some(false);
+        let room = o["room"].as_u64().unwrap_or(0);
+        last = last.max(room);
+        ensure!(last < EVERY_ROOM as u64, "{name}: room {last}: a place's rooms are numbered 0 to {}", EVERY_ROOM - 1);
+        let room = room as u8;
         ensure!(verts.len() % 3 == 0 && tris.len() % 3 == 0 && uvs.len() == tris.len() * 2, "{name}: object {} is malformed", o["name"]);
         for t in 0..tris.len() / 3 {
             let idx = [tris[3 * t] as usize, tris[3 * t + 1] as usize, tris[3 * t + 2] as usize];
@@ -272,8 +324,8 @@ pub fn read(dir: &Path) -> Result<Model> {
                 let rgb = if colors.len() >= 3 * (i + 1) { [colors[3 * i] as u8, colors[3 * i + 1] as u8, colors[3 * i + 2] as u8] } else { [255; 3] };
                 let uv = Vec2::new(uvs[6 * t + 2 * c], 1.0 - uvs[6 * t + 2 * c + 1]);
                 // a blend material's vertex alpha is how much of its second texture shows
-                let a = if m.blend { weights.get(i).map_or(0, |&w| w.clamp(0, 255) as u8) } else { m.alpha };
-                batches.entry((m.xlu, m.index)).or_default().push(Vertex {
+                let a = if m.images[1].is_some() { weights.get(i).map_or(0, |&w| w.clamp(0, 255) as u8) } else { m.alpha };
+                batches.entry((room, mat[t] as usize)).or_default().push(Vertex {
                     bone: NO_BONE,
                     pos: p[c],
                     normal: Vec3::Y,
@@ -294,7 +346,7 @@ pub fn read(dir: &Path) -> Result<Model> {
             }
             let role = roles.get(s as usize).map(String::as_str).unwrap_or("");
             if role == "water" {
-                water.push(p);
+                water.entry(room).or_default().push(p);
                 continue;
             }
             // `<role>#k`: the role's words with bg camera k
@@ -315,18 +367,24 @@ pub fn read(dir: &Path) -> Result<Model> {
             }
         }
     }
-    let mut keys: Vec<_> = batches.keys().copied().collect();
-    keys.sort();
-    for k in keys {
-        let vertices = batches.remove(&k).unwrap();
-        let d = if k.0 { &mut xlu } else { &mut opa };
+    let mut lists: Vec<[DrawList; 2]> = (0..=last).map(|_| Default::default()).collect();
+    for ((room, m), vertices) in batches {
+        let d = &mut lists[room as usize][mats[m].xlu() as usize];
+        let material = mats[m].list(d);
         d.stats.triangles += vertices.len() / 3;
-        d.batches.push(Batch { material: k.1, vertices, sources: Vec::new() });
+        // two of the level's materials can be the same one
+        match d.batches.iter_mut().find(|b| b.material == material) {
+            Some(b) => b.vertices.extend(vertices),
+            None => d.batches.push(Batch { material, vertices, sources: Vec::new() }),
+        }
     }
     // ponds: each connected patch of water surface is a water box at its height
-    for (bl, bh, y) in water_patches(&water) {
-        let (x0, z0) = (bl.x.floor(), bl.y.floor());
-        col.water_box(x0 as i16, z0 as i16, (bh.x.ceil() - x0) as i16, (bh.y.ceil() - z0) as i16, y.round() as i16, 0x3F);
+    for (room, water) in water {
+        let of = if last == 0 { EVERY_ROOM } else { room };
+        for (bl, bh, y) in water_patches(&water) {
+            let (x0, z0) = (bl.x.floor(), bl.y.floor());
+            col.water_box(x0 as i16, z0 as i16, (bh.x.ceil() - x0) as i16, (bh.y.ceil() - z0) as i16, y.round() as i16, of.into());
+        }
     }
     let mut collision = col.finish();
     // scene cameras: the normal one every floor calls for (index 0), then the level's
@@ -391,9 +449,9 @@ pub fn read(dir: &Path) -> Result<Model> {
         notes.push("no floor under the middle: starting above it".into());
         hi.y
     });
-    let room = RoomData {
-        file: format!("{name}_room_0"),
-        index: 0,
+    let room = |(n, [opa, xlu]): (usize, [DrawList; 2])| RoomData {
+        file: format!("{name}_room_{n}"),
+        index: n,
         behavior: [0, 0],
         lens_mode: 0,
         disable_warp_songs: false,
@@ -412,6 +470,7 @@ pub fn read(dir: &Path) -> Result<Model> {
         }],
         backgrounds: vec![],
     };
+    let rooms = lists.into_iter().enumerate().map(room).collect();
     let theme = j["scene"].as_str().map(str::to_string);
     let plays = Dynamics::read(&j["game"]);
     for (key, what) in [("actors", "of the original's actors"), ("texts", "texts")] {
@@ -426,7 +485,7 @@ pub fn read(dir: &Path) -> Result<Model> {
         [x, y, z] => Vec3::new(*x, *z, -*y),
         _ => Vec3::new(mid.x, y, mid.z),
     };
-    Ok(Model { name, room, collision, start: (spawn, -0x8000), triangles, notes, theme, plays })
+    Ok(Model { name, rooms, collision, start: (spawn, -0x8000), triangles, notes, theme, plays })
 }
 
 /// Connected patches of water triangles (sharing corners): their (x, z) bounds and surface height.

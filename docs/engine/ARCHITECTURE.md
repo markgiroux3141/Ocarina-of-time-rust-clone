@@ -244,8 +244,11 @@ Each step ends with something you can play.
    6. Gohma, for any room: who meets her where, the slab behind him, the heart container and the blue warp. *Built.*
    7. All of it converted together: every way between the eleven places leads back, and every start of all 110 converted places is
       walked from with a random pad without a fault (`tests/walk.rs`). *Built; to be played through by hand.*
-3. **A small world of your own.** What gets in your way sets the next work. It starts with rooms and doors in a place you build,
-   the first piece of the toolset for shapes ([GEOMETRY.md](GEOMETRY.md), a proposal).
+3. **A small world of your own.** *Decided on 2026-12-27, with the toolset for shapes ([GEOMETRY.md](GEOMETRY.md)).*
+   1. Rooms, and doors and passages between them, in a place you build
+      ([ADR 0113](../adr/0113-rooms-in-places-you-build.md)). *Built.*
+   2. A trial of the tools for shapes: three of the original's rooms made again, with a first version of carving.
+   3. Your own world. What gets in your way sets the next work.
 4. **The rest of the original,** by kind of actor, most used first; the decomp-free import on the way.
 
 **The first slice is done when:**

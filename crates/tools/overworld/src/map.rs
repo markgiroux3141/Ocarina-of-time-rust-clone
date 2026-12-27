@@ -510,6 +510,10 @@ mod tests {
             storey: String::new(),
             slab: None,
             storeys: vec![],
+            room: 0,
+            room_name: String::new(),
+            rooms: vec![],
+            doorways: vec![],
         }
     }
 

@@ -55,6 +55,9 @@ pub struct Level {
     /// The stairwells stairs between storeys cut (`stairwells`): the storey whose floor each is a
     /// hole in (`Stacked::at`), and its outline.
     pub stairwells: Vec<(Option<usize>, Vec<P2>)>,
+    /// With rooms (`Doc::rooms`), their numbers; empty without. The mesh's objects say which each is
+    /// in (`Object::room`), and all the rest here is of the room in the document's own fields.
+    pub rooms: Vec<u8>,
 }
 
 /// Where a storey of a level is (`Level::storeys`): its floor, and the band of heights it fills,
@@ -173,9 +176,15 @@ pub fn build(doc: &Doc, theme: &Theme) -> Result<Level, String> {
     build_with(doc, theme, None)
 }
 
-/// Builds a level, placing its props from `kit` (`pieces.rs`). With storeys, each is built as a
-/// level of its own, enclosed under the next one's slab, and their meshes put together.
+/// Builds a level, placing its props from `kit` (`pieces.rs`): each of its rooms, if it has several,
+/// with the doorways between them (`rooms.rs`).
 pub fn build_with(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, String> {
+    if !doc.has_rooms() { build_room(doc, theme, kit) } else { crate::rooms::build(doc, theme, kit) }
+}
+
+/// Builds one room, or a level that has no others. With storeys, each is built as a level of its own,
+/// enclosed under the next one's slab, and their meshes put together.
+pub(crate) fn build_room(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, String> {
     if doc.storeys.is_empty() {
         if !doc.regions.iter().any(|r| r.kind == "open") {
             return build_one(doc, theme, kit);
@@ -246,7 +255,7 @@ pub fn build_with(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, 
         let problems = notes.into_iter().chain(lvl.problems).map(|p| format!("{name}: {p}"));
         match &mut out {
             None => {
-                let mut first = Level { mesh: lvl.mesh, problems: problems.collect(), rim: lvl.rim, faces: lvl.faces, props, collision_vertices: 0, tunnels: vec![], storeys: vec![], stairwells: vec![] };
+                let mut first = Level { mesh: lvl.mesh, problems: problems.collect(), rim: lvl.rim, faces: lvl.faces, props, collision_vertices: 0, tunnels: vec![], storeys: vec![], stairwells: vec![], rooms: vec![] };
                 if s.at.is_none() {
                     first.tunnels = lvl.tunnels;
                 }
@@ -815,7 +824,7 @@ fn build_one(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, Strin
     }
     lap("lighting");
     let collision_vertices = b.mesh.collision_vertices();
-    Ok(Level { faces: b.map.faces.len(), mesh: b.mesh, problems: b.problems, rim: b.rim, props: placed, collision_vertices, tunnels: built_tunnels, storeys: vec![], stairwells: vec![] })
+    Ok(Level { faces: b.map.faces.len(), mesh: b.mesh, problems: b.problems, rim: b.rim, props: placed, collision_vertices, tunnels: built_tunnels, storeys: vec![], stairwells: vec![], rooms: vec![] })
 }
 
 /// Railings stand this far in from a path's side.
@@ -3445,6 +3454,10 @@ mod tests {
             storey: String::new(),
             slab: None,
             storeys: vec![],
+            room: 0,
+            room_name: String::new(),
+            rooms: vec![],
+            doorways: vec![],
         }
     }
 
@@ -3587,6 +3600,10 @@ mod tests {
             storey: String::new(),
             slab: None,
             storeys: vec![],
+            room: 0,
+            room_name: String::new(),
+            rooms: vec![],
+            doorways: vec![],
         }
     }
 
@@ -4805,6 +4822,10 @@ mod tests {
                 storey: String::new(),
                 slab: None,
                 storeys: vec![],
+                room: 0,
+                room_name: String::new(),
+                rooms: vec![],
+                doorways: vec![],
             };
             let th = Theme::for_doc(&doc, None).unwrap();
             let lvl = build(&doc, &th).unwrap();

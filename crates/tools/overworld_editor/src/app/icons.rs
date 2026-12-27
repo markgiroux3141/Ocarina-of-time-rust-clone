@@ -7,6 +7,7 @@ use eframe::egui::{epaint::CubicBezierShape, Color32, Painter, Pos2, Rect, Shape
 pub enum Icon {
     Select,
     Region,
+    Room,
     Path,
     Brush,
     Prop,
@@ -95,6 +96,13 @@ pub fn paint(p: &Painter, rect: Rect, icon: Icon, color: Color32, width: f32) {
             for (x, y) in pts {
                 dot(x, y, 1.9);
             }
+        }
+        Icon::Room => {
+            // two rooms and the way between
+            closed(&[(3.0, 6.0), (10.0, 6.0), (10.0, 18.0), (3.0, 18.0)], st);
+            line(&[(14.0, 10.5), (14.0, 4.0), (21.0, 4.0), (21.0, 20.0), (14.0, 20.0), (14.0, 13.5)], st);
+            line(&[(10.0, 10.5), (14.0, 10.5)], st);
+            line(&[(10.0, 13.5), (14.0, 13.5)], st);
         }
         Icon::Path => {
             line(&[(2.5, 19.0), (8.5, 19.0), (15.5, 9.0), (21.5, 9.0)], st);

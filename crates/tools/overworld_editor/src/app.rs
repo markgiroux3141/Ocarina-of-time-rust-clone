@@ -32,6 +32,7 @@ mod inspector;
 mod outliner;
 mod palette;
 mod reference_ui;
+mod rooms_ui;
 mod style;
 mod thumbs;
 mod widgets;
@@ -48,6 +49,8 @@ enum Tool {
     Select,
     Region,
     Path,
+    /// In a world: drawing another room of the place.
+    Room,
     Brush,
     /// Placing kit pieces.
     Prop,
@@ -92,6 +95,10 @@ enum Gesture {
     Prop(PropDrag),
     Actor(ActorDrag),
     Mark(world_ui::MarkDrag),
+    /// Dragging out a new room from this corner.
+    NewRoom(P2),
+    /// Moving the room being edited.
+    Room(rooms_ui::Moving),
 }
 
 /// Dragging an actor in the plan: moving it (the grab point's offset), or turning it by its
@@ -175,6 +182,8 @@ pub struct App {
     below: Option<(String, Vec<Vec<P2>>)>,
     /// The storey over this one's holes: where its ceiling opens.
     above_holes: Option<(String, Vec<Vec<P2>>)>,
+    /// The place's rooms from above, the one being edited too; none if it's all one.
+    plots: Vec<crate::world::rooms::Plot>,
     sel: Sel,
     tool: Tool,
     drawing: Vec<P2>,
@@ -192,7 +201,9 @@ pub struct App {
     /// The last build's floors, for fitting wall pieces where they'd go (the ghost).
     ground: Option<Arc<Ground>>,
     scene: Option<Arc<Scene>>,
-    /// Every storey's floors, for what stands on them (`scene` has only the edited one's).
+    /// The rooms that aren't being edited.
+    others: Option<Arc<Scene>>,
+    /// Every storey's and room's floors, for what stands on them (`scene` has only the edited one's).
     floors: Option<Arc<Scene>>,
     build_error: Option<String>,
     problems: Vec<String>,
@@ -494,6 +505,7 @@ impl App {
             shapes_doc: doc.clone(),
             below: None,
             above_holes: None,
+            plots: App::plots_of(&doc),
             saved: kept.clone(),
             committed: kept,
             world,
@@ -518,6 +530,7 @@ impl App {
             level: None,
             ground: None,
             scene: None,
+            others: None,
             floors: None,
             build_error: None,
             problems: vec![],
@@ -583,6 +596,7 @@ impl App {
         if self.shapes_doc != self.doc {
             self.shapes = Shapes::new(&self.doc);
             self.shapes_doc = self.doc.clone();
+            self.plots = App::plots_of(&self.doc);
             let stack = self.doc.stack();
             let k = stack.iter().position(|s| s.at.is_none()).unwrap_or(0);
             self.below = (k > 0).then(|| {
@@ -680,6 +694,7 @@ impl App {
     /// Makes everything as it was when `committed` was kept.
     fn restore(&mut self) {
         let k = self.committed.clone();
+        let now = std::mem::replace(&mut self.doc, edit::blank_doc());
         match &mut self.world {
             Some(w) => {
                 let was = w.key();
@@ -689,6 +704,10 @@ impl App {
                 }
             }
             None => self.doc = k.doc().cloned().unwrap_or_else(edit::blank_doc),
+        }
+        // what changed is in a room: it's shown; anything else changes nothing of which is
+        if crate::world::same_place(&self.doc, &now) {
+            self.doc.to_front(now.room);
         }
         self.drawing.clear();
         self.fix_sel();
@@ -818,13 +837,17 @@ impl App {
             return;
         }
         self.sync_theme();
-        let key = (self.doc.clone(), self.live);
+        let doc = match &self.world {
+            Some(w) => crate::world::rooms::with_doorways(&self.doc, w.place()),
+            None => self.doc.clone(),
+        };
+        let key = (doc, self.live);
         if self.sent.as_ref() == Some(&key) {
             return;
         }
         self.worker.send(Job {
             place: self.world.as_ref().map_or(0, |w| w.key()),
-            doc: self.doc.clone(),
+            doc: key.0.clone(),
             theme: self.theme.clone(),
             lib: self.lib.clone(),
             kit: self.kit.clone(),
@@ -856,14 +879,21 @@ impl App {
                     // with storeys, the plan shows the one being edited, and the 3D view cuts away
                     // what's over it
                     let band = l.band(None);
-                    let scene = Scene::new(&l, &self.theme, self.lib.as_deref(), band);
+                    let own = d.doc.room;
+                    let many = l.rooms.len() > 1;
+                    let scene = Scene::new(&l, &self.theme, self.lib.as_deref(), band, &|r| r == own || !many);
+                    self.others = many.then(|| Arc::new(Scene::new(&l, &self.theme, self.lib.as_deref(), None, &|r| r != own)));
                     let t_scene = t.elapsed().as_secs_f64() * 1000.0;
                     if let Some(v) = &mut self.v3 {
                         v.set_level(&l, &scene.mats, self.lib.as_deref());
                         v.fog = self.theme.fog.clone();
                         v.cut = band.map(|b| b.1 as f32).filter(|h| h.is_finite());
                         if !v.framed {
-                            v.cam.frame(scene.bounds, self.doc.outline.z, v.aspect);
+                            let mut bb = scene.bounds;
+                            if let Some(o) = self.others.as_ref().map(|s| s.bounds) {
+                                bb = [bb[0].min(o[0]), bb[1].min(o[1]), bb[2].max(o[2]), bb[3].max(o[3])];
+                            }
+                            v.cam.frame(bb, self.doc.outline.z, v.aspect);
                             v.framed = true;
                         }
                     }
@@ -871,11 +901,11 @@ impl App {
                         eprintln!("build {:.1} ms, plan scene {t_scene:.1} ms, 3D upload {:.1} ms", d.ms, t.elapsed().as_secs_f64() * 1000.0 - t_scene);
                     }
                     let scene = Arc::new(scene);
-                    let floors = if band.is_some() { Arc::new(Scene::new(&l, &self.theme, None, None)) } else { scene.clone() };
+                    let floors = if band.is_some() || many { Arc::new(Scene::new(&l, &self.theme, None, None, &|_| true)) } else { scene.clone() };
                     self.stand_on(&floors);
                     self.floors = Some(floors);
                     self.scene = Some(scene);
-                    self.ground = Some(Arc::new(Ground::new_in(&l.mesh, band)));
+                    self.ground = Some(Arc::new(Ground::new_of(&l.mesh, band, many.then_some(own))));
                     self.level = Some(l);
                     self.build_error = None;
                 }
@@ -1406,8 +1436,15 @@ impl App {
     /// inserted there, so the edge is shared), or a free point.
     fn draw_click(&mut self, w: P2) {
         let tol = PICK / self.view.scale;
-        if matches!(self.tool, Tool::Region | Tool::Line("hedge" | "rock")) && self.drawing.len() >= 3 && dist(w, self.drawing[0]) <= tol {
+        if matches!(self.tool, Tool::Region | Tool::Room | Tool::Line("hedge" | "rock")) && self.drawing.len() >= 3 && dist(w, self.drawing[0]) <= tol {
             self.finish_drawing();
+            return;
+        }
+        if self.tool == Tool::Room {
+            let p = self.room_corner(w, false);
+            if self.drawing.last() != Some(&p) {
+                self.drawing.push(p);
+            }
             return;
         }
         if matches!(self.tool, Tool::Path | Tool::Line(_) | Tool::Walk) {
@@ -1532,6 +1569,7 @@ impl App {
                 self.tool = Tool::Select;
             }
             Tool::Walk if !pts.is_empty() => self.finish_walk(pts),
+            Tool::Room => self.finish_room(pts),
             Tool::Region => self.status = "a region needs 3 points".into(),
             Tool::Path | Tool::Line(_) => self.status = "it needs 2 points".into(),
             Tool::Select | Tool::Brush | Tool::Prop | Tool::Actor | Tool::Thing | Tool::Spawn | Tool::Walk => {}
@@ -1542,6 +1580,10 @@ impl App {
         // a place the builder doesn't draw keeps its shape
         if !self.drawn() && !chrome::PLACING.contains(&t) && t != Tool::Select {
             self.status = "this place's shape isn't drawn here: only things, starts and paths can be placed in it".into();
+            return;
+        }
+        if t == Tool::Room && self.world.is_none() {
+            self.status = "rooms are for the places of a world: make one with New world".into();
             return;
         }
         self.tool = t;
@@ -1560,6 +1602,12 @@ impl App {
         }
         if let Some(s) = &self.scene {
             bb = [bb[0].min(s.bounds[0]), bb[1].min(s.bounds[1]), bb[2].max(s.bounds[2]), bb[3].max(s.bounds[3])];
+        }
+        if self.fit_pending {
+            // all of it to begin with; after that, the room being edited
+            for p in self.plots.iter().flat_map(|p| &p.walls) {
+                bb = [bb[0].min(p[0]), bb[1].min(p[1]), bb[2].max(p[0]), bb[3].max(p[1])];
+            }
         }
         if bb[0].is_finite() {
             self.view.fit(bb);
@@ -1652,6 +1700,9 @@ impl App {
             }
             if pressed(Key::L) {
                 self.set_tool(Tool::Walk);
+            }
+            if pressed(Key::M) {
+                self.set_tool(Tool::Room);
             }
         }
         if pressed(Key::D) {
@@ -1770,8 +1821,16 @@ impl App {
                 Sel::Actor(i) => self.actor_handle(i).map(|h| (i, h)),
                 _ => None,
             };
-            let mark = origin.filter(|_| self.world.is_some()).and_then(|o| self.grab_mark(o));
-            if let Some(d) = mark {
+            let tag = ctx.input(|i| i.pointer.press_origin()).filter(|_| self.tool == Tool::Select).and_then(|p| self.tag_at(p, &painter));
+            let mark = origin.filter(|_| self.world.is_some() && tag.is_none()).and_then(|o| self.grab_mark(o));
+            if let (Some(n), Some(o)) = (tag, origin) {
+                self.go_to_room(n);
+                if let Some(g) = self.start_moving_room(o) {
+                    self.gesture = g;
+                }
+            } else if let (Tool::Room, true, Some(o)) = (self.tool, self.drawing.is_empty(), origin) {
+                self.gesture = Gesture::NewRoom(self.room_corner(o, ctx.input(|i| i.modifiers.alt)));
+            } else if let Some(d) = mark {
                 self.gesture = Gesture::Mark(d);
             } else if let (Tool::Select | Tool::Prop | Tool::Actor, Some(o)) = (self.tool, origin.filter(|_| self.drawn())) {
                 // the selected actor's handle and the actors (small, drawn on top), then the selected
@@ -1842,6 +1901,18 @@ impl App {
                         self.drag_mark(d, w, alt);
                     }
                 }
+                &Gesture::NewRoom(a) => {
+                    if let Some(p) = resp.interact_pointer_pos() {
+                        let b = self.room_corner(self.view.to_world(p), ctx.input(|i| i.modifiers.alt));
+                        self.drawing = vec![a, [b[0], a[1]], b, [a[0], b[1]]];
+                    }
+                }
+                Gesture::Room(_) => {
+                    if let (Some(p), Gesture::Room(m)) = (resp.interact_pointer_pos(), std::mem::replace(&mut self.gesture, Gesture::None)) {
+                        self.move_room(&m, self.view.to_world(p), ctx.input(|i| i.modifiers.alt));
+                        self.gesture = Gesture::Room(m);
+                    }
+                }
                 Gesture::Whole { start, from } => {
                     if let Some(p) = resp.interact_pointer_pos() {
                         let w = self.view.to_world(p);
@@ -1856,13 +1927,22 @@ impl App {
             }
         }
         if resp.drag_stopped() {
+            if matches!(self.gesture, Gesture::NewRoom(_)) && !self.drawing.is_empty() {
+                self.finish_drawing();
+            }
             self.gesture = Gesture::None;
         }
         if resp.clicked() {
-            if let Some(w) = resp.interact_pointer_pos().map(|p| self.view.to_world(p)) {
+            let tag = resp.interact_pointer_pos().filter(|_| self.tool == Tool::Select).and_then(|p| self.tag_at(p, &painter));
+            if let Some(n) = tag {
+                self.go_to_room(n);
+                self.click_select(Sel::Loop(0), false);
+            } else if let Some(w) = resp.interact_pointer_pos().map(|p| self.view.to_world(p)) {
                 match self.tool {
                     Tool::Select if resp.double_clicked() => {
-                        if !matches!(self.pick(w), Sel::Node(_)) && !self.insert_at(w) {
+                        if let Some(n) = self.other_room_at(w).filter(|_| self.shapes.loop_at(w).is_none()) {
+                            self.go_to_room(n);
+                        } else if !matches!(self.pick(w), Sel::Node(_)) && !self.insert_at(w) {
                             self.status = "double-click on a line to add a node".into();
                         }
                     }
@@ -2658,6 +2738,7 @@ impl App {
         painter.rect_filled(rect, 0.0, style::VIEW_BG);
         let ids = self.texture_ids(ctx);
         let v = self.view;
+        self.paint_others(painter, &ids);
         if let Some(s) = &self.scene {
             s.paint(painter, &v, self.shading, &|m| ids.get(m).copied().flatten());
         }
@@ -2993,6 +3074,7 @@ impl App {
                 painter.circle_stroke(s, 22.0, Stroke::new(1.5, Color32::from_rgb(255, 60, 60)));
             }
         }
+        self.paint_tags(painter, hover);
         self.paint_scale(painter);
     }
 
@@ -3000,9 +3082,12 @@ impl App {
     fn paint_drawing(&self, painter: &egui::Painter, hover: Option<Pos2>) {
         let v = self.view;
         // drawing in progress
-        if !self.drawing.is_empty() {
+        if matches!(self.gesture, Gesture::NewRoom(_)) {
+            self.paint_new_room(painter);
+        } else if !self.drawing.is_empty() {
             let col = match self.tool {
                 Tool::Region => Color32::from_rgb(255, 230, 120),
+                Tool::Room => style::ACCENT,
                 Tool::Line(kind) => line_colour(kind),
                 Tool::Walk => world_ui::WALK_COLOUR,
                 _ => Color32::from_rgb(235, 130, 255),
@@ -3015,7 +3100,7 @@ impl App {
             for p in &pts[..self.drawing.len()] {
                 painter.circle_filled(*p, 4.0, col);
             }
-            if matches!(self.tool, Tool::Region | Tool::Line("hedge" | "rock")) && self.drawing.len() >= 3 {
+            if matches!(self.tool, Tool::Region | Tool::Room | Tool::Line("hedge" | "rock")) && self.drawing.len() >= 3 {
                 let first = v.to_screen(self.drawing[0]);
                 let close = hover.is_some_and(|h| h.distance(first) as f64 <= PICK);
                 painter.circle_stroke(first, if close { 10.0 } else { 7.0 }, Stroke::new(2.0, col));

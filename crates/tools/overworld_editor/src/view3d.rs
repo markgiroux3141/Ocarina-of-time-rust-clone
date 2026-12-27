@@ -459,10 +459,12 @@ impl View3d {
         self.set_room_values(&l.scene, true);
     }
 
-    /// A level's own triangles, lit already: one room.
-    pub fn set_level_room(&mut self, opa: &[eng_gfx::DrawList], xlu: &[eng_gfx::DrawList]) {
+    /// A level's own rooms, lit already.
+    pub fn set_level_rooms(&mut self, rooms: &[crate::reference::Room]) {
         self.clear_rooms();
-        self.add_room(0, opa, xlu);
+        for r in rooms {
+            self.add_room(r.index, &r.opa, &r.xlu);
+        }
         let l = &self.capture_light;
         let to = |v: Vec3| GAME_TO_EDITOR.transform_vector3(v);
         self.room_light = eng_render::Lighting { dir: to(l.dir), color: l.color, dir2: to(l.dir2), color2: l.color2, ambient: l.ambient, fog: None };

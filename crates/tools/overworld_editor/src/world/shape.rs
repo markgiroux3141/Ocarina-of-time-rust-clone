@@ -6,7 +6,6 @@ use std::path::Path;
 use std::sync::Arc;
 
 use eng_collision::collision::CollisionHeader;
-use eng_gfx::DrawList;
 use glam::Vec3;
 use kit_project::Project;
 
@@ -17,8 +16,8 @@ use crate::scene::Scene;
 pub enum Rooms {
     /// With the scene's own lights and moving textures.
     Original(Box<Loaded>),
-    /// A level's opaque and its see-through triangles, lit already.
-    Level(Vec<DrawList>, Vec<DrawList>),
+    /// A level's, lit already.
+    Level(Vec<reference::Room>),
 }
 
 pub struct Fixed {
@@ -27,12 +26,16 @@ pub struct Fixed {
 }
 
 impl Fixed {
+    pub fn rooms(&self) -> &[reference::Room] {
+        match &self.rooms {
+            Rooms::Original(l) => &l.rooms,
+            Rooms::Level(l) => l,
+        }
+    }
+
     /// How many rooms it has.
     pub fn count(&self) -> usize {
-        match &self.rooms {
-            Rooms::Original(l) => l.rooms.len(),
-            Rooms::Level(..) => 1,
-        }
+        self.rooms().len()
     }
 
     /// The room of the floor under `at`, in the game's axes; where there's none, of the wall or the
@@ -43,29 +46,23 @@ impl Fixed {
 
     /// The rooms with a floor under `at`, from the highest down.
     pub fn rooms_under(&self, at: [f32; 3]) -> Vec<u8> {
-        let Rooms::Original(l) = &self.rooms else { return vec![] };
         // From a little higher: what stands on a floor may be a hair under it.
         let from = Vec3::from(at) + Vec3::Y * 10.0;
-        let under = l.rooms.iter().filter_map(|r| {
-            let shown: Vec<bool> = (0..=r.index).map(|i| i == r.index).collect();
-            Some((l.raycast(&shown, from, Vec3::NEG_Y, None)?, r.index as u8))
-        });
-        let mut under: Vec<(f32, u8)> = under.collect();
+        let mut under: Vec<(f32, u8)> = self.rooms().iter().filter_map(|r| Some((r.raycast(from, Vec3::NEG_Y, None)?, r.index as u8))).collect();
         under.sort_by(|a, b| a.0.total_cmp(&b.0));
         under.into_iter().map(|u| u.1).collect()
     }
 
     /// The room whose walls and floors are nearest to `at`.
     pub fn room_near(&self, at: [f32; 3]) -> u8 {
-        let Rooms::Original(l) = &self.rooms else { return 0 };
         let at = Vec3::from(at);
         let mut best = (f32::INFINITY, 0);
-        for r in &l.rooms {
+        for r in self.rooms() {
             if at.distance_squared(at.clamp(r.lo, r.hi)) >= best.0 {
                 continue;
             }
-            for v in r.opa.iter().chain(&r.xlu).flat_map(|l| &l.batches).flat_map(|b| b.vertices.chunks_exact(3)) {
-                let d = at.distance_squared(nearest(at, v[0].pos, v[1].pos, v[2].pos));
+            for [a, b, c] in r.triangles() {
+                let d = at.distance_squared(nearest(at, a, b, c));
                 if d < best.0 {
                     best = (d, r.index as u8);
                 }
@@ -128,11 +125,12 @@ fn original(name: &str) -> Result<Fixed, String> {
 
 fn level(folder: &Path) -> Result<Fixed, String> {
     let m = kit_world::place_model::read(folder).map_err(|e| format!("{e:#}"))?;
-    let (mut opa, mut xlu) = (vec![], vec![]);
-    for e in m.room.entries {
-        opa.extend(e.opa);
-        xlu.extend(e.xlu);
-    }
+    let rooms = m.rooms.into_iter().map(|r| {
+        let (opa, xlu): (Vec<_>, Vec<_>) = r.entries.into_iter().map(|e| (e.opa, e.xlu)).unzip();
+        let some = |l: Vec<Option<_>>| l.into_iter().flatten().filter(|d: &eng_gfx::DrawList| !d.batches.is_empty()).collect();
+        reference::Room::of(r.index, some(opa), some(xlu))
+    });
+    let rooms = rooms.collect();
     let col: &CollisionHeader = &m.collision;
-    Ok(Fixed { scene: Arc::new(Scene::of_collision(col)), rooms: Rooms::Level(opa, xlu) })
+    Ok(Fixed { scene: Arc::new(Scene::of_collision(col)), rooms: Rooms::Level(rooms) })
 }

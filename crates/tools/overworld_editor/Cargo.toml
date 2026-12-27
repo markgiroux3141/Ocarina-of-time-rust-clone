@@ -34,3 +34,6 @@ rfd = "0.17"
 [dev-dependencies]
 # The headless renders of the Reference mode (`app/reference_ui.rs`).
 pollster.workspace = true
+# Walks through what it makes (`world/walk.rs`).
+eng_input.workspace = true
+eng_math.workspace = true

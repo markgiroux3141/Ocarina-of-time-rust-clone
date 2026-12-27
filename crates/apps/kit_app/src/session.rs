@@ -11,6 +11,7 @@ use kit_project::{Age, Facing, Problem, Project, Spawn, TimeOfDay};
 use kit_world::audio::GameAudio;
 use kit_world::facts::Facts;
 use kit_world::pack::GamePack;
+use kit_world::place_model;
 use kit_world::places::{self, World};
 use kit_world::play::PlayState;
 
@@ -74,8 +75,12 @@ fn read(start: &Start) -> Result<Project> {
     if let Some(s) = &start.spawn {
         new.spawn = s.clone();
     }
-    if let (Some((at, facing)), Some(place)) = (start.at, p.places.get_mut(&new.place)) {
-        let room = place.room_at(at.to_array());
+    let model = p.model_folder(&p.info.start.place);
+    let new = &mut p.info.start;
+    if let (Some((at, facing)), Some(model), Some(place)) = (start.at, model, p.places.get_mut(&new.place)) {
+        // One that was built says where its rooms are; the original's only where things are in them.
+        let built = if place.original.is_none() { place_model::room_at(&model, at) } else { None };
+        let room = built.unwrap_or_else(|| place.room_at(at.to_array()));
         place.spawns.insert(HERE.into(), Spawn { at: at.to_array(), facing, walks_in: false, room });
         new.spawn = HERE.into();
     }

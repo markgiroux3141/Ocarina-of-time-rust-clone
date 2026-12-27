@@ -138,7 +138,7 @@ pub(crate) fn survey(mesh: &Mesh, obj: usize, base: P2, n: P2, half: f64, z_hi: 
 /// between heights z0 and z1: its faces that face about the same way and stay within `tol` of
 /// the plane, end to end. It stops at a corner (where the wall turns more than 60 degrees, or
 /// strays more than `tol` from the plane) or a gap.
-fn span(mesh: &Mesh, obj: usize, base: P2, n: P2, z0: f64, z1: f64, tol: f64) -> (f64, f64) {
+pub(crate) fn span(mesh: &Mesh, obj: usize, base: P2, n: P2, z0: f64, z1: f64, tol: f64) -> (f64, f64) {
     let o = &mesh.objects[obj];
     let mut runs: Vec<(f64, f64)> = vec![];
     for tri in &o.tris {
@@ -558,6 +558,10 @@ pub(crate) fn punch_with(mesh: &mut Mesh, obj: usize, base: P2, n: P2, extent: &
         }
         best.map(|(_, k, l)| (k, l))
     };
+    // a wall that's lit already keeps its light: the new points take it from the old triangles
+    let lit = !o.colors.is_empty();
+    let old_colors: Vec<[[u8; 3]; 3]> = cut.iter().map(|&ti| o.tris[ti].map(|v| o.colors.get(v).copied().unwrap_or([255; 3]))).collect();
+    let had = o.verts.len();
     // back into the level: on the old wall's own surface (the triangle under each point), so a
     // curved wall stays curved
     let (mats, surfs) = (mesh.materials.clone(), mesh.surfaces.clone());
@@ -624,6 +628,16 @@ pub(crate) fn punch_with(mesh: &mut Mesh, obj: usize, base: P2, n: P2, extent: &
         });
         let surface = if *surf >= 0 { surfs[*surf as usize].as_str() } else { "" };
         mesh.tri(&name, tri.map(place), uvs, &mats[*mat], surface);
+    }
+    if lit {
+        let o = &mut mesh.objects[obj];
+        for v in had..o.verts.len() {
+            let c = from(sz(o.verts[v])).map_or([255; 3], |(k, l)| [0, 1, 2].map(|i| (0..3).map(|j| old_colors[k][j][i] as f64 * l[j].clamp(0.0, 1.0)).sum::<f64>().round().clamp(0.0, 255.0) as u8));
+            o.colors.push(c);
+        }
+        if !o.blend.is_empty() {
+            o.blend.resize(o.verts.len(), 0.0);
+        }
     }
     Ok((mouth.iter().map(|q| [base[0] + t[0] * q[0], base[1] + t[1] * q[0], q[1]]).collect(), bottom))
 }

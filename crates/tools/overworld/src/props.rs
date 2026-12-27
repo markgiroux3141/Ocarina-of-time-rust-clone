@@ -68,10 +68,15 @@ impl Ground {
     /// (above its slab's underside, up to its ceiling), so what stands on it isn't put on the
     /// storey above.
     pub fn new_in(mesh: &Mesh, band: Option<(f64, f64)>) -> Ground {
+        Ground::new_of(mesh, band, None)
+    }
+
+    /// The same, of one room (`Object::room`) if the place has several.
+    pub fn new_of(mesh: &Mesh, band: Option<(f64, f64)>, room: Option<u8>) -> Ground {
         let water = mesh.surfaces.iter().position(|s| s == "water").map(|i| i as i64);
         let mut items: Vec<(usize, usize, u8, [f64; 4])> = vec![];
         for (oi, o) in mesh.objects.iter().enumerate() {
-            if o.collision_only {
+            if o.collision_only || room.is_some_and(|r| r != o.room) {
                 continue;
             }
             let lid = o.name == "ceilings";

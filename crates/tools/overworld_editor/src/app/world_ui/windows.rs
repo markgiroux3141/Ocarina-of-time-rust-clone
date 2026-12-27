@@ -31,6 +31,7 @@ impl Adding {
 #[derive(PartialEq, Clone)]
 enum From {
     Blank,
+    Room,
     Level(PathBuf),
     Original(String),
 }
@@ -405,7 +406,7 @@ impl App {
         let Some(w) = &self.world else { return };
         let taken = |s: &str| w.project.places.contains_key(s);
         let suggested = match &a.from {
-            From::Blank => "place".into(),
+            From::Blank | From::Room => "place".into(),
             From::Level(f) => as_id(&f.file_stem().unwrap_or_default().to_string_lossy()),
             From::Original(o) => as_id(o),
         };
@@ -417,13 +418,15 @@ impl App {
                 ui.set_width(340.0);
                 let mut which = match a.from {
                     From::Blank => 0,
+                    From::Room => 3,
                     From::Level(_) => 1,
                     From::Original(_) => 2,
                 };
-                if widgets::segmented(ui, &mut which, &[(0, "Blank"), (1, "A level file"), (2, "The original's")]) {
+                if widgets::segmented(ui, &mut which, &[(0, "A field"), (3, "A room"), (1, "A level"), (2, "The original's")]) {
                     a.error = None;
                     a.from = match which {
                         0 => From::Blank,
+                        3 => From::Room,
                         1 => rfd::FileDialog::new().add_filter("level", &["json"]).pick_file().map_or(From::Blank, From::Level),
                         _ => From::Original("kokiri_forest".into()),
                     };
@@ -431,6 +434,7 @@ impl App {
                 ui.add_space(4.0);
                 match &mut a.from {
                     From::Blank => hint(ui, "An open field to draw in, with somewhere for Link to start."),
+                    From::Room => hint(ui, "One room with walls and a ceiling, for a dungeon, a cave or a house. More are drawn beside it (M), with doors and passages between them."),
                     From::Level(f) => hint(ui, format!("{}: a copy, which the world keeps. The file stays as it is.", f.display())),
                     From::Original(o) => {
                         if let Some(Picked::One(n)) = pick(ui, "original", o, false, ui.available_width(), None, || original.places.iter().map(|(n, t)| Opt::about(n, t.clone())).collect()) {
@@ -460,6 +464,10 @@ impl App {
             match &a.from {
                 From::Blank => {
                     self.add_place(&id, new_place(), Some(edit::blank_doc()));
+                    Ok(())
+                }
+                From::Room => {
+                    self.add_place(&id, new_place(), Some(edit::blank_room()));
                     Ok(())
                 }
                 From::Level(f) => self.add_place_of(f, &id),

@@ -117,7 +117,7 @@ The program lays its files out like the examples here. A file that says the same
 - **`at`** is x east, y up, z south, in the game's units. An adult Link is about 60 tall.
 - **`facing`** is as on a map, in degrees: 0 north, 90 east, 180 south, 270 west.
 - **`walks_in`**: Link comes in walking the way he looks, as through a door or along a road, rather than standing.
-- **`room`**, for a spawn in a place of the original's that has several rooms, says which one it's in: 0 (left out) is the first.
+- **`room`**, for a spawn in a place that has several rooms, says which one it's in: 0 (left out) is the first.
 - **Names you give things** are small letters, digits and `_`, starting with a letter.
 - A name these tables don't have is a mistake, not ignored, so a misspelled setting is always found.
 
@@ -140,9 +140,11 @@ The program lays its files out like the examples here. A file that says the same
 - **Any thing works in any place,** and as many as you like.
 - **A door that leads somewhere stands against a solid wall,** like the original's houses. In an open doorway
   the camera backs into the gap behind it when Link comes out.
-- **Rooms** are the original's: only its places have more than one. Link is in one at a time. What's in the others
+- **Rooms.** A place has those of the original's shape, or those you draw. Link is in one at a time. What's in the others
   isn't there, and comes back as it was placed when he does, but for what its facts say. A **sliding door** and a
   **passage** take him from one to the other.
+- **In a place you draw,** a door or a passage between two rooms makes its own opening in the wall of each, wherever it stands.
+  It has to face straight through the wall between them. Both rooms' numbers go in `rooms`.
 - **An enemy** stays beaten until Link leaves the place, or for good with `"remembered": true`. Its fact `beaten` can
   open a gate either way. `drops` is what it leaves: something by name, `nothing`, or left out, what the original leaves by
   chance. The original's **mixtures** can be named as well: `mix_nuts` leaves Deku Nuts more often than anything else.

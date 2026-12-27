@@ -53,6 +53,13 @@ pub fn tool_info(t: Tool) -> ToolInfo {
             about: "A floor or a pond: a loop of nodes at one height.",
             hint: "click points (on a node or edge to share it) · click the first point or Enter to close · Backspace: undo point · Esc: cancel",
         },
+        Tool::Room => ToolInfo {
+            icon: Icon::Room,
+            name: "Room",
+            key: "M",
+            about: "Another room for this place, with walls and a ceiling of its own.",
+            hint: "drag from corner to corner, or click its corners and the first again (or Enter) · Alt: anywhere · Backspace: undo point · Esc: cancel",
+        },
         Tool::Path => ToolInfo {
             icon: Icon::Path,
             name: "Path",
@@ -511,7 +518,9 @@ impl App {
                 }
             }
             for prob in &self.problems {
-                let target = self.problem_target(prob);
+                // (what a door can't do is a problem of the thing's)
+                let (room, own) = self.problem_room(prob);
+                let target = if room.is_none_or(|r| r == self.doc.room) { self.problem_target(own) } else { Some(Sel::None) };
                 let resp = ui
                     .horizontal_top(|ui| {
                         let (r, _) = ui.allocate_exact_size(Vec2::splat(16.0), Sense::hover());
@@ -521,7 +530,7 @@ impl App {
                     .inner;
                 if let Some(t) = target {
                     if resp.on_hover_cursor(egui::CursorIcon::PointingHand).on_hover_text("Select it").clicked() {
-                        go = Some(t);
+                        go = Some((room, prob.clone(), t));
                         ui.close();
                     }
                 }
@@ -530,7 +539,13 @@ impl App {
         if let Some(p) = to {
             self.go_to_problem(&p);
         }
-        if let Some(t) = go {
+        if let Some((room, prob, t)) = go {
+            // one of another room's is looked up there
+            let there = room.filter(|r| *r != self.doc.room);
+            if let Some(r) = there {
+                self.go_to_room(r);
+            }
+            let t = if there.is_some() { self.problem_target(self.problem_room(&prob).1).unwrap_or(Sel::Loop(0)) } else { t };
             self.click_select(t, false);
             self.frame_sel();
         }
@@ -546,7 +561,13 @@ impl App {
             let rail: &[&[Tool]] = if !self.drawn() {
                 &[&[Tool::Select], &PLACING]
             } else if self.world.is_some() {
-                world = RAIL.iter().map(|g| if *g == [Tool::Actor] { &PLACING[..] } else { *g }).collect();
+                const DRAWING: [Tool; 3] = [Tool::Room, Tool::Region, Tool::Path];
+                let own = |g: &'static [Tool]| match g {
+                    [Tool::Actor] => &PLACING[..],
+                    [Tool::Region, Tool::Path] => &DRAWING[..],
+                    g => g,
+                };
+                world = RAIL.iter().map(|g| own(g)).collect();
                 &world
             } else {
                 &RAIL
@@ -649,7 +670,9 @@ impl App {
             });
         });
         if self.drawn() {
-            self.storey_bar(ui, rect);
+            let at = rect.left_top() + Vec2::new(10.0, 48.0);
+            let w = self.room_bar(ui, at);
+            self.storey_bar(ui, at + Vec2::new(w, 0.0));
         }
         overlay(ui, "plan zoom", Align2::RIGHT_BOTTOM, rect.right_bottom() - Vec2::new(10.0, 10.0), |ui| {
             glass().show(ui, |ui| {
@@ -660,8 +683,12 @@ impl App {
                 if glass_button(ui, "−", false, true).on_hover_text("Zoom out (wheel)").clicked() {
                     self.view.zoom_at(c, 0.8);
                 }
-                if glass_button(ui, "Fit", false, true).on_hover_text("Fit the level (F)").clicked() {
+                let tip = if self.in_rooms() { "Fit the room you're editing (F)" } else { "Fit the level (F)" };
+                if glass_button(ui, "Fit", false, true).on_hover_text(tip).clicked() {
                     self.fit();
+                }
+                if self.in_rooms() && glass_button(ui, "All", false, true).on_hover_text("Fit every room").clicked() {
+                    self.fit_pending = true;
                 }
             });
         });
@@ -670,9 +697,9 @@ impl App {
     /// The storeys, top to bottom down the plan's left side (2F, 1F, B1, as the pause map has
     /// them): click one to edit it, right-click the one you're on for its name, height and slab, +
     /// to add one on top or underneath. A level without storeys has only the + button.
-    fn storey_bar(&mut self, ui: &mut egui::Ui, rect: Rect) {
+    fn storey_bar(&mut self, ui: &mut egui::Ui, at: Pos2) {
         let tip_add = |above: bool| if above { "Add a storey on top of the top one, and edit it" } else { "Add a storey under the bottom one, and edit it" };
-        egui::Area::new(Id::new(("overlay", "storeys"))).pivot(Align2::LEFT_TOP).fixed_pos(rect.left_top() + Vec2::new(10.0, 48.0)).order(egui::Order::Middle).show(ui.ctx(), |ui| {
+        egui::Area::new(Id::new(("overlay", "storeys"))).pivot(Align2::LEFT_TOP).fixed_pos(at).order(egui::Order::Middle).show(ui.ctx(), |ui| {
             glass().show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 2.0;
                 if self.doc.storeys.is_empty() {
@@ -775,7 +802,7 @@ impl App {
                 }
                 // ceilings and roofs in 3D: ceilings are see-through from above anyway; cut the roofs
                 // over them away to see into caves
-                let covered = self.doc.outline.ceiling.is_some() || self.doc.regions.iter().any(|r| matches!(r.ceiling, Some(overworld::doc::Ceiling::Closed(_))));
+                let covered = self.doc.outline.ceiling.is_some() || self.doc.rooms.iter().any(|r| r.outline.ceiling.is_some()) || self.doc.regions.iter().any(|r| matches!(r.ceiling, Some(overworld::doc::Ceiling::Closed(_))));
                 // the theme's scene's fog, as in play
                 if let (true, Some(v)) = (self.layout != Layout::Plan, self.v3.as_mut()) {
                     if v.fog.is_some() {
@@ -962,11 +989,21 @@ impl App {
         });
     }
 
+    /// The room a build problem is of, which it names first, and the rest of it. (What it was built from
+    /// has the rooms of now: a problem of a room that's gone is of none.)
+    pub(super) fn problem_room<'a>(&self, p: &'a str) -> (Option<u8>, &'a str) {
+        let rooms = if self.doc.has_rooms() { self.doc.room_numbers() } else { vec![] };
+        rooms.into_iter().find_map(|(n, at)| Some((Some(n), p.strip_prefix(&self.doc.room_label(at))?.strip_prefix(": ")?))).unwrap_or((None, p))
+    }
+
     /// What a build problem is about, if it names something in the document.
     pub(super) fn problem_target(&self, p: &str) -> Option<Sel> {
         // with storeys, a problem names its storey first: only the one being edited's are here
         let own = format!("{}: ", self.doc.storey_name(None));
         let p = if self.doc.storeys.is_empty() { p } else { p.strip_prefix(own.as_str())? };
+        if let Some(i) = self.world.as_ref().and_then(|w| w.place().things.iter().position(|t| p.split(": ").next() == Some(&t.id))) {
+            return Some(Sel::Thing(i));
+        }
         let index = |rest: &str| rest.split(|c: char| !c.is_ascii_digit()).next().and_then(|n| n.parse::<usize>().ok());
         if let Some(rest) = p.strip_prefix("prop ") {
             return index(rest).filter(|&i| i < self.doc.props.len()).map(Sel::Prop);
@@ -1020,7 +1057,7 @@ fn play_button(ui: &mut egui::Ui) -> egui::Response {
 /// Every key, by what it's for.
 fn keys_sheet(ui: &mut egui::Ui) {
     let groups: [(&str, &[(&str, &str)]); 6] = [
-        ("Tools", &[("V", "Select"), ("R", "Draw a region"), ("P", "Draw a path"), ("B", "Brush"), ("K", "Props"), ("C", "Actors, or things"), ("X", "Where Link starts"), ("L", "A path to walk"), ("D", "Dirt path"), ("G", "Fence"), ("H", "Rope bridge"), ("J", "Hedge"), ("U", "Tunnel"), ("O", "Rock"), ("A", "Arch")]),
+        ("Tools", &[("V", "Select"), ("R", "Draw a region"), ("P", "Draw a path"), ("M", "Draw a room"), ("B", "Brush"), ("K", "Props"), ("C", "Actors, or things"), ("X", "Where Link starts"), ("L", "A path to walk"), ("D", "Dirt path"), ("G", "Fence"), ("H", "Rope bridge"), ("J", "Hedge"), ("U", "Tunnel"), ("O", "Rock"), ("A", "Arch")]),
         (
             "Editing",
             &[

@@ -12,7 +12,8 @@ use super::super::style::{self, FAINT, MUTED, TEXT, WARN};
 use super::super::widgets::{self, field, hint, section};
 use super::super::{App, Sel, Tool};
 use super::controls::{self, Ask, Here, Opt, Picked, condition, name_field, pick};
-use super::marks::{WALK_COLOUR, group_colour, group_of, is_hole, joins, kind_name, title};
+use super::marks::{WALK_COLOUR, group_colour, group_of, kind_name, title};
+use crate::world::rooms::{is_hole, joins};
 use crate::world::{ON_FLOOR, game};
 
 /// What a new script says.
@@ -191,8 +192,9 @@ impl App {
         let thumb = self.thing_thumb(&t.prefab, &t.settings);
         let problems = self.problems_of(&t.id);
         let floor = self.floors.as_ref().and_then(|s| s.floor_near(crate::world::plan(t.at), t.at[1] as f64));
-        let rooms = self.shape().map_or(1, |s| s.count());
-        let found = if rooms > 1 { self.rooms_here(&t.prefab, t.at, t.facing) } else { vec![] };
+        let rooms = self.room_labels();
+        let drawn = self.drawn();
+        let found = if rooms.len() > 1 { self.rooms_here(&t.prefab, t.at, t.facing) } else { vec![] };
         let Some(w) = &self.world else { return };
         let kind = w.kinds.prefab(&t.prefab);
         let col = group_colour(group_of(&t.prefab));
@@ -213,8 +215,11 @@ impl App {
         section(ui, "ins tplace", "Placement", None, true, |ui| {
             stand(ui, &mut t.at, floor);
             face(ui, &mut t.facing);
-            if rooms > 1 {
-                in_rooms(ui, &t.prefab, &mut t.rooms, rooms, &found);
+            if rooms.len() > 1 {
+                in_rooms(ui, &t.prefab, &mut t.rooms, &rooms, &found);
+                if drawn && joins(&t.prefab) && !is_hole(&t.prefab) && found.first() == found.last() {
+                    hint(ui, "It isn't in a wall between two rooms: drag it to one, and it makes its own opening there.");
+                }
             }
             field(ui, "Is there", Some("When it's there at all. One that goes does so once it's out of sight"), |ui| condition(ui, ("when", i), &here, &mut t.when, "always"));
         });
@@ -315,7 +320,7 @@ impl App {
         let mut s = w.place().spawns[&name];
         let was = s;
         let floor = self.floors.as_ref().and_then(|f| f.floor_near(crate::world::plan(s.at), s.at[1] as f64));
-        let rooms = self.shape().map_or(1, |s| s.count());
+        let rooms = self.room_labels();
         let start = &w.project.info.start;
         let mut first = start.place == w.at && start.spawn == name;
         let is_first = first;
@@ -328,8 +333,13 @@ impl App {
             stand(ui, &mut s.at, floor);
             face(ui, &mut s.facing);
             field(ui, "Comes in", Some("Walking the way he looks, as through a door, or standing there"), |ui| widgets::segmented(ui, &mut s.walks_in, &[(false, "Standing"), (true, "Walking")]));
-            if rooms > 1 {
-                field(ui, "Room", Some("Which of the original's rooms it's in"), |ui| ui.add(egui::DragValue::new(&mut s.room).speed(0.05).range(0..=rooms - 1)));
+            if rooms.len() > 1 {
+                field(ui, "Room", Some("Which room he's in there"), |ui| {
+                    let now = label_of(&rooms, s.room);
+                    if let Some(Picked::One(n)) = pick(ui, "spawn room", &now, false, ui.available_width(), None, || rooms.iter().map(|r| Opt::plain(&r.1)).collect()) {
+                        s.room = number_of(&n).unwrap_or(s.room);
+                    }
+                });
             }
             field(ui, "A new game", Some("The world starts here"), |ui| widgets::toggle(ui, &mut first, "starts here"));
         });
@@ -433,15 +443,24 @@ fn stand(ui: &mut egui::Ui, at: &mut [f32; 3], floor: Option<f64>) {
     }
 }
 
-/// Which of the place's `count` rooms it's in, or between; `found` is what it seems to be by where it
-/// stands.
-fn in_rooms(ui: &mut egui::Ui, prefab: &str, rooms: &mut Vec<u8>, count: usize, found: &[u8]) {
+/// What a list calls the room `n`.
+fn label_of(all: &[(u8, String)], n: u8) -> String {
+    all.iter().find(|r| r.0 == n).map_or_else(|| format!("room {n}"), |r| r.1.clone())
+}
+
+/// The number of the room a list calls so.
+fn number_of(label: &str) -> Option<u8> {
+    label.strip_prefix("room ")?.split(' ').next()?.parse().ok()
+}
+
+/// Which of the place's rooms it's in, or between; `found` is what it seems to be by where it stands.
+fn in_rooms(ui: &mut egui::Ui, prefab: &str, rooms: &mut Vec<u8>, every: &[(u8, String)], found: &[u8]) {
     const EVERY: &str = "every room";
-    let name = |r: u8| format!("room {r}");
+    let name = |r: u8| label_of(every, r);
     let one = |ui: &mut egui::Ui, id: &str, now: Option<u8>| {
-        let all = || std::iter::once(EVERY.to_string()).chain((0..count as u8).map(name)).map(|s| Opt::plain(&s)).collect();
+        let all = || std::iter::once(EVERY.to_string()).chain(every.iter().map(|r| r.1.clone())).map(|s| Opt::plain(&s)).collect();
         match pick(ui, id, &now.map_or(EVERY.into(), name), now.is_none(), ui.available_width(), None, all) {
-            Some(Picked::One(s)) => Some(s.strip_prefix("room ").and_then(|n| n.parse::<u8>().ok())),
+            Some(Picked::One(s)) => Some(number_of(&s)),
             _ => None,
         }
     };

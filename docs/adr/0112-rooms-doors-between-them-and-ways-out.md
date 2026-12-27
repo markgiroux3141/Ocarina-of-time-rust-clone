@@ -1,6 +1,6 @@
 # 0112: Rooms, the doors between them, and ways out
 
-- **Status:** accepted (2026-12-27), built
+- **Status:** accepted (2026-12-27), built; point 2 replaced by [ADR 0113](0113-rooms-in-places-you-build.md)
 - **Date:** 2026-12-27
 - **Builds on:** [ADR 0109](0109-a-general-engine-beside-the-port.md) (projects, things, facts)
 - **In the files:** [PROJECT-FORMAT.md](../engine/PROJECT-FORMAT.md)

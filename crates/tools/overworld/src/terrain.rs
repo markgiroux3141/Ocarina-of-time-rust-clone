@@ -22,8 +22,11 @@ pub const POND_BLEND: f64 = 250.0;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Terrain {
-    /// Grid spacing: node (i, j) is at (i * cell, j * cell).
+    /// Grid spacing: node (i, j) is at (i * cell, j * cell) from `origin`.
     pub cell: f64,
+    /// Where the grid starts: the ground was moved that far since it was painted.
+    #[serde(skip_serializing_if = "at_zero")]
+    pub origin: P2,
     /// Floors get extra points this far apart where the terrain isn't flat.
     pub detail: f64,
     /// Offsets at the grid nodes, in chunks of CHUNK x CHUNK nodes keyed "cx,cy", row by row
@@ -31,9 +34,13 @@ pub struct Terrain {
     pub chunks: BTreeMap<String, Vec<f64>>,
 }
 
+fn at_zero(p: &P2) -> bool {
+    *p == [0.0, 0.0]
+}
+
 impl Default for Terrain {
     fn default() -> Self {
-        Terrain { cell: 50.0, detail: 100.0, chunks: BTreeMap::new() }
+        Terrain { cell: 50.0, origin: [0.0, 0.0], detail: 100.0, chunks: BTreeMap::new() }
     }
 }
 
@@ -110,7 +117,7 @@ impl Terrain {
 
     /// The offset at p, bilinear between the grid nodes.
     pub fn at(&self, p: P2) -> f64 {
-        let (x, y) = (p[0] / self.cell, p[1] / self.cell);
+        let [x, y] = self.on_grid(p);
         let (i, j) = (x.floor() as i64, y.floor() as i64);
         let (fx, fy) = (x - i as f64, y - j as f64);
         let (a, b, c, d) = (self.node(i, j), self.node(i + 1, j), self.node(i, j + 1), self.node(i + 1, j + 1));
@@ -124,9 +131,19 @@ impl Terrain {
     /// Whether the terrain varies anywhere within `r` of p (so a floor there needs points).
     pub fn busy(&self, p: P2, r: f64) -> bool {
         let n = (r / self.cell).ceil() as i64 + 1;
-        let (i, j) = ((p[0] / self.cell).floor() as i64, (p[1] / self.cell).floor() as i64);
+        let [i, j] = self.on_grid(p).map(|v| v.floor() as i64);
         let first = self.node(i, j);
         (i - n..=i + n).any(|a| (j - n..=j + n).any(|b| (self.node(a, b) - first).abs() > 0.05))
+    }
+
+    /// The same ground `d` further on: the grid goes along, so nothing of it is lost.
+    pub fn moved(&self, d: P2) -> Terrain {
+        Terrain { origin: [self.origin[0] + d[0], self.origin[1] + d[1]], ..self.clone() }
+    }
+
+    /// Where `p` is on the grid.
+    fn on_grid(&self, p: P2) -> P2 {
+        [(p[0] - self.origin[0]) / self.cell, (p[1] - self.origin[1]) / self.cell]
     }
 
     /// Drops chunks that are all zero.
@@ -138,15 +155,15 @@ impl Terrain {
     /// the stroke started).
     pub fn paint(&mut self, b: &Brush, c: P2, dt: f64, target: f64) {
         let r = b.radius;
-        let (i0, i1) = (((c[0] - r) / self.cell).floor() as i64, ((c[0] + r) / self.cell).ceil() as i64);
-        let (j0, j1) = (((c[1] - r) / self.cell).floor() as i64, ((c[1] + r) / self.cell).ceil() as i64);
+        let [i0, j0] = self.on_grid([c[0] - r, c[1] - r]).map(|v| v.floor() as i64);
+        let [i1, j1] = self.on_grid([c[0] + r, c[1] + r]).map(|v| v.ceil() as i64);
         // smoothing averages over a kernel that grows with the brush, so big brushes smooth big hills
         let kh = ((r / (4.0 * self.cell)).round() as i64).clamp(1, 4);
         let rate = |w: f64| (dt * w * b.strength / 60.0).clamp(0.0, 1.0);
         let mut out = vec![];
         for i in i0..=i1 {
             for j in j0..=j1 {
-                let p = [i as f64 * self.cell, j as f64 * self.cell];
+                let p = [self.origin[0] + i as f64 * self.cell, self.origin[1] + j as f64 * self.cell];
                 let w = b.weight(dist(p, c));
                 if w <= 0.0 {
                     continue;
@@ -226,6 +243,28 @@ impl<'a> Field<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn it_can_be_moved() {
+        let mut t = Terrain::default();
+        for (i, j, v) in [(0, 0, 40.0), (1, 0, 20.0), (15, -1, 60.0), (-16, 16, 10.0)] {
+            t.set(i, j, v);
+        }
+        for d in [[150.0, -350.0], [823.0, 1600.0]] {
+            let m = t.moved(d);
+            for p in [[0.0, 0.0], [20.0, 5.0], [750.0, -50.0], [-800.0, 800.0], [300.0, 300.0]] {
+                assert!((m.at([p[0] + d[0], p[1] + d[1]]) - t.at(p)).abs() < 1e-9, "{p:?} by {d:?}");
+                assert_eq!(m.busy([p[0] + d[0], p[1] + d[1]], 100.0), t.busy(p, 100.0));
+            }
+            // as often as you like, and as good as it was
+            assert_eq!(m.moved([-d[0], -d[1]]), t);
+            // painted where the brush is
+            let (mut a, mut b) = (t.clone(), m);
+            a.paint(&Brush::default(), [30.0, 10.0], 0.5, 0.0);
+            b.paint(&Brush::default(), [30.0 + d[0], 10.0 + d[1]], 0.5, 0.0);
+            assert_eq!(a.moved(d), b);
+        }
+    }
 
     #[test]
     fn nodes_live_in_chunks_on_both_sides_of_zero() {

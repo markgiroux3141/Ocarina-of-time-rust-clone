@@ -41,6 +41,8 @@ pub struct Object {
     /// Per vertex, how much of a blend material's second texture shows (0-1): the dirt under a
     /// dirt path. Empty where nothing blends.
     pub blend: Vec<f64>,
+    /// The room it's in, in a place of several (`Doc::rooms`).
+    pub room: u8,
 }
 
 #[derive(Default)]
@@ -184,6 +186,21 @@ impl Mesh {
         o.surf.push(s);
     }
 
+    /// A triangle already lit, `colors` by its corners. Use it only for objects made this way.
+    pub fn tri_coloured(&mut self, obj: &str, p: [P3; 3], uv: [UV; 3], mat: &str, surface: &str, colors: [[u8; 3]; 3]) {
+        let m = id(&mut self.materials, mat);
+        let s = if surface.is_empty() { -1 } else { id(&mut self.surfaces, surface) as i64 };
+        let oi = self.object(obj, false);
+        let o = &mut self.objects[oi];
+        let base = o.verts.len();
+        o.verts.extend(p);
+        o.colors.extend(colors);
+        o.tris.push([base, base + 1, base + 2]);
+        o.uvs.push(uv);
+        o.mat.push(m);
+        o.surf.push(s);
+    }
+
     /// The collision vertices the game will make of this (`oot_import::level`): corners of
     /// collision triangles other than water, merged at whole units as `CollisionBuilder` does.
     /// At most 8192 fit.
@@ -206,7 +223,11 @@ impl Mesh {
             .collect();
         self.cameras.extend(other.cameras);
         for o in other.objects {
-            let oi = self.object(&o.name, o.collision_only);
+            let there = self.objects.iter().position(|x| x.name == o.name && x.room == o.room);
+            let oi = there.unwrap_or_else(|| {
+                self.objects.push(Object { name: o.name.clone(), collision_only: o.collision_only, room: o.room, ..Default::default() });
+                self.objects.len() - 1
+            });
             let to = &mut self.objects[oi];
             let base = to.verts.len();
             // per-vertex lists are either empty or one per vertex: keep them so when one side has none
@@ -408,6 +429,9 @@ impl Mesh {
                 });
                 if o.collision_only {
                     j["render"] = false.into();
+                }
+                if o.room > 0 {
+                    j["room"] = o.room.into();
                 }
                 // blend weights ride in the vertex colours' alpha (0-255)
                 if !o.blend.is_empty() {

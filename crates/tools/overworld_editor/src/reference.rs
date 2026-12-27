@@ -88,6 +88,32 @@ pub struct Room {
     pub floors: Vec<usize>,
 }
 
+impl Room {
+    /// A room of these lists, each of which has something in it.
+    pub fn of(index: usize, opa: Vec<DrawList>, xlu: Vec<DrawList>) -> Room {
+        let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+        for v in opa.iter().chain(&xlu).flat_map(|l| &l.batches).flat_map(|b| &b.vertices) {
+            (lo, hi) = (lo.min(v.pos), hi.max(v.pos));
+        }
+        let tris = opa.iter().chain(&xlu).flat_map(|l| &l.batches).map(|b| b.vertices.len() / 3).sum();
+        Room { index, opa, xlu, tris, lo, hi, floors: vec![] }
+    }
+
+    /// Every triangle of its meshes.
+    pub fn triangles(&self) -> impl Iterator<Item = [Vec3; 3]> + '_ {
+        self.opa.iter().chain(&self.xlu).flat_map(|l| &l.batches).flat_map(|b| b.vertices.chunks_exact(3)).map(|v| [v[0].pos, v[1].pos, v[2].pos])
+    }
+
+    /// The nearest point of its meshes along a ray, leaving out what's over `cut` (a height): its
+    /// distance along `d` (a unit vector).
+    pub fn raycast(&self, o: Vec3, d: Vec3, cut: Option<f32>) -> Option<f32> {
+        if !ray_box(o, d, self.lo, self.hi) {
+            return None;
+        }
+        self.triangles().filter_map(|[a, b, c]| ray_tri(o, d, a, b, c)).filter(|t| cut.is_none_or(|c| (o + d * *t).y <= c + 1.0)).min_by(f32::total_cmp)
+    }
+}
+
 /// What the game does with a collision surface: the overlay's colours, the most telling first.
 /// Climbing wins over the hookshot: the Deku Tree's vines and ladders take it too (the status
 /// bar's description says so).
@@ -367,20 +393,7 @@ impl Loaded {
     /// The nearest point of the `shown` rooms' meshes along a ray, in the game's axes, leaving out
     /// what's over `cut` (a height): its distance along `d` (a unit vector).
     pub fn raycast(&self, shown: &[bool], o: Vec3, d: Vec3, cut: Option<f32>) -> Option<f32> {
-        let mut best: Option<f32> = None;
-        for r in self.rooms.iter().filter(|r| shown.get(r.index).copied().unwrap_or(false)) {
-            if !ray_box(o, d, r.lo, r.hi) {
-                continue;
-            }
-            for v in r.opa.iter().chain(&r.xlu).flat_map(|l| &l.batches).flat_map(|b| b.vertices.chunks_exact(3)) {
-                if let Some(t) = ray_tri(o, d, v[0].pos, v[1].pos, v[2].pos) {
-                    if best.is_none_or(|b| t < b) && cut.is_none_or(|c| (o + d * t).y <= c + 1.0) {
-                        best = Some(t);
-                    }
-                }
-            }
-        }
-        best
+        self.rooms.iter().filter(|r| shown.get(r.index).copied().unwrap_or(false)).filter_map(|r| r.raycast(o, d, cut)).min_by(f32::total_cmp)
     }
 
     /// The nearest collision poly along a ray (as `raycast`): its distance and index. Polys in no

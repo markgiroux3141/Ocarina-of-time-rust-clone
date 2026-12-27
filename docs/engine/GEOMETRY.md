@@ -1,7 +1,7 @@
 # The shape of a place: a toolset for it
 
-- **Status:** a proposal (2026-12-27). Nothing here is built or decided. It's to be spliced into the order of work
-  ([ARCHITECTURE.md](ARCHITECTURE.md), section 8).
+- **Status:** agreed (2026-12-27), with *drawn or carved*. Rooms are built
+  ([ADR 0113](../adr/0113-rooms-in-places-you-build.md)); the trial is next ([ARCHITECTURE.md](ARCHITECTURE.md), section 8).
 - **Asked for:** tools that could make every place in the original, easier than Blender and freer than placing modules. The
   test is to make the original's places with them.
 
@@ -56,7 +56,7 @@ should limit what you have to think about.
    brush over it.
 7. **A way in for the rest.** A model from Blender as a piece or a whole room, and any of the original's rooms to start from.
 
-**The hard question** is what happens when a plan changes under faces cut by hand. The proposal: a room, or a part of one, is
+**The hard question** is what happens when a plan changes under faces cut by hand. The answer: a room, or a part of one, is
 *drawn* or *carved*. Drawn, it follows its plan. Carving it is one way (but for undo), and from then on it's faces. Tools that promise both
 usually lose your work.
 
@@ -79,8 +79,8 @@ hundreds of rooms of tracing, and it would prove patience more than the tools. I
 
 ## Where it fits
 
-1. **With the next slice,** a small world of your own: rooms and doors in a place you build, which only the original's places
-   have now. It's the first thing any dungeon needs.
+1. **With the next slice,** a small world of your own: rooms and doors in a place you build. It's the first thing any dungeon
+   needs. *Built.*
 2. **Then a trial:** three of the twelve rooms with today's tools plus a first version of carving, before the rest is designed.
 3. **Then the rest,** in the order your own world asks for it.
 

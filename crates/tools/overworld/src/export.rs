@@ -102,6 +102,9 @@ pub fn write(doc: &Doc, theme: &Theme, lvl: &Level, lib: Option<&Library>, out: 
         j["game"] = jg;
         j["problems"] = problems.clone().into();
     }
+    if !lvl.rooms.is_empty() {
+        j["rooms"] = lvl.rooms.clone().into();
+    }
     // with storeys, Link starts on the one in the document's own fields (the one being edited)
     if let Some(p) = start(doc, lvl) {
         j["start"] = p.to_vec().into();
@@ -124,13 +127,13 @@ pub fn write(doc: &Doc, theme: &Theme, lvl: &Level, lib: Option<&Library>, out: 
 }
 
 /// Where Link starts in a level of several storeys: in the middle of the storey in the document's
-/// own fields, on its floor, or on the floor nearest the middle (it may be a hole). None without
-/// storeys: the game starts him on the highest floor in the middle.
+/// own fields, on its floor, or on the floor nearest the middle (it may be a hole); of several rooms,
+/// in the one there. None without either: the game starts him on the highest floor in the middle.
 pub fn start(doc: &Doc, lvl: &Level) -> Option<[f64; 3]> {
-    if doc.storeys.is_empty() {
+    if doc.storeys.is_empty() && doc.rooms.is_empty() {
         return None;
     }
-    let ground = crate::props::Ground::new_in(&lvl.mesh, lvl.band(None));
+    let ground = crate::props::Ground::new_of(&lvl.mesh, lvl.band(None), (!lvl.rooms.is_empty()).then_some(doc.room));
     let xs = doc.outline.nodes.iter().map(|n| n[0]);
     let ys = doc.outline.nodes.iter().map(|n| n[1]);
     let (x0, x1) = xs.fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), x| (a.min(x), b.max(x)));

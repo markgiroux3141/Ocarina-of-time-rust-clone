@@ -727,6 +727,174 @@ fn what_another_program_writes_is_read() {
     gone(&folder);
 }
 
+/// A dungeon drawn a room at a time: a door and a passage make their own openings, each room has its own
+/// things, and a room that's moved, deleted or gone back to takes them along. `UI_KEEP_ROOMS`, a folder,
+/// keeps it, to play.
+#[test]
+fn rooms_are_drawn_beside_each_other() {
+    let gpu = std::env::var_os("UI_PICTURES").is_some();
+    let folder = scratch("dungeon").join("dungeon");
+    let mut s = Screen::open(None, gpu);
+    s.app.new_world(&folder);
+    s.app.add_place("tomb", new_place(), Some(edit::blank_room()));
+    s.app.layout = if gpu { super::super::Layout::Split } else { super::super::Layout::Plan };
+    s.settle();
+    assert!(s.app.room_labels().is_empty(), "one room is only a place");
+    let put = |s: &mut Screen, prefab: &str, p: P2| {
+        s.app.set_tool(Tool::Thing);
+        s.app.wui.prefab = prefab.into();
+        s.frame(vec![]);
+        let at = s.on_plan(p);
+        s.click_at(at, 1);
+        s.app.set_tool(Tool::Select);
+        s.settle();
+        s.place().things.last().unwrap().clone()
+    };
+    let pot = put(&mut s, "pots/clay", [100.0, 100.0]);
+    assert!(pot.rooms.is_empty());
+
+    // a room to the east, dragged out by eye
+    s.app.view.fit([-600.0, -1200.0, 1600.0, 1000.0]);
+    let room = |s: &mut Screen, a: P2, b: P2| {
+        s.key(Key::M, Modifiers::NONE);
+        assert_eq!(s.app.tool, Tool::Room);
+        let (a, b) = (s.on_plan(a), s.on_plan(b));
+        s.drag(a, b);
+        s.settle();
+    };
+    room(&mut s, [447.0, -296.0], [1196.0, 304.0]);
+    assert_eq!((s.app.doc.room, s.app.doc.rooms.len(), s.app.tool), (1, 1, Tool::Select));
+    let corners = |s: &Screen| s.app.doc.outline.nodes.iter().map(|n| [n[0], n[1]]).collect::<Vec<_>>();
+    let walls = corners(&s);
+    assert_eq!((walls[0], walls[2]), ([440.0, -300.0], [1200.0, 300.0]));
+    assert_eq!(s.thing(&pot.id).rooms, [0], "what was in the place is in its first room");
+    assert_eq!(s.place().spawns["start"].room, 0);
+
+    // a door near the wall is in it, and the wall is open there
+    let door = put(&mut s, "sliding_doors/plain", [405.0, 23.0]);
+    assert_eq!((door.at, door.rooms.clone()), ([420.0, 0.0, -23.0], if door.facing.0 == 90.0 { vec![0, 1] } else { vec![1, 0] }));
+    // each room's half of one has a floor, two sides and a top
+    let open = |s: &Screen| s.app.level.as_ref().unwrap().mesh.objects.iter().filter(|o| o.name == "doorways").map(|o| o.tris.len()).sum::<usize>() / 8;
+    assert_eq!((open(&s), s.app.problems.clone()), (2, vec![]));
+    let keese = put(&mut s, "enemies/keese", [800.0, 100.0]);
+    assert_eq!(keese.rooms, [1]);
+
+    // and one to the south of the first, by its corners, with a passage
+    s.key(Key::M, Modifiers::NONE);
+    for p in [[-400.0, -340.0], [400.0, -340.0], [400.0, -1000.0], [0.0, -1000.0], [0.0, -700.0], [-400.0, -700.0]] {
+        let at = s.on_plan(p);
+        s.click_at(at, 1);
+    }
+    s.key(Key::Enter, Modifiers::NONE);
+    s.settle();
+    assert_eq!((s.app.doc.room, corners(&s).len()), (2, 6), "{}", s.app.status);
+    let way = put(&mut s, "passages/dark", [-100.0, -330.0]);
+    assert_eq!((way.at, way.facing.0 % 180.0), ([-100.0, 0.0, 320.0], 0.0));
+    assert_eq!((open(&s), s.app.problems.clone()), (4, vec![]));
+    let torch = put(&mut s, "torches/wooden", [200.0, -900.0]);
+    assert_eq!(torch.rooms, [2]);
+    s.picture("rooms_1");
+    let find = |s: &Screen, id: &str| Sel::Thing(s.place().things.iter().position(|t| t.id == id).unwrap());
+    s.app.sel = find(&s, &door.id);
+    s.settle();
+    s.picture("rooms_2_door");
+
+    // the bar goes from one to the other, which is no edit
+    s.save();
+    let bar = |s: &mut Screen, name: &str| {
+        s.app.sel = Sel::None;
+        s.frame(vec![]);
+        // (its name in the plan is the first)
+        s.click_nth(name, 1);
+        s.settle();
+    };
+    bar(&mut s, "room 1");
+    assert_eq!((s.app.doc.room, s.app.dirty()), (1, false));
+    s.settle();
+    assert!(!s.app.dirty());
+    s.click_at(s.on_plan([0.0, 200.0]), 2);
+    assert_eq!(s.app.doc.room, 0);
+    let level = |s: &Screen| kit_world::place_model::read(&s.app.world.as_ref().unwrap().project.model_folder("tomb").unwrap()).unwrap();
+    let m = level(&s);
+    assert_eq!(m.rooms.len(), 3);
+    assert!(m.rooms.iter().all(|r| r.entries[0].opa.as_ref().is_some_and(|d| !d.batches.is_empty())));
+
+    // the door along the wall, and its opening with it
+    s.app.sel = find(&s, &door.id);
+    let (a, b) = (s.on_plan([420.0, 23.0]), s.on_plan([428.0, 203.0]));
+    s.drag(a, b);
+    s.settle();
+    assert_eq!(s.thing(&door.id).at, [420.0, 0.0, -203.0]);
+    assert_eq!((open(&s), s.app.problems.clone()), (4, vec![]));
+    assert!(s.app.dirty());
+    s.save();
+    assert_ne!(level(&s).collision.vertices, m.collision.vertices, "the wall is as it was");
+
+    // the pot carried over to the next room is in that one
+    s.app.sel = find(&s, &pot.id);
+    let (a, b) = (s.on_plan([100.0, 100.0]), s.on_plan([600.0, -100.0]));
+    s.drag(a, b);
+    assert_eq!(s.thing(&pot.id).rooms, [1]);
+    s.undo();
+    assert_eq!(s.thing(&pot.id).rooms, [0]);
+
+    // a whole room by its name: what's in it comes along, and the door stays in the wall
+    bar(&mut s, "room 1");
+    let from = s.sure("room 1", 0).center();
+    let by = Vec2::new(0.0, -(100.0 * s.app.view.scale) as f32);
+    s.drag(from, from + by);
+    s.settle();
+    assert_eq!(corners(&s)[0], [440.0, -200.0]);
+    assert_eq!(s.thing(&keese.id).at, [800.0, keese.at[1], -200.0]);
+    assert_eq!((s.thing(&door.id).at, s.app.problems.clone()), ([420.0, 0.0, -203.0], vec![]));
+    // up: the door's on the higher floor, and the Keese as high over its own as it was
+    edit::move_room(&mut s.app.doc, [0.0, 0.0, 40.0]);
+    s.settle();
+    assert_eq!((s.thing(&door.id).at[1], s.app.problems.clone()), (40.0, vec![]));
+    s.undo();
+    s.settle();
+    assert_eq!(s.thing(&door.id).at[1], 0.0);
+    s.undo();
+    assert_eq!((corners(&s)[0], s.thing(&keese.id).at), ([440.0, -300.0], keese.at));
+
+    // gone, with what was in it and the door that led there; and back
+    s.app.delete_room();
+    s.settle();
+    assert_eq!((s.app.doc.room, s.place().things.len()), (0, 3), "{}", s.app.status);
+    assert_eq!((open(&s), s.app.problems.clone()), (2, vec![]));
+    s.undo();
+    assert_eq!((s.app.doc.rooms.len(), s.place().things.len()), (2, 5));
+
+    // a door that can't be says why, and leads to itself
+    let place = s.world().place_mut();
+    place.things.iter_mut().find(|t| t.id == door.id).unwrap().at[2] = -290.0;
+    s.settle();
+    assert!(s.app.problems.len() == 1 && s.app.problems[0].starts_with(&format!("{}: ", door.id)), "{:?}", s.app.problems);
+    assert_eq!(s.app.problem_target(&s.app.problems[0]), Some(find(&s, &door.id)));
+    s.undo();
+    assert!(s.app.problems.is_empty());
+
+    // kept as it is
+    let place = s.world().place_mut();
+    let keep = place.things.iter_mut().find(|t| t.id == door.id).unwrap();
+    keep.settings.insert(if keep.rooms[0] == 1 { "opens_behind_when" } else { "opens_when" }.into(), "room_1.cleared".into());
+    s.settle();
+    assert_eq!(s.problems(), [""; 0]);
+    s.save();
+    let (doc, things) = (s.app.doc.in_order(), s.place().things.clone());
+    drop(s);
+    let mut s = Screen::open(Some(&folder), false);
+    s.app.go_to_place("tomb");
+    s.settle();
+    assert_eq!((s.app.doc.in_order(), s.place().things.clone()), (doc, things));
+    assert!(!s.app.dirty());
+    drop(s);
+    if let Some(to) = std::env::var_os("UI_KEEP_ROOMS") {
+        let _ = std::fs::rename(copy(&folder, "kept_rooms"), to);
+    }
+    gone(&folder);
+}
+
 /// The first slice's yard, by hand: a wall across it with a way through, a gate in the way, the switch
 /// that opens it, and Dampé by a sign. `UI_KEEP`, a folder, keeps it, to play.
 #[test]

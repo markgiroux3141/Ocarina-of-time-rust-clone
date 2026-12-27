@@ -440,8 +440,8 @@ impl World {
         Ok(())
     }
 
-    /// The place's records: a header for each game layer, and its rooms: one, or as many as the
-    /// original's place has whose shape it takes.
+    /// The place's records: a header for each game layer, and its rooms: its model's, or those of the
+    /// original's place whose shape it takes.
     #[allow(clippy::too_many_arguments)]
     fn write(&self, id: &str, model: Option<&Model>, from: &Sources, spawns: &[Start], paths: &[Walk], objects: &[i16], settings: Settings) -> Result<()> {
         let pack = &self.assets.pack;
@@ -454,10 +454,9 @@ impl World {
             _ => None,
         };
         let collision = keys::scene_collision(&name, 0);
-        let room_key = keys::room(&name, 0, 0);
         let entries = spawns.iter().map(|s| ActorEntry { id: 0, pos: s.at.round().to_array().map(|c| c as i16), rot: [0, s.yaw, 0], params: if s.walks_in { WALKING_IN } else { STANDING } });
         let entries: Vec<ActorEntry> = entries.collect();
-        let rooms = shape.as_ref().map_or(1, |o| o.layers[0].rooms.len());
+        let rooms = shape.as_ref().map(|o| o.layers[0].rooms.len()).or(model.map(|m| m.rooms.len())).unwrap_or(1);
         let mut layers = Vec::new();
         for l in 0..LAYERS {
             let (_, s) = start.layer(l);
@@ -481,7 +480,7 @@ impl World {
                 paths: paths.to_vec(),
                 sound,
                 cutscene: None,
-                rooms: of.map_or(1..2, |o| 1..o.rooms.len() + 1).map(|r| keys::room(&name, 0, r - 1)).collect(),
+                rooms: (0..rooms).map(|r| keys::room(&name, 0, r)).collect(),
                 notes: vec![],
                 ..of.unwrap_or(s).clone()
             });
@@ -498,19 +497,22 @@ impl World {
             return Ok(());
         }
         let model = model.context("no model")?;
-        let mut room = RoomData { file: format!("place_{id}_room_0"), ..model.room.clone() };
-        if let Some(r) = start.layers[0].rooms.first().map(|k| pack.room(k)).transpose()? {
-            room.behavior = r.behavior;
-            room.lens_mode = r.lens_mode;
-            room.disable_warp_songs = r.disable_warp_songs;
-            room.echo = r.echo;
-            room.time = r.time;
-            room.wind = r.wind;
-            room.skybox_disabled = r.skybox_disabled;
-            room.sun_moon_disabled = r.sun_moon_disabled;
+        let first = start.layers[0].rooms.first().map(|k| pack.room(k)).transpose()?;
+        for (n, room) in model.rooms.iter().enumerate() {
+            let mut room = RoomData { file: format!("place_{id}_room_{n}"), ..room.clone() };
+            if let Some(r) = &first {
+                room.behavior = r.behavior;
+                room.lens_mode = r.lens_mode;
+                room.disable_warp_songs = r.disable_warp_songs;
+                room.echo = r.echo;
+                room.time = r.time;
+                room.wind = r.wind;
+                room.skybox_disabled = r.skybox_disabled;
+                room.sun_moon_disabled = r.sun_moon_disabled;
+            }
+            self.settle(&mut room, start.layers[0].keep_object_id, objects, &settings);
+            self.records.put(&keys::room(&name, 0, n), &room)?;
         }
-        self.settle(&mut room, start.layers[0].keep_object_id, objects, &settings);
-        self.records.put(&room_key, &room)?;
         self.records.put(&collision, &model.collision)
     }
 

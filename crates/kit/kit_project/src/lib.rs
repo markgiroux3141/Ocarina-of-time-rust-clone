@@ -130,7 +130,7 @@ pub struct Spawn {
     /// Link comes in walking, the way he looks, rather than standing.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub walks_in: bool,
-    /// Which of its rooms he's in, where the place has the original's shape.
+    /// Which of the place's rooms he's in.
     #[serde(default, skip_serializing_if = "first_room")]
     pub room: u8,
 }

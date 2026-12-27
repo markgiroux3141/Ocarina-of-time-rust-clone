@@ -126,6 +126,19 @@ for alpha and `d` for translucency; material names carry the GE64 dialect's flag
 (`forest_trunks_ClampT_Cutout`), which pd-walk and Blender's OBJ import read. In `level.json`, the axes
 are x east, y north, z up, and heights are absolute: the game reads it (`oot_import::level`, ADR 0035).
 
+## Rooms (`rooms` in the document, `src/rooms.rs`, `src/doorways.rs`, ADR 0113)
+
+A place's other rooms, each with its number (`room`), a `name`, and everything a drawing has (`outline`, `regions`, `storeys`,
+`paths`, `props`...), all in the same measures. The document's own fields are one of them, `room` and `room_name` saying which.
+Each is built as a level of its own, at the same time, and its objects have its number in `level.json` (`"room"`, left out
+for room 0). A document without `rooms` builds as before. A room's number never changes; a gap is a room with nothing in it.
+
+`Doc::doorways` are the openings between two rooms. They're never in the file: whoever builds says where they are (the editor,
+from the world's doors and passages). `doorways::cut` finds the wall of each room ahead of the door, cuts it, and lines the way
+through with the wall's and the floor's own textures. It only looks at the finished walls and floors. With `stop`, an unseen wall
+(the collision object `stops`) stands that far before and behind the door, as in the original's scenes, where only the door
+takes Link through. What can't be cut is a problem, and leaves both walls whole.
+
 ## The level document
 
 ```json
@@ -200,7 +213,8 @@ painted hill still tilts against it (Link's house in `sketch_village`). Test: `p
 ## Painted terrain (`terrain` in the document, `src/terrain.rs`)
 
 `{ "cell": 50, "detail": 100, "chunks": { "cx,cy": [256 offsets], ... } }`: height offsets at grid nodes `cell` apart,
-in 16 x 16 chunks (missing chunks are flat), bilinear between nodes. The editor's brush paints it: raise, lower, smooth
+in 16 x 16 chunks (missing chunks are flat), bilinear between nodes. `origin` (left out at zero) is where the grid starts: a
+room that's moved takes its painted ground along without loss. The editor's brush paints it: raise, lower, smooth
 (towards the neighbours' average, over a kernel that grows with the brush), flatten (towards the offset where the stroke
 started), bumps (`noise::relief`) and erase.
 

@@ -3,7 +3,7 @@
 //!
 //! Loops are numbered as the builder numbers them: 0 is the outline, i + 1 is region i.
 
-use overworld::doc::{node_sharp, Beyond, Ceiling, Doc, Line, Outline, Path, Profile, Region, Storey};
+use overworld::doc::{node_sharp, Beyond, BoundaryDesign, Ceiling, Cover, Doc, Line, Outline, Path, Profile, Region, Room, Storey, MAX_ROOMS};
 use overworld::geom::{dist, dist_to_seg, lerp, point_in_poly, signed_area, P2};
 use overworld::map::sample_loops;
 use overworld::paths::centre_line;
@@ -864,6 +864,114 @@ pub fn delete_storey(doc: &mut Doc) -> bool {
         doc.slab = None;
     }
     true
+}
+
+// ---- rooms (docs/adr/0113) ----------------------------------------------------------------------
+
+/// A room's outline: straight walls between its corners, under a ceiling.
+fn walls_round(corners: &[P2], z: f64, height: f64) -> Outline {
+    let nodes = corners.iter().map(|p| vec![p[0], p[1], 1.0]).collect();
+    Outline { nodes, z, noise: None, beyond: vec![], ceiling: Some(Ceiling::Closed(Cover { height, ..Default::default() })) }
+}
+
+/// A place that starts as one empty room.
+pub fn blank_room() -> Doc {
+    let mut d = blank_doc();
+    d.outline = walls_round(&[[-400.0, -300.0], [400.0, -300.0], [400.0, 300.0], [-400.0, 300.0]], 0.0, ROOM_HEIGHT);
+    d
+}
+
+/// How high a new room is, unless the one it's drawn beside says.
+pub const ROOM_HEIGHT: f64 = 300.0;
+
+/// The middle of a room, inside its walls.
+pub fn middle(walls: &[P2]) -> P2 {
+    let n = walls.len().max(1) as f64;
+    let c = [0, 1].map(|k| (walls.iter().map(|p| p[k]).sum::<f64>() / n).round());
+    if walls.len() < 3 || point_in_poly(c, walls) {
+        return c;
+    }
+    // round the corner of an L: the middle of the widest way across, from a few there are
+    let ys: Vec<f64> = walls.iter().map(|p| p[1]).collect();
+    let (lo, hi) = (ys.iter().copied().fold(f64::INFINITY, f64::min), ys.iter().copied().fold(f64::NEG_INFINITY, f64::max));
+    let mut best = (0.0, c);
+    for k in 1..16 {
+        let y = lo + (hi - lo) * k as f64 / 16.0 + 0.01;
+        let mut xs: Vec<f64> = (0..walls.len()).map(|i| (walls[i], walls[(i + 1) % walls.len()])).filter(|(a, b)| (a[1] > y) != (b[1] > y)).map(|(a, b)| a[0] + (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1])).collect();
+        xs.sort_by(f64::total_cmp);
+        for w in xs.chunks_exact(2) {
+            if w[1] - w[0] > best.0 {
+                best = (w[1] - w[0], [((w[0] + w[1]) / 2.0).round(), y.round()]);
+            }
+        }
+    }
+    best.1
+}
+
+/// Adds an empty room with these corners, its floor and ceiling as high as the one's being edited, and
+/// returns where it's kept (`rooms[i]`). None if there can't be more.
+pub fn add_room(doc: &mut Doc, corners: &[P2]) -> Option<usize> {
+    let room = (0..MAX_ROOMS as u8).find(|n| doc.room_at(*n).is_none())?;
+    let height = match &doc.outline.ceiling {
+        Some(Ceiling::Closed(c)) => c.height,
+        _ => ROOM_HEIGHT,
+    };
+    doc.rooms.push(Room {
+        room,
+        name: String::new(),
+        outline: walls_round(corners, doc.outline.z, height),
+        regions: vec![],
+        paths: vec![],
+        boundary: BoundaryDesign::default(),
+        terrain: None,
+        props: vec![],
+        lines: vec![],
+        actors: vec![],
+        storey: String::new(),
+        slab: None,
+        storeys: vec![],
+    });
+    Some(doc.rooms.len() - 1)
+}
+
+/// Deletes the room in the document's own fields, putting the first of the others there. Returns its
+/// number; None if it's the only one.
+pub fn delete_room(doc: &mut Doc) -> Option<u8> {
+    let gone = doc.room;
+    let i = doc.room_numbers().iter().find_map(|r| r.1)?;
+    doc.swap_room(i);
+    doc.rooms.remove(i);
+    Some(gone)
+}
+
+/// Moves the room in the document's own fields, with everything the builder draws in it.
+pub fn move_room(doc: &mut Doc, d: [f64; 3]) {
+    fn storey(doc: &mut Doc, d: [f64; 3]) {
+        for n in doc.regions.iter_mut().flat_map(|r| &mut r.nodes).chain(doc.lines.iter_mut().flat_map(|l| &mut l.nodes)) {
+            (n[0], n[1]) = (n[0] + d[0], n[1] + d[1]);
+        }
+        for n in doc.paths.iter_mut().flat_map(|p| &mut p.nodes) {
+            for k in 0..2 {
+                n[k] = n[k].map(|c| c + d[k]);
+            }
+        }
+        for at in doc.props.iter_mut().map(|p| &mut p.at).chain(doc.actors.iter_mut().map(|a| &mut a.at)) {
+            *at = [at[0] + d[0], at[1] + d[1]];
+        }
+        if let Some(t) = doc.terrain.as_mut().filter(|_| d[0] != 0.0 || d[1] != 0.0) {
+            *t = t.moved([d[0], d[1]]);
+        }
+        move_storey(doc, d[2]);
+    }
+    storey(doc, d);
+    for i in 0..doc.storeys.len() {
+        doc.swap_storey(i);
+        storey(doc, d);
+        doc.swap_storey(i);
+    }
+    for n in &mut doc.outline.nodes {
+        (n[0], n[1]) = (n[0] + d[0], n[1] + d[1]);
+    }
 }
 
 /// JSON with each node (an array of numbers) on one line.

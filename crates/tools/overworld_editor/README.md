@@ -64,6 +64,9 @@ piece. The look is in `app/style.rs`: Segoe UI and Consolas where Windows has th
   Hold Alt to drag without snapping. Double-click a line to add a node: on an edge two loops share, the node goes into both.
   Delete removes the node, region or path. S makes a corner sharp or smooth again. PgUp/PgDn (or `]`/`[`) raise or sink the
   selected region by 20 (Shift: 100), or a path node's height.
+- **Rooms (M), in a world:** drag out another room for the place. Click a room's number in the plan, or double-click in it, to
+  draw in it; drag the number to move the room. A sliding door or a passage put near the wall between two rooms goes into it,
+  and the walls open for it (docs/engine/MAKING-A-WORLD.md, "Rooms"; ADR 0113).
 - **Actors (C):** the game's own actors (docs/EDITOR-ACTORS.md). The palette lists every actor the port has, by group,
   with how often the game places it; pick one, and what it starts as (the game's own configurations for it), then click
   the ground in the plan or 3D to place it. Drag a marker to move it, its handle to turn it (Q / E), PgUp/PgDn to raise
@@ -284,6 +287,8 @@ loops crossing) in the plan.
   room's meshes, the floors from the pause map's tables, the collision sorted by surface, the water boxes, the actors,
   ray tests); `app/reference_ui.rs` its panel
   and 3D view.
+- `world/`: the worlds it edits (ADR 0111): `rooms.rs` has what joins rooms and where doors go in their walls,
+  `walk.rs` a test that plays a place of three rooms; `app/rooms_ui.rs` is the rooms' tool, tags and bar.
 - `app.rs`: the editor's state, tools, plan and 3D input, drawing the plan, undo, files and Play; its panels in `app/`:
   `chrome.rs` (top bar, tool rail, status bar, view overlays, keys sheet, level settings), `palette.rs`,
   `inspector.rs` (with a rock's shape cards and side view), `outliner.rs`, `widgets.rs` (sections, rows, segmented choices, cards, chips, theme-default fields),

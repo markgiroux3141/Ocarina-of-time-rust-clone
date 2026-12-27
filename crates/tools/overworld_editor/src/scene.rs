@@ -3,7 +3,7 @@
 //! lowest first, so a bridge covers the river under it.
 
 use eframe::egui::{self, epaint, Color32, Pos2, Rect, TextureId};
-use overworld::geom::P2;
+use overworld::geom::{P2, dist_to_loop, point_in_poly};
 use overworld::textures::{Library, TexInfo};
 use overworld::{Level, Theme};
 
@@ -85,7 +85,7 @@ pub struct Scene {
     pub mats: Vec<Mat>,
     zr: (f32, f32),
     /// Collision floors (up-facing), for heights under the cursor: triangles in grid cells.
-    floors: Vec<[[f64; 3]; 3]>,
+    floors: Vec<Floor>,
     /// The walls and cliffs (drawn, vertical), for putting wall pieces on them in 3D.
     walls: Vec<[[f64; 3]; 3]>,
     cells: std::collections::HashMap<(i32, i32), Vec<u32>>,
@@ -94,11 +94,19 @@ pub struct Scene {
     pub rim: (f64, f64),
 }
 
+struct Floor {
+    p: [[f64; 3]; 3],
+    room: u8,
+    /// It's of the way through a wall to the next room (`overworld::doorways`).
+    doorway: bool,
+}
+
 const CELL: f64 = 256.0;
 
 impl Scene {
-    /// With `band`, only what lies in it: one storey of several (`Level::storeys`).
-    pub fn new(lvl: &Level, theme: &Theme, lib: Option<&Library>, band: Option<(f64, f64)>) -> Scene {
+    /// Of the rooms `of` says (`Object::room`). With `band`, only what lies in it: one storey of
+    /// several (`Level::storeys`).
+    pub fn new(lvl: &Level, theme: &Theme, lib: Option<&Library>, band: Option<(f64, f64)>, of: &dyn Fn(u8) -> bool) -> Scene {
         let mats: Vec<Mat> = lvl
             .mesh
             .materials
@@ -123,7 +131,8 @@ impl Scene {
         let mut bounds = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
         let mut zr = (f32::INFINITY, f32::NEG_INFINITY);
         // the plan shows what's under ceilings and roofs (`ceilings.rs`): the floors you edit
-        for o in lvl.mesh.objects.iter().filter(|o| o.name != "ceilings" && o.name != "roofs") {
+        for o in lvl.mesh.objects.iter().filter(|o| o.name != "ceilings" && o.name != "roofs" && of(o.room)) {
+            let doorway = o.name == "doorways";
             for (t, tri) in o.tris.iter().enumerate() {
                 let p = tri.map(|v| o.verts[v]);
                 if let Some((lo, hi)) = band {
@@ -146,9 +155,9 @@ impl Scene {
                 }
                 // collision floors (props' too, though their collision isn't drawn)
                 if o.surf[t] >= 0 && up > 0.0 {
-                    floors.push(p);
+                    floors.push(Floor { p, room: o.room, doorway });
                 }
-                if o.collision_only {
+                if o.collision_only || doorway && up < 0.0 {
                     continue;
                 }
                 let mut c = tri.map(|v| o.colors.get(v).copied().unwrap_or([255, 255, 255]));
@@ -184,8 +193,8 @@ impl Scene {
             zr = (b, b + 100.0);
         }
         let mut s = Scene { tris, mats, zr, floors: vec![], walls, cells: Default::default(), bounds, triangles: lvl.mesh.triangles(), rim: lvl.rim };
-        for p in floors {
-            s.add_floor(p);
+        for f in floors {
+            s.add_floor(f);
         }
         s
     }
@@ -205,7 +214,7 @@ impl Scene {
             }
             // `COLPOLY_IS_FLOOR`'s and the walls' slopes
             if up > 0.5 {
-                s.add_floor(p);
+                s.add_floor(Floor { p, room: 0, doorway: false });
                 for q in &p {
                     s.zr = (s.zr.0.min(q[2] as f32), s.zr.1.max(q[2] as f32));
                 }
@@ -244,9 +253,10 @@ impl Scene {
         self.tris.push(Tri { p, uv: [[0.0; 2]; 3], c: [shade; 3], mat, bb: [low(0), low(1), high(0), high(1)] });
     }
 
-    fn add_floor(&mut self, p: [[f64; 3]; 3]) {
+    fn add_floor(&mut self, f: Floor) {
         let i = self.floors.len() as u32;
-        self.floors.push(p);
+        let p = f.p;
+        self.floors.push(f);
         let (low, high) = (|k: usize| p.iter().map(|q| q[k]).fold(f64::INFINITY, f64::min), |k: usize| p.iter().map(|q| q[k]).fold(f64::NEG_INFINITY, f64::max));
         for cx in (low(0) / CELL).floor() as i32..=(high(0) / CELL).floor() as i32 {
             for cy in (low(1) / CELL).floor() as i32..=(high(1) / CELL).floor() as i32 {
@@ -257,21 +267,47 @@ impl Scene {
 
     /// The highest collision floor at p.
     pub fn floor_z(&self, p: P2) -> Option<f64> {
-        self.floors_at(p).into_iter().reduce(f64::max)
+        self.floors_at(p).into_iter().map(|f| f.0).reduce(f64::max)
     }
 
     /// The collision floor at p nearest the height `z`: the one something there stands on, with floors
     /// over and under it.
     pub fn floor_near(&self, p: P2, z: f64) -> Option<f64> {
-        self.floors_at(p).into_iter().min_by(|a, b| (a - z).abs().total_cmp(&(b - z).abs()))
+        self.floors_at(p).into_iter().map(|f| f.0).min_by(|a, b| (a - z).abs().total_cmp(&(b - z).abs()))
     }
 
-    /// The heights of every collision floor at p.
-    fn floors_at(&self, p: P2) -> Vec<f64> {
+    /// The same, of the room `room`'s own floors: not of the ways out through its walls.
+    pub fn room_floor(&self, p: P2, z: f64, room: u8) -> Option<f64> {
+        let own = self.floors_at(p).into_iter().filter(|f| f.1.room == room && !f.1.doorway);
+        own.map(|f| f.0).min_by(|a, b| (a - z).abs().total_cmp(&(b - z).abs()))
+    }
+
+    /// The rooms with a floor under p from the height `z`, from the highest down.
+    pub fn rooms_under(&self, p: P2, z: f64) -> Vec<u8> {
+        // From a little higher: what stands on a floor may be a hair under it.
+        let mut under: Vec<_> = self.floors_at(p).into_iter().filter(|f| f.0 <= z + 10.0).map(|f| (f.0, f.1.room)).collect();
+        under.sort_by(|a, b| b.0.total_cmp(&a.0));
+        under.dedup_by_key(|f| f.1);
+        under.into_iter().map(|f| f.1).collect()
+    }
+
+    /// The room whose floor is nearest to p at the height `z`.
+    pub fn room_near(&self, p: P2, z: f64) -> Option<u8> {
+        let far = |f: &Floor| {
+            let [a, b, c] = f.p.map(|q| [q[0], q[1]]);
+            let flat = if point_in_poly(p, &[a, b, c]) { 0.0 } else { dist_to_loop(p, &[a, b, c]) };
+            flat.hypot(z - (f.p[0][2] + f.p[1][2] + f.p[2][2]) / 3.0)
+        };
+        self.floors.iter().map(|f| (far(f), f.room)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|f| f.1)
+    }
+
+    /// Every collision floor at p, with its height there.
+    fn floors_at(&self, p: P2) -> Vec<(f64, &Floor)> {
         let key = ((p[0] / CELL).floor() as i32, (p[1] / CELL).floor() as i32);
         let mut out = vec![];
         for &i in self.cells.get(&key).into_iter().flatten() {
-            let [a, b, c] = self.floors[i as usize];
+            let f = &self.floors[i as usize];
+            let [a, b, c] = f.p;
             let d = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
             if d.abs() < 1e-9 {
                 continue;
@@ -280,7 +316,7 @@ impl Scene {
             let l2 = ((c[1] - a[1]) * (p[0] - c[0]) + (a[0] - c[0]) * (p[1] - c[1])) / d;
             let l3 = 1.0 - l1 - l2;
             if l1 >= -1e-6 && l2 >= -1e-6 && l3 >= -1e-6 {
-                out.push(l1 * a[2] + l2 * b[2] + l3 * c[2]);
+                out.push((l1 * a[2] + l2 * b[2] + l3 * c[2], f));
             }
         }
         out
@@ -288,7 +324,7 @@ impl Scene {
 
     /// The nearest collision floor a ray from `o` along `d` hits: (distance along d, point).
     pub fn raycast(&self, o: [f64; 3], d: [f64; 3]) -> Option<(f64, [f64; 3])> {
-        let best = self.floors.iter().filter_map(|t| ray_tri(o, d, t)).fold(None, |b: Option<f64>, t| Some(b.map_or(t, |b| b.min(t))));
+        let best = self.floors.iter().filter_map(|f| ray_tri(o, d, &f.p)).fold(None, |b: Option<f64>, t| Some(b.map_or(t, |b| b.min(t))));
         best.map(|t| (t, [o[0] + d[0] * t, o[1] + d[1] * t, o[2] + d[2] * t]))
     }
 
@@ -441,7 +477,7 @@ mod tests {
         let doc: overworld::Doc = serde_json::from_str(&std::fs::read_to_string(p).unwrap()).unwrap();
         let theme = Theme::kokiri();
         let lvl = overworld::build(&doc, &theme).unwrap();
-        let s = Scene::new(&lvl, &theme, None, None);
+        let s = Scene::new(&lvl, &theme, None, None, &|_| true);
         let pts: Vec<P2> = doc.outline.nodes.iter().map(|n| [n[0], n[1]]).collect();
         let c = [pts.iter().map(|q| q[0]).sum::<f64>() / pts.len() as f64, pts.iter().map(|q| q[1]).sum::<f64>() / pts.len() as f64];
         for a in 0..8 {

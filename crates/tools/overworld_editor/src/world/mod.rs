@@ -9,7 +9,10 @@
 mod checks;
 mod disk;
 mod looks;
+pub mod rooms;
 pub mod shape;
+#[cfg(test)]
+mod walk;
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::Arc;
@@ -78,6 +81,11 @@ fn unshared<T: Clone>(of: &BTreeMap<String, Arc<T>>) -> BTreeMap<String, T> {
     of.iter().map(|(k, v)| (k.clone(), (**v).clone())).collect()
 }
 
+/// Whether they're the same but for which room is being edited.
+pub fn same_place(a: &Doc, b: &Doc) -> bool {
+    a == b || a.has_rooms() && a.rooms.len() == b.rooms.len() && a.in_order() == b.in_order()
+}
+
 impl Kept {
     pub fn of(doc: &Doc, world: Option<&World>, was: Option<&Kept>) -> Kept {
         let at = world.map_or(String::new(), |w| w.at.clone());
@@ -95,9 +103,10 @@ impl Kept {
         Kept { docs, world, at }
     }
 
-    /// Whether there's nothing to undo between them.
+    /// Whether there's nothing to undo between them. Which room is being edited is nothing.
     pub fn same(&self, other: &Kept) -> bool {
-        same(&self.docs, &other.docs)
+        let docs = |a: &BTreeMap<String, Arc<Doc>>, b: &BTreeMap<String, Arc<Doc>>| a.len() == b.len() && a.iter().zip(b).all(|((k, x), (l, y))| k == l && (Arc::ptr_eq(x, y) || same_place(x, y)));
+        docs(&self.docs, &other.docs)
             && match (&self.world, &other.world) {
                 (Some(a), Some(b)) => (Arc::ptr_eq(&a.info, &b.info) || a.info == b.info) && same(&a.places, &b.places) && same(&a.conversations, &b.conversations) && a.keys == b.keys,
                 (None, None) => true,
@@ -235,6 +244,7 @@ pub const ON_FLOOR: f64 = 1.0;
 /// Whatever stood on a floor of `was` stands on the floor nearest there in `now`: the ground was
 /// raised under it, or lowered.
 pub fn settle(place: &mut Place, was: &Scene, now: &Scene) {
+    let doors: Vec<(usize, [f32; 3])> = place.things.iter_mut().enumerate().filter_map(|(i, t)| rooms::settle_door(t, was, now).then_some((i, t.at))).collect();
     for at in standing(place) {
         let (p, y) = (plan(*at), at[1] as f64);
         if was.floor_near(p, y).is_none_or(|f| (f - y).abs() > ON_FLOOR) {
@@ -243,6 +253,10 @@ pub fn settle(place: &mut Place, was: &Scene, now: &Scene) {
         if let Some(f) = now.floor_near(p, y).filter(|f| (f - y).abs() > 0.05) {
             at[1] = (f * 100.0).round() as f32 / 100.0;
         }
+    }
+    // a door stands on the floors before and behind it, not on that of its own opening
+    for (i, at) in doors {
+        place.things[i].at = at;
     }
 }
 
