@@ -30,6 +30,8 @@ Crates live in one folder per layer. The engine knows nothing about Zelda, and `
 | | `ootpad` | Controller probe: lists pads with their mapping profile, prints a `[pad.buttons]` table |
 | | `layering` | The crate-layering check (a test) |
 
+Worlds are data, not crates: those made with the editor are in [worlds/](worlds/README.md), and what makes the ones built by code is in [workshop/](workshop/README.md) (Python).
+
 ## Setup
 
 1. Copy `oot.example.toml` to `oot.toml` and point it at your ROM and decomp checkout: zeldaret/oot at commit `52a510f` ([ADR 0031](docs/adr/0031-decomp-main.md)), the ROM gc-eu-dbg, the original game's debug ROM (already done on this machine; `oot.toml` is git-ignored). `mq_rom` (gc-eu-mq-dbg, Master Quest's) is optional and only for tests ([ADR 0099](docs/adr/0099-the-original-game.md)).

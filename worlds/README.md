@@ -1,5 +1,7 @@
 # Worlds that come with the engine
 
+These are made with the editor, or can be opened in it. Worlds made by code, like the Gullet, are in the [workshop](../workshop/README.md).
+
 ## The showcase: The barrow
 
 A small world made with what the editor has and nothing else: no code of its own but one short script, and none of the

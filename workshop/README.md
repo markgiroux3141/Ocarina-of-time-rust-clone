@@ -1,0 +1,80 @@
+# The workshop
+
+Worlds made by code: rooms, statues, machines and every texture on them come out of Python, from numbers and seeds. None of
+it reads a picture of the original's. The editor makes worlds [its own way](../docs/engine/MAKING-A-WORLD.md); a world from here can do
+things the editor can't show, and doesn't have to open in it ([ADR 0120](../docs/adr/0120-the-workshop.md)). Both are played by
+the same game.
+
+It needs Python 3.12 or later with [requirements.txt](requirements.txt) (`pip install -r workshop/requirements.txt`).
+
+## What's here
+
+| Folder | What |
+|---|---|
+| `craft/` | What every world can use: materials, the room painter, meshes, soft bodies, writing it all for the game |
+| `example/` | One cell in thirty lines: a room, a bench, a candle, a pot, a hook that sways. The one to copy from |
+| `gullet/` | The Gullet, four places, with statues, machines and chases |
+| `weighhouse/` | What writes `worlds/weighhouse` (an editor world), its painted furniture, and its plan with a checker |
+| `textures/` | A hundred small repeating textures, for things or for the editor. `python workshop/textures/write.py` puts them in `out/workshop/textures` |
+
+What's made goes to `out/worlds/<world>`, and what needn't be worked out twice to `out/workshop/<world>`. Neither is in the repo: the
+Gullet is 180 MB. Both can be deleted and made again.
+
+## Making and looking
+
+```
+python workshop/make.py gullet                  all its places, one after the other
+python workshop/make.py gullet supper           one place: 3 to 5 minutes for a large one the first time
+python workshop/make.py gullet supper things    only what moves, its models and scripts: seconds
+python workshop/look.py gullet/supper s.png start:112 weaver:60:n4,u40
+scripts\run\gullet.bat --place supper --spawn weaver
+```
+
+- Only faces that changed, or whose light or neighbours did, are painted again.
+- `look.py` takes pictures from the game itself without a window: from where Link stands, holding buttons, or from anywhere (`:x,y,z:x,y,z` at the end).
+- `kit check out/worlds/<world>` finds mistakes in things, facts and scripts.
+
+`python workshop/weighhouse/real.py worlds/weighhouse` **rewrites** the Weighhouse. Look at `git diff` first if it was changed in the editor.
+
+## A new world
+
+Copy `example/` and change it. What it needs:
+
+1. `workshop/<world>/place.py`, with `PLACES = (...)` in one line, and a `build.PLACE = Place(...)` for each. `where.PART` says which is being
+   made. `Place`, at the top of [build.py](craft/build.py), lists what can be said.
+2. The rooms, before that: they fill lists as they're read (below), so the module that has them must be imported by `place.py`.
+3. A `write` function, which calls `begin()`, makes the models of what moves with `model` and `solid_model`, and writes `place.json`. One place
+   also writes `project.json` ([PROJECT-FORMAT.md](../docs/engine/PROJECT-FORMAT.md)).
+4. `scripts/*.luau`, which are copied along ([SCRIPTS.md](../docs/engine/SCRIPTS.md)).
+
+### Rooms
+
+`x` is right as one walks in, `y` up, `z` on. **The game's x is minus this one**; `look.py` and `kit` take the game's.
+
+| Word | Does |
+|---|---|
+| `room(name, amb=…, damp=…, …)` | A room's mood. `amb` is its light without lamps; `damp`, `grime`, `mold`, `blood`, `crack`, `worn`, `gone` (missing stones) go from 0 to about 1; `gain` is how bright all of it is, `dens` texels a unit (0.5), `walk` the path feet have worn, `water` how high it stands, `flesh` how much of it is flesh, `seed` |
+| `hall(room, x0, x1, y0, y1, z0, z1, wall, floor, ceiling, holes=[('z', a0, a1, y0, y1)])` | Four walls, a floor and a ceiling, with doorways |
+| `box(room, name, material, x0, y0, z0, x1, y1, z1)` | Anything square. It's painted, throws shade, and is bumped into |
+| `solidbox(…)` | What's only bumped into |
+| `lamp(x, y, z, colour, reach, power)`, `candle(x, y, z, size)` | Light |
+| `wmark(room, side, at, …)`, `fmark(room, y, …)` | On a wall or a floor: `text`, `hand`, `tally`, `claw`, `splat`, `drag`, `feet`, `pool`, … |
+
+Materials are the names in `MAT` in [mats.py](craft/mats.py): `stone`, `stonebig`, `blackstone`, `slab`, `flags`, `tile`, `tilefloor`, `boards`, `plaster`,
+`damask`, `linen`, `earth`, `iron`, `bone`, `skulls`, `bonefloor`, `flesh`, `wax`. A new one is a function that gives a colour and a height for each point; dirt, damp, cracks, light and
+shade come over it by themselves. They depend on what the painter measures at each point: how open it is, how near a corner, an edge or
+the floor, what's above it, where feet go.
+
+### Meshes and bodies
+
+[mesh.py](craft/mesh.py) has `tube`, `block`, `card`, `chain`, `cage`, `candle_`, `tooth`, `gumline` and more; a mesh is a list, so they add up with `+`, and `move` puts
+them somewhere. [clay.py](craft/clay.py) is for what's soft: shapes that melt into each other. `gullet/bearers.py` and `gullet/diners.py` are made with it.
+What they wear is in [pics.py](craft/pics.py).
+
+### Learned the hard way
+
+- A running jump carries Link about 160. Platforms 200 apart and 110 wide work.
+- What Link can strike begins at a figure's own height. For something that hangs, put an invisible figure on the floor under it.
+- A model on a figure is drawn half a turn round; `model` and `solid_model` see to it.
+- Ask of every room whether Link can be seen in it and what he can do there. The first try is always too dark, too bright or too full.
+- Try each jump and each door with `look.py` and buttons, and give every room a start of its own to test it from.
