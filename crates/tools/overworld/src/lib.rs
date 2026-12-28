@@ -10,6 +10,7 @@ pub mod doc;
 pub mod doorways;
 pub mod export;
 pub mod geom;
+pub mod grow;
 pub mod kit;
 pub mod lines;
 pub mod map;

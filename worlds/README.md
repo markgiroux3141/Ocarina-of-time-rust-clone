@@ -19,9 +19,9 @@ barrow's gate open, and goes in: one room bites, one burns, one watches, and the
 
 | Place | Made with | Shows |
 |---|---|---|
-| `vale`, outdoors | Kakariko's materials | A hill with a cave, a bluff, a pond with an island, a ramp, dirt paths, a fence, houses to go into; a switch and a gate; people by day and by night, one who digs for Rupees; a crossing stone run by a script; a chest that only comes once the boss is beaten |
+| `vale`, outdoors | Kakariko's materials | A hill with a cave, a bluff, a pond with an island, a ramp, dirt paths, a fence, houses to go into; a switch and a gate; people by day and by night, one who digs for Rupees; walls in parts, with Zora's River's moss along the bluff's brick; a crossing stone run by a script; a chest that only comes once the boss is beaten |
 | `home`, `shop` | Lon Lon Ranch's | Rooms with a ceiling; a chest; a shop whose shelves change with what Link has |
-| `barrow` | The Forest Temple's | Six rooms: sliding doors, a small key, a boss door; enemies to clear, torches to light in time, eyes to shoot, a ladder to bring down; a pool; Gohma. The hall and the last room are carved. Skulls, gargoyles, stalactites, coffins and bones from the original's dungeons |
+| `barrow` | The Forest Temple's | Six rooms: sliding doors, a small key, a boss door; enemies to clear, torches to light in time, eyes to shoot, a ladder to bring down; a pool; Gohma. The hall and the last room are carved. Skulls, gargoyles, stalactites, coffins and bones from the original's dungeons; grass from Hyrule Castle's cliffs up the first room's walls |
 | `grotto` | The grottos' | A domed cave behind a wall to bomb |
 
 ### The way through (it gives everything away)

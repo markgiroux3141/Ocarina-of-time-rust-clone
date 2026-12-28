@@ -284,6 +284,7 @@
     },
     {
       "name": "bluff",
+      "wall_edge": "zora_river:moss",
       "nodes": [
         [-1500, -1000, 1],
         [-700, -1250, 1],
@@ -463,6 +464,7 @@
   "settings": {
     "theme": "kakariko",
     "edges": "faceted",
-    "detail": "medium"
+    "detail": "medium",
+    "wall_texture": "parts"
   }
 }

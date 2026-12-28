@@ -3,8 +3,8 @@
   "label": "Lon Lon Ranch buildings",
   "about": "Pieces and textures cut from Lon Lon Ranch buildings (souko). Definitions only: the meshes come from the extract (ROM data) into out/. Coordinates are the builder's: x east, y north, z up (glTF's (x, -z, y)). See ADR 0036.",
   "source": {
-    "glb": "extracted/scenes/overworld/souko/souko.glb",
-    "collision": "extracted/scenes/overworld/souko/collision.json"
+    "glb": "extracted/scenes/indoors/souko/souko.glb",
+    "collision": "extracted/scenes/indoors/souko/collision.json"
   },
   "textures": {
     "about": "Material N -> role (2026-10-09, from the textures and where souko draws them). Souko is three interiors: the tower's cow barn (room 0: `brick` and `plaster` walls, `wood` lofts, `hay`, `milk_can`s), the ranch house's ground floor (room 1: Talon's `bed_wood` bed, the `trough` of `water`, `lantern`s) and its upstairs (room 2: `chair_wood` stools, a table with a `rug`, a vase of `flower`s). `wood` is nearly everything wooden. No theme: these are interiors.",
@@ -22,8 +22,7 @@
       ["brick", 64, 64, "repeat", "repeat"],
       ["hay", 32, 64, "repeat", "repeat"],
       ["hay_b", 32, 32, "repeat", "repeat"]
-    ],
-    "detailed": []
+    ]
   },
   "surfaces": {
     "about": "Surface type -> collision role (oot_import::level::ROLES), where the default read off the type (kit::default_role) is wrong."

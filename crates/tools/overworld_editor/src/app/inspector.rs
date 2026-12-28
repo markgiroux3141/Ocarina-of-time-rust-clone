@@ -177,6 +177,9 @@ impl App {
                 field(ui, "Made of", Some("What the ground is made of, here and in every region that doesn't say"), |ui| style_combo(ui, "ground floor", &mut o.floor, &floors, "the theme's floor"));
                 noise_ui(ui, &mut o.noise);
             });
+            section(ui, "ins walls", "Walls", None, true, |ui| {
+                strips_ui(ui, "outline", &self.theme, &mut o.wall_edge, &mut o.wall_foot, "the wall's own");
+            });
             section(ui, "ins ceiling", "Ceiling", (o.ceiling.is_some() || over.is_some()).then(|| "enclosed".to_string()), false, |ui| {
                 if let Some((name, gap)) = &over {
                     widgets::hint(ui, format!("Under {name}'s slab: the ceiling is {gap:.0} over this floor (move {name} or change its slab to change it). This storey's own ceiling, below, counts only when it's the top one."));
@@ -253,7 +256,8 @@ impl App {
             if r.kind != "pit" && r.kind != "open" {
                 field(ui, "Made of", Some("What its floor is made of"), |ui| style_combo(ui, "floor", &mut r.floor, &floors, "as round it"));
             }
-            field(ui, "Edge", Some("The wall style of this region's own walls (where it's the higher side)"), |ui| style_combo(ui, "edge", &mut r.edge, &styles, "theme rules"));
+            field(ui, "Wall", Some("The wall style of this region's own walls (where it's the higher side)"), |ui| style_combo(ui, "edge", &mut r.edge, &styles, "theme rules"));
+            strips_ui(ui, "region", &self.theme, &mut r.wall_edge, &mut r.wall_foot, "as round it");
             noise_ui(ui, &mut r.noise);
         });
         let over = match &r.ceiling {
@@ -1106,6 +1110,14 @@ fn ceiling_ui(ui: &mut egui::Ui, c: &mut Option<Ceiling>, region: bool, styles: 
         field(ui, "Walls", Some("The wall style of the walls it adds (round a skylight, over a cave's mouth). The ceiling itself is always the theme's ceiling rock"), |ui| style_combo(ui, "ceiling style", &mut cv.style, styles, "theme's rock"));
     }
     *c != before
+}
+
+/// What runs along the top of a loop's walls, and along their foot.
+fn strips_ui(ui: &mut egui::Ui, id: &str, theme: &overworld::theme::Theme, edge: &mut Option<String>, foot: &mut Option<String>, none: &str) {
+    field(ui, "Edge", Some("What runs along the top of its walls, over whatever they are: the grass of one of the original's cliffs, or a frieze. It keeps its size and follows the top, on slopes too"), |ui| {
+        style_combo(ui, &format!("{id} wall edge"), edge, &theme.edge_names(), none)
+    });
+    field(ui, "Foot", Some("The same along the foot of its walls. Not under water"), |ui| style_combo(ui, &format!("{id} wall foot"), foot, &theme.foot_names(), none));
 }
 
 /// A tunnel's rough walls: a switch, and their settings when on.

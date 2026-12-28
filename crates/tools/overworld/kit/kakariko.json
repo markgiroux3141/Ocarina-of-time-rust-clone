@@ -32,8 +32,7 @@
       ["forest_foliage", 32, 32, "repeat", "clamp"],
       ["stone", 64, 64, "repeat", "repeat"],
       ["stone_dark", 64, 64, "repeat", "repeat"]
-    ],
-    "detailed": ["ground", "ground_light"]
+    ]
   },
   "surfaces": {
     "about": "Surface type -> collision role (oot_import::level::ROLES), where the default read off the type (kit::default_role) is wrong. The houses' front doorways' floors carry their exits: they collide as doors. The potion shop's back door (14) and the opening in Impa's house's east wall (10) stay exits.",

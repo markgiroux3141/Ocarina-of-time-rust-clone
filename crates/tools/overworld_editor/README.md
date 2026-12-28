@@ -218,13 +218,13 @@ piece. The look is in `app/style.rs`: Segoe UI and Consolas where Windows has th
   to the wall's top; the inspector's *Width* sets how wide they are, up to the flat face they're on (it says how wide that
   is). The vines' texture repeats as they grow.
 - **Themes:** Level settings' *Theme* (a list of the 19 regions with themes) switches the level's look: every floor, wall
-  and tree that isn't pinned to a style follows. A region's *Edge* and a path's *Sides* list the level's theme's styles
+  and tree that isn't pinned to a style follows. A region's *Wall* and a path's *Sides* list the level's theme's styles
   first, then the other themes' (`kakariko:brick`, `kokiri:cliff`), which stay as they are when the theme changes. A
   style the theme doesn't have falls back to its own walls, with a problem saying so. The texture libraries of every
   theme are made from the extract on first start (`out/overworld/textures/<theme>`). Kakariko ends at the sky: switching
   to it gives an outline that's forest all round Kakariko's *Grass slope* beyond every edge (and switching away, while
   every edge is still just that, the forest again; `edit::theme_switched`). See Themes in `../overworld/README.md`.
-- **New levels** start at Low detail, Hard edges and Stretched walls (File → New, and the editor with no file). A level
+- **New levels** start at Low detail, Hard edges and walls in Parts (File → New, and the editor with no file). A level
   without these settings in its file keeps High, Smooth and Tiled.
 - **In the game:** Level settings' *In the game* (the document's `game`, exported into `level.json`): how the level
   plays when ▶ Play enters it. *Start from* picks the region whose game dynamics it plays with (its music and nature
@@ -235,7 +235,8 @@ piece. The look is in `app/style.rs`: Segoe UI and Consolas where Windows has th
 - **Edges:** Level settings' *Edges* (next to *Detail*) sets how every outline, region and path runs between its
   nodes: *Smooth* curves, *Faceted* (the curves in a few flat panels) or *Hard* (straight node to node, so the
   nodes you place are the corners). See Edges in `../overworld/README.md`. *Walls* switches the cliffs between
-  *Tiled* (caps at their size, the rock between repeating), *Middle stretched* (caps at their size, the rock between
+  *Parts* (the rock at one grain, its grass and foot strips of their own: *Edge* and *Foot* on a region and on the outline choose
+  others), *Tiled* (caps at their size, the rock between repeating), *Middle stretched* (caps at their size, the rock between
   stretched once) and *Stretched* (the texture once over each wall's height, as Kokiri's own walls are).
 - **Several regions:** Shift-click regions (in the plan, in 3D or in the outliner) to select several. PgUp/PgDn, the inspector's
   -20/+20 and dragging in 3D raise or sink them all together; Delete deletes them all.

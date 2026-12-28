@@ -64,7 +64,7 @@
         "rows": 64,
         "top": 0.1875,
         "bottom": 0.078125,
-        "mirror": true
+        "mirror": true, "open": 0.0781
       }
     },
     "ledge": {
@@ -106,7 +106,7 @@
         "rows": 64,
         "top": 0.1875,
         "bottom": 0.078125,
-        "mirror": true
+        "mirror": true, "open": 0.0781
       }
     },
     "boundary_cliff": {
@@ -118,7 +118,7 @@
         "rows": 64,
         "top": 0.1875,
         "bottom": 0.078125,
-        "mirror": true
+        "mirror": true, "open": 0.0781
       }
     },
     "embankment": {
@@ -131,7 +131,7 @@
         "top": 0.1875,
         "bottom": 0.078125,
         "mirror": true,
-        "anchor": "top"
+        "anchor": "top", "open": 0.0781
       }
     },
     "stone": {

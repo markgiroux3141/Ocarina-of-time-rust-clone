@@ -7,7 +7,7 @@
     "collision": "extracted/scenes/overworld/spot04/collision.json"
   },
   "textures": {
-    "about": "Material N (room_<r>_<opa|xlu>_mat<N>, the extractor's order) -> role: the library's texture is <prefix><role>.png. The dirt path is decals (45 to 47, and 51 in the training area): white blotches with soft alpha, tinted yellow-brown by the combiner's prim. `checked` (role, width, height, wrap u, wrap v) is verified on every export, so a re-extraction that reorders materials fails instead of mixing textures up; `detailed` grounds are the camo mixed with a finer detail texture, baked into one (kit::ground_with_detail).",
+    "about": "Material N (room_<r>_<opa|xlu>_mat<N>, the extractor's order) -> role: the library's texture is <prefix><role>.png. The dirt path is decals (45 to 47, and 53 in the training area): white blotches with soft alpha, tinted yellow-brown by the combiner's prim. `checked` (role, width, height, wrap u, wrap v) is verified on every export, so a re-extraction that reorders materials fails instead of mixing textures up. What the game draws with two textures exports as both mixed into one (kit::mix_layers).",
     "prefix": "kf_",
     "roles": [
       "house_bark", "house_door_dark", "stump_top", "door_curtain", "porch_floor", "porch_trim", "porch_under",
@@ -16,7 +16,7 @@
       "grass_skirt", "hedge_top", "fence", "fence_post", "log_end", "log_side", "roof_leaf", "hanging_roots",
       "tunnel_ring", "stone_top", "stone_side", "post_bark", "saria_bark", "shop_bark", "shop_sign", "deku_bark",
       "deku_leaves", "shadow", "shadow_link", "graffiti_a", "graffiti_b", "graffiti_c", "water", "dirt_end",
-      "dirt_strip", "dirt_junction", "vines", "deku_face", "shadow_deku", "dirt_patch"
+      "dirt_strip", "dirt_junction", "vines", "deku_face", "", "", "shadow_deku", "dirt_patch"
     ],
     "checked": [
       ["ground", 32, 32, "repeat", "repeat"],
@@ -29,8 +29,7 @@
       ["hanging_roots", 64, 32, "repeat", "clamp"],
       ["water", 32, 32, "repeat", "repeat"],
       ["dirt_strip", 64, 64, "clamp", "repeat"]
-    ],
-    "detailed": ["ground"]
+    ]
   },
   "surfaces": {
     "about": "spot04 surface type -> collision role (oot_import::level::ROLES). Floors keep their footstep sound; exits and doors collide as plain floor until levels load through Play_Init.",

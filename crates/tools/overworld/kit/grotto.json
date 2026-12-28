@@ -9,7 +9,7 @@
  "textures": {
   "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
   "prefix": "gro_",
-  "roles": ["", "", "", "", "", "pillars", "speckled", "", "", "", "", "gravel", "grey_rock", "dark_rock", "", "blue_rock", "", "sand", "brown_rock", "", "", "", "water", "grass", "mossy_rock", "tiles", "", "", "cobbles", "", "", "", "", "hanging_grass"],
+  "roles": ["", "", "", "", "", "pillars", "speckled", "", "", "", "", "gravel", "grey_rock", "dark_rock", "", "blue_rock", "", "sand", "brown_rock", "", "", "", "water", "grass", "mossy_rock", "tiles", "", "", "cobbles", "", "", "", "", "", "hanging_grass"],
   "checked": [
    ["grass", 32, 32, "repeat", "repeat"],
    ["brown_rock", 32, 64, "repeat", "repeat"],
@@ -26,7 +26,6 @@
    ["tiles", 32, 32, "repeat", "repeat"],
    ["dark_rock", 32, 32, "repeat", "repeat"]
   ],
-  "detailed": [],
   "opaque": ["grey_rock", "pillars", "water", "gravel"]
  },
  "surfaces": {},

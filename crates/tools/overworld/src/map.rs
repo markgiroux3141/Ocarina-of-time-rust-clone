@@ -519,10 +519,10 @@ mod tests {
     fn doc(outline: Vec<Vec<f64>>, regions: Vec<(Vec<Vec<f64>>, f64)>) -> Doc {
         Doc {
             name: "t".into(),
-            outline: Outline { nodes: outline, z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
+            outline: Outline { wall_edge: None, wall_foot: None, nodes: outline, z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
             regions: regions
                 .into_iter()
-                .map(|(nodes, z)| Region { name: String::new(), nodes, z, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None })
+                .map(|(nodes, z)| Region { wall_edge: None, wall_foot: None, name: String::new(), nodes, z, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None })
                 .collect(),
             paths: vec![],
             boundary: BoundaryDesign::default(),

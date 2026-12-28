@@ -922,8 +922,8 @@ impl App {
             if field(
                 ui,
                 "Walls",
-                Some("How the cliffs are textured. Tiled: the grassy top and bottom keep their size and the rock between repeats, sharp on any wall. Middle: the top and bottom keep their size and the rock between is stretched once over the rest. Stretched: the texture once over the wall's height, as Kokiri Forest's own walls are."),
-                |ui| widgets::segmented(ui, &mut walls, &[("tiled".to_string(), "Tiled"), ("stretched_middle".to_string(), "Middle"), ("stretched".to_string(), "Stretched")]),
+                Some("How the cliffs are textured. Parts: the rock keeps one grain however tall the wall is, and the grass along its top and the foot along its bottom are strips of their own size. Tiled: the grassy top and bottom keep their size and the rock between repeats, sharp on any wall. Middle: the top and bottom keep their size and the rock between is stretched once over the rest. Stretched: the texture once over the wall's height, as Kokiri Forest's own walls are."),
+                |ui| widgets::segmented(ui, &mut walls, &[("parts".to_string(), "Parts"), ("tiled".to_string(), "Tiled"), ("stretched_middle".to_string(), "Middle"), ("stretched".to_string(), "Stretched")]),
             ) {
                 s.wall_texture = walls;
             }

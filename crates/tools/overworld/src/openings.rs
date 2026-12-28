@@ -429,6 +429,98 @@ pub fn punch(mesh: &mut Mesh, obj: usize, base: P2, n: P2, outline: &[P3]) -> Re
     punch_with(mesh, obj, base, n, &m, &|bottom| Ok(clip_below(&m, bottom + 1.0))).map(|_| ())
 }
 
+/// Cuts `mouth` (in the wall's plane, as `punch_with` has it) out of the strips lying on the wall, which
+/// are drawn over it and hold nothing up.
+fn cut_strips(mesh: &mut Mesh, base: P2, n: P2, mouth: &[P2]) {
+    /// A corner: where it is, its texture coordinate and its light.
+    type Corner = ([f64; 3], [f64; 2], [f64; 3]);
+    let Some(oi) = mesh.objects.iter().position(|o| o.name == "overlays") else { return };
+    let t = [-n[1], n[0]];
+    let sz = |q: &P3| [(q[0] - base[0]) * t[0] + (q[1] - base[1]) * t[1], q[2]];
+    let holes = triangulate_with(mouth, &[], 0.0, &[]);
+    let lit = !mesh.objects[oi].colors.is_empty();
+    let mut made: Vec<([Corner; 3], usize)> = vec![];
+    let o = &mut mesh.objects[oi];
+    let mut keep = vec![true; o.tris.len()];
+    for (ti, keep) in keep.iter_mut().enumerate() {
+        let c: [Corner; 3] = [0, 1, 2].map(|k| {
+            let v = o.tris[ti][k];
+            (o.verts[v], o.uvs[ti][k], o.colors.get(v).map_or([255.0; 3], |c| c.map(|x| x as f64)))
+        });
+        // on this wall: facing as it does, and near its plane
+        let turn = cross(sz(&c[0].0), sz(&c[1].0), sz(&c[2].0));
+        let near = c.iter().all(|q| ((q.0[0] - base[0]) * n[0] + (q.0[1] - base[1]) * n[1]).abs() < 80.0);
+        if turn < 1e-6 || !near {
+            continue;
+        }
+        let mut left: Vec<Vec<Corner>> = vec![c.to_vec()];
+        for h in &holes {
+            let mut out = vec![];
+            for poly in left {
+                let mut inside = poly.clone();
+                let mut pieces = vec![];
+                for k in 0..3 {
+                    let (a, b) = (h[k], h[(k + 1) % 3]);
+                    let side = |q: &Corner| cross(a, b, sz(&q.0));
+                    let (mut within, mut without) = (vec![], vec![]);
+                    for i in 0..inside.len() {
+                        let (p, q) = (inside[i], inside[(i + 1) % inside.len()]);
+                        let (fp, fq) = (side(&p), side(&q));
+                        if fp >= 0.0 { within.push(p) } else { without.push(p) }
+                        if (fp >= 0.0) != (fq >= 0.0) {
+                            let x = fp / (fp - fq);
+                            let mid = ([0, 1, 2].map(|i| p.0[i] + (q.0[i] - p.0[i]) * x), [0, 1].map(|i| p.1[i] + (q.1[i] - p.1[i]) * x), [0, 1, 2].map(|i| p.2[i] + (q.2[i] - p.2[i]) * x));
+                            within.push(mid);
+                            without.push(mid);
+                        }
+                    }
+                    if without.len() > 2 {
+                        pieces.push(without);
+                    }
+                    inside = within;
+                    if inside.len() < 3 {
+                        break;
+                    }
+                }
+                let area = |p: &[Corner]| (2..p.len()).map(|i| cross(sz(&p[0].0), sz(&p[i - 1].0), sz(&p[i].0))).sum::<f64>();
+                if inside.len() > 2 && area(&inside) > 1e-3 { out.extend(pieces) } else { out.push(poly) }
+            }
+            left = out;
+        }
+        if left.len() == 1 && left[0].len() == 3 && left[0][0].0 == c[0].0 && left[0][1].0 == c[1].0 && left[0][2].0 == c[2].0 {
+            continue;
+        }
+        *keep = false;
+        for p in &left {
+            made.extend((2..p.len()).map(|i| ([p[0], p[i - 1], p[i]], o.mat[ti])));
+        }
+    }
+    if keep.iter().all(|&k| k) {
+        return;
+    }
+    let kept = |i: &mut usize| {
+        *i += 1;
+        keep[*i - 1]
+    };
+    let mut i = [0; 4];
+    o.tris.retain(|_| kept(&mut i[0]));
+    o.uvs.retain(|_| kept(&mut i[1]));
+    o.mat.retain(|_| kept(&mut i[2]));
+    o.surf.retain(|_| kept(&mut i[3]));
+    for (c, mat) in made {
+        let (mat, had) = (mesh.materials[mat].clone(), mesh.objects[oi].verts.len());
+        mesh.tri("overlays", c.map(|c| c.0), c.map(|c| c.1), &mat, "");
+        let o = &mut mesh.objects[oi];
+        for v in had..if lit { o.verts.len() } else { had } {
+            let c = c.iter().find(|c| (0..3).all(|k| (c.0[k] - o.verts[v][k]).abs() < 1e-9)).map_or([255.0; 3], |c| c.2);
+            o.colors.push(c.map(|x| x.round().clamp(0.0, 255.0) as u8));
+        }
+        if !o.blend.is_empty() {
+            o.blend.resize(o.verts.len(), 0.0);
+        }
+    }
+}
+
 /// `punch` with the mouth given by `mouth(floor)`: a simple polygon in the wall's plane, as
 /// (along the wall from `base`, height) with the wall's own `[-n.y, n.x]` along, for the floor's
 /// height under it; `extent` (the same) bounds where it may be. Returns the mouth's points in
@@ -653,5 +745,6 @@ pub(crate) fn punch_with(mesh: &mut Mesh, obj: usize, base: P2, n: P2, extent: &
             o.blend.resize(o.verts.len(), 0.0);
         }
     }
+    cut_strips(mesh, base, n, &mouth);
     Ok((mouth.iter().map(|q| [base[0] + t[0] * q[0], base[1] + t[1] * q[0], q[1]]).collect(), bottom))
 }

@@ -30,8 +30,7 @@
       ["plank", 64, 32, "mirror", "repeat"],
       ["post_wood", 32, 32, "repeat", "mirror"],
       ["haze", 16, 16, "clamp", "clamp"]
-    ],
-    "detailed": []
+    ]
   },
   "surfaces": {
     "about": "Surface type -> collision role (oot_import::level::ROLES), where the default read off the type (kit::default_role) is wrong. Type 5 is the Fire Temple's doorway floor (exit 3), at the foot of its shaft.",

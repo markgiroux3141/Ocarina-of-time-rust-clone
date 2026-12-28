@@ -19,7 +19,6 @@
    ["grey_tiles", 32, 32, "repeat", "repeat"],
    ["carpet", 32, 32, "mirror", "repeat"]
   ],
-  "detailed": [],
   "opaque": []
  },
  "surfaces": {},

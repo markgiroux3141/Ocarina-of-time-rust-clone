@@ -40,6 +40,7 @@ struct Tex {
     wrap: [u8; 2],
     cutout: bool,
     blend: Option<f32>,
+    cover: [f64; 2],
 }
 
 impl Texels {
@@ -64,6 +65,7 @@ impl Texels {
                     cutout: alpha == "cutout",
                     // translucent pieces (the waterfall) a little stronger than in the game, to read small
                     blend: (alpha == "blend").then(|| info.map_or(1.0, |i| i.opacity as f32).max(0.85)),
+                    cover: info.map_or([1, 1], |i| i.cover()).map(f64::from),
                 })
             });
             self.made.insert(name.to_string(), t);
@@ -172,7 +174,7 @@ pub fn render_view(piece: &Piece, lib: Option<&Library>, texels: &mut Texels, w:
                         continue;
                     }
                     let (s, tt) = (w0 * uv[0][0] + w1 * uv[1][0] + w2 * uv[2][0], w0 * uv[0][1] + w1 * uv[1][1] + w2 * uv[2][1]);
-                    let texel = tex.map_or([0.75, 0.75, 0.75, 1.0], |t| sample(t, s, 1.0 - tt));
+                    let texel = tex.map_or([0.75, 0.75, 0.75, 1.0], |t| sample(t, s / t.cover[0], (1.0 - tt) / t.cover[1]));
                     if tex.is_some_and(|t| t.cutout) && texel[3] < 0.5 {
                         continue;
                     }

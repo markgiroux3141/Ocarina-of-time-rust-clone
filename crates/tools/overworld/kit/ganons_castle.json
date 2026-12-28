@@ -9,7 +9,7 @@
  "textures": {
   "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
   "prefix": "gcs_",
-  "roles": ["small_blocks", "", "emblems", "stone", "", "", "", "", "dark_brick", "", "brick", "", "blocks", "stairs", "", "blue_rock", "", "cobbles", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "ice", "", "", "", "ice_floor", "", "", "", "", "", "", "", "", "", "", "", "", "", "mosaic", "", "", "", "", "", "", "", "", "lava"],
+  "roles": ["small_blocks", "", "emblems", "stone", "", "", "", "", "dark_brick", "", "brick", "", "blocks", "stairs", "", "blue_rock", "", "cobbles", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "ice", "ice_floor", "", "", "", "", "", "", "", "", "", "", "", "", "", "mosaic", "", "", "", "", "", "", "", "", "lava"],
   "checked": [
    ["stone", 32, 32, "repeat", "repeat"],
    ["blocks", 64, 32, "repeat", "repeat"],
@@ -25,7 +25,6 @@
    ["ice_floor", 32, 32, "repeat", "repeat"],
    ["stairs", 64, 32, "repeat", "repeat"]
   ],
-  "detailed": [],
   "opaque": []
  },
  "surfaces": {},

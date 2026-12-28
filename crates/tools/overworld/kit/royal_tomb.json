@@ -18,7 +18,6 @@
    ["slabs", 64, 64, "repeat", "repeat"],
    ["gravel", 32, 32, "repeat", "repeat"]
   ],
-  "detailed": [],
   "opaque": ["blocks", "rock", "glyphs", "slabs"]
  },
  "surfaces": {},

@@ -119,9 +119,6 @@ impl Ceilings {
         let name = |l: usize| if l == 0 { "the outline".to_string() } else { doc.regions.get(l - 1).map_or(format!("region {}", l - 1), |r| if r.name.is_empty() { format!("region {}", l - 1) } else { format!("region {} ({})", l - 1, r.name) }) };
         let any = (0..n).any(|l| matches!(ceiling(l), Some(Ceiling::Closed(_))));
         let mut out = Ceilings { own: (0..n).map(|_| None).collect(), owner: vec![None; n], parent: vec![None; n], zs: zs.to_vec(), polys, areas, boxes, enclosed: false, top: INF, any };
-        if !any {
-            return out;
-        }
         // parents: the innermost other loop round a point inside the loop's own faces
         for l in 1..n {
             let Some(f) = map.faces.iter().find(|f| f.region == l) else {
@@ -130,6 +127,9 @@ impl Ceilings {
             };
             let p = map.left_point(map.cycles[f.outer][0]);
             out.parent[l] = (0..n).filter(|&m| m != l && point_in_poly(p, &out.polys[m])).min_by(|&a, &b| out.areas[a].total_cmp(&out.areas[b]));
+        }
+        if !any {
+            return out;
         }
         // parents before children: by area, largest first
         let mut order: Vec<usize> = (0..n).collect();

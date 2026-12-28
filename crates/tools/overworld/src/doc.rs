@@ -624,6 +624,12 @@ pub struct Outline {
     /// What the floor is made of, by the theme's name for it (`Theme::floors`): its usual one if none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub floor: Option<String>,
+    /// What runs along the top of its walls and along their foot, there and in every region that
+    /// doesn't say (`Theme::edge`): each wall style's own if none, `theme::NONE` for nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_edge: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_foot: Option<String>,
     /// Bumps on the ground.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub noise: Option<Noise>,
@@ -698,6 +704,11 @@ pub struct Region {
     /// theme's rules: e.g. "vines" for a climbable face.
     #[serde(default)]
     pub edge: Option<String>,
+    /// What runs along the top of those walls and along their foot: as round it if none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_edge: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall_foot: Option<String>,
     /// What its floor is made of, by the theme's name for it (`Theme::floors`): the outline's if none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub floor: Option<String>,
@@ -1262,7 +1273,8 @@ pub struct Settings {
     /// How capped walls (the cliffs) are textured: "tiled" (the default: the caps keep their size
     /// and the middle repeats), "stretched_middle" (the caps keep their size, the middle is
     /// stretched once over the rest) or "stretched" (the texture once over the wall's height, as
-    /// wide as that keeps its shape: Kokiri's own way, blurrier on tall walls). See `WallTexture`.
+    /// wide as that keeps its shape: Kokiri's own way, blurrier on tall walls) or "parts" (the rock
+    /// at one grain, its grass and its foot strips of their own). See `WallTexture`.
     pub wall_texture: String,
     /// The level's theme ("kokiri", the default, or "kakariko"): how every style the document
     /// doesn't pin to a theme looks. `Theme::for_doc`.
@@ -1323,6 +1335,10 @@ pub enum WallTexture {
     StretchedMiddle,
     /// The texture once over the wall's height, growing across with it.
     Stretched,
+    /// Taken apart: the rock at one grain however tall the wall is, the grass and the foot strips along
+    /// its top and bottom (`WallStyle::body`, `edge`, `footing`). A wall whose edge or foot is chosen is
+    /// done so whatever this says.
+    Parts,
 }
 
 impl Settings {
@@ -1369,7 +1385,8 @@ impl Settings {
             "tiled" | "" => WallTexture::Tiled,
             "stretched_middle" => WallTexture::StretchedMiddle,
             "stretched" => WallTexture::Stretched,
-            w => return Err(format!("unknown wall_texture {w:?} (tiled, stretched_middle or stretched)")),
+            "parts" => WallTexture::Parts,
+            w => return Err(format!("unknown wall_texture {w:?} (parts, tiled, stretched_middle or stretched)")),
         };
         Ok(d)
     }

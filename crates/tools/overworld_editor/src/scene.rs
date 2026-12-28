@@ -179,7 +179,7 @@ impl Scene {
                     pf.iter().map(|q| q[0]).fold(f32::NEG_INFINITY, f32::max),
                     pf.iter().map(|q| q[1]).fold(f32::NEG_INFINITY, f32::max),
                 ];
-                tris.push(Tri { p: pf, uv: o.uvs[t].map(|u| [u[0] as f32, u[1] as f32]), c, mat: o.mat[t] as u16, bb });
+                tris.push(Tri { p: pf, uv: o.uvs[t].map(|u| mats[o.mat[t]].info.uv(u).map(|x| x as f32)), c, mat: o.mat[t] as u16, bb });
             }
         }
         // lowest first; on ties keep the builder's order

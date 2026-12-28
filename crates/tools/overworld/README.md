@@ -269,8 +269,17 @@ isn't lighter at high detail, but at medium `sketch_village` goes from 5,737 tri
 
 ## Wall texture (`settings.wall_texture`)
 
-How capped walls (the cliffs, the edge of the world's too) are textured (2026-10-05):
+How capped walls (the cliffs, the edge of the world's too) are textured (2026-10-05, `parts` 2026-12-27):
 
+- `parts`: the wall taken apart ([ADR 0117](../../../docs/adr/0117-second-layers-and-walls-in-parts.md)). Its rock is one band at one
+  grain, v counting from z 0. Its grass and its foot are strips over it (`overlays`, decals, no collision), at their own size along
+  the wall's top and foot, on slopes too. On a wall too low for both they're squashed, to 0.6 at least, then cut off. Where an edge's
+  top is cut out (the skyline), the rock stops short of it. Openings and doorways are cut through the strips.
+  `outline.wall_edge` / `wall_foot` and a region's own choose others, by wall style name or `none` (`Theme::edge_names`,
+  `foot_names`: every style with caps, and what a theme trims its rooms with); a region that doesn't say has what's round it. A
+  choice takes that wall apart whatever this setting is. The pictures are made from the library's (`grow.rs`):
+  `<tex>@body<r0>-<r1>` grown to 64 x 64, `@laid<r0>-<n>` for courses (`caps.laid`), `@edge<cap>-<n>`, `@foot<cap>-<n>`,
+  `@strip`. To see them all: `PARTS_OUT=<dir> cargo test -p overworld --test themes every_wall`.
 - `tiled` (the default): the grassy top and bottom caps keep their size and the rock between repeats, so every wall is
   as sharp as a short one (see Automatic texturing).
 - `stretched_middle`: the caps keep their size and the rock between is stretched once over the rest of the wall. The
@@ -281,7 +290,10 @@ How capped walls (the cliffs, the edge of the world's too) are textured (2026-10
   doesn't line up. Embankment sides and the rock under bridges stay top-anchored; rocks and standalone arches follow
   the setting (see Rocks and arches). Test: `walls_tile_or_stretch`.
 
-`sketch_village`, triangles at high / medium / low: tiled 11,075 / 5,589 / 3,960, middle stretched 9,043 / 5,589 /
+`sketch_village` in parts: 9,633 / 3,800 / 2,746 triangles, against 11,076 / 3,637 / 2,653 tiled; collision vertices 3,422 / 1,502 / 1,138
+against 5,546 / 1,849 / 1,361.
+
+Earlier numbers, triangles at high / medium / low: tiled 11,075 / 5,589 / 3,960, middle stretched 9,043 / 5,589 /
 3,960 (the same at medium and low: one middle band either way), stretched 7,007 / 4,145 / 3,028. Before the middle grew
 (below), tiled was 13,467 / 5,737 / 4,076.
 
@@ -560,7 +572,9 @@ lake's water...) aren't in the glbs. Each manifest's pieces' `about`s say where 
 
 **Textures.** `textures.roles[N]` names material N (`room_<r>_<opa|xlu>_mat<N>`); unnamed ones export as `mat<N>`, and
 every texture is `<prefix><role>.png`. `checked` (role, width, height, wraps) guards the roles a theme uses against a
-re-extraction reordering materials; `detailed` grounds bake in their detail texture; `opaque` roles export solid
+re-extraction reordering materials; a material the original draws with two textures exports as both, mixed into one
+picture as the console does it (`kit::mix_layers`; `mix` in textures.json says how many repeats the picture covers, up
+to 16 where the second texture is the larger); `opaque` roles export solid
 (intensity-alpha textures whose alpha is their brightness, which the extract marks cut-out: Hyrule Castle's bricks).
 
 **Pieces.** Names are unique across every region (`Kit::load_all` refuses two alike), each carrying its region's prefix
@@ -1100,7 +1114,7 @@ plain style the theme doesn't have falls back to the theme's own walls, reported
 (spot04), `kak_` from Kakariko Village (spot01) and so on, each with its material role table and a size and wrap check
 on the roles its theme draws with. A texture name can transform a library texture whole: `<tex>@swap` swaps u and v
 (the desert's sandstone, its strata running along v, laid along a wall), `<tex>@t<nx>x<ny>` repeats it (a 2:1 ground
-made square for a floor's single `tile`). A theme without its own stairs borrows Kakariko's. Both scenes' grounds mix the camo with a finer detail texture, baked into one (`ground_with_detail`). The
+made square for a floor's single `tile`). A theme without its own stairs borrows Kakariko's. The
 library loads every theme's folder as one (`Library::load_all`), and a theme can borrow another's texture by name:
 Kakariko has no water, hedge or rope textures, so it uses Kokiri's.
 
@@ -1130,7 +1144,7 @@ each class to a material, a tiling and overlays:
 
 | Geometry | Rule | Kokiri |
 |---|---|---|
-| Floors, the bank | World-projected UVs: seamless across faces, regions and the bank | `ground`, 400 per tile: Kokiri's two textures as the game mixes them, the camo with a detail texture eight times finer (`kit::ground_with_detail`, 256 x 256) |
+| Floors, the bank | World-projected UVs: seamless across faces, regions and the bank | `ground`, 400 per tile: Kokiri's two textures as the game mixes them, the camo with a detail texture eight times finer (`kit::mix_layers`, 256 x 256) |
 | Pond beds, water | World-projected | `ground`; `water` at 54 per tile |
 | Walls | First matching `wall_rules` entry: over water, then height | Shore `cliff_strip_dark`; up to 75 high `cliff_strip` (ledge); taller `cliff` |
 | | A region's `edge` overrides the rules for its own walls | e.g. `vines` |

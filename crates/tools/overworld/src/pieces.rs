@@ -55,7 +55,6 @@ impl Manifest {
             prefix: self.textures.prefix.clone(),
             roles: self.textures.roles.clone(),
             checked: self.textures.checked.clone(),
-            detailed: self.textures.detailed.clone(),
             opaque: self.textures.opaque.clone(),
         }
     }
@@ -1283,7 +1282,7 @@ mod tests {
             [[0.0, 0.0, 100.0], [100.0, 0.0, 100.0], [100.0, 100.0, 100.0], [0.0, 100.0, 100.0]],
             [[-50.0, 0.0, 0.0], [150.0, 0.0, 0.0], [150.0, 0.0, 100.0], [-50.0, 0.0, 100.0]],
         ]);
-        let sc = SceneTextures { theme: "t".into(), label: String::new(), glb: String::new(), prefix: "t_".into(), roles: vec![], checked: vec![], detailed: vec![], opaque: vec![] };
+        let sc = SceneTextures { theme: "t".into(), label: String::new(), glb: String::new(), prefix: "t_".into(), roles: vec![], checked: vec![], opaque: vec![] };
         close_sides(&mut p, &CloseSides { material: "side".into(), tile: 100.0, collide: Some("wood".into()) }, &sc);
         // the other three edges get a band each, which collides
         assert_eq!(p.tris.len(), 4 + 3 * 2);

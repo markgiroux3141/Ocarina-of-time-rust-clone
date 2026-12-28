@@ -28,8 +28,7 @@
       ["forest_trunks", 64, 64, "repeat", "clamp"],
       ["log_bark", 32, 32, "repeat", "repeat"],
       ["water", 32, 32, "repeat", "repeat"]
-    ],
-    "detailed": []
+    ]
   },
   "surfaces": {
     "about": "Surface type -> collision role (oot_import::level::ROLES), where the default read off the type (kit::default_role) is wrong."

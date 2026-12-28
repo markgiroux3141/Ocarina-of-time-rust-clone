@@ -29,8 +29,7 @@
       ["planks", 32, 32, "repeat", "repeat"],
       ["post_wood", 32, 32, "repeat", "repeat"],
       ["fence", 32, 64, "repeat", "clamp"]
-    ],
-    "detailed": []
+    ]
   },
   "surfaces": {
     "about": "Surface type -> collision role (oot_import::level::ROLES), where the default read off the type (kit::default_role) is wrong."

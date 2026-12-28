@@ -661,7 +661,7 @@ impl View3d {
                 for c in 0..3 {
                     let v = o.verts[tri[c]];
                     let col = o.colors.get(tri[c]).copied().unwrap_or([255, 255, 255]);
-                    let uv = o.uvs[t][c];
+                    let uv = mats[m].info.uv(o.uvs[t][c]);
                     // a blend material's alpha is how much of its second texture shows
                     let a = match (&mats[m].overlay, o.blend.get(tri[c])) {
                         (Some(_), Some(w)) => (w * 255.0).round().clamp(0.0, 255.0) as u8,

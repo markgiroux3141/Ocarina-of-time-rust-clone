@@ -9,7 +9,7 @@
  "textures": {
   "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
   "prefix": "fot_",
-  "roles": ["", "stone", "", "", "relief", "", "", "", "", "", "", "", "", "leaves", "", "blocks", "", "", "", "", "", "coffers", "", "", "stairs", "", "", "brick", "mossy_brick", "", "", "", "", "", "", "", "", "", "", "ivy", "grass", "arches", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "checkers", "carpet_boards"],
+  "roles": ["", "stone", "", "", "relief", "", "", "", "", "", "", "", "", "leaves", "", "blocks", "", "", "", "", "", "coffers", "", "", "stairs", "", "", "brick", "mossy_brick", "", "", "", "", "", "", "", "", "", "", "ivy", "grass", "arches", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "checkers", "carpet_boards"],
   "checked": [
    ["stone", 32, 32, "repeat", "repeat"],
    ["brick", 32, 32, "mirror", "repeat"],
@@ -25,7 +25,6 @@
    ["leaves", 32, 32, "repeat", "repeat"],
    ["stairs", 64, 32, "repeat", "repeat"]
   ],
-  "detailed": [],
   "opaque": ["blocks"]
  },
  "surfaces": {},

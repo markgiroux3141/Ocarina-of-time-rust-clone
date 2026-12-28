@@ -542,7 +542,7 @@ impl App {
         if self.doc.carved.is_none() {
             section(ui, "pal carve", "This room is drawn", None, true, |ui| {
                 hint(ui, "It follows its plan: move a corner and its walls come along. Carved, it's the faces it has now, to push, cut and paint one by one in 3D, and the plan's tools leave it alone.");
-                hint(ui, "There's no way back but undo, so draw what you can first: its walls, floors, ledges and stairs.");
+                hint(ui, "There's no way back but undo, so draw what you can first: its walls, floors, ledges and stairs. The strips along its walls' edges and feet stay behind.");
                 if !overworld::build::has_ceiling(&self.doc) {
                     widgets::callout(ui, "Only a room with a ceiling can be carved. Give it one in its settings: click its outline.", style::WARN);
                 } else if widgets::button(ui, Some(Icon::Carve), "Carve this room", None, false).clicked() {

@@ -28,6 +28,21 @@ pub struct TexInfo {
     /// Drawn on a surface it lies on (N64 decal depth mode), such as a door's shadow.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub decal: bool,
+    /// Two of the original's textures in one picture (`Mix`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mix: Option<Mix>,
+}
+
+/// The original draws much of its ground and walls with two textures at once, the second several
+/// times finer (grain) or several times larger (blotches that hide the repeats). The library has
+/// them mixed in one picture (`kit::mix_layers`), as large as it has to be before both repeat.
+/// `TexInfo::size` stays the first texture's own, and texture coordinates count its repeats.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Mix {
+    /// How many of the first texture's repeats the picture covers, across and up.
+    pub cover: [u32; 2],
+    /// The picture's own size.
+    pub size: [u32; 2],
 }
 
 fn repeat() -> String {
@@ -45,7 +60,28 @@ fn one() -> f64 {
 
 impl TexInfo {
     pub fn plain(name: &str) -> TexInfo {
-        TexInfo { file: format!("{name}.png"), size: vec![], wrap_u: repeat(), wrap_v: repeat(), alpha: opaque(), opacity: 1.0, cull: back(), decal: false }
+        TexInfo { file: format!("{name}.png"), size: vec![], wrap_u: repeat(), wrap_v: repeat(), alpha: opaque(), opacity: 1.0, cull: back(), decal: false, mix: None }
+    }
+
+    /// How many repeats its picture covers, across and up.
+    pub fn cover(&self) -> [u32; 2] {
+        self.mix.as_ref().map_or([1, 1], |m| m.cover)
+    }
+
+    /// Where a texture coordinate (v up) falls in its picture.
+    pub fn uv(&self, uv: [f64; 2]) -> [f64; 2] {
+        match self.cover() {
+            [1, 1] => uv,
+            [cu, cv] => [uv[0] / cu as f64, 1.0 - (1.0 - uv[1]) / cv as f64],
+        }
+    }
+
+    /// How many of its picture's rows are one of its own.
+    fn finer(&self) -> u32 {
+        match (&self.mix, self.size.get(1)) {
+            (Some(m), Some(&h)) if h > 0 => (m.size[1] / (h * m.cover[1])).max(1),
+            _ => 1,
+        }
     }
 
     /// Flags in the GE64 OBJ dialect's material names, which pd-walk reads: per-axis clamp and
@@ -127,6 +163,51 @@ fn bilinear(w: u32, h: u32, px: &[u8], x: f64, y: f64) -> [f64; 4] {
 /// vertically if `mirror`: a capped wall's middle, so one band can repeat it as often as needed.
 pub fn derived_name(base: &str, r0: u32, r1: u32, mirror: bool) -> String {
     format!("{base}@{r0}-{r1}{}", if mirror { "m" } else { "" })
+}
+
+/// A part of a wall's texture (`grow.rs`), named `<base>@<part>`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Part {
+    /// `body<r0>-<r1>`: those rows, grown to a square that repeats both ways.
+    Body(u32, u32),
+    /// `laid<r0>-<n>`: `n` rows from `r0`, made to repeat: a wall laid in courses.
+    Laid(u32, u32),
+    /// `edge<cap>-<n>`: the first `n` rows, cut out below the first `cap`, to lie on another's.
+    Edge(u32, u32),
+    /// `foot<cap>-<n>`: the last `n` rows, cut out above the last `cap`.
+    Foot(u32, u32),
+    /// `strip`: all of it, to lie on another's.
+    Strip,
+}
+
+impl Part {
+    pub fn of(self, base: &str) -> String {
+        match self {
+            Part::Body(a, b) => format!("{base}@body{a}-{b}"),
+            Part::Laid(a, b) => format!("{base}@laid{a}-{b}"),
+            Part::Edge(a, b) => format!("{base}@edge{a}-{b}"),
+            Part::Foot(a, b) => format!("{base}@foot{a}-{b}"),
+            Part::Strip => format!("{base}@strip"),
+        }
+    }
+}
+
+fn parse_part(name: &str) -> Option<(&str, Part)> {
+    let (base, rest) = name.rsplit_once('@')?;
+    if rest == "strip" {
+        return Some((base, Part::Strip));
+    }
+    let (kind, rows) = rest.split_at_checked(4)?;
+    let (a, b) = rows.split_once('-')?;
+    let (a, b) = (a.parse().ok()?, b.parse().ok()?);
+    let part = match kind {
+        "body" if b > a => Part::Body(a, b),
+        "laid" if b > 0 => Part::Laid(a, b),
+        "edge" if b > a => Part::Edge(a, b),
+        "foot" if b > a => Part::Foot(a, b),
+        _ => return None,
+    };
+    Some((base, part))
 }
 
 /// A texture transformed whole: `<base>@swap` has u and v swapped (a texture whose stripes run
@@ -240,6 +321,7 @@ impl Library {
             return TexInfo {
                 file: format!("{}+{}-{tag}.png", stem(&b.file), stem(&o.file)),
                 size: b.size.iter().map(|x| x * 128u32.div_ceil(*x.max(&1)).max(1)).collect(),
+                mix: b.mix.as_ref().map(|m| Mix { cover: m.cover, size: m.size.map(|x| x * 128u32.div_ceil(m.size[0].max(1)).max(1)) }),
                 decal: false,
                 ..b
             };
@@ -250,8 +332,21 @@ impl Library {
             let tag = name.rsplit_once('@').map_or("", |x| x.1);
             let (w, h) = (b.size.first().copied().unwrap_or(0), b.size.get(1).copied().unwrap_or(0));
             return match tr {
-                Transform::Swap => TexInfo { file: format!("{stem}-{tag}.png"), size: vec![h, w], wrap_u: b.wrap_v.clone(), wrap_v: b.wrap_u.clone(), ..b },
-                Transform::Tile(nx, ny) => TexInfo { file: format!("{stem}-{tag}.png"), size: vec![w * nx, h * ny], ..b },
+                Transform::Swap => TexInfo { file: format!("{stem}-{tag}.png"), size: vec![h, w], wrap_u: b.wrap_v.clone(), wrap_v: b.wrap_u.clone(), mix: b.mix.as_ref().map(|m| Mix { cover: [m.cover[1], m.cover[0]], size: [m.size[1], m.size[0]] }), ..b },
+                Transform::Tile(nx, ny) => TexInfo { file: format!("{stem}-{tag}.png"), size: vec![w * nx, h * ny], mix: b.mix.as_ref().map(|m| Mix { cover: m.cover, size: [m.size[0] * nx, m.size[1] * ny] }), ..b },
+            };
+        }
+        if let Some((base, part)) = parse_part(name) {
+            let b = self.get(base);
+            let file = format!("{}-{}.png", b.file.strip_suffix(".png").unwrap_or(&b.file), name.rsplit_once('@').map_or("", |x| x.1));
+            let (w, side) = (b.size.first().copied().unwrap_or(0), crate::grow::SIDE as u32);
+            let clamp = || "clamp".to_string();
+            return match part {
+                // as wide as the console holds, it's twice across a texture half as wide
+                Part::Body(..) => TexInfo { file, size: vec![w, side], wrap_u: repeat(), wrap_v: repeat(), alpha: opaque(), mix: Some(Mix { cover: [(side / w.max(1)).max(1), 1], size: [side, side] }), ..b },
+                Part::Laid(_, n) => TexInfo { file, size: vec![w, n], wrap_v: repeat(), alpha: opaque(), mix: None, ..b },
+                Part::Edge(_, n) | Part::Foot(_, n) => TexInfo { file, size: vec![w, n], wrap_v: clamp(), alpha: "cutout".into(), decal: true, mix: None, ..b },
+                Part::Strip => TexInfo { file, wrap_v: clamp(), decal: true, ..b },
             };
         }
         if let Some((base, r0, r1, mirror)) = parse_derived(name) {
@@ -261,6 +356,7 @@ impl Library {
                 file: format!("{stem}-rows{r0}-{r1}.png"),
                 size: b.size.first().map(|&w| vec![w, r1.saturating_sub(r0)]).unwrap_or_default(),
                 wrap_v: if mirror { "mirror".into() } else { "repeat".into() },
+                mix: b.mix.as_ref().map(|m| Mix { cover: [m.cover[0], 1], size: [m.size[0], r1.saturating_sub(r0) * b.finer()] }),
                 ..b
             };
         }
@@ -275,16 +371,17 @@ impl Library {
             let k = 128u32.div_ceil(bw).max(1);
             let (w, h) = (bw * k, bh * k);
             let (c0, c1) = (c.cols[0].min(ow - 1) as f64, c.cols[1].min(ow) as f64);
-            let period = (w / c.repeats.max(1)) as f64;
+            let cover = self.get(c.base).cover();
+            let period = [w / (c.repeats.max(1) * cover[0]), h / (c.repeats.max(1) * cover[1])].map(|p| p.max(1) as f64);
             let mut out = Vec::with_capacity((w * h * 4) as usize);
             for y in 0..h {
                 for x in 0..w {
                     let g = bilinear(bw, bh, &bpx, (x as f64 + 0.5) / k as f64 - 0.5, (y as f64 + 0.5) / k as f64 - 0.5);
                     // across: the strip's middle columns, there and back; along: its rows, repeating
-                    let u = ((x as f64 + 0.5) % period) / period * 2.0;
+                    let u = ((x as f64 + 0.5) % period[0]) / period[0] * 2.0;
                     let u = if u < 1.0 { u } else { 2.0 - u };
                     let ox = c0 + u * (c1 - 1.0 - c0);
-                    let oy = ((y as f64 + 0.5) % period) / period * oh as f64 - 0.5;
+                    let oy = ((y as f64 + 0.5) % period[1]) / period[1] * oh as f64 - 0.5;
                     let o = bilinear(ow, oh, &opx, ox, oy);
                     let a = (o[3] / 255.0 * c.opacity).clamp(0.0, 1.0);
                     for k in 0..3 {
@@ -310,9 +407,22 @@ impl Library {
             }
             return Some((nw, nh, out));
         }
+        if let Some((base, part)) = parse_part(name) {
+            let p = self.rgba(base)?;
+            let h = p.1;
+            let fits = |n: u32| (n <= h).then_some(n as usize);
+            return Some(match part {
+                Part::Body(r0, r1) => crate::grow::body(&p, r0 as usize, fits(r1)?),
+                Part::Laid(r0, n) => crate::grow::laid(&p, r0 as usize, fits(r0 + n)? - r0 as usize),
+                Part::Edge(cap, n) => crate::grow::strip(&p, cap as usize, fits(n)?, false),
+                Part::Foot(cap, n) => crate::grow::strip(&p, cap as usize, fits(n)?, true),
+                Part::Strip => p,
+            });
+        }
         if let Some((base, r0, r1, _)) = parse_derived(name) {
             let (w, h, px) = self.rgba(base)?;
-            let (r0, r1) = (r0.min(h), r1.min(h));
+            let k = self.get(base).finer();
+            let (r0, r1) = ((r0 * k).min(h), (r1 * k).min(h));
             if r1 <= r0 {
                 return None;
             }
@@ -323,7 +433,7 @@ impl Library {
 
     /// A texture as PNG bytes, to go next to a level: the library's file, or a derived one made.
     pub fn png(&self, name: &str) -> Option<Vec<u8>> {
-        if parse_composite(name).is_some() || parse_transform(name).is_some() || parse_derived(name).is_some() {
+        if parse_composite(name).is_some() || parse_transform(name).is_some() || parse_part(name).is_some() || parse_derived(name).is_some() {
             let (w, h, px) = self.rgba(name)?;
             return Some(encode_png(w, h, &px));
         }
@@ -334,6 +444,25 @@ impl Library {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_mixed_picture_covers_several_repeats() {
+        let dir = std::env::temp_dir().join(format!("ow_tex_mix_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        // two repeats across of a 1 x 2 texture, drawn twice as fine down
+        let px: Vec<u8> = (0..4u8).flat_map(|y| [0, 1u8].map(|x| [x * 100, y * 10, 0, 255])).flatten().collect();
+        std::fs::write(dir.join("m.png"), encode_png(2, 4, &px)).unwrap();
+        let info = r#"{"m": {"file": "m.png", "size": [1, 2], "wrap_u": "repeat", "wrap_v": "repeat", "alpha": "opaque", "opacity": 1.0, "cull": "back", "mix": {"cover": [2, 1], "size": [2, 4]}}}"#;
+        std::fs::write(dir.join("textures.json"), info).unwrap();
+        let lib = Library::load(&dir).unwrap();
+        let t = lib.get("m");
+        assert_eq!((t.uv([1.0, 1.0]), t.uv([2.0, 0.0])), ([0.5, 1.0], [1.0, 0.0]));
+        // its second row is the picture's lower two
+        let (w, h, px) = lib.rgba("m@1-2").unwrap();
+        assert_eq!((w, h, px[1], px[5 + 4 * 2]), (2, 2, 20, 30));
+        assert_eq!(lib.get("m@1-2").cover(), [2, 1]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn transforms_swap_and_tile_whole_textures() {

@@ -195,13 +195,13 @@ pub fn cut(d: &Doorway, rooms: [&mut Mesh; 2], labels: [&str; 2]) -> Result<(), 
     for k in 0..2 {
         cuts.push(mouth(d, &sides[k], rooms[k], dirs[k], sill, labels[k])?);
     }
-    let before: Vec<_> = (0..2).map(|k| rooms[k].objects[sides[k].obj].clone()).collect();
+    let before: Vec<_> = (0..2).map(|k| rooms[k].objects.clone()).collect();
     for k in 0..2 {
         let (s, m) = (&sides[k], &cuts[k]);
         let extent = [[m[0][0], sill - 5.0], m[2]];
         if let Err(e) = punch_with(rooms[k], s.obj, s.base, s.n, &extent, &|_| Ok(m.clone())) {
             for (j, was) in before.into_iter().enumerate() {
-                rooms[j].objects[sides[j].obj] = was;
+                rooms[j].objects = was;
             }
             return Err(format!("the wall of {}: {e}", labels[k]));
         }
@@ -371,6 +371,27 @@ mod tests {
     }
 
     /// A door has an unseen wall on either side of it, that looks away from it.
+    /// The strips along a wall stop at its openings, and lie on what's left of it.
+    #[test]
+    fn a_doorway_goes_through_a_walls_strips() {
+        let l = two(0.0, |d| {
+            d.settings.wall_texture = "parts".into();
+            d.outline.wall_foot = Some("cliff".into());
+            d.rooms[0].outline.wall_edge = Some("none".into());
+        });
+        assert_eq!(l.problems, [""; 0]);
+        for (y, z) in [(50.0, 50.0), (22.0, 3.0), (78.0, 99.0)] {
+            assert_eq!(crossed(&l, &[0, 1], [-100.0, y, z], [140.0, y, z]), 0, "({y}, {z}) is in the way");
+        }
+        // beside it: both walls and the foot of each; above it the walls and the first one's edge
+        assert_eq!(crossed(&l, &[0, 1], [-100.0, 10.0, 5.0], [140.0, 10.0, 5.0]), 4);
+        assert_eq!(crossed(&l, &[0, 1], [-100.0, 50.0, 298.0], [140.0, 50.0, 298.0]), 3);
+        for o in l.mesh.objects.iter().filter(|o| o.name == "overlays") {
+            assert_eq!(o.colors.len(), o.verts.len());
+            assert!(o.tris.len() == o.uvs.len() && o.tris.len() == o.mat.len() && o.tris.len() == o.surf.len());
+        }
+    }
+
     #[test]
     fn a_door_stops_whoever_doesnt_open_it() {
         let stops = |l: &Level| -> Vec<(u8, P3, [P3; 3])> {

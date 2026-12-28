@@ -7,6 +7,8 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+use crate::textures::Part;
+
 /// The built-in themes, one per region, in the order the editor lists them; each draws from its region's texture library
 /// (`kit::scenes`) and may borrow others' textures by name.
 pub const BUILTIN: [&str; 36] = [
@@ -431,6 +433,23 @@ pub struct Caps {
     /// an embankment's sides: the texture keeps its size and its grass lip follows the top edge.
     #[serde(default)]
     pub anchor: String,
+    /// Laid in courses: this many rows of its middle are a whole number of them, and repeat as they
+    /// are when the wall is taken apart (`WallStyle::body`). 0: rock, which is grown.
+    #[serde(default)]
+    pub laid: u32,
+    /// How much of its top is cut out, the skyline (a share of the texture).
+    #[serde(default)]
+    pub open: f64,
+}
+
+/// A strip that runs along a wall's edge or foot, over whatever the wall is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Along {
+    pub material: String,
+    pub tile: f64,
+    pub height: f64,
+    /// How much of its height, from the top, has the sky showing through: the wall stops short of it.
+    pub open: f64,
 }
 
 impl Caps {
@@ -509,6 +528,42 @@ pub struct WallStyle {
     pub foot: Option<Strip>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trim: Option<Strip>,
+}
+
+/// No strip, where one is chosen (`Theme::edge`).
+pub const NONE: &str = "none";
+
+impl Caps {
+    /// The texture's rows, how many are its top or its foot, and how many the strip cut from it takes:
+    /// enough past them for their shadow.
+    fn strip_rows(&self, share: f64) -> (u32, u32) {
+        let cap = (share * self.rows as f64).round() as u32;
+        (cap, (cap + self.rows.div_ceil(5)).min(self.rows * 7 / 10))
+    }
+}
+
+impl WallStyle {
+    /// Its texture's top as a strip of its own, for a style that has one.
+    pub fn edge(&self) -> Option<Along> {
+        self.strip(|c| c.top, "~edge").map(|s| Along { open: self.caps.as_ref().map_or(0.0, |c| c.open * c.tile_v), ..s })
+    }
+
+    /// Its texture's foot as a strip of its own.
+    pub fn footing(&self) -> Option<Along> {
+        self.strip(|c| c.bottom, "~foot")
+    }
+
+    fn strip(&self, share: impl Fn(&Caps) -> f64, part: &str) -> Option<Along> {
+        let c = self.caps.as_ref().filter(|c| c.rows > 0 && share(c) > 0.0)?;
+        Some(Along { material: format!("{}{part}", self.material), tile: self.tile_u, height: c.strip_rows(share(c)).1 as f64 / c.rows as f64 * c.tile_v, open: 0.0 })
+    }
+
+    /// The rock between, on its own: its material, and how high one repeat of it is.
+    pub fn body(&self) -> Option<(String, f64)> {
+        let c = self.caps.as_ref().filter(|c| c.rows > 0)?;
+        let rows = if c.laid > 0 { c.laid } else { crate::grow::SIDE as u32 };
+        Some((format!("{}~body", self.material), rows as f64 / c.rows as f64 * c.tile_v))
+    }
 }
 
 /// A strip of a wall in a style of its own, `height` tall.
@@ -640,6 +695,51 @@ impl Theme {
         plain.into_iter().chain(pinned).collect()
     }
 
+    /// The strip for a wall's edge that a document calls `name`: the top of a wall style that has one, or
+    /// what some theme trims its walls with.
+    pub fn edge(&self, name: &str) -> Option<Along> {
+        self.wall_styles.get(name)?.edge().or_else(|| self.whole_strip(name, |s| &s.trim))
+    }
+
+    /// The strip for a wall's foot that a document calls `name`.
+    pub fn footing(&self, name: &str) -> Option<Along> {
+        self.wall_styles.get(name)?.footing().or_else(|| self.whole_strip(name, |s| &s.foot))
+    }
+
+    fn whole_strip(&self, name: &str, of: impl Fn(&WallStyle) -> &Option<Strip>) -> Option<Along> {
+        let height = self.wall_styles.values().filter_map(|s| of(s).as_ref()).find(|s| s.style == name)?.height;
+        let ws = self.wall_styles.get(name)?;
+        Some(Along { material: format!("{}~strip", ws.material), tile: ws.tile_u, height, open: 0.0 })
+    }
+
+    /// The edges there are to choose from, and the feet: `NONE`, the theme's own, then the other
+    /// themes'. A texture several styles draw is there once, by the plainest of their names.
+    pub fn edge_names(&self) -> Vec<String> {
+        self.strip_names(|n| self.edge(n))
+    }
+
+    pub fn foot_names(&self) -> Vec<String> {
+        self.strip_names(|n| self.footing(n))
+    }
+
+    fn strip_names(&self, of: impl Fn(&str) -> Option<Along>) -> Vec<String> {
+        let plain = |n: &str| ["cliff", "ledge", "brick"].iter().position(|p| *p == n.rsplit(':').next().unwrap_or(n)).unwrap_or(match n.rsplit(':').next().unwrap_or(n) {
+            "shore" | "vines" | "boundary_cliff" | "embankment" | "terrace" => 9,
+            _ => 5,
+        });
+        let names = self.style_names();
+        let mut best: BTreeMap<String, &String> = BTreeMap::new();
+        for n in &names {
+            let Some(s) = of(n) else { continue };
+            let e = best.entry(self.texture_name(&s.material)).or_insert(n);
+            if (e.contains(':'), plain(e)) > (n.contains(':'), plain(n)) {
+                *e = n;
+            }
+        }
+        let kept: Vec<&String> = best.into_values().collect();
+        std::iter::once(NONE.to_string()).chain(names.iter().filter(|n| kept.contains(n)).cloned()).collect()
+    }
+
     /// The floors a document can name, sorted as `style_names` is.
     pub fn floor_names(&self) -> Vec<String> {
         let (plain, pinned): (Vec<String>, Vec<String>) = self.floors.keys().cloned().partition(|k| !k.contains(':'));
@@ -673,6 +773,21 @@ impl Theme {
                 }
                 None => name,
             };
+        }
+        if let Some((base, part)) = role.rsplit_once('~') {
+            let name = self.texture_name(base);
+            let caps = || self.wall_styles.values().filter(|w| w.material == base).find_map(|w| w.caps.as_ref().filter(|c| c.rows > 0));
+            let part = match (part, caps()) {
+                ("strip", _) => Part::Strip,
+                ("edge", Some(c)) => { let (cap, n) = c.strip_rows(c.top); Part::Edge(cap, n) }
+                ("foot", Some(c)) => { let (cap, n) = c.strip_rows(c.bottom); Part::Foot(cap, n) }
+                ("body", Some(c)) => {
+                    let (r0, r1) = ((c.top * c.rows as f64).round() as u32, c.rows - (c.bottom * c.rows as f64).round() as u32);
+                    if c.laid > 0 { Part::Laid(r0, c.laid) } else { Part::Body(r0, r1) }
+                }
+                _ => return name,
+            };
+            return part.of(&name);
         }
         self.textures.get(role).cloned().unwrap_or_else(|| role.to_string())
     }

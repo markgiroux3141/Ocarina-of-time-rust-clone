@@ -32,8 +32,7 @@
       ["rope_fence", 64, 64, "repeat", "clamp"],
       ["post_red", 16, 32, "repeat", "repeat"],
       ["steps", 64, 32, "repeat", "repeat"]
-    ],
-    "detailed": []
+    ]
   },
   "surfaces": {
     "about": "Surface type -> collision role (oot_import::level::ROLES), where the default read off the type (kit::default_role) is wrong."

@@ -26,7 +26,6 @@
    ["cave_floor", 32, 32, "repeat", "repeat"],
    ["ash", 32, 32, "repeat", "repeat"]
   ],
-  "detailed": [],
   "opaque": []
  },
  "surfaces": {},

@@ -1,6 +1,7 @@
 # Textures that fit any shape
 
-- **Status:** a proposal (2026-12-27). Nothing here is built. The pictures are mock-ups, in `out/trial/textures/` (not in the
+- **Status:** a proposal (2026-12-27). Items 1 and 2 are built ([ADR 0117](../adr/0117-second-layers-and-walls-in-parts.md)); 3 to 6
+  aren't. "Today" below is before that. The pictures are mock-ups, in `out/trial/textures/` (not in the
   repo: they're made from the ROM's textures), and so are the scripts that drew them.
 - **Asked for:** texturing that bends to the shape. A wall with grass at its foot can only repeat or stretch today.
 
@@ -19,9 +20,9 @@
 
 ## What to build, in order
 
-1. **Both layers, everywhere the original has them.** A material gets a second texture with its own size and strength. The
+1. **Both layers, everywhere the original has them** (built)**.** A material gets a second texture with its own size and strength. The
    renderer can already draw two at once. This is a repair more than an idea, and it helps every place already made.
-2. **Walls in three parts: edge, body, foot.** The body keeps one grain at any height. The edge and the foot are strips
+2. **Walls in three parts: edge, body, foot** (built)**.** The body keeps one grain at any height. The edge and the foot are strips
    that keep their own size and follow the wall's top and bottom, on slopes too. The builder takes the original's cliffs apart by itself.
    Then any edge goes on any wall: grass on tomb blocks, snow on bark. In the editor: *Edge*, *Wall* and *Foot*, each a
    choice, and *none* is one.

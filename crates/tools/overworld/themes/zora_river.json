@@ -105,7 +105,7 @@
         "rows": 64,
         "top": 0.0625,
         "bottom": 0.0625,
-        "mirror": true
+        "mirror": true, "laid": 53
       }
     },
     "pillar_rock": {

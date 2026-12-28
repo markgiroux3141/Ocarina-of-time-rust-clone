@@ -622,7 +622,7 @@ pub fn base_z(doc: &Doc, shapes: &Shapes, p: P2) -> f64 {
 pub fn new_region(doc: &Doc, nodes: Vec<P2>, z: f64) -> Region {
     let names: Vec<&str> = doc.regions.iter().map(|r| r.name.as_str()).collect();
     let name = (1..).map(|i| format!("region {i}")).find(|n| !names.contains(&n.as_str())).unwrap();
-    Region { name, nodes: nodes.into_iter().map(|p| vec![p[0], p[1]]).collect(), z, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None }
+    Region { wall_edge: None, wall_foot: None, name, nodes: nodes.into_iter().map(|p| vec![p[0], p[1]]).collect(), z, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None }
 }
 
 pub fn new_path(doc: &Doc, nodes: Vec<P2>) -> Path {
@@ -759,12 +759,12 @@ pub fn blank_doc() -> Doc {
             vec![(2000.0 * a.cos()).round(), (1400.0 * a.sin()).round()]
         })
         .collect();
-    // new levels start light and low-poly, as the game's own: low detail, hard edges, walls
-    // textured once over their height (a document without these settings keeps the old defaults)
+    // new levels start light and low-poly, as the game's own: low detail and hard edges, and walls
+    // in parts (a document without these settings keeps the old defaults)
     serde_json::from_value(serde_json::json!({
         "name": "untitled",
         "outline": { "nodes": nodes, "z": 0 },
-        "settings": { "detail": "low", "edges": "hard", "wall_texture": "stretched" }
+        "settings": { "detail": "low", "edges": "hard", "wall_texture": "parts" }
     }))
     .unwrap()
 }
@@ -871,7 +871,7 @@ pub fn delete_storey(doc: &mut Doc) -> bool {
 /// A room's outline: straight walls between its corners, under a ceiling.
 fn walls_round(corners: &[P2], z: f64, height: f64) -> Outline {
     let nodes = corners.iter().map(|p| vec![p[0], p[1], 1.0]).collect();
-    Outline { nodes, z, floor: None, noise: None, beyond: vec![], ceiling: Some(Ceiling::Closed(Cover { height, ..Default::default() })) }
+    Outline { wall_edge: None, wall_foot: None, nodes, z, floor: None, noise: None, beyond: vec![], ceiling: Some(Ceiling::Closed(Cover { height, ..Default::default() })) }
 }
 
 /// A place that starts as one empty room.

@@ -196,7 +196,7 @@ pub fn sweep(mesh: &mut Mesh, obj: &str, frames: &[Frame], halves: &[Half], ws: 
         let n = pieces.max(2);
         let (m0, m1) = c.middle();
         match walls {
-            WallTexture::Tiled => None,
+            WallTexture::Tiled | WallTexture::Parts => None,
             WallTexture::Stretched => Some((0..=n).map(|j| (0.0, j as f64 / n as f64, 1.0 - j as f64 / n as f64)).collect()),
             WallTexture::StretchedMiddle => {
                 let mut k = vec![(0.0, 0.0, 1.0), (ht, 0.0, 1.0 - c.top)];
@@ -467,7 +467,7 @@ fn side_bands(ws: &WallStyle, total: f64, walls: WallTexture) -> Vec<Band> {
                 return vec![(0.0, top, 1.0, 1.0 - c.top), (top, total - bottom, m1, m0), (total - bottom, total, c.bottom, 0.0)];
             }
             WallTexture::Stretched | WallTexture::StretchedMiddle => return vec![(0.0, total.max(1e-6), 1.0, 0.0)],
-            WallTexture::Tiled => {}
+            WallTexture::Tiled | WallTexture::Parts => {}
         }
         if c.anchor == "top" {
             let mut out = vec![(0.0, top, 1.0, 1.0 - c.top)];

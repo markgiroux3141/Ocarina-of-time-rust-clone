@@ -9,7 +9,7 @@
  "textures": {
   "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
   "prefix": "sht_",
-  "roles": ["", "", "", "blocks_floor", "", "", "", "", "", "bones", "", "", "", "moss", "", "blocks", "", "", "", "", "", "", "", "", "mossy_rock", "brick", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "dirt"],
+  "roles": ["", "", "", "", "", "", "", "", "", "", "", "bones", "", "", "", "", "", "", "", "", "", "", "", "", "moss", "", "mossy_rock", "", "", "", "", "", "", "", "", "blocks", "brick", "blocks_floor", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "dirt"],
   "checked": [
    ["blocks_floor", 32, 32, "repeat", "repeat"],
    ["blocks", 32, 32, "repeat", "repeat"],
@@ -19,7 +19,6 @@
    ["moss", 32, 32, "repeat", "repeat"],
    ["dirt", 32, 32, "repeat", "repeat"]
   ],
-  "detailed": [],
   "opaque": []
  },
  "surfaces": {},

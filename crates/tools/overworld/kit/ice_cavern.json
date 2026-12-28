@@ -19,7 +19,6 @@
    ["ice_blocks", 32, 32, "repeat", "repeat"],
    ["water", 32, 32, "repeat", "repeat"]
   ],
-  "detailed": [],
   "opaque": []
  },
  "surfaces": {},

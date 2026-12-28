@@ -33,9 +33,10 @@ use crate::profiles::{self, Wall};
 use crate::props::{self, Placed};
 use crate::rocks::{self, Frame, Half, Lumps};
 use crate::terrain::Field;
-use crate::theme::{Rock, Theme, WallStyle};
+use crate::theme::{Along, Rock, Theme, WallStyle};
 use spade::{ConstrainedDelaunayTriangulation, Point2, Triangulation};
 use std::collections::HashMap;
+use std::rc::Rc;
 
 pub struct Level {
     pub mesh: Mesh,
@@ -89,6 +90,8 @@ struct Info {
     /// the storey's floor and opens the storey under it there).
     open: bool,
     edge: Option<String>,
+    /// What runs along its walls' top and foot, its own or that of what's round it.
+    strips: Chosen,
     noise: Option<Noise>,
 }
 
@@ -148,6 +151,25 @@ struct Bent {
     wall: Wall,
 }
 
+/// A wall taken apart (`WallTexture::Parts`): the strips along its top and its foot, over its rock.
+#[derive(Clone, Debug, Default)]
+struct Parts {
+    edge: Option<Along>,
+    foot: Option<Along>,
+}
+
+/// How a run of wall is textured (`Builder::wall_tiling`): units per repeat along it, how often a capped
+/// style's middle repeats, and its parts.
+#[derive(Clone, Debug)]
+struct Tiling {
+    tile: f64,
+    reps: usize,
+    parts: Option<Rc<Parts>>,
+}
+
+/// The strips chosen for a region's walls: along their top, along their foot.
+type Chosen = [Option<String>; 2];
+
 struct WallJob<'a> {
     obj: &'static str,
     /// The half-edge the wall stands on (its left face the higher), if it's a map edge.
@@ -158,8 +180,7 @@ struct WallJob<'a> {
     top: [f64; 2],
     ws: &'a WallStyle,
     u: [f64; 2],
-    tile: f64,
-    reps: usize,
+    tiling: Tiling,
     over_water: bool,
     /// An overhang or ragged rock on its edge (`profiles::Wall`).
     bend: Option<Wall>,
@@ -313,7 +334,7 @@ pub fn has_ceiling(doc: &Doc) -> bool {
 }
 
 /// The document with its room carved: the faces it's built with, and of what was drawn only what stands
-/// in it. There's no way back from there to the drawing.
+/// in it. There's no way back from there to the drawing. Strips lying along its walls stay behind.
 pub fn carve(doc: &Doc, theme: &Theme) -> Result<Doc, String> {
     if doc.carved.is_some() {
         return Err("it's carved already".into());
@@ -468,6 +489,8 @@ fn stairwells(lower: &mut Doc, upper: &mut Doc, ceiling: f64, name: &str, notes:
         let mut poly = douglas_peucker(&right, 1.0);
         poly.extend(douglas_peucker(&left, 1.0).into_iter().rev());
         let hole = crate::doc::Region {
+            wall_edge: None,
+            wall_foot: None,
             floor: None,
             name: format!("stairwell ({pname})"),
             nodes: poly.iter().map(|q| vec![q[0], q[1], 1.0]).collect(),
@@ -545,7 +568,7 @@ fn holes_under(d: &mut Doc, above: &Doc, name: &str, notes: &mut Vec<String>) {
                 (g.z, g.kind.clone(), g.surface, g.noise.clone())
             }
         };
-        let hole = crate::doc::Region { name: format!("{name}'s hole {:?}", r.name), nodes: r.nodes.clone(), z, kind, surface, edge: None, floor: None, noise, profile: None, profiles: vec![], ceiling: Some(Ceiling::Sky) };
+        let hole = crate::doc::Region { wall_edge: None, wall_foot: None, name: format!("{name}'s hole {:?}", r.name), nodes: r.nodes.clone(), z, kind, surface, edge: None, floor: None, noise, profile: None, profiles: vec![], ceiling: Some(Ceiling::Sky) };
         added.push((hole, r.name.clone()));
     }
     for (hole, hname) in added {
@@ -587,7 +610,19 @@ fn build_one(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, Strin
     // what lies beyond the outline's edges: bands, regions outside it (`beyond.rs`)
     let (expanded, bands) = crate::beyond::expand(doc)?;
     let doc: &Doc = &expanded;
-    let mut regions = vec![Info { z: doc.outline.z, water: None, pit: false, open: false, edge: None, noise: doc.outline.noise.clone() }];
+    // strips the theme doesn't have (a level switched to another theme) are the walls' own
+    let choose = |edge: &Option<String>, foot: &Option<String>, whose: &str, problems: &mut Vec<String>| -> Chosen {
+        [edge, foot].map(|c| c.clone()).into_iter().enumerate().map(|(k, c)| {
+            let n = c?;
+            let there = n == crate::theme::NONE || if k == 0 { theme.edge(&n) } else { theme.footing(&n) }.is_some();
+            if !there {
+                problems.push(format!("{whose}: theme {} has no wall {} {n:?}, so its walls keep their own", theme.name, if k == 0 { "edge" } else { "foot" }));
+            }
+            there.then_some(n)
+        }).collect::<Vec<_>>().try_into().unwrap()
+    };
+    let strips = choose(&doc.outline.wall_edge, &doc.outline.wall_foot, "the outline", &mut problems);
+    let mut regions = vec![Info { strips, z: doc.outline.z, water: None, pit: false, open: false, edge: None, noise: doc.outline.noise.clone() }];
     for (i, r) in doc.regions.iter().enumerate() {
         let water = match r.kind.as_str() {
             "floor" | "pit" | "open" => None,
@@ -608,7 +643,8 @@ fn build_one(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, Strin
                 return Err(format!("region {i} ({}): noise scale must be positive", r.name));
             }
         }
-        regions.push(Info { z: r.z, water, pit: r.kind == "pit", open: r.kind == "open", edge, noise: r.noise.clone() });
+        let strips = choose(&r.wall_edge, &r.wall_foot, &format!("region {i} ({})", r.name), &mut problems);
+        regions.push(Info { strips, z: r.z, water, pit: r.kind == "pit", open: r.kind == "open", edge, noise: r.noise.clone() });
     }
     // paths lay themselves out on the regions' ground (their profiles included), then their
     // footprints join the map
@@ -703,6 +739,13 @@ fn build_one(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, Strin
         }
     }
     let ceil = Ceilings::new(doc, &map, &zs, &mut problems);
+    // a region that doesn't say has its strips from the innermost round it that does
+    let said: Vec<Chosen> = regions.iter().map(|r| r.strips.clone()).collect();
+    for (l, r) in regions.iter_mut().enumerate() {
+        for k in 0..2 {
+            r.strips[k] = std::iter::successors(Some(l), |&m| ceil.parent.get(m).copied().flatten()).take(said.len()).find_map(|m| said.get(m)?[k].clone()).or_else(|| said[0][k].clone());
+        }
+    }
     let n = map.verts.len();
     let anchors = (0..map.faces.len()).map(|f| field.stepped(map.faces[f].region).then(|| anchor(&map, f))).collect();
     let mut b = Builder {
@@ -1447,6 +1490,10 @@ impl<'a> Builder<'a> {
                     // capped styles repeat their middle rows, banded ones their band; the rest are
                     // stretched once over the slope, as a wall of that style is over its height
                     let (mat, v): (String, Box<dyn Fn(f64) -> f64>) = match (&ws.caps, ws.band) {
+                        (Some(_), _) if self.wall_texture == WallTexture::Parts && ws.body().is_some() => {
+                            let (mat, high) = ws.body().unwrap();
+                            (mat, Box::new(move |z| z / high))
+                        }
                         (Some(c), _) if c.rows > 0 => (format!("{}~mid", ws.material), Box::new(move |z| z / c.unit())),
                         (Some(c), _) => (ws.material.clone(), Box::new(move |z| z / c.tile_v)),
                         (None, Some(b)) => (ws.material.clone(), Box::new(move |z| z / b)),
@@ -1639,7 +1686,7 @@ impl<'a> Builder<'a> {
         }
         let mut pts = vec![];
         for j in &self.jobs {
-            let (Some(h), Some(c)) = (j.half, j.ws.caps.as_ref().filter(|c| c.anchor == "top")) else { continue };
+            let (Some(h), Some(c)) = (j.half, j.ws.caps.as_ref().filter(|c| c.anchor == "top" && j.tiling.parts.is_none())) else { continue };
             let (pp, qq) = (self.map.verts[j.p], self.map.verts[j.q]);
             let hh = [j.top[0] - j.bot[0], j.top[1] - j.bot[1]];
             for (_, d, ..) in self.anchored_bands(c, j.span, hh[0].max(hh[1])) {
@@ -1660,7 +1707,7 @@ impl<'a> Builder<'a> {
         // t the fraction along the half-edge (a wall can change sides partway along a segment)
         type Part = (usize, usize, [f64; 2], [f64; 2], f64, f64);
         let mut part: Vec<Option<Part>> = vec![None; nh];
-        let mut style: Vec<Option<String>> = vec![None; nh];
+        let mut style: Vec<Option<(String, Chosen)>> = vec![None; nh];
         // a buried stack wall's foot (`WallJob::foot`)
         let mut foot: Vec<Option<f64>> = vec![None; nh];
         // a ledge's walls are those of the highest region it's cut into
@@ -1714,11 +1761,11 @@ impl<'a> Builder<'a> {
             let on = top.map(|k| (k, true)).or_else(|| self.cut_path(fr, fl, mp).map(|k| (k, false)));
             let ledge = on.and_then(|(k, _)| ledges[k].filter(|_| matches!(self.paths[k].section_near(mp), Some(Section::Ledge))));
             let name = match on.filter(|_| ledge.is_none()) {
-                Some((k, embankment)) => self.paths[k]
+                Some((k, embankment)) => (self.paths[k]
                     .edge
                     .clone()
                     .or_else(|| if embankment { self.stair_side(k) } else { self.stairs(k).and_then(|st| st.cutting.clone()) })
-                    .unwrap_or_else(|| th.paths.as_ref().map_or("cliff".into(), |t| t.side.clone())),
+                    .unwrap_or_else(|| th.paths.as_ref().map_or("cliff".into(), |t| t.side.clone())), Chosen::default()),
                 None => {
                     let (rl, rr) = (self.map.faces[fl].region, self.map.faces[fr].region);
                     // a ledge: the region it's cut into, above it and below
@@ -1732,7 +1779,7 @@ impl<'a> Builder<'a> {
                     }
                     let own = self.regions[rl].edge.clone();
                     let hgt = 0.5 * ((pr.3[0] - pr.2[0]) + (pr.3[1] - pr.2[1]));
-                    stacked.or(own).unwrap_or_else(|| th.wall_style(hgt, self.water(fr)).to_string())
+                    (stacked.or(own).unwrap_or_else(|| th.wall_style(hgt, self.water(fr)).to_string()), self.regions[rl].strips.clone())
                 }
             };
             part[h] = Some(pr);
@@ -1753,7 +1800,7 @@ impl<'a> Builder<'a> {
                 u_at[k] = u_at[k - 1] + self.ulen(hs[k - 1]);
             }
             for run in runs(&hs.iter().map(|&h| style[h].clone()).collect::<Vec<_>>()) {
-                let Some(name) = &style[hs[run[0]]] else { continue };
+                let Some((name, strips)) = &style[hs[run[0]]] else { continue };
                 let Some(ws) = th.wall_styles.get(name) else {
                     self.problems.push(format!("theme {} has no wall style {name:?}", th.name));
                     continue;
@@ -1775,13 +1822,13 @@ impl<'a> Builder<'a> {
                 // height, as a wall that tall is, so they match the cliffs beside them
                 let span = run.iter().map(|&i| part[hs[i]].unwrap()).map(|(_, _, bot, top, _, _)| (top[0] - bot[0]).max(top[1] - bot[1])).fold(0.0, f64::max);
                 let anchored = ws.caps.as_ref().is_some_and(|c| c.anchor == "top") && self.wall_texture != WallTexture::Tiled;
-                let (tile, reps) = self.wall_tiling(ws, if anchored { span } else { hsum / lsum.max(1e-9) }, same.then_some(total));
+                let tiling = self.wall_tiling(ws, if anchored { span } else { hsum / lsum.max(1e-9) }, same.then_some(total), strips);
                 for &i in &run {
                     let h = hs[i];
                     let (p, q, bot, top, t0, t1) = part[h].unwrap();
                     let over_water = self.water(self.map.half_face[h ^ 1]);
                     let l = self.ulen(h);
-                    self.wall("walls", Some(h), p, q, bot, top, ws, [u_at[i] + t0 * l, u_at[i] + t1 * l], tile, reps, over_water, span, from(i));
+                    self.wall("walls", Some(h), p, q, bot, top, ws, [u_at[i] + t0 * l, u_at[i] + t1 * l], &tiling, over_water, span, from(i));
                 }
             }
         }
@@ -1794,18 +1841,41 @@ impl<'a> Builder<'a> {
     /// rest. Stretched (`Settings::wall_texture`), a capped wall shows its texture once over its
     /// height, and the texture grows across with it, keeping its shape: Kokiri's own way, blurrier
     /// on tall walls, and walls of different heights don't meet texel for texel.
-    fn wall_tiling(&self, ws: &WallStyle, h: f64, around: Option<f64>) -> (f64, usize) {
+    fn wall_tiling(&self, ws: &WallStyle, h: f64, around: Option<f64>, chosen: &Chosen) -> Tiling {
+        let parts = self.wall_parts(ws, h, around, chosen);
         let along = match (&ws.caps, self.wall_texture) {
             (Some(c), WallTexture::Stretched) => ws.tile_u * (h / c.tile_v).max(0.25),
             _ => ws.tile_u,
         };
-        let tile = around.map_or(along, |t| snap(t, along));
+        let along = if parts.is_some() { ws.tile_u } else { along };
+        let tile = around.map_or(along, |t| if parts.is_some() && ws.caps.is_some() { snap_pairs(t, along) } else { snap(t, along) });
         let reps = match (&ws.caps, self.wall_texture) {
             (Some(c), WallTexture::Tiled) => c.repeats(h, self.fold()),
             (Some(c), WallTexture::StretchedMiddle) => usize::from(h > c.tile_v),
             _ => 0,
         };
-        (tile, reps)
+        Tiling { tile, reps, parts }
+    }
+
+    /// The parts of a wall of this style and mean height, if it's taken apart: its own edge and foot, or
+    /// those chosen. A wall too low for both has them lower, down to `LOW` of their height, and cut off
+    /// past that.
+    fn wall_parts(&self, ws: &WallStyle, h: f64, around: Option<f64>, chosen: &Chosen) -> Option<Rc<Parts>> {
+        const LOW: f64 = 0.6;
+        let apart = self.wall_texture == WallTexture::Parts && ws.caps.is_some();
+        if !apart && chosen.iter().all(Option::is_none) {
+            return None;
+        }
+        let own = [ws.edge(), ws.footing()];
+        let [edge, foot] = [0, 1].map(|k| match chosen[k].as_deref() {
+            None => own[k].clone(),
+            Some(crate::theme::NONE) => None,
+            Some(n) => if k == 0 { self.theme.edge(n) } else { self.theme.footing(n) },
+        });
+        let both: f64 = [&edge, &foot].into_iter().flatten().map(|s| s.height).sum();
+        let low = if both > 0.0 { (0.8 * h / both).clamp(LOW, 1.0) } else { 1.0 };
+        let fit = |s: Along| Along { tile: around.map_or(s.tile, |t| snap(t, s.tile)), height: s.height * low, open: s.open * low, ..s };
+        Some(Rc::new(Parts { edge: edge.map(fit), foot: foot.map(fit) }))
     }
 
     /// Whether a capped wall's middle folds to keep its size (`bands`): tiled, at high detail.
@@ -1891,7 +1961,7 @@ impl<'a> Builder<'a> {
     /// band is zipped between the two ends on its own, so no triangle spans a jump in v; inside a
     /// band, columns are split at every height something else meets them (no T-junctions).
     #[allow(clippy::too_many_arguments)]
-    fn wall(&mut self, obj: &'static str, half: Option<usize>, p: usize, q: usize, bot: [f64; 2], top: [f64; 2], ws: &'a WallStyle, u: [f64; 2], tile: f64, reps: usize, over_water: bool, span: f64, foot: [f64; 2]) {
+    fn wall(&mut self, obj: &'static str, half: Option<usize>, p: usize, q: usize, bot: [f64; 2], top: [f64; 2], ws: &'a WallStyle, u: [f64; 2], tiling: &Tiling, over_water: bool, span: f64, foot: [f64; 2]) {
         if (top[0] - bot[0]).max(top[1] - bot[1]) >= 0.5 {
             // a region's own cliffs (not an embankment's sides, nor the edge of the world's) may be bent
             let whole = half.is_some_and(|h| self.map.from(h) == p && self.map.to(h) == q);
@@ -1907,7 +1977,7 @@ impl<'a> Builder<'a> {
                 }
                 b => b,
             };
-            self.jobs.push(WallJob { obj, half, p, q, bot, top, ws, u, tile, reps, over_water, bend, span, foot });
+            self.jobs.push(WallJob { obj, half, p, q, bot, top, ws, u, tiling: tiling.clone(), over_water, bend, span, foot });
         }
     }
 
@@ -2037,11 +2107,14 @@ impl<'a> Builder<'a> {
                 }
                 let owner = if self.ceil.owner[rr].is_some() { rr } else { rl.unwrap_or(rr) };
                 let ws = self.cover_style(owner);
+                let strips = self.regions[owner].strips.clone();
                 for [a, b] in ceilings::pair(&d[0], &d[1]) {
                     let (mut bot, mut tp) = ([a.0, b.0], [a.1, b.1]);
-                    let plain = |b: &mut Self, ws: &'a WallStyle, from: [f64; 2], bot: [f64; 2], tp: [f64; 2]| {
-                        let (tile, reps) = b.wall_tiling(ws, 0.5 * ((tp[0] - from[0]) + (tp[1] - from[1])), None);
-                        b.wall("walls", None, p, q, bot, tp, ws, [u0, u0 + l], tile, reps, false, 0.0, from);
+                    let plain = |b: &mut Self, ws: &'a WallStyle, from: [f64; 2], bot: [f64; 2], tp: [f64; 2], whole: bool| {
+                        // a strip of the wall that's a style of its own has no other strips on it
+                        let bare = Chosen::default();
+                        let tiling = b.wall_tiling(ws, 0.5 * ((tp[0] - from[0]) + (tp[1] - from[1])), None, if whole { &strips } else { &bare });
+                        b.wall("walls", None, p, q, bot, tp, ws, [u0, u0 + l], &tiling, false, 0.0, from);
                     };
                     // over an opening its texture starts from the ground, as that of the wall beside it
                     // does: some have grass at their foot. (Outdoors: indoors it may be the edge of a slab.)
@@ -2049,7 +2122,7 @@ impl<'a> Builder<'a> {
                     let mut from = [ground(0), ground(1)];
                     // its foot and its trim, where there's wall enough between them
                     let strip = |s: &Option<crate::theme::Strip>| s.as_ref().and_then(|s| Some((self.theme.wall_styles.get(&s.style)?, s.height)));
-                    let (foot, trim) = (strip(&ws.foot), strip(&ws.trim));
+                    let (foot, trim) = (strip(&ws.foot).filter(|_| strips[1].is_none()), strip(&ws.trim).filter(|_| strips[0].is_none()));
                     let least = (tp[0] - bot[0]).min(tp[1] - bot[1]);
                     let (hf, ht) = (foot.map_or(0.0, |x| x.1), trim.map_or(0.0, |x| x.1));
                     if hf + ht > 0.0 && least >= 2.0 * (hf + ht) {
@@ -2058,15 +2131,15 @@ impl<'a> Builder<'a> {
                             self.levels[v].extend([z0[e], z1[e]]);
                         }
                         if let Some((s, _)) = foot {
-                            plain(self, s, bot, bot, z0);
+                            plain(self, s, bot, bot, z0, false);
                         }
                         if let Some((s, _)) = trim {
-                            plain(self, s, z1, z1, tp);
+                            plain(self, s, z1, z1, tp, false);
                         }
                         (bot, tp) = (z0, z1);
                         from = from.map(|z| z + hf);
                     }
-                    plain(self, ws, from, bot, tp);
+                    plain(self, ws, from, bot, tp, true);
                 }
             }
         }
@@ -2075,7 +2148,7 @@ impl<'a> Builder<'a> {
     /// The edge of the world's cliff beside a covered floor: only where there's air, up to the
     /// ceiling and from the roof up to the rim.
     #[allow(clippy::too_many_arguments)]
-    fn covered_cliff(&mut self, h: usize, floor: [f64; 2], top: [f64; 2], cliff: &'a WallStyle, u: [f64; 2], tile: f64, reps: usize, over_water: bool) {
+    fn covered_cliff(&mut self, h: usize, floor: [f64; 2], top: [f64; 2], cliff: &'a WallStyle, u: [f64; 2], tiling: &Tiling, over_water: bool) {
         let f = self.map.half_face[h ^ 1];
         let reg = self.map.faces[f].region;
         let (p, q) = (self.map.from(h), self.map.to(h));
@@ -2101,7 +2174,7 @@ impl<'a> Builder<'a> {
             }
         }
         for [a, b] in ceilings::pair(&cols[0], &cols[1]) {
-            self.wall("cliffs", Some(h), p, q, [a.0, b.0], [a.1, b.1], cliff, u, tile, reps, over_water, 0.0, [a.0, b.0]);
+            self.wall("cliffs", Some(h), p, q, [a.0, b.0], [a.1, b.1], cliff, u, tiling, over_water, 0.0, [a.0, b.0]);
         }
     }
 
@@ -2374,7 +2447,15 @@ impl<'a> Builder<'a> {
         let jobs = std::mem::take(&mut self.jobs);
         for j in &jobs {
             for (v, b, t, from) in [(j.p, j.bot[0], j.top[0], j.foot[0]), (j.q, j.bot[1], j.top[1], j.foot[1])] {
-                if let Some(c) = j.ws.caps.as_ref().filter(|c| c.anchor == "top") {
+                if let Some(parts) = &j.tiling.parts {
+                    self.levels[v].extend([b, t]);
+                    self.levels[v].extend(parts.edge.iter().map(|s| (t - s.open).max(b)));
+                    // on a bent wall the strips follow it, corner for corner
+                    if j.bend.is_some() {
+                        self.levels[v].extend(parts.edge.iter().map(|s| (t - s.height).max(b)));
+                        self.levels[v].extend(parts.foot.iter().map(|s| (from + s.height).clamp(b, t)));
+                    }
+                } else if let Some(c) = j.ws.caps.as_ref().filter(|c| c.anchor == "top") {
                     // band edges at fixed depths below the top
                     self.levels[v].push(b);
                     let mut d = c.top * c.tile_v;
@@ -2384,7 +2465,7 @@ impl<'a> Builder<'a> {
                     }
                     self.levels[v].push(t);
                 } else {
-                    for (z0, z1, ..) in Self::bands_from(j.ws, j.reps, from, b, t, self.walls3, self.fold()) {
+                    for (z0, z1, ..) in Self::bands_from(j.ws, j.tiling.reps, from, b, t, self.walls3, self.fold()) {
                         self.levels[v].push(z0);
                         self.levels[v].push(z1);
                     }
@@ -2396,7 +2477,10 @@ impl<'a> Builder<'a> {
             l.dedup_by(|a, b| (*a - *b).abs() < 0.01);
         }
         for j in &jobs {
-            self.emit_wall(j.obj, j.p, j.q, j.bot, j.top, j.ws, j.u, j.tile, j.reps, j.over_water, j.span, j.foot);
+            match &j.tiling.parts {
+                Some(parts) => self.emit_parts(j, parts),
+                None => self.emit_wall(j.obj, j.p, j.q, j.bot, j.top, j.ws, j.u, j.tiling.tile, j.tiling.reps, j.over_water, j.span, j.foot),
+            }
         }
         // kept for the floors under overhangs (`undercuts`)
         self.jobs = jobs;
@@ -2412,8 +2496,18 @@ impl<'a> Builder<'a> {
         let fold = self.fold();
         let (bp, bq) = (Self::bands_from(ws, reps, foot[0], bot[0], top[0], self.walls3, fold), Self::bands_from(ws, reps, foot[1], bot[1], top[1], self.walls3, fold));
         let mid = format!("{}~mid", ws.material);
-        let (pp, qq) = (self.map.verts[p], self.map.verts[q]);
-        let (up, uq) = (u[0] / tile, u[1] / tile);
+        for (&(p0, p1, pv0, pv1, middle), &(q0, q1, qv0, qv1, _)) in bp.iter().zip(bq.iter()) {
+            let mat = if middle { mid.as_str() } else { ws.material.as_str() };
+            self.emit_band(obj, [p, q], bot, top, [(p0, p1, pv0, pv1), (q0, q1, qv0, qv1)], [u[0] / tile, u[1] / tile], mat, &ws.surface);
+        }
+        self.overlays(p, q, bot, top, ws, u, over_water);
+    }
+
+    /// One band of a wall's texture, from z to z and v to v at each end, zipped between its two columns: cut
+    /// at every height something else meets them.
+    #[allow(clippy::too_many_arguments)]
+    fn emit_band(&mut self, obj: &str, [p, q]: [usize; 2], bot: [f64; 2], top: [f64; 2], band: [(f64, f64, f64, f64); 2], [up, uq]: [f64; 2], mat: &str, surface: &str) {
+        let [(p0, p1, pv0, pv1), (q0, q1, qv0, qv1)] = band;
         let col = |s: &Self, v: usize, z0: f64, z1: f64| -> Vec<f64> {
             let mut c = vec![z0];
             c.extend(s.levels[v].iter().copied().filter(|&z| z > z0 + 0.01 && z < z1 - 0.01));
@@ -2423,29 +2517,100 @@ impl<'a> Builder<'a> {
             c
         };
         let f = |z: f64, a: f64, b: f64| if b - a > 1e-6 { (z - a) / (b - a) } else { 0.0 };
-        let _ = (pp, qq);
-        for (&(p0, p1, pv0, pv1, middle), &(q0, q1, qv0, qv1, _)) in bp.iter().zip(bq.iter()) {
-            let mat = if middle { mid.as_str() } else { ws.material.as_str() };
-            let (cp, cq) = (col(self, p, p0, p1), col(self, q, q0, q1));
-            let tp: Vec<f64> = cp.iter().map(|&z| f(z, p0, p1)).collect();
-            let tq: Vec<f64> = cq.iter().map(|&z| f(z, q0, q1)).collect();
-            // the columns' points, bent where the cliff is (an overhang, ragged rock)
-            let xp: Vec<P3> = cp.iter().map(|&z| self.column(p, z, bot[0], top[0])).collect();
-            let xq: Vec<P3> = cq.iter().map(|&z| self.column(q, z, bot[1], top[1])).collect();
-            let vp = |t: f64| pv0 + (pv1 - pv0) * t;
-            let vq = |t: f64| qv0 + (qv1 - qv0) * t;
-            let (mut i, mut j) = (0, 0);
-            while i + 1 < cp.len() || j + 1 < cq.len() {
-                if j + 1 >= cq.len() || (i + 1 < cp.len() && tp[i + 1] <= tq[j + 1]) {
-                    self.mesh.tri(obj, [xp[i], xq[j], xp[i + 1]], [[up, vp(tp[i])], [uq, vq(tq[j])], [up, vp(tp[i + 1])]], mat, &ws.surface);
-                    i += 1;
-                } else {
-                    self.mesh.tri(obj, [xp[i], xq[j], xq[j + 1]], [[up, vp(tp[i])], [uq, vq(tq[j])], [uq, vq(tq[j + 1])]], mat, &ws.surface);
-                    j += 1;
-                }
+        let (cp, cq) = (col(self, p, p0, p1), col(self, q, q0, q1));
+        let tp: Vec<f64> = cp.iter().map(|&z| f(z, p0, p1)).collect();
+        let tq: Vec<f64> = cq.iter().map(|&z| f(z, q0, q1)).collect();
+        // the columns' points, bent where the cliff is (an overhang, ragged rock)
+        let xp: Vec<P3> = cp.iter().map(|&z| self.column(p, z, bot[0], top[0])).collect();
+        let xq: Vec<P3> = cq.iter().map(|&z| self.column(q, z, bot[1], top[1])).collect();
+        let vp = |t: f64| pv0 + (pv1 - pv0) * t;
+        let vq = |t: f64| qv0 + (qv1 - qv0) * t;
+        let (mut i, mut j) = (0, 0);
+        while i + 1 < cp.len() || j + 1 < cq.len() {
+            if j + 1 >= cq.len() || (i + 1 < cp.len() && tp[i + 1] <= tq[j + 1]) {
+                self.mesh.tri(obj, [xp[i], xq[j], xp[i + 1]], [[up, vp(tp[i])], [uq, vq(tq[j])], [up, vp(tp[i + 1])]], mat, surface);
+                i += 1;
+            } else {
+                self.mesh.tri(obj, [xp[i], xq[j], xq[j + 1]], [[up, vp(tp[i])], [uq, vq(tq[j])], [uq, vq(tq[j + 1])]], mat, surface);
+                j += 1;
             }
         }
-        self.overlays(p, q, bot, top, ws, u, over_water);
+    }
+
+    /// A wall in parts: its rock in one band, at one grain whatever its height (v counts from z 0, so walls
+    /// beside each other agree), and over it the strips along its top and its foot. Where the edge has the
+    /// sky showing through, the rock stops short and the edge is the wall itself.
+    fn emit_parts(&mut self, j: &WallJob, parts: &Parts) {
+        let (ws, u) = (j.ws, j.u);
+        // (what a room is carved from is its walls alone, whole)
+        let short = parts.edge.as_ref().filter(|_| !self.doc.settings.unshaded).map_or(0.0, |s| s.open);
+        let body = [0, 1].map(|e| (j.bot[e], (j.top[e] - short).max(j.bot[e])));
+        let ends = |tile: f64| [u[0] / tile, u[1] / tile];
+        if let Some((mat, high)) = ws.body() {
+            self.emit_band(j.obj, [j.p, j.q], j.bot, j.top, body.map(|(b, t)| (b, t, b / high, t / high)), ends(j.tiling.tile), &mat, &ws.surface);
+        } else {
+            // a style of one piece, as it always is, cut off where the rock stops
+            let band = [0, 1].map(|e| {
+                let (z0, z1, v0, v1, _) = Self::bands_from(ws, 0, j.foot[e], j.bot[e], j.top[e], false, false)[0];
+                let t = body[e].1;
+                (z0, t, v0, if z1 - z0 > 1e-9 { v0 + (v1 - v0) * (t - z0) / (z1 - z0) } else { v1 })
+            });
+            self.emit_band(j.obj, [j.p, j.q], j.bot, j.top, band, ends(j.tiling.tile), &ws.material, &ws.surface);
+        }
+        if let Some(s) = &parts.edge {
+            if short > 0.0 {
+                let band = [0, 1].map(|e| (body[e].1, j.top[e], 1.0 - (j.top[e] - body[e].1) / s.height, 1.0));
+                self.emit_band(j.obj, [j.p, j.q], j.bot, j.top, band, ends(s.tile), &s.material, &ws.surface);
+            }
+            self.emit_strip(j, s, j.top.map(|t| t - s.height), body.map(|b| b.1), ends(s.tile));
+        }
+        if let Some(s) = parts.foot.as_ref().filter(|_| !j.over_water) {
+            self.emit_strip(j, s, j.foot, j.top, ends(s.tile));
+        }
+        self.overlays(j.p, j.q, j.bot, j.top, ws, u, j.over_water);
+    }
+
+    /// A strip lying on a wall, its foot at `base` at each end, as much of it as there's wall under it, up to
+    /// `upto`.
+    fn emit_strip(&mut self, j: &WallJob, s: &Along, base: [f64; 2], upto: [f64; 2], [up, uq]: [f64; 2]) {
+        if j.bend.is_some() {
+            let band = [0, 1].map(|e| {
+                let (b, t) = (base[e].clamp(j.bot[e], upto[e]), (base[e] + s.height).clamp(j.bot[e], upto[e]));
+                (b, t, (b - base[e]) / s.height, (t - base[e]) / s.height)
+            });
+            self.emit_band("overlays", [j.p, j.q], j.bot, j.top, band, [up, uq], &s.material, "");
+            return;
+        }
+        // (along the wall, up the strip), cut by the wall's own foot and top
+        let at = |l: [f64; 2], x: f64| l[0] + (l[1] - l[0]) * x;
+        let mut poly: Vec<(f64, f64)> = vec![(0.0, 0.0), (1.0, 0.0), (1.0, s.height), (0.0, s.height)];
+        for (line, over) in [(j.bot, 1.0), (upto, -1.0)] {
+            let inside = |(x, d): (f64, f64)| over * (at(base, x) + d - at(line, x));
+            let mut cut = vec![];
+            for i in 0..poly.len() {
+                let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
+                let (fa, fb) = (inside(a), inside(b));
+                if fa >= 0.0 {
+                    cut.push(a);
+                }
+                if (fa >= 0.0) != (fb >= 0.0) {
+                    let t = fa / (fa - fb);
+                    cut.push((a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t));
+                }
+            }
+            poly = cut;
+        }
+        let (pp, qq) = (self.map.verts[j.p], self.map.verts[j.q]);
+        let corner = |(x, d): (f64, f64)| {
+            let xy = lerp(pp, qq, x);
+            ([xy[0], xy[1], at(base, x) + d], [up + (uq - up) * x, d / s.height])
+        };
+        for i in 2..poly.len() {
+            let c = [poly[0], poly[i - 1], poly[i]].map(corner);
+            if signed_area(&[poly[0], poly[i - 1], poly[i]].map(|(x, d)| [x * dist(pp, qq), d])).abs() > 0.5 {
+                self.mesh.tri("overlays", c.map(|c| c.0), c.map(|c| c.1), &s.material, "");
+            }
+        }
     }
 
     /// A top-anchored wall: the top cap along the top edge, then the middle repeating downwards at
@@ -2530,7 +2695,7 @@ impl<'a> Builder<'a> {
             WallTexture::Stretched => vec![(0.0, span, 1.0, 0.0)],
             WallTexture::StretchedMiddle if span > ht + hb => vec![(0.0, ht, 1.0, 1.0 - c.top), (ht, span - hb, 1.0 - c.top, c.bottom), (span - hb, span, c.bottom, 0.0)],
             WallTexture::StretchedMiddle => vec![(0.0, span, 1.0, 0.0)],
-            WallTexture::Tiled => vec![(0.0, ht, 1.0, 1.0 - c.top)],
+            WallTexture::Tiled | WallTexture::Parts => vec![(0.0, ht, 1.0, 1.0 - c.top)],
         };
         let (mut d, mut k) = (bands.last().map_or(ht, |b| b.1), 0);
         while d < hmax {
@@ -2924,7 +3089,7 @@ impl<'a> Builder<'a> {
                 })
                 .sum::<f64>()
                 / total;
-            let (tile, reps) = self.wall_tiling(cliff, mean, Some(hs.iter().map(|&h| self.ulen(h)).sum()));
+            let tiling = self.wall_tiling(cliff, mean, Some(hs.iter().map(|&h| self.ulen(h)).sum()), &self.regions[0].strips);
             let mut u = 0.0;
             for i in 0..n {
                 let h = hs[i];
@@ -2932,9 +3097,9 @@ impl<'a> Builder<'a> {
                 let f = self.map.half_face[h ^ 1];
                 let w = self.water(f);
                 if self.ceil.over(self.map.faces[f].region).is_some() {
-                    self.covered_cliff(h, floor(self, i), [top[i], top[(i + 1) % n]], cliff, [u, u + l], tile, reps, w);
+                    self.covered_cliff(h, floor(self, i), [top[i], top[(i + 1) % n]], cliff, [u, u + l], &tiling, w);
                 } else {
-                    self.wall("cliffs", Some(h), self.map.from(h), self.map.to(h), floor(self, i), [top[i], top[(i + 1) % n]], cliff, [u, u + l], tile, reps, w, 0.0, floor(self, i));
+                    self.wall("cliffs", Some(h), self.map.from(h), self.map.to(h), floor(self, i), [top[i], top[(i + 1) % n]], cliff, [u, u + l], &tiling, w, 0.0, floor(self, i));
                 }
                 u += l;
             }
@@ -3113,13 +3278,13 @@ impl<'a> Builder<'a> {
             })
             .sum::<f64>()
             / total.max(1e-9);
-        let (tile, reps) = self.wall_tiling(cliff, mean, None);
+        let tiling = self.wall_tiling(cliff, mean, None, &self.regions[0].strips);
         let mut u = 0.0;
         for i in (0..n).filter(|&i| forest[i]) {
             let h = hs[i];
             let l = self.ulen(h);
             let w = self.water(self.map.half_face[h ^ 1]);
-            self.wall("cliffs", Some(h), self.map.from(h), self.map.to(h), floor(self, i), [top[i], top[(i + 1) % n]], cliff, [u, u + l], tile, reps, w, 0.0, floor(self, i));
+            self.wall("cliffs", Some(h), self.map.from(h), self.map.to(h), floor(self, i), [top[i], top[(i + 1) % n]], cliff, [u, u + l], &tiling, w, 0.0, floor(self, i));
             u += l;
         }
         // the bands' side edges: a face from the band's floor down to the level's, facing out
@@ -3129,7 +3294,7 @@ impl<'a> Builder<'a> {
             let h = hs[i];
             let fl = floor(self, i);
             let low = base.min(fl[0]).min(fl[1]);
-            self.wall("cliffs", None, self.map.to(h), self.map.from(h), [low, low], [fl[1], fl[0]], cliff, [0.0, self.ulen(h)], tile, reps, false, 0.0, [low, low]);
+            self.wall("cliffs", None, self.map.to(h), self.map.from(h), [low, low], [fl[1], fl[0]], cliff, [0.0, self.ulen(h)], &tiling, false, 0.0, [low, low]);
         }
         // the tree line, kept where its nearest outer edge is forest
         let traced = tree_line(&o, bd.bank, bd.panel_tol);
@@ -3387,6 +3552,13 @@ fn runs<T: PartialEq>(vals: &[T]) -> Vec<Vec<usize>> {
 }
 
 /// The tile length nearest `tile` that fits a whole number of times into `total`.
+/// As `snap`, a whole number of pairs of repeats where that's near enough: a body is two repeats across
+/// (`grow::body`), so a loop of an odd number would show where it closes.
+fn snap_pairs(total: f64, tile: f64) -> f64 {
+    let n = (total / tile / 2.0).round() * 2.0;
+    if n >= 2.0 && (0.65..=1.5).contains(&(total / n / tile)) { total / n } else { snap(total, tile) }
+}
+
 fn snap(total: f64, tile: f64) -> f64 {
     total / (total / tile).round().max(1.0)
 }
@@ -3591,11 +3763,11 @@ mod tests {
         };
         Doc {
             name: "test".into(),
-            outline: Outline { nodes: outline, z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
+            outline: Outline { wall_edge: None, wall_foot: None, nodes: outline, z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
             regions: vec![
-                Region { name: "north".into(), nodes: north, z: 160.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
-                Region { name: "island".into(), nodes: ring(-500.0, -300.0, 300.0), z: 120.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
-                Region { name: "pond".into(), nodes: ring(500.0, -400.0, 280.0), z: -100.0, kind: "water".into(), surface: Some(-20.0), edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
+                Region { wall_edge: None, wall_foot: None, name: "north".into(), nodes: north, z: 160.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
+                Region { wall_edge: None, wall_foot: None, name: "island".into(), nodes: ring(-500.0, -300.0, 300.0), z: 120.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
+                Region { wall_edge: None, wall_foot: None, name: "pond".into(), nodes: ring(500.0, -400.0, 280.0), z: -100.0, kind: "water".into(), surface: Some(-20.0), edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
             ],
             paths: vec![],
             boundary: BoundaryDesign::default(),
@@ -3656,8 +3828,8 @@ mod tests {
         let anchors = vec![None; map.faces.len()];
         let ceil = Ceilings::new(&doc, &map, &zs, &mut vec![]);
         let mut b = Builder { doc: &doc, theme: &Theme::kokiri(), regions: vec![], paths: vec![], mesh: Mesh::default(), problems: vec![], levels: vec![vec![]; map.verts.len()], rim: (0.0, 0.0), jobs: vec![], mids: HashMap::new(), extra: HashMap::new(), walls3: false, wall_texture: WallTexture::Tiled, dirt: DirtPaths::default(), pads: vec![], map, field, anchors, bent: HashMap::new(), sky: vec![], ceil, bands: Default::default(), ribbons: vec![], blends: Default::default() };
-        b.regions = std::iter::once(Info { z: 0.0, water: None, pit: false, open: false, edge: None, noise: None })
-            .chain(doc.regions.iter().map(|r| Info { z: r.z, water: (r.kind == "water").then_some(-20.0), pit: false, open: false, edge: None, noise: None }))
+        b.regions = std::iter::once(Info { strips: Default::default(), z: 0.0, water: None, pit: false, open: false, edge: None, noise: None })
+            .chain(doc.regions.iter().map(|r| Info { strips: Default::default(), z: r.z, water: (r.kind == "water").then_some(-20.0), pit: false, open: false, edge: None, noise: None }))
             .collect();
         for (hs, top) in b.rim_profiles() {
             for i in 0..hs.len() {
@@ -3735,10 +3907,10 @@ mod tests {
         let n = |x: f64, y: f64| vec![Some(x), Some(y)];
         Doc {
             name: "paths".into(),
-            outline: Outline { nodes: sq(-2000.0, -2000.0, 4000.0, 4000.0), z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
+            outline: Outline { wall_edge: None, wall_foot: None, nodes: sq(-2000.0, -2000.0, 4000.0, 4000.0), z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
             regions: vec![
-                Region { name: "east".into(), nodes: sq(600.0, 600.0, 800.0, 800.0), z: 240.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
-                Region { name: "west".into(), nodes: sq(-1400.0, 600.0, 800.0, 800.0), z: 240.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
+                Region { wall_edge: None, wall_foot: None, name: "east".into(), nodes: sq(600.0, 600.0, 800.0, 800.0), z: 240.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
+                Region { wall_edge: None, wall_foot: None, name: "west".into(), nodes: sq(-1400.0, 600.0, 800.0, 800.0), z: 240.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
             ],
             paths: vec![
                 path("ramp", vec![n(1000.0, -300.0), n(1000.0, 900.0)], vec![]),
@@ -4061,6 +4233,8 @@ mod tests {
         let mut d = sample_doc();
         d.settings.edges = "hard".into();
         d.regions = vec![Region {
+            wall_edge: None,
+            wall_foot: None,
             floor: None,
             name: "block".into(),
             nodes: vec![vec![-700.0, -500.0], vec![-300.0, -500.0], vec![-300.0, -100.0], vec![-700.0, -100.0]],
@@ -4373,7 +4547,7 @@ mod tests {
                 vec![300.0 + 200.0 * a.cos(), 300.0 + 200.0 * a.sin()]
             })
             .collect();
-        doc.regions.push(Region { name: "chasm".into(), nodes: ring, z: -600.0, kind: "pit".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None });
+        doc.regions.push(Region { wall_edge: None, wall_foot: None, name: "chasm".into(), nodes: ring, z: -600.0, kind: "pit".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None });
         let lvl = build(&doc, &th).unwrap();
         assert!(lvl.problems.is_empty(), "{:?}", lvl.problems);
         let bad = open_edges(&lvl, &["ground", "pits", "walls", "cliffs", "bank", "trees"]);
@@ -4519,7 +4693,7 @@ mod tests {
     fn tunnel_doc(z: f64) -> Doc {
         let sq = |x0: f64, y0: f64, x1: f64, y1: f64| vec![vec![x0, y0, 1.0], vec![x1, y0, 1.0], vec![x1, y1, 1.0], vec![x0, y1, 1.0]];
         let mut doc: Doc = serde_json::from_value(serde_json::json!({ "name": "tunnel", "outline": { "nodes": sq(0.0, 0.0, 3000.0, 2000.0) } })).unwrap();
-        doc.regions.push(Region { name: "plateau".into(), nodes: sq(1000.0, 500.0, 2000.0, 1500.0), z, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None });
+        doc.regions.push(Region { wall_edge: None, wall_foot: None, name: "plateau".into(), nodes: sq(1000.0, 500.0, 2000.0, 1500.0), z, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None });
         doc.lines.push(Line { name: "cave".into(), kind: "tunnel".into(), nodes: vec![vec![500.0, 1000.0], vec![1500.0, 1150.0], vec![2500.0, 1000.0]], width: None, closed: false, height: None, noise: None, ..Default::default() });
         doc
     }
@@ -4574,7 +4748,7 @@ mod tests {
         assert!(lvl.problems.iter().any(|p| p.starts_with("two areas' edges of the world run into each other")), "{:?}", lvl.problems);
         // too little ground over it (a dip in the plateau): built, and reported
         let mut doc = tunnel_doc(300.0);
-        doc.regions.push(Region { name: "dip".into(), nodes: vec![vec![1350.0, 800.0, 1.0], vec![1650.0, 800.0, 1.0], vec![1650.0, 1400.0, 1.0], vec![1350.0, 1400.0, 1.0]], z: 150.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None });
+        doc.regions.push(Region { wall_edge: None, wall_foot: None, name: "dip".into(), nodes: vec![vec![1350.0, 800.0, 1.0], vec![1650.0, 800.0, 1.0], vec![1650.0, 1400.0, 1.0], vec![1350.0, 1400.0, 1.0]], z: 150.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None });
         let lvl = build(&doc, &theme).unwrap();
         assert!(lvl.problems.iter().any(|p| p.starts_with("line 0 (cave): it comes out of the ground")), "{:?}", lvl.problems);
         // a wall too low for it: not built, and why
@@ -4993,6 +5167,8 @@ mod tests {
             let doc = Doc {
                 name: "buried".into(),
                 outline: Outline {
+                    wall_edge: None,
+                    wall_foot: None,
                     floor: None,
                     nodes: vec![n(-2000.0, -2000.0), n(2000.0, -2000.0), n(2000.0, 2000.0), n(0.0, 2000.0), n(-2000.0, 2000.0)],
                     z: 0.0,
@@ -5001,6 +5177,8 @@ mod tests {
                     ceiling: None,
                 },
                 regions: vec![Region {
+                    wall_edge: None,
+                    wall_foot: None,
                     floor: None,
                     name: "fill".into(),
                     nodes: vec![n(0.0, 2000.0), n(-2000.0, 2000.0), n(-1800.0, 1400.0), n(0.0, 1400.0)],
@@ -5702,5 +5880,116 @@ mod tests {
         let o = lvl.mesh.objects.iter().find(|o| o.name == "ground").unwrap();
         let i = o.verts.iter().position(|v| (v[0] + 1800.0).abs() < 1e-6 && (v[1] - 800.0).abs() < 1e-6 && v[2].abs() < 1e-6).unwrap();
         assert_eq!(o.tints.get(i).map_or(1.0, |t| t[0]), 1.0);
+    }
+
+    /// A square level with a square plateau on it `z` high, its walls in parts.
+    fn plateau(theme: &str, z: f64) -> Doc {
+        serde_json::from_value(serde_json::json!({
+            "name": "parts",
+            "outline": { "nodes": [[-1500, -1500], [1500, -1500], [1500, 1500], [-1500, 1500]] },
+            "regions": [{ "name": "plateau", "nodes": [[-500, -400], [500, -400], [500, 400], [-500, 400]], "z": z, "edge": "cliff" }],
+            "settings": { "detail": "low", "edges": "hard", "wall_texture": "parts", "theme": theme }
+        }))
+        .unwrap()
+    }
+
+    /// The triangles of one material on the plateau's own walls: corners and texture coordinates.
+    fn of_material(l: &Level, mat: &str) -> Vec<([P3; 3], [[f64; 2]; 3])> {
+        let near = |p: &P3| p[0].abs() < 510.0 && p[1].abs() < 410.0;
+        l.mesh.objects.iter().flat_map(|o| (0..o.tris.len()).filter(|&t| l.mesh.materials[o.mat[t]] == mat).map(|t| (o.tris[t].map(|v| o.verts[v]), o.uvs[t]))).filter(|(p, _)| p.iter().all(near)).collect()
+    }
+
+    #[test]
+    fn a_wall_in_parts_keeps_its_grain_and_its_strips_their_size() {
+        for z in [150.0, 420.0, 1300.0] {
+            let doc = plateau("hyrule_field", z);
+            let th = Theme::for_doc(&doc, None).unwrap();
+            let ws = &th.wall_styles["cliff"];
+            let (mat, high) = ws.body().unwrap();
+            let l = build(&doc, &th).unwrap();
+            assert!(l.problems.is_empty(), "{:?}", l.problems);
+            let body = of_material(&l, &mat);
+            assert!(!body.is_empty(), "{z}");
+            let (mut lo, mut hi) = (f64::MAX, f64::MIN);
+            for (p, uv) in &body {
+                for (p, uv) in p.iter().zip(uv) {
+                    assert!((uv[1] - p[2] / high).abs() < 1e-6, "{z}: one grain at every height");
+                    (lo, hi) = (lo.min(p[2]), hi.max(p[2]));
+                }
+            }
+            // the edge: its picture's top at the wall's top, and the rock ends where the sky shows through it
+            let (edge, foot) = (ws.edge().unwrap(), ws.footing().unwrap());
+            let low = (0.8 * z / (edge.height + foot.height)).clamp(0.6, 1.0);
+            assert!(lo.abs() < 1e-6 && (hi - (z - edge.open * low)).abs() < 1e-6, "{z}: {lo} to {hi}");
+            for (p, uv) in of_material(&l, &edge.material) {
+                for (p, uv) in p.iter().zip(uv) {
+                    assert!((uv[1] - (1.0 - (z - p[2]) / (edge.height * low))).abs() < 1e-6, "{z}: {p:?} {uv:?}");
+                }
+            }
+            let feet = of_material(&l, &foot.material);
+            assert!(!feet.is_empty() && feet.iter().all(|(p, uv)| p.iter().zip(uv).all(|(p, uv)| (uv[1] - p[2] / (foot.height * low)).abs() < 1e-6)), "{z}");
+            // seen from the wall's side, as the wall is
+            for (p, _) in feet.iter().chain(&body) {
+                let (a, b) = ([p[1][0] - p[0][0], p[1][1] - p[0][1], p[1][2] - p[0][2]], [p[2][0] - p[0][0], p[2][1] - p[0][1], p[2][2] - p[0][2]]);
+                let n = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2]];
+                let m = [0, 1].map(|c| (p[0][c] + p[1][c] + p[2][c]) / 3.0);
+                let out = if m[0].abs() > 499.0 { n[0] * m[0] } else { n[1] * m[1] };
+                assert!(out > 0.0, "{z}: a face turned inward at {m:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn any_edge_goes_on_any_wall() {
+        // brick, which has none of its own, in a level whose walls are tiled
+        let mut doc = plateau("forest_temple", 300.0);
+        doc.settings.wall_texture = "tiled".into();
+        doc.regions[0].edge = Some("mossy_brick".into());
+        doc.regions[0].wall_edge = Some("kakariko:cliff".into());
+        let th = Theme::for_doc(&doc, None).unwrap();
+        let edge = th.edge("kakariko:cliff").unwrap();
+        let l = build(&doc, &th).unwrap();
+        let brick = &th.wall_styles["mossy_brick"];
+        let top = |t: &[([P3; 3], [[f64; 2]; 3])]| t.iter().flat_map(|(p, _)| p.iter().map(|p| p[2])).fold(f64::MIN, f64::max);
+        assert_eq!(top(&of_material(&l, &edge.material)), 300.0);
+        for (p, uv) in of_material(&l, &brick.material) {
+            assert!(p.iter().zip(uv).all(|(p, uv)| (uv[1] - p[2] / brick.band.unwrap()).abs() < 1e-6), "the brick lies as it always did");
+        }
+        assert_eq!(th.texture_name(&edge.material), "kak_cliff@edge3-10");
+        // a frieze goes whole; "none" takes a cliff's own away; an unknown one is reported
+        assert_eq!(th.texture_name(&th.edge("relief").unwrap().material), "fot_relief@strip");
+        let mut doc = plateau("kakariko", 300.0);
+        doc.outline.wall_edge = Some("none".into());
+        doc.regions[0].wall_foot = Some("nothing_there".into());
+        let th = Theme::for_doc(&doc, None).unwrap();
+        let l = build(&doc, &th).unwrap();
+        assert!(l.problems.iter().any(|p| p.contains("no wall foot \"nothing_there\"")), "{:?}", l.problems);
+        assert!(!l.mesh.materials.iter().any(|m| m.ends_with("~edge")) && l.mesh.materials.iter().any(|m| m.ends_with("~foot")), "{:?}", l.mesh.materials);
+    }
+
+    #[test]
+    fn strips_are_listed_once_and_exist() {
+        for name in crate::theme::BUILTIN {
+            let mut doc = plateau("kokiri", 100.0);
+            doc.settings.theme = name.to_string();
+            let th = Theme::for_doc(&doc, None).unwrap();
+            let (edges, feet) = (th.edge_names(), th.foot_names());
+            assert!(edges[0] == "none" && feet[0] == "none" && edges.len() > 15 && feet.len() > 12, "{name}: {} and {}", edges.len(), feet.len());
+            assert!(edges[1..].iter().all(|n| th.edge(n).is_some()) && feet[1..].iter().all(|n| th.footing(n).is_some()));
+            let made: std::collections::BTreeSet<String> = edges[1..].iter().map(|n| th.texture_name(&th.edge(n).unwrap().material)).collect();
+            assert_eq!(made.len(), edges.len() - 1, "{name}: {edges:?}");
+        }
+    }
+
+    #[test]
+    fn a_room_in_parts_carves_to_its_walls_alone() {
+        let mut doc = plateau("hyrule_field", 100.0);
+        doc.regions.clear();
+        doc.outline.ceiling = Some(Ceiling::Closed(crate::doc::Cover { height: 400.0, style: Some("cliff".into()), ..Default::default() }));
+        let th = Theme::for_doc(&doc, None).unwrap();
+        assert!(build(&doc, &th).unwrap().mesh.materials.iter().any(|m| m.ends_with("~edge")));
+        let c = carve(&doc, &th).unwrap().carved.unwrap();
+        assert_eq!(c.faces.len(), 6);
+        assert!(c.open().is_empty() && c.faces.iter().filter(|f| f.material == "cliff~body").count() == 4);
     }
 }

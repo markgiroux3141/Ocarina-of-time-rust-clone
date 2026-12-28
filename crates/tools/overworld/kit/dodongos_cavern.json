@@ -24,7 +24,6 @@
    ["scales", 32, 32, "repeat", "repeat"],
    ["dirt_light", 32, 32, "repeat", "repeat"]
   ],
-  "detailed": [],
   "opaque": []
  },
  "surfaces": {},

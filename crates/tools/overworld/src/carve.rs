@@ -142,6 +142,11 @@ impl Looks {
         let mut all = vec![floor.clone(), own.clone(), ceiling.clone()];
         let floors = theme.floors.iter().map(|(k, f)| Look { name: k.clone(), material: f.material.clone(), surface: f.surface.clone(), tile: [f.tile; 2], fit: false });
         all.extend(floors.chain(theme.wall_styles.iter().filter(|(k, _)| **k != own.name).map(|(k, s)| wall(k, s))));
+        // a style with grass and a foot has its rock alone too
+        all.extend(theme.wall_styles.iter().filter_map(|(k, s)| {
+            let (material, high) = s.body()?;
+            Some(Look { name: format!("{k} (plain)"), material, surface: s.surface.clone(), tile: [s.tile_u, high], fit: false })
+        }));
         // its own before the other themes'
         all[3..].sort_by_key(|l| l.name.contains(':'));
         let strips = theme.wall_styles.values().flat_map(|s| [&s.foot, &s.trim]).flatten().filter_map(|s| Some(theme.wall_styles.get(&s.style)?.material.clone())).collect();

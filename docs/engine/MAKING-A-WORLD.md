@@ -94,8 +94,12 @@ For a door that opens when everything in a room is beaten, choose `room_3.cleare
 
 - **The theme** says what the ground, the walls and the ceiling are, and gives the place its fog. Choose it in *Place…*: the
   outdoor ones first, then *Dungeons, caves and houses*. It holds for every room of the place.
-- **Another floor or wall:** select the ground, a ledge or a pool. *Made of* is its floor and *Edge* its own walls. The walls of a
+- **Another floor or wall:** select the ground, a ledge or a pool. *Made of* is its floor and *Wall* its own walls. The walls of a
   room are under its ceiling, as *Walls*. The lists have this theme's first, then every other theme's, so a dungeon can have one room of another's.
+- **What runs along a wall:** *Edge* is what lies along its top, *Foot* along its bottom: the grass of any of the original's cliffs, moss, a
+  frieze, or *none*. They go on every kind of wall, keep their size and follow slopes. Set them for the whole place on its outline
+  (under *Walls*), or on one region.
+- **Tall walls:** with *Walls* on *Parts*, as new places are, rock looks the same at any height. The other choices are the older ways.
 - **Trims come by themselves.** Some walls have a foot or a frieze, which go all round a room with a ceiling.
 - **Light and music** are a different matter: those are what the place is *Like*, under *Place…*.
 

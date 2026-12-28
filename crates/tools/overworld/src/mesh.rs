@@ -403,6 +403,7 @@ impl Mesh {
     /// `tex(role)` gives a material role's texture name and how it's drawn.
     pub fn to_json(&self, tex: &dyn Fn(&str) -> (String, TexInfo)) -> serde_json::Value {
         let r = |x: f64| (x * 1000.0).round() / 1000.0;
+        let infos: Vec<TexInfo> = self.materials.iter().map(|m| tex(m).1).collect();
         json!({
             "axes": "x east, y north, z up",
             "materials": self.materials.iter().map(|m| {
@@ -416,13 +417,14 @@ impl Mesh {
             }).collect::<Vec<_>>(),
             "surfaces": self.surfaces,
             "cameras": self.cameras.iter().map(|c| json!({"setting": c.setting, "points": c.points.iter().map(|p| p.map(r)).collect::<Vec<_>>()})).collect::<Vec<_>>(),
-            // a collision-only object has no material (-1) and isn't drawn
+            // a collision-only object has no material (-1) and isn't drawn; texture coordinates are
+            // where they fall in the material's picture, which may cover several repeats
             "objects": self.objects.iter().map(|o| {
                 let mut j = json!({
                     "name": o.name,
                     "verts": o.verts.iter().flat_map(|v| v.iter().map(|&x| r(x))).collect::<Vec<_>>(),
                     "tris": o.tris.iter().flatten().collect::<Vec<_>>(),
-                    "uvs": o.uvs.iter().flatten().flat_map(|uv| uv.iter().map(|&x| (x * 1e5).round() / 1e5)).collect::<Vec<_>>(),
+                    "uvs": o.uvs.iter().enumerate().flat_map(|(t, c)| c.map(|uv| o.mat.get(t).and_then(|&m| infos.get(m)).map_or(uv, |i| i.uv(uv)))).flatten().map(|x| (x * 1e5).round() / 1e5).collect::<Vec<_>>(),
                     "colors": o.colors.iter().flatten().collect::<Vec<_>>(),
                     "material": o.mat.iter().map(|&m| if o.collision_only { -1 } else { m as i64 }).collect::<Vec<_>>(),
                     "surface": o.surf,
@@ -475,8 +477,10 @@ impl Mesh {
                     }
                 }
             }
-            for uv in o.uvs.iter().flatten() {
-                let _ = writeln!(obj, "vt {:.5} {:.5}", uv[0], uv[1]);
+            for (t, c) in o.uvs.iter().enumerate() {
+                for uv in c.map(|uv| o.mat.get(t).map_or(uv, |&m| names[m].1.uv(uv))) {
+                    let _ = writeln!(obj, "vt {:.5} {:.5}", uv[0], uv[1]);
+                }
             }
             let mut cur = usize::MAX;
             for (t, tri) in o.tris.iter().enumerate() {

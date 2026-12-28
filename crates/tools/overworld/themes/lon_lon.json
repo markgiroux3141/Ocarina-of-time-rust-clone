@@ -56,7 +56,7 @@
         "rows": 64,
         "top": 0.09375,
         "bottom": 0.09375,
-        "mirror": true
+        "mirror": true, "open": 0.0781
       }
     },
     "ledge": {
@@ -68,7 +68,7 @@
         "rows": 64,
         "top": 0.125,
         "bottom": 0.0625,
-        "mirror": true
+        "mirror": true, "laid": 48
       }
     },
     "brick": {
@@ -80,7 +80,7 @@
         "rows": 64,
         "top": 0.125,
         "bottom": 0.0625,
-        "mirror": true
+        "mirror": true, "laid": 48
       }
     },
     "brick_top": {
@@ -93,7 +93,7 @@
         "top": 0.125,
         "bottom": 0.0625,
         "mirror": true,
-        "anchor": "top"
+        "anchor": "top", "laid": 48
       }
     },
     "vines": {
@@ -105,7 +105,7 @@
         "rows": 64,
         "top": 0.09375,
         "bottom": 0.09375,
-        "mirror": true
+        "mirror": true, "open": 0.0781
       }
     },
     "boundary_cliff": {
@@ -117,7 +117,7 @@
         "rows": 64,
         "top": 0.09375,
         "bottom": 0.09375,
-        "mirror": true
+        "mirror": true, "open": 0.0781
       }
     },
     "embankment": {
@@ -130,7 +130,7 @@
         "top": 0.09375,
         "bottom": 0.09375,
         "mirror": true,
-        "anchor": "top"
+        "anchor": "top", "open": 0.0781
       }
     },
     "shore": {
@@ -142,7 +142,7 @@
         "rows": 64,
         "top": 0.125,
         "bottom": 0.0625,
-        "mirror": true
+        "mirror": true, "laid": 48
       }
     },
     "palisade": {

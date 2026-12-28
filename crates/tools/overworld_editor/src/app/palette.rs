@@ -151,7 +151,7 @@ impl App {
                     });
                 }
             }
-            field(ui, "Edge", Some("The wall style of its own walls (where it's the higher side)"), |ui| style_combo(ui, "new edge", &mut n.edge, &styles, "theme rules"));
+            field(ui, "Wall", Some("The wall style of its own walls (where it's the higher side)"), |ui| style_combo(ui, "new edge", &mut n.edge, &styles, "theme rules"));
             widgets::hint(ui, "Click points; click the first one or press Enter to close it. A click on a node or an edge shares it.");
             widgets::hint(ui, "Drawn outside everything, it's a new area at the ground's height, with an edge of the world of its own: join it to the rest with a tunnel (U).");
         });
@@ -471,8 +471,12 @@ impl App {
     /// A texture from the library as an egui texture (for swatches), loaded once.
     pub(super) fn lib_texture(&mut self, ctx: &egui::Context, name: &str) -> Option<egui::TextureId> {
         let lib = self.lib.clone()?;
-        let h = self.textures.entry(name.to_string()).or_insert_with(|| {
-            let (w, h, px) = lib.rgba(name)?;
+        let h = self.textures.entry(format!("{name} (one)")).or_insert_with(|| {
+            // (of a picture that covers several repeats, the first)
+            let (w0, h0, px) = lib.rgba(name)?;
+            let [cu, cv] = lib.get(name).cover();
+            let (w, h) = (w0 / cu, h0 / cv);
+            let px: Vec<u8> = px.chunks(w0 as usize * 4).take(h as usize).flat_map(|row| row[..w as usize * 4].to_vec()).collect();
             let ci = egui::ColorImage::from_rgba_unmultiplied([w as usize, h as usize], &px);
             let opts = egui::TextureOptions { magnification: egui::TextureFilter::Linear, minification: egui::TextureFilter::Linear, wrap_mode: egui::TextureWrapMode::Repeat, mipmap_mode: None };
             Some(ctx.load_texture(name.to_string(), ci, opts))

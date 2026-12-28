@@ -111,7 +111,7 @@
         "tile_v": 200,
         "rows": 32,
         "top": 0.0625,
-        "bottom": 0.1875
+        "bottom": 0.1875, "laid": 13
       }
     },
     "climb": {

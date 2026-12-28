@@ -35,7 +35,6 @@
       ["railing_b", 32, 64, "repeat", "clamp"],
       ["water", 32, 32, "repeat", "repeat"]
     ],
-    "detailed": [],
     "opaque": ["brick", "brick_shaded"]
   },
   "surfaces": {

@@ -27,7 +27,6 @@
    ["mosaic", 64, 32, "mirror", "repeat"],
    ["stairs", 64, 32, "repeat", "repeat"]
   ],
-  "detailed": [],
   "opaque": []
  },
  "surfaces": {},

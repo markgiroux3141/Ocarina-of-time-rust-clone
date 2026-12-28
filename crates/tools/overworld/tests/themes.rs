@@ -181,3 +181,42 @@ fn a_rooms_water_is_lit_and_a_wall_goes_on_over_an_opening() {
     let foot = at.iter().filter(|a| a[1].abs() < 0.1).map(|a| a[2]).fold(f64::MAX, f64::min);
     assert!(!over.is_empty() && over.iter().all(|v| *v > foot + 0.2), "{over:?} over it, {foot} at the foot");
 }
+
+/// Every strip and body a theme's walls come apart into can be cut from its texture, and has something
+/// in it. Needs the texture libraries (git-ignored ROM data): skipped without them.
+#[test]
+fn every_wall_comes_apart() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../out/overworld/textures");
+    let dirs: Vec<_> = overworld::theme::BUILTIN.iter().map(|n| root.join(n)).filter(|d| d.join("textures.json").exists()).collect();
+    if dirs.len() < overworld::theme::BUILTIN.len() {
+        eprintln!("skipping: no texture libraries in {}", root.display());
+        return;
+    }
+    let lib = overworld::textures::Library::load_all(&dirs).unwrap();
+    let mut seen = std::collections::BTreeSet::new();
+    for name in overworld::theme::BUILTIN {
+        let doc: overworld::Doc = serde_json::from_value(serde_json::json!({"name": "", "outline": {"nodes": []}, "settings": {"theme": name}})).unwrap();
+        let th = Theme::for_doc(&doc, None).unwrap();
+        for (style, ws) in &th.wall_styles {
+            let parts = [ws.edge().map(|a| a.material), ws.footing().map(|a| a.material), ws.body().map(|b| b.0), th.edge(style).map(|a| a.material), th.footing(style).map(|a| a.material)];
+            for t in parts.into_iter().flatten().map(|m| th.texture_name(&m)) {
+                if !seen.insert(t.clone()) {
+                    continue;
+                }
+                let (w, h, px) = lib.rgba(&t).unwrap_or_else(|| panic!("{name}:{style}: {t}"));
+                let info = lib.get(&t);
+                let cover = info.cover();
+                assert_eq!(px.len(), (w * h * 4) as usize);
+                if !t.ends_with("@strip") {
+                    assert!(w * h <= 64 * 64 && [w, h] == [info.size[0] * cover[0], info.size[1] * cover[1]], "{t}: {w} x {h}, {info:?}");
+                    let there = px.chunks(4).filter(|c| c[3] > 0).count() as f64 / (w * h) as f64;
+                    assert!(if t.contains("@body") || t.contains("@laid") { there == 1.0 } else { (0.1..0.95).contains(&there) }, "{t}: {there:.2} of it");
+                }
+                if let Ok(out) = std::env::var("PARTS_OUT") {
+                    std::fs::write(format!("{out}/{}", info.file), lib.png(&t).unwrap()).unwrap();
+                }
+            }
+        }
+    }
+    assert!(seen.len() > 60, "{}", seen.len());
+}

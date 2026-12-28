@@ -23,8 +23,7 @@
       ["tower_brick", 64, 64, "repeat", "clamp"],
       ["house_plaster", 32, 64, "mirror", "clamp"],
       ["roof_tile", 32, 32, "repeat", "repeat"]
-    ],
-    "detailed": []
+    ]
   },
   "surfaces": {
     "about": "Surface type -> collision role (oot_import::level::ROLES), where the default read off the type (kit::default_role) is wrong. The doorways' floors carry their exits: they collide as doors.",

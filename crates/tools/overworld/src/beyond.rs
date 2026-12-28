@@ -250,6 +250,8 @@ pub fn expand(doc: &Doc) -> Result<(Cow<'_, Doc>, Bands), String> {
             ends.insert(l, (foot, style));
         }
         d.regions.push(Region {
+            wall_edge: None,
+            wall_foot: None,
             floor: None,
             name: format!("beyond outline edges {s} to {}", (s + c - 1) % n),
             nodes,

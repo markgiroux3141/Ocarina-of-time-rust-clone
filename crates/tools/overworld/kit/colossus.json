@@ -25,8 +25,7 @@
       ["tiles", 32, 32, "repeat", "repeat"],
       ["ridge", 128, 16, "mirror", "clamp"],
       ["oasis_bed", 32, 32, "repeat", "repeat"]
-    ],
-    "detailed": []
+    ]
   },
   "surfaces": {
     "about": "Surface type -> collision role (oot_import::level::ROLES), where the default read off the type (kit::default_role) is wrong. 14 and 15 are the Spirit Temple's doorway floor (exit 2).",

@@ -77,7 +77,7 @@
         "rows": 32,
         "top": 0.09375,
         "bottom": 0.0625,
-        "mirror": true
+        "mirror": true, "laid": 19
       }
     },
     "brick": {
@@ -89,7 +89,7 @@
         "rows": 32,
         "top": 0.09375,
         "bottom": 0.0625,
-        "mirror": true
+        "mirror": true, "laid": 19
       }
     },
     "brick_cracked": {
@@ -101,7 +101,7 @@
         "rows": 32,
         "top": 0.09375,
         "bottom": 0.0625,
-        "mirror": true
+        "mirror": true, "laid": 19
       }
     },
     "stone": {
@@ -185,7 +185,7 @@
         "top": 0.09375,
         "bottom": 0.0625,
         "mirror": true,
-        "anchor": "top"
+        "anchor": "top", "laid": 19
       }
     }
   },
