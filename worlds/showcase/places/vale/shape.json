@@ -15,6 +15,11 @@
       [-1750, 100, 1]
     ],
     "z": 0,
+    "growth": [
+      { "what": "path", "at": "water", "reach": 160 },
+      { "what": "path", "at": "walls", "on": "ground", "reach": 110, "amount": 0.7 },
+      { "what": "lost_woods:floor", "at": "patches", "reach": 260, "amount": 0.3 }
+    ],
     "beyond": [
       {
         "z": 940,
@@ -465,6 +470,7 @@
     "theme": "kakariko",
     "edges": "faceted",
     "detail": "medium",
-    "wall_texture": "parts"
+    "wall_texture": "parts",
+    "grown": true
   }
 }

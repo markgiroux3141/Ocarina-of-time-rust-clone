@@ -1,7 +1,7 @@
 # Textures that fit any shape
 
-- **Status:** a proposal (2026-12-27). Items 1 and 2 are built ([ADR 0117](../adr/0117-second-layers-and-walls-in-parts.md)); 3 to 6
-  aren't. "Today" below is before that. The pictures are mock-ups, in `out/trial/textures/` (not in the
+- **Status:** built (2026-12-27), all six: items 1 and 2 in [ADR 0117](../adr/0117-second-layers-and-walls-in-parts.md), 3 to 6 in
+  [ADR 0118](../adr/0118-colours-growth-and-a-worlds-own-textures.md). "Today" below is before that. The pictures are mock-ups, in `out/trial/textures/` (not in the
   repo: they're made from the ROM's textures), and so are the scripts that drew them.
 - **Asked for:** texturing that bends to the shape. A wall with grass at its foot can only repeat or stretch today.
 
@@ -26,15 +26,15 @@
    that keep their own size and follow the wall's top and bottom, on slopes too. The builder takes the original's cliffs apart by itself.
    Then any edge goes on any wall: grass on tomb blocks, snow on bark. In the editor: *Edge*, *Wall* and *Foot*, each a
    choice, and *none* is one.
-3. **Grown from a sample.** Patches of an original's texture are put together again, cut where the seam shows least. That
+3. **Grown from a sample** (built, for rock and for ground)**.** Patches of an original's texture are put together again, cut where the seam shows least. That
    gives a larger piece, or several that fit beside each other, with the original's own texels. It works for rock, moss, bark and
    grass. It's no help for anything with a design, and little for a strong pattern such as Zora's cliffs.
-4. **One drawing, any palette.** The forest temple's brick in the fire temple's colours. A place could have a palette
+4. **One drawing, any palette** (built)**.** The forest temple's brick in the fire temple's colours. A place could have a palette
    of its own, and everything in it would belong together.
-5. **What grows where.** Moss up from a wet foot, sand against a wall, wear on a path: a second material, blended in by
+5. **What grows where** (built)**.** Moss up from a wet foot, sand against a wall, wear on a path: a second material, blended in by
    the wall's own points. Rules place it (near water, at the foot, on ledges), and a brush changes it. The dirt paths are drawn this
    way already.
-6. **Drawn by rules, and your own pictures.** Bricks, blocks, planks and layered rock, from a few settings, in an
+6. **Drawn by rules, and your own pictures** (built)**.** Bricks, blocks, planks and layered rock, from a few settings, in an
    original's palette. They're plainer than the original's, which were painted by hand. Their worth is that they are ours: a world
    could be shared with them in it. Your own PNGs go in the same way, brought to the console's sizes and colours.
 

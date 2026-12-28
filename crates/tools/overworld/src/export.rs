@@ -23,8 +23,8 @@ pub fn write(doc: &Doc, theme: &Theme, lvl: &Level, lib: Option<&Library>, out: 
             let (name, info) = tex(m);
             let src = l.path(&name);
             let dst = out.join("textures").join(&info.file);
-            if name.contains('@') {
-                // a derived texture (a wall's middle rows): made from its base
+            if name.contains('@') || l.own().info(&name).is_some() {
+                // a derived texture (a wall's middle rows), made from its base, or one of the world's own
                 match l.png(&name) {
                     Some(bytes) => {
                         if std::fs::read(&dst).ok().as_ref() != Some(&bytes) && std::fs::write(&dst, &bytes).is_err() {

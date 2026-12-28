@@ -34,7 +34,7 @@
         [120, 330, 1]
       ],
       "z": 18,
-      "floor": "dirt"
+      "floor": "own:hearth_bricks"
     }
   ],
   "props": [

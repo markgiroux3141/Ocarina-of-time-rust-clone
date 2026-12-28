@@ -238,6 +238,11 @@ piece. The look is in `app/style.rs`: Segoe UI and Consolas where Windows has th
   *Parts* (the rock at one grain, its grass and foot strips of their own: *Edge* and *Foot* on a region and on the outline choose
   others), *Tiled* (caps at their size, the rock between repeating), *Middle stretched* (caps at their size, the rock between
   stretched once) and *Stretched* (the texture once over each wall's height, as Kokiri's own walls are).
+- **What grows here** (the outline's inspector, and the Carve tool's with nothing picked), *Colours* and *Grow the ground* (level settings), and the
+  spots of paint beside a style's name: see Colours, growth and a world's own textures in `../overworld/README.md`. Growth that's painted
+  is the Brush's: *It paints* chooses between the ground's height and each of them.
+- **Textures…** (with a world open): the world's own, `app/world_ui/own_ui.rs`. A change to a file in `textures/` is picked up as
+  other files' are, and the models that use it are made again.
 - **Several regions:** Shift-click regions (in the plan, in 3D or in the outliner) to select several. PgUp/PgDn, the inspector's
   -20/+20 and dragging in 3D raise or sink them all together; Delete deletes them all.
 - **Bumps:** a region's inspector (and the outline's) has *Bumps*: height, size, edge fade and seed. See the Bumps section

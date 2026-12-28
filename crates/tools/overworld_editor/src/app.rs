@@ -238,6 +238,8 @@ pub struct App {
     gesture3: Gesture3,
     menu3_at: Option<P2>,
     brush: Brush,
+    /// What grows here that the brush paints (`outline.growth`), rather than the ground's height.
+    painting: Option<usize>,
     carve: carve_ui::Carving,
     /// Flatten's target: the offset where the stroke started.
     flatten_to: f64,
@@ -487,7 +489,8 @@ impl App {
                 None
             }
         });
-        let theme = Theme::for_doc(&doc, file_theme).unwrap_or_else(|e| {
+        let own = world.as_ref().map_or_else(Default::default, |w| w.own.clone());
+        let theme = Theme::for_world(&doc, file_theme, &own).unwrap_or_else(|e| {
             status = e;
             Theme::kokiri().with_others(&[Theme::kakariko()])
         });
@@ -577,6 +580,7 @@ impl App {
             gesture3: Gesture3::None,
             menu3_at: None,
             brush: Brush::default(),
+            painting: None,
             carve: carve_ui::Carving::new(),
             flatten_to: 0.0,
             multi: vec![],
@@ -849,12 +853,14 @@ impl App {
 
     // ---- building -------------------------------------------------------------------------
 
-    /// The theme follows the document's `settings.theme` (unless a theme file was loaded).
+    /// The theme follows the document: its `settings.theme` (unless a theme file was loaded), and the
+    /// colours it wants things in.
     fn sync_theme(&mut self) {
-        if self.theme_file.is_some() || self.theme.name == self.doc.settings.theme {
+        let own = self.own();
+        if self.theme_file.is_some() || self.theme.asked == Theme::asked_by(&self.doc, &own) {
             return;
         }
-        match Theme::for_doc(&self.doc, None) {
+        match Theme::for_world(&self.doc, None, &own) {
             Ok(t) => {
                 self.theme = Arc::new(t);
                 self.thumbs = Default::default();
@@ -863,11 +869,21 @@ impl App {
         }
     }
 
+    /// The world's own textures.
+    fn own(&self) -> Arc<overworld::own::Set> {
+        self.world.as_ref().map_or_else(Default::default, |w| w.own.clone())
+    }
+
     fn send_build(&mut self) {
+        // the library has the world's own textures as they are now
+        let own = self.own();
+        if let Some(l) = self.lib.as_ref().filter(|l| !Arc::ptr_eq(l.own(), &own) && own.mark() != l.own().mark()) {
+            self.lib = Some(Arc::new(l.with_own(own)));
+            self.sent = None;
+        }
         if self.world.as_ref().is_some_and(|w| !w.drawn) {
             return;
         }
-        self.sync_theme();
         let doc = match &self.world {
             Some(w) => crate::world::rooms::with_doorways(&self.doc, w.place()),
             None => self.doc.clone(),
@@ -876,6 +892,7 @@ impl App {
         if self.sent.as_ref() == Some(&key) {
             return;
         }
+        self.sync_theme();
         self.worker.send(Job {
             place: self.world.as_ref().map_or(0, |w| w.key()),
             doc: key.0.clone(),
@@ -1327,6 +1344,11 @@ impl App {
         }
     }
 
+    /// What grows here that the brush paints, if it's that.
+    fn painted_growth(&self) -> Option<usize> {
+        self.painting.filter(|&k| self.doc.outline.growth.get(k).is_some_and(|g| g.at == overworld::doc::Where::Painted))
+    }
+
     /// One brush dab at w (in a stroke that `start`s now or goes on).
     fn paint_terrain(&mut self, w: P2, ctx: &egui::Context, start: bool) {
         let (dt, ctrl, shift) = ctx.input(|i| (i.stable_dt.clamp(0.0, 0.1) as f64, i.modifiers.command, i.modifiers.shift));
@@ -1338,13 +1360,22 @@ impl App {
             (Mode::Lower, true, _) => Mode::Raise,
             (m, _, _) => m,
         };
-        let t = self.doc.terrain.get_or_insert_with(Terrain::default);
+        let growth = self.painted_growth();
+        let of = match growth {
+            Some(k) => &mut self.doc.outline.growth[k].painted,
+            None if self.doc.carved.is_some() => return,
+            None => &mut self.doc.terrain,
+        };
+        let t = of.get_or_insert_with(Terrain::default);
         if start {
             self.flatten_to = t.at(w);
         }
         t.paint(&b, w, dt, self.flatten_to);
+        if growth.is_some() {
+            t.clamp(0.0, 100.0);
+        }
         if t.chunks.is_empty() {
-            self.doc.terrain = None;
+            *of = None;
         }
         ctx.request_repaint();
     }
@@ -1621,7 +1652,8 @@ impl App {
     }
 
     fn set_tool(&mut self, t: Tool) {
-        if self.drawn() && self.doc.carved.is_some() && matches!(t, Tool::Region | Tool::Path | Tool::Brush | Tool::Line("dirt" | "tunnel" | "rock" | "arch")) {
+        let shapes = matches!(t, Tool::Region | Tool::Path | Tool::Line("dirt" | "tunnel" | "rock" | "arch")) || (t == Tool::Brush && self.painted_growth().is_none());
+        if self.drawn() && self.doc.carved.is_some() && shapes {
             self.status = "this room is carved: it doesn't follow a plan any more. Change it with Carve (I), in 3D".into();
             return;
         }

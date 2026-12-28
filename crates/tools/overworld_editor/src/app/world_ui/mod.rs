@@ -4,6 +4,7 @@
 
 mod controls;
 mod marks;
+mod own_ui;
 mod reach_ui;
 mod talk;
 mod things;
@@ -53,6 +54,7 @@ pub(super) struct WorldUi {
     pub talk: Option<String>,
     pub facts: bool,
     pub settings: bool,
+    textures: own_ui::Own,
     adding: Option<windows::Adding>,
     play: PlayWorld,
     /// The game to start once the models are written.
@@ -87,6 +89,7 @@ impl Default for WorldUi {
             clash: false,
             stuck: None,
             original: None,
+            textures: Default::default(),
         }
     }
 }
@@ -435,6 +438,9 @@ impl App {
         let w = self.world.as_mut().unwrap();
         if quiet && w.changed_outside() {
             w.read_scripts();
+            if w.read_textures() {
+                w.make_again(&Parts { lib: self.lib.clone(), kit: self.kit.clone() });
+            }
             if w.changed_since_read() {
                 if dirty {
                     self.wui.clash = true;

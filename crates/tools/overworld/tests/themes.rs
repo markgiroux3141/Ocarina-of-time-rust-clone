@@ -220,3 +220,151 @@ fn every_wall_comes_apart() {
     }
     assert!(seen.len() > 60, "{}", seen.len());
 }
+
+/// Any style, and any floor, in any theme's colours: a whole place's, or one by its name. Needs the
+/// texture libraries: skipped without them.
+#[test]
+fn every_theme_wears_anothers_colours() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../out/overworld/textures");
+    let dirs: Vec<_> = BUILTIN.iter().map(|n| root.join(n)).filter(|d| d.join("textures.json").exists()).collect();
+    if dirs.len() < BUILTIN.len() {
+        eprintln!("skipping: no texture libraries in {}", root.display());
+        return;
+    }
+    let lib = overworld::textures::Library::load_all(&dirs).unwrap();
+    let mean = |t: &str| {
+        let (_, _, px) = lib.rgba(t).unwrap_or_else(|| panic!("{t}"));
+        let c: Vec<&[u8]> = px.chunks(4).filter(|c| c[3] > 127).collect();
+        [0, 1, 2].map(|k| c.iter().map(|c| c[k] as f64).sum::<f64>() / c.len() as f64)
+    };
+    let theme = |settings: serde_json::Value, floor: Option<&str>| {
+        let doc: Doc = serde_json::from_value(serde_json::json!({"name": "", "outline": {"nodes": [], "floor": floor}, "settings": settings})).unwrap();
+        Theme::for_doc(&doc, None).unwrap()
+    };
+    for (i, name) in BUILTIN.iter().enumerate() {
+        let of = BUILTIN[(i + 7) % BUILTIN.len()];
+        let (own, worn, its) = (theme(serde_json::json!({"theme": name}), None), theme(serde_json::json!({"theme": name, "colours": of}), None), theme(serde_json::json!({"theme": of}), None));
+        let floor = |t: &Theme| t.texture_name(&t.floor.material);
+        assert_ne!(floor(&own), floor(&worn));
+        let (a, b) = (mean(&floor(&worn)), mean(&floor(&its)));
+        assert!((0..3).all(|k| (a[k] - b[k]).abs() < 26.0), "{name} in {of}'s: {a:?} for {b:?}");
+        for (style, w) in worn.wall_styles.iter().filter(|(s, _)| !s.contains(':')) {
+            let parts = [Some(w.material.clone()), w.edge().map(|a| a.material), w.footing().map(|a| a.material), w.body().map(|b| b.0)];
+            for m in parts.into_iter().flatten() {
+                assert!(lib.rgba(&worn.texture_name(&m)).is_some(), "{name}:{style} in {of}'s: {}", worn.texture_name(&m));
+            }
+        }
+    }
+    // one style and one floor alone, pinned to a theme or not
+    let of = "fire_temple";
+    let doc: Doc = serde_json::from_value(serde_json::json!({
+        "outline": {"nodes": [], "floor": "lon_lon:floor^fire_temple", "wall_foot": "hyrule_castle:cliff^zora_river"},
+        "regions": [{"nodes": [], "edge": "brick^fire_temple"}, {"nodes": [], "edge": "brick_plain^fire_temple"}],
+        "settings": {"theme": "kakariko"}
+    }))
+    .unwrap();
+    let t = Theme::for_doc(&doc, None).unwrap();
+    assert!(t.texture_name(&t.wall_styles["brick^fire_temple"].material).starts_with("kak_brick@in-"));
+    assert_eq!(t.texture_name(&t.wall_styles["brick"].material), "kak_brick");
+    assert!(t.floors.contains_key("lon_lon:floor^fire_temple") && t.footing("hyrule_castle:cliff^zora_river").is_some());
+    let plain = t.texture_name(&t.wall_styles["brick_plain^fire_temple"].material);
+    assert!(plain.contains(&format!("@in-{}", "")) && plain.ends_with("@3-30m"), "{plain}");
+    assert!(t.style_names().iter().chain(&t.floor_names()).all(|n| !n.contains('^')));
+    assert_ne!(t.asked, Theme::for_doc(&Doc { regions: vec![], ..doc.clone() }, None).unwrap().asked);
+    if let Ok(out) = std::env::var("COLOURS_OUT") {
+        for (n, of) in [("kakariko:cliff", "fire_temple"), ("kakariko:brick", "zora_river"), ("forest_temple:wall", of), ("hyrule_field:cliff", "colossus"), ("kokiri:cliff", "ice_cavern"), ("dm_trail:cliff", "forest_temple"), ("lon_lon:cliff", "shadow_temple"), ("graveyard:cliff", "kokiri")] {
+            let Some(w) = t.wall_styles.get(n) else { continue };
+            let m = [w.material.clone(), overworld::theme::in_colours(&w.material, Some(of)), Theme::builtin(of).map(|o| o.wall_style(200.0, false).to_string()).map(|s| t.wall_styles[&format!("{of}:{s}")].material.clone()).unwrap()];
+            for (k, m) in m.iter().enumerate() {
+                std::fs::write(format!("{out}/{}_{of}_{k}.png", n.replace(':', "-")), lib.png(&t.texture_name(m)).unwrap()).unwrap();
+            }
+        }
+    }
+}
+
+/// The ground that may be grown can be, in every theme that has it, and is what it was but larger. Needs the
+/// texture libraries: skipped without them. (`GROWN_OUT=<folder>` keeps each before and after.)
+#[test]
+fn ground_is_grown_from_the_originals() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../out/overworld/textures");
+    let dirs: Vec<_> = BUILTIN.iter().map(|n| root.join(n)).filter(|d| d.join("textures.json").exists()).collect();
+    if dirs.len() < BUILTIN.len() {
+        eprintln!("skipping: no texture libraries in {}", root.display());
+        return;
+    }
+    let lib = overworld::textures::Library::load_all(&dirs).unwrap();
+    let theme = |settings: serde_json::Value| Theme::for_doc(&serde_json::from_value::<Doc>(serde_json::json!({"name": "", "outline": {"nodes": []}, "settings": settings})).unwrap(), None).unwrap();
+    let (t, was) = (theme(serde_json::json!({"theme": "deku_tree", "grown": true})), theme(serde_json::json!({"theme": "deku_tree"})));
+    assert_ne!(t.asked, was.asked);
+    let mut seen = std::collections::BTreeSet::new();
+    // (a ceiling's only its own theme's)
+    let all: Vec<(Theme, Theme)> = ["colossus", "dodongos_cavern", "dm_trail", "grotto"].iter().map(|n| (theme(serde_json::json!({"theme": n, "grown": true})), theme(serde_json::json!({"theme": n})))).chain([(t.clone(), was.clone())]).collect();
+    for (role, n, was) in all.iter().flat_map(|(t, was)| t.textures.iter().map(move |(r, n)| (r, n, was))).filter(|(_, n, _)| n.contains("@grown")) {
+        let raw = n.split('@').next().unwrap();
+        assert_eq!(n.replacen("@grown", "", 1), was.textures[role], "{role}");
+        if !seen.insert(raw.to_string()) {
+            continue;
+        }
+        let (a, b) = (lib.get(raw), lib.get(&format!("{raw}@grown")));
+        let (w, h, px) = lib.rgba(&format!("{raw}@grown")).unwrap();
+        assert!(a.grows() && (w, h) == (64, 64) && b.cover().iter().zip(&a.size).all(|(c, s)| c * s == 64), "{raw}: {:?} from {:?}", b.cover(), a.size);
+        let mean = |px: &[u8]| [0, 1, 2].map(|k| px.chunks(4).map(|c| c[k] as f64).sum::<f64>() / (px.len() / 4) as f64);
+        let old = lib.rgba(raw).unwrap().2;
+        let (m, o) = (mean(&px), mean(&old));
+        assert!((0..3).all(|k| (m[k] - o[k]).abs() < 24.0), "{raw}: {m:?} from {o:?}");
+        // every texel is one of the original's
+        let has: std::collections::BTreeSet<&[u8]> = old.chunks(4).map(|c| &c[..3]).collect();
+        assert!(px.chunks(4).all(|c| has.contains(&c[..3])), "{raw}");
+        if let Ok(out) = std::env::var("GROWN_OUT") {
+            std::fs::write(format!("{out}/{raw}.0.png"), lib.png(raw).unwrap()).unwrap();
+            std::fs::write(format!("{out}/{raw}.1.png"), lib.png(&format!("{raw}@grown")).unwrap()).unwrap();
+        }
+    }
+    assert_eq!(seen.len(), 47, "{seen:?}");
+    // twice across: the deku tree's moss is two repeats to a tile, and it's as large there as it was
+    let floor = |t: &Theme| lib.get(&t.texture_name(&t.floor.material));
+    assert_eq!((floor(&t).uv([1.0, 1.0]), floor(&was).uv([1.0, 1.0])), ([1.0, 1.0], [1.0, 1.0]));
+    // in another's colours too
+    let c = theme(serde_json::json!({"theme": "deku_tree", "grown": true, "colours": "fire_temple"}));
+    let n = c.texture_name(&c.floor.material);
+    assert!(n.starts_with("dt_moss@grown@") && n.contains("@in-") && lib.rgba(&n).is_some(), "{n}");
+}
+
+/// A world's own textures are floors, walls and strips in every theme, by `own:<name>`, and are built with.
+#[test]
+fn a_worlds_own_textures_are_built_with() {
+    use overworld::own::{Drawing, Set, Texture, bring};
+    let mut own = Set::default();
+    own.put("brick", Texture { across: 120.0, drawn: Some(Drawing::default()), picture: overworld::own::draw(&Drawing::default(), 32), ..Default::default() });
+    let long: Vec<u8> = (0..32 * 64u32).flat_map(|i| [(i % 32 * 8) as u8, (i / 32 * 4) as u8, 0, 255]).collect();
+    own.put("long", Texture { across: 80.0, surface: "planks".into(), picture: bring(&(32, 64, long), 0), ..Default::default() });
+    let tufts: Vec<u8> = (0..32 * 16u32).flat_map(|i| [30, 160, 30, if i / 32 < 6 { 0 } else { 255 }]).collect();
+    own.put("tufts", Texture { across: 100.0, picture: bring(&(32, 16, tufts), 0), ..Default::default() });
+    let doc: Doc = serde_json::from_value(serde_json::json!({
+        "name": "t",
+        "outline": {"nodes": [[-600, -600], [600, -600], [600, 600], [-600, 600]], "floor": "own:long", "wall_foot": "own:tufts", "wall_edge": "own:tufts^fire_temple",
+            "growth": [{"what": "own:brick", "at": "walls"}], "ceiling": {"kind": "closed", "height": 300, "style": "own:brick^fire_temple"}},
+        "regions": [{"name": "r", "nodes": [[-200, -200], [200, -200], [200, 200], [-200, 200]], "z": 100, "edge": "own:brick"}],
+        "settings": {"theme": "grotto", "edges": "hard"}
+    }))
+    .unwrap();
+    let t = Theme::for_world(&doc, None, &own).unwrap();
+    assert_ne!(t.asked, Theme::for_doc(&doc, None).unwrap().asked);
+    assert_eq!((t.floors["own:long"].tile, t.floors["own:long"].surface.as_str(), t.wall_styles["own:long"].band), (160.0, "planks", Some(160.0)));
+    assert!(!t.floors.contains_key("own:tufts") && t.foot_names()[1] == "own:tufts", "{:?}", &t.foot_names()[..3]);
+    assert!(t.style_names().iter().find(|n| n.contains(':')).unwrap().starts_with("own:"));
+    let l = overworld::build(&doc, &t).unwrap();
+    assert_eq!(l.problems, [""; 0]);
+    // each has a picture, two across for the long one
+    let dir = std::env::temp_dir().join(format!("ow_own_built_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let lib = overworld::textures::Library::load(&dir).unwrap().with_own(std::sync::Arc::new(own));
+    for m in ["own:long.floor", "own:brick", "own:tufts~strip"] {
+        assert!(l.mesh.materials.iter().any(|x| x == m), "{m}: {:?}", l.mesh.materials);
+        assert!(lib.rgba(&t.texture_name(m)).is_some(), "{m}");
+    }
+    assert!(l.mesh.materials.iter().any(|x| x.contains("+own:brick*")));
+    let (w, h, _) = lib.rgba(&t.texture_name("own:long.floor")).unwrap();
+    assert_eq!((w, h), (64, 64));
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -5,10 +5,10 @@ use super::icons::{self, Icon};
 use super::palette::{style_combo, tile_backdrop};
 use super::style::{self, ACCENT, BAD, FAINT, FIELD, LINE, LINE2, MUTED, PANEL2, TEXT, WARN};
 use super::widgets::{self, field, section};
-use super::{line_colour, App, Sel, PROP_COLOUR};
+use super::{line_colour, App, Sel, Tool, PROP_COLOUR};
 use crate::edit::{self, NodeRef};
 use eframe::egui::{self, Color32, Margin, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Vec2};
-use overworld::doc::{rock_looks, stack_looks, Ceiling, Contour, Cover, Layers, Noise, Part, Profile, Prop, RockLook, Section, Skyline, StackLook, Switchbacks};
+use overworld::doc::{rock_looks, stack_looks, Ceiling, Contour, Cover, Growth, Layers, Noise, On, Part, Profile, Prop, RockLook, Section, Skyline, StackLook, Switchbacks, Where};
 
 /// What the header card shows on the left.
 pub(super) enum Tile {
@@ -186,7 +186,8 @@ impl App {
                 }
                 ceiling_ui(ui, &mut o.ceiling, false, &styles);
             });
-            let n = o.nodes.len();
+            self.growth_section(ui);
+            let n = self.doc.outline.nodes.len();
             section(ui, "ins shape", "Shape", None, true, |ui| {
                 chips(ui, &[(Some(n.to_string()), "nodes"), (None, "double-click its edge to add one")]);
             });
@@ -1046,6 +1047,111 @@ fn empty(ui: &mut egui::Ui, drawn: bool) {
     });
 }
 
+/// The dirt of the theme's paths, among what can grow.
+pub(super) const PATH: &str = "path";
+
+impl App {
+    /// What grows over the room's floors and walls, one over another.
+    pub(super) fn growth_section(&mut self, ui: &mut egui::Ui) {
+        let mut what = self.theme.floor_names();
+        what.insert(0, PATH.into());
+        let (mut gone, mut first, mut paint) = (None, None, None);
+        let painting = (self.tool == Tool::Brush).then(|| self.painted_growth()).flatten();
+        let g = &mut self.doc.outline.growth;
+        let count = (!g.is_empty()).then(|| g.len().to_string());
+        section(ui, "ins growth", "What grows here", count, !g.is_empty(), |ui| {
+            if g.is_empty() {
+                widgets::hint(ui, "Sand round the water, moss up the walls, dead grass here and there: a second material that thins out into the first.");
+            }
+            for (k, g) in g.iter_mut().enumerate() {
+                if k > 0 {
+                    ui.separator();
+                }
+                field(ui, "What", Some("One of the floors, or the dirt of the paths. Where two would lie, the first in this list does"), |ui| {
+                    let mut v = (g.what != "floor").then(|| g.what.clone());
+                    if style_combo(ui, &format!("growth {k}"), &mut v, &what, "the theme's floor") {
+                        g.what = v.unwrap_or_else(|| "floor".into());
+                    }
+                });
+                field(ui, "Where", Some("Along the water's edge and up what stands in it, along the foot of the walls, along the top of drops, here and there, or where you paint it"), |ui| {
+                    let mut at = g.at;
+                    if where_combo(ui, k, &mut at) {
+                        *g = Growth { on: g.on, painted: g.painted.take(), ..Growth::new(&g.what, at) };
+                        paint = (at == Where::Painted).then_some(k);
+                    }
+                });
+                match g.at {
+                    Where::Water | Where::Walls | Where::Drops => {
+                        let tip = "On the floor, on the walls, or both";
+                        field(ui, "On", Some(tip), |ui| widgets::segmented(ui, &mut g.on, &[(On::Both, "Both"), (On::Ground, "Floor"), (On::Walls, "Walls")]));
+                        field(ui, "How far", Some("It thins out over this far"), |ui| ui.add(egui::DragValue::new(&mut g.reach).speed(2.0).range(10.0..=2000.0)));
+                        field(ui, "How thick", Some("Where it starts"), |ui| ui.add(egui::Slider::new(&mut g.amount, 0.05..=1.0).show_value(false)));
+                    }
+                    Where::Patches => {
+                        field(ui, "Size", Some("About how far apart the patches are. The place's seed gives other ones"), |ui| ui.add(egui::DragValue::new(&mut g.reach).speed(5.0).range(100.0..=5000.0)));
+                        field(ui, "How much", Some("How much of the floor they take"), |ui| ui.add(egui::Slider::new(&mut g.amount, 0.05..=1.0).show_value(false)));
+                    }
+                    Where::Painted => {
+                        field(ui, "How thick", Some("At its thickest"), |ui| ui.add(egui::Slider::new(&mut g.amount, 0.05..=1.0).show_value(false)));
+                        if painting == Some(k) {
+                            widgets::hint(ui, "The brush paints it: drag over the floor. Ctrl takes it off, Shift softens it.");
+                        } else if widgets::button(ui, Some(Icon::Brush), "Paint it", Some(ui.available_width()), false).clicked() {
+                            paint = Some(k);
+                        }
+                    }
+                }
+                ui.horizontal(|ui| {
+                    ui.spacing_mut().item_spacing.x = 8.0;
+                    if widgets::button(ui, Some(Icon::Trash), "Take it away", None, true).clicked() {
+                        gone = Some(k);
+                    }
+                    if k > 0 && widgets::button(ui, None, "Put it first", None, false).on_hover_text("Over the others, where they meet").clicked() {
+                        first = Some(k);
+                    }
+                });
+            }
+            if widgets::button(ui, None, "Grow something", Some(ui.available_width()), false).clicked() {
+                g.push(Growth::new(PATH, Where::Walls));
+            }
+        });
+        let layer = |k: usize| self.painting.filter(|&p| p == k).is_some();
+        if let Some(k) = gone {
+            if layer(k) && self.tool == Tool::Brush {
+                self.tool = Tool::Select;
+            }
+            self.painting = self.painting.filter(|&p| p != k).map(|p| if p > k { p - 1 } else { p });
+            self.doc.outline.growth.remove(k);
+        } else if let Some(k) = first {
+            let g = self.doc.outline.growth.remove(k);
+            self.doc.outline.growth.insert(0, g);
+            self.painting = self.painting.map(|p| if p == k { 0 } else if p < k { p + 1 } else { p });
+        } else if let Some(k) = paint {
+            self.painting = Some(k);
+            self.set_tool(Tool::Brush);
+        }
+    }
+}
+
+fn where_name(w: Where) -> &'static str {
+    match w {
+        Where::Water => "Round the water",
+        Where::Walls => "Along the walls",
+        Where::Drops => "Along drops",
+        Where::Patches => "In patches",
+        Where::Painted => "Painted by hand",
+    }
+}
+
+fn where_combo(ui: &mut egui::Ui, k: usize, at: &mut Where) -> bool {
+    let before = *at;
+    egui::ComboBox::from_id_salt(("growth at", k)).selected_text(where_name(before)).width(ui.available_width()).show_ui(ui, |ui| {
+        for w in [Where::Water, Where::Walls, Where::Drops, Where::Patches, Where::Painted] {
+            ui.selectable_value(at, w, where_name(w));
+        }
+    });
+    *at != before
+}
+
 /// A floor's bumps: a switch, and their settings when on.
 fn noise_ui(ui: &mut egui::Ui, noise: &mut Option<overworld::doc::Noise>) {
     let mut on = noise.is_some();
@@ -1113,7 +1219,7 @@ fn ceiling_ui(ui: &mut egui::Ui, c: &mut Option<Ceiling>, region: bool, styles: 
 }
 
 /// What runs along the top of a loop's walls, and along their foot.
-fn strips_ui(ui: &mut egui::Ui, id: &str, theme: &overworld::theme::Theme, edge: &mut Option<String>, foot: &mut Option<String>, none: &str) {
+pub(super) fn strips_ui(ui: &mut egui::Ui, id: &str, theme: &overworld::theme::Theme, edge: &mut Option<String>, foot: &mut Option<String>, none: &str) {
     field(ui, "Edge", Some("What runs along the top of its walls, over whatever they are: the grass of one of the original's cliffs, or a frieze. It keeps its size and follows the top, on slopes too"), |ui| {
         style_combo(ui, &format!("{id} wall edge"), edge, &theme.edge_names(), none)
     });

@@ -1,0 +1,15 @@
+{
+  "across": 120,
+  "surface": "stone",
+  "drawn": {
+    "kind": "cobbles",
+    "across": 3,
+    "up": 3,
+    "joint": 1.5,
+    "rough": 0.45,
+    "uneven": 0.5,
+    "dark": "#1a2014",
+    "light": "#8c9678",
+    "seed": 4
+  }
+}

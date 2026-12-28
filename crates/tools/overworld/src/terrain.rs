@@ -146,6 +146,12 @@ impl Terrain {
         [(p[0] - self.origin[0]) / self.cell, (p[1] - self.origin[1]) / self.cell]
     }
 
+    /// Every offset between `lo` and `hi`.
+    pub fn clamp(&mut self, lo: f64, hi: f64) {
+        self.chunks.values_mut().flatten().for_each(|v| *v = v.clamp(lo, hi));
+        self.prune();
+    }
+
     /// Drops chunks that are all zero.
     pub fn prune(&mut self) {
         self.chunks.retain(|_, c| c.iter().any(|&v| v != 0.0));

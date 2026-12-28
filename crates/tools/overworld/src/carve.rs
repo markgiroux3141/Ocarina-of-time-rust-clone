@@ -1369,19 +1369,21 @@ impl Carved {
     /// All of it into `mesh`, under the names the rest of the builder looks for: what's level is ground or
     /// ceilings, the rest walls.
     pub fn build(&self, mesh: &mut Mesh) {
-        for (f, face) in self.faces.iter().enumerate() {
-            let n = self.normal(f);
-            let name = if n[2] > 0.5 {
-                "ground"
-            } else if n[2] < -0.5 {
-                "ceilings"
-            } else {
-                "walls"
-            };
-            for t in self.triangles(f) {
-                let p = t.map(|c| self.corners[c]);
-                mesh.tri(name, p, p.map(|p| face.uv(p)), &face.material, &face.surface);
-            }
+        (0..self.faces.len()).for_each(|f| self.build_face(f, mesh));
+    }
+
+    pub fn build_face(&self, f: usize, mesh: &mut Mesh) {
+        let (n, face) = (self.normal(f), &self.faces[f]);
+        let name = if n[2] > 0.5 {
+            "ground"
+        } else if n[2] < -0.5 {
+            "ceilings"
+        } else {
+            "walls"
+        };
+        for t in self.triangles(f) {
+            let p = t.map(|c| self.corners[c]);
+            mesh.tri(name, p, p.map(|p| face.uv(p)), &face.material, &face.surface);
         }
     }
 

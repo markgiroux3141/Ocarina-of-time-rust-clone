@@ -297,6 +297,21 @@ Earlier numbers, triangles at high / medium / low: tiled 11,075 / 5,589 / 3,960,
 3,960 (the same at medium and low: one middle band either way), stretched 7,007 / 4,145 / 3,028. Before the middle grew
 (below), tiled was 13,467 / 5,737 / 4,076.
 
+## Colours, growth and a world's own textures ([ADR 0118](../../../docs/adr/0118-colours-growth-and-a-worlds-own-textures.md))
+
+- **Colours** (`src/colours.rs`): `<name>^<theme>` on any floor, wall style or strip, `settings.colours` for all of a level. The library
+  makes `<tex>@in-<tex2>`: one texture's drawing in the other's colours.
+- **Growth** (`outline.growth`, `src/growth.rs`): a list of `{ "what": "sand", "at": "water", "on": "both", "reach": 160, "amount": 1 }`.
+  `what` is a floor's name, `floor` for the theme's own, or `path` for the dirt of its paths. `at` is `water`, `walls`, `drops`, `patches` or
+  `painted` (with `painted`, a height map in hundredths). `on` is `both`, `ground` or `walls`. The first in the list wins, as a triangle has two
+  textures at most. Patches put points on every other spot of a grid, and between those only where a patch's edge needs them.
+- **Grown ground** (`settings.grown`, `grow::ground`): the textures in `theme::GROWN` as `<tex>@grown`, a 64 x 64 tile of the same texels.
+- **A world's own** (`src/own.rs`): `textures/<name>.png`, and `textures/<name>.json` for its size and surface or how it's drawn. In a
+  document it's `own:<name>`; the library calls it `own-<name>-<hash>`.
+- **Carved rooms** (`src/dress.rs`) get their strips and growth from their faces, worked out at each build.
+
+To look at them: `GROWN_OUT=<dir>` (tests/themes.rs, `ground_is_grown`) and `OWN_OUT=<dir>` (the tests in `own.rs`) write pictures.
+
 ## Detail (`settings.detail`, `doc::Detail`)
 
 | | High (default) | Medium | Low |
@@ -1103,7 +1118,7 @@ are unchanged. Test: `vertex_coloured_scenes_shade_their_textures_with_the_games
 
 A level's `settings.theme` is any built-in theme (`theme::BUILTIN`): `kokiri` (the default), `kakariko` (2026-10-08),
 or any other region's (Regions). The document names styles, never
-textures, so switching the theme reskins the level. `Theme::for_doc` makes the theme a level builds with: the
+textures, so switching the theme reskins the level. `Theme::for_world` makes the theme a level builds with: the
 level's own, plus every built-in theme's wall styles as `<theme>:<style>` (`Theme::with_others`; their materials
 become `<theme>:<role>`, resolving to that theme's textures). A region's `edge` or a path's `edge` can name either,
 so a level mixes themes: `"edge": "kokiri:cliff"` keeps Kokiri's cliff in a Kakariko level whatever its theme. A

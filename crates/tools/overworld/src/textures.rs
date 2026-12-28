@@ -87,6 +87,13 @@ impl TexInfo {
     /// Flags in the GE64 OBJ dialect's material names, which pd-walk reads: per-axis clamp and
     /// mirror, Cutout (alpha-tested, drawn with the opaque geometry so it sorts by depth: tree
     /// cards, roots), Transparent (alpha-blended: water), CullBoth (double-sided).
+    /// Whether there's more of it to be had by growing it: it's one opaque picture that repeats, and
+    /// it's smaller than the console could hold.
+    pub fn grows(&self) -> bool {
+        let side = crate::grow::SIDE as u32;
+        self.mix.is_none() && self.alpha == "opaque" && self.wrap_u != "clamp" && self.wrap_v != "clamp" && self.size.len() == 2 && self.size.iter().all(|&s| s > 0 && s <= side && side.is_multiple_of(s)) && self.size.iter().any(|&s| s < side)
+    }
+
     pub fn flags(&self) -> Vec<&'static str> {
         let mut f = vec![];
         match self.wrap_u.as_str() {
@@ -178,6 +185,8 @@ pub enum Part {
     Foot(u32, u32),
     /// `strip`: all of it, to lie on another's.
     Strip,
+    /// `grown`: a floor's or a ceiling's, grown to a square that's more than one repeat of it.
+    Grown,
 }
 
 impl Part {
@@ -188,6 +197,7 @@ impl Part {
             Part::Edge(a, b) => format!("{base}@edge{a}-{b}"),
             Part::Foot(a, b) => format!("{base}@foot{a}-{b}"),
             Part::Strip => format!("{base}@strip"),
+            Part::Grown => format!("{base}@grown"),
         }
     }
 }
@@ -196,6 +206,9 @@ fn parse_part(name: &str) -> Option<(&str, Part)> {
     let (base, rest) = name.rsplit_once('@')?;
     if rest == "strip" {
         return Some((base, Part::Strip));
+    }
+    if rest == "grown" {
+        return Some((base, Part::Grown));
     }
     let (kind, rows) = rest.split_at_checked(4)?;
     let (a, b) = rows.split_once('-')?;
@@ -229,11 +242,40 @@ fn parse_transform(name: &str) -> Option<(&str, Transform)> {
     ((1..=8).contains(&a) && (1..=8).contains(&b)).then_some((base, Transform::Tile(a, b)))
 }
 
+/// `base` in the colours of `like` (`colours.rs`). (A part of a texture has the whole's.)
+pub fn coloured_name(base: &str, like: &str) -> String {
+    format!("{base}@in-{}", like.split('@').next().unwrap_or(like))
+}
+
+fn parse_coloured(name: &str) -> Option<(&str, &str)> {
+    let (base, rest) = name.rsplit_once('@')?;
+    Some((base, rest.strip_prefix("in-")?))
+}
+
+/// A texture to blend over another by the corners' weights (`growth.rs`): `over`, repeated as often as makes
+/// its texels as big as they are on its own. One repeat of `base` is `x` and `y` hundredths of one of `over`.
+pub fn over_name(base: &str, over: &str, x: u32, y: u32) -> String {
+    format!("{base}&{over}@x{x}x{y}")
+}
+
+fn parse_over(name: &str) -> Option<(&str, &str, [u32; 2])> {
+    let (pair, rest) = name.rsplit_once('@')?;
+    let (x, y) = rest.strip_prefix('x')?.split_once('x')?;
+    let (base, over) = pair.split_once('&')?;
+    Some((base, over, [x.parse().ok()?, y.parse().ok()?]))
+}
+
 fn parse_derived(name: &str) -> Option<(&str, u32, u32, bool)> {
     let (base, rest) = name.rsplit_once('@')?;
     let mirror = rest.ends_with('m');
     let (a, b) = rest.trim_end_matches('m').split_once('-')?;
     Some((base, a.parse().ok()?, b.parse().ok()?, mirror))
+}
+
+/// A picture laid `nx` times across and `ny` down.
+fn repeated((w, h, px): &(u32, u32, Vec<u8>), nx: u32, ny: u32) -> (u32, u32, Vec<u8>) {
+    let line = |y: u32| &px[(y * w * 4) as usize..((y + 1) * w * 4) as usize];
+    (w * nx, h * ny, (0..h * ny).flat_map(|y| (0..nx).flat_map(move |_| line(y % h).iter().copied())).collect())
 }
 
 /// RGBA8 pixels from PNG bytes, row 0 at the top.
@@ -269,12 +311,15 @@ pub fn encode_png(w: u32, h: u32, rgba: &[u8]) -> Vec<u8> {
 
 /// Textures by name: one folder's (`load`), or several themes' folders merged (`load_all`), each
 /// texture read from the folder it came from.
+#[derive(Clone)]
 pub struct Library {
     /// The first folder: where textures not listed in any `textures.json` are looked for.
     pub dir: PathBuf,
     pub info: BTreeMap<String, TexInfo>,
     /// The folder each listed texture came from, when there are several.
     from: BTreeMap<String, PathBuf>,
+    /// The world's own (`own.rs`).
+    own: std::sync::Arc<crate::own::Set>,
 }
 
 impl Library {
@@ -287,7 +332,7 @@ impl Library {
         } else {
             BTreeMap::new()
         };
-        Ok(Library { dir: dir.to_path_buf(), info, from: BTreeMap::new() })
+        Ok(Library { dir: dir.to_path_buf(), info, from: BTreeMap::new(), own: Default::default() })
     }
 
     /// Several folders' libraries as one (the themes' `kf_`, `kak_`...). A name in more than one
@@ -307,12 +352,48 @@ impl Library {
         Ok(lib)
     }
 
+    /// The world's own there are in it.
+    pub fn own(&self) -> &std::sync::Arc<crate::own::Set> {
+        &self.own
+    }
+
+    /// The same, with a world's own textures.
+    pub fn with_own(&self, own: std::sync::Arc<crate::own::Set>) -> Library {
+        Library { own, ..self.clone() }
+    }
+
     /// Where a library texture's file is (not for derived or composite names, which are made).
     pub fn path(&self, name: &str) -> PathBuf {
         self.from.get(name).unwrap_or(&self.dir).join(&self.get(name).file)
     }
 
+    /// How often `over` goes into a picture of `base`'s, across and down.
+    fn times(&self, base: &str, over: &str, of: [u32; 2]) -> [u32; 2] {
+        let (b, o) = (self.get(base).cover(), self.get(over).cover());
+        [0, 1].map(|k| ((of[k] * b[k]) as f64 / (100 * o[k]) as f64).round().clamp(1.0, 8.0) as u32)
+    }
+
+    /// To make a tile of `n` repeats of `base`: how often its picture is laid, and how many such tiles that
+    /// covers. (One that holds two repeats already is a tile of two.)
+    fn tiled(&self, base: &str, n: [u32; 2]) -> [[u32; 2]; 2] {
+        let c = self.get(base).cover();
+        let least = |a: u32, b: u32| (1..=b).map(|k| k * a).find(|m| m % b == 0).unwrap();
+        let all = [0, 1].map(|k| least(c[k].max(1), n[k]));
+        [[all[0] / c[0].max(1), all[1] / c[1].max(1)], [all[0] / n[0], all[1] / n[1]]]
+    }
+
     pub fn get(&self, name: &str) -> TexInfo {
+        if let Some((base, over, of)) = parse_over(name) {
+            let (b, o, [nx, ny]) = (self.get(base), self.get(over), self.times(base, over, of));
+            let stem = |f: &str| f.strip_suffix(".png").unwrap_or(f).to_string();
+            let px = o.mix.as_ref().map_or(o.size.clone(), |m| m.size.to_vec());
+            // laid as its base is, whose texture coordinates it's drawn by
+            return TexInfo { file: format!("{}-{nx}x{ny}-on-{}.png", stem(&o.file), stem(&b.file)), size: px.iter().zip([nx, ny]).map(|(s, n)| s * n).collect(), decal: false, mix: None, wrap_u: b.wrap_u, wrap_v: b.wrap_v, ..o };
+        }
+        if let Some((base, like)) = parse_coloured(name) {
+            let b = self.get(base);
+            return TexInfo { file: format!("{}-in-{like}.png", b.file.strip_suffix(".png").unwrap_or(&b.file)), ..b };
+        }
         if let Some(c) = parse_composite(name) {
             let b = self.get(c.base);
             let o = self.get(c.over);
@@ -333,7 +414,10 @@ impl Library {
             let (w, h) = (b.size.first().copied().unwrap_or(0), b.size.get(1).copied().unwrap_or(0));
             return match tr {
                 Transform::Swap => TexInfo { file: format!("{stem}-{tag}.png"), size: vec![h, w], wrap_u: b.wrap_v.clone(), wrap_v: b.wrap_u.clone(), mix: b.mix.as_ref().map(|m| Mix { cover: [m.cover[1], m.cover[0]], size: [m.size[1], m.size[0]] }), ..b },
-                Transform::Tile(nx, ny) => TexInfo { file: format!("{stem}-{tag}.png"), size: vec![w * nx, h * ny], mix: b.mix.as_ref().map(|m| Mix { cover: m.cover, size: [m.size[0] * nx, m.size[1] * ny] }), ..b },
+                Transform::Tile(nx, ny) => {
+                    let [laid, cover] = self.tiled(base, [nx, ny]);
+                    TexInfo { file: format!("{stem}-{tag}.png"), size: vec![w * nx, h * ny], mix: b.mix.as_ref().map(|m| Mix { cover, size: [m.size[0] * laid[0], m.size[1] * laid[1]] }), ..b }
+                }
             };
         }
         if let Some((base, part)) = parse_part(name) {
@@ -347,6 +431,11 @@ impl Library {
                 Part::Laid(_, n) => TexInfo { file, size: vec![w, n], wrap_v: repeat(), alpha: opaque(), mix: None, ..b },
                 Part::Edge(_, n) | Part::Foot(_, n) => TexInfo { file, size: vec![w, n], wrap_v: clamp(), alpha: "cutout".into(), decal: true, mix: None, ..b },
                 Part::Strip => TexInfo { file, wrap_v: clamp(), decal: true, ..b },
+                Part::Grown if !b.grows() => b,
+                Part::Grown => {
+                    let cover = [0, 1].map(|k| (side / b.size[k]).max(1));
+                    TexInfo { file, wrap_u: repeat(), wrap_v: repeat(), mix: Some(Mix { cover, size: [side, side] }), ..b }
+                }
             };
         }
         if let Some((base, r0, r1, mirror)) = parse_derived(name) {
@@ -360,11 +449,18 @@ impl Library {
                 ..b
             };
         }
-        self.info.get(name).cloned().unwrap_or_else(|| TexInfo::plain(name))
+        self.own.info(name).or_else(|| self.info.get(name).cloned()).unwrap_or_else(|| TexInfo::plain(name))
     }
 
     /// A texture's pixels (RGBA8, row 0 at the top), derived ones cut from their base.
     pub fn rgba(&self, name: &str) -> Option<(u32, u32, Vec<u8>)> {
+        if let Some((base, over, of)) = parse_over(name) {
+            let [nx, ny] = self.times(base, over, of);
+            return Some(repeated(&self.rgba(over)?, nx, ny));
+        }
+        if let Some((base, like)) = parse_coloured(name) {
+            return Some(crate::colours::recolour(&self.rgba(base)?, &self.rgba(like)?));
+        }
         if let Some(c) = parse_composite(name) {
             let (bw, bh, bpx) = self.rgba(c.base)?;
             let (ow, oh, opx) = self.rgba(c.over)?;
@@ -394,18 +490,18 @@ impl Library {
             return Some((w, h, out));
         }
         if let Some((base, tr)) = parse_transform(name) {
-            let (w, h, px) = self.rgba(base)?;
-            let (nw, nh, at): (u32, u32, Box<dyn Fn(u32, u32) -> usize>) = match tr {
-                Transform::Swap => (h, w, Box::new(move |x, y| ((x * w + y) * 4) as usize)),
-                Transform::Tile(nx, ny) => (w * nx, h * ny, Box::new(move |x, y| (((y % h) * w + x % w) * 4) as usize)),
-            };
-            let mut out = Vec::with_capacity((nw * nh * 4) as usize);
-            for y in 0..nh {
-                for x in 0..nw {
-                    out.extend_from_slice(&px[at(x, y)..at(x, y) + 4]);
+            let p = self.rgba(base)?;
+            return Some(match tr {
+                Transform::Swap => {
+                    let (w, h, px) = p;
+                    let out = (0..w).flat_map(|y| (0..h).map(move |x| ((x * w + y) * 4) as usize)).flat_map(|i| px[i..i + 4].to_vec());
+                    (h, w, out.collect())
                 }
-            }
-            return Some((nw, nh, out));
+                Transform::Tile(nx, ny) => {
+                    let [[x, y], _] = self.tiled(base, [nx, ny]);
+                    repeated(&p, x, y)
+                }
+            });
         }
         if let Some((base, part)) = parse_part(name) {
             let p = self.rgba(base)?;
@@ -417,6 +513,21 @@ impl Library {
                 Part::Edge(cap, n) => crate::grow::strip(&p, cap as usize, fits(n)?, false),
                 Part::Foot(cap, n) => crate::grow::strip(&p, cap as usize, fits(n)?, true),
                 Part::Strip => p,
+                Part::Grown => {
+                    let b = self.get(base);
+                    if !b.grows() {
+                        return Some(p);
+                    }
+                    // two repeats of it down, so that a patch may be taken from over the join
+                    let turned = |wrap: &str, i: usize, n: usize| if wrap == "mirror" && (i / n) % 2 == 1 { n - 1 - i % n } else { i % n };
+                    let (w, h) = (p.0 as usize, p.1 as usize);
+                    let (across, down) = (if b.wrap_u == "mirror" { 2 * w } else { w }, 2 * h);
+                    let px = (0..down).flat_map(|y| (0..across).map(move |x| (x, y))).flat_map(|(x, y)| {
+                        let i = (turned(&b.wrap_v, y, h) * w + turned(&b.wrap_u, x, w)) * 4;
+                        [p.2[i], p.2[i + 1], p.2[i + 2], p.2[i + 3]]
+                    });
+                    crate::grow::ground(&(across as u32, down as u32, px.collect()), [across, if b.wrap_v == "mirror" { down } else { h }])
+                }
             });
         }
         if let Some((base, r0, r1, _)) = parse_derived(name) {
@@ -428,12 +539,15 @@ impl Library {
             }
             return Some((w, r1 - r0, px[(r0 * w * 4) as usize..(r1 * w * 4) as usize].to_vec()));
         }
+        if let Some(p) = self.own.picture(name) {
+            return Some(p.clone());
+        }
         decode_png(&std::fs::read(self.path(name)).ok()?)
     }
 
     /// A texture as PNG bytes, to go next to a level: the library's file, or a derived one made.
     pub fn png(&self, name: &str) -> Option<Vec<u8>> {
-        if parse_composite(name).is_some() || parse_transform(name).is_some() || parse_part(name).is_some() || parse_derived(name).is_some() {
+        if self.own.picture(name).is_some() || parse_over(name).is_some() || parse_coloured(name).is_some() || parse_composite(name).is_some() || parse_transform(name).is_some() || parse_part(name).is_some() || parse_derived(name).is_some() {
             let (w, h, px) = self.rgba(name)?;
             return Some(encode_png(w, h, &px));
         }

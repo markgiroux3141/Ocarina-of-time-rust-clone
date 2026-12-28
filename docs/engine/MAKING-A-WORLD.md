@@ -100,8 +100,25 @@ For a door that opens when everything in a room is beaten, choose `room_3.cleare
   frieze, or *none*. They go on every kind of wall, keep their size and follow slopes. Set them for the whole place on its outline
   (under *Walls*), or on one region.
 - **Tall walls:** with *Walls* on *Parts*, as new places are, rock looks the same at any height. The other choices are the older ways.
+- **Other colours:** the spots of paint beside a floor's or a wall's name draw it in another place's colours, and *Colours* in the level
+  settings does it for the whole place.
+- **What grows here:** select the ground, then *Grow something*: sand round the water, moss up the walls, dead grass here and there. *Where* is
+  where it starts, *How far* how soon it's gone. With *Paint it*, the brush puts it on and Ctrl takes it off. Where two meet, the
+  first in the list wins. Each costs triangles, patches the most.
+- **Grow the ground** (level settings, on in new places) lays plain ground in larger pieces, so that it repeats less.
 - **Trims come by themselves.** Some walls have a foot or a frieze, which go all round a room with a ceiling.
 - **Light and music** are a different matter: those are what the place is *Like*, under *Place…*.
+
+### Your own textures
+
+*Textures…* in the top bar has the world's own. *Draw one…* makes bricks, blocks, planks, layers or cobbles, which you then change. *Bring a
+PNG…* copies a picture into the world's `textures` folder; you can also put it there yourself. It's shown at the console's size
+and colours, so paint at 32 or 64 pixels a side if you want to say where each one goes.
+
+- Each is a floor and a wall, under *Your own* in the lists. A picture with see-through parts is an *Edge* or a *Foot* instead.
+- **Across** is how many units one repeat takes. *Underfoot* is how it sounds and feels to walk on.
+- Paint it in another program and save: the editor sees it within a second and makes the places again that use it.
+- Deleting one moves its file into the world's `.deleted`. Wherever it was used, the editor says so.
 
 ## What to put in it
 
@@ -131,6 +148,8 @@ brings the drawing back. So draw what you can first.
    round a room.
 6. **Paint.** What a picked face is made of is in the panel on the right, with how its texture lies. *From* chooses whose materials
    the list has. A wall is picked with its foot and trim; click it again for the one face.
+
+7. **Edge, foot and growth.** With no face picked, the panel has the room's *Edge* and *Foot* and what grows in it, as for a drawn room.
 
 Everything goes in tens, or in ones with Shift. Turn the view with Alt-drag or the middle button; it goes under the floor too, to see the
 ceiling. What would tear the room open isn't done, and the pointer says why.

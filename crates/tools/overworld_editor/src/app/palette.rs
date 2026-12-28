@@ -180,16 +180,47 @@ impl App {
     }
 
     fn brush_palette(&mut self, ui: &mut egui::Ui) {
+        let layers: Vec<(usize, String)> = self.doc.outline.growth.iter().enumerate().filter(|(_, g)| g.at == overworld::doc::Where::Painted).map(|(k, g)| (k, g.what.clone())).collect();
+        let grows = self.painted_growth();
+        if !layers.is_empty() {
+            let name = |k: Option<usize>| match k.and_then(|k| layers.iter().find(|l| l.0 == k)) {
+                Some((_, what)) => format!("what grows here: {}", style_label(what)),
+                None => "the ground's height".into(),
+            };
+            section(ui, "pal bwhat", "It paints", None, true, |ui| {
+                let mut to = grows;
+                egui::ComboBox::from_id_salt("brush paints").selected_text(name(grows)).width(ui.available_width()).show_ui(ui, |ui| {
+                    if self.doc.carved.is_none() {
+                        ui.selectable_value(&mut to, None, name(None));
+                    }
+                    for (k, _) in &layers {
+                        ui.selectable_value(&mut to, Some(*k), name(Some(*k)));
+                    }
+                });
+                self.painting = to;
+            });
+        }
         section(ui, "pal bmode", "Mode", None, true, |ui| {
             let w = (ui.available_width() - 12.0) / 3.0;
-            let modes = [
-                (Mode::Raise, "Raise", Icon::Raise, 1),
-                (Mode::Lower, "Lower", Icon::Lower, 2),
-                (Mode::Smooth, "Smooth", Icon::Smooth, 3),
-                (Mode::Flatten, "Flatten", Icon::Flatten, 4),
-                (Mode::Bumps, "Bumps", Icon::Bumps, 5),
-                (Mode::Erase, "Erase", Icon::Erase, 6),
-            ];
+            let modes = if grows.is_some() {
+                [
+                    (Mode::Raise, "Put on", Icon::Raise, 1),
+                    (Mode::Lower, "Take off", Icon::Lower, 2),
+                    (Mode::Smooth, "Soften", Icon::Smooth, 3),
+                    (Mode::Flatten, "Even out", Icon::Flatten, 4),
+                    (Mode::Bumps, "Speckle", Icon::Bumps, 5),
+                    (Mode::Erase, "Erase", Icon::Erase, 6),
+                ]
+            } else {
+                [
+                    (Mode::Raise, "Raise", Icon::Raise, 1),
+                    (Mode::Lower, "Lower", Icon::Lower, 2),
+                    (Mode::Smooth, "Smooth", Icon::Smooth, 3),
+                    (Mode::Flatten, "Flatten", Icon::Flatten, 4),
+                    (Mode::Bumps, "Bumps", Icon::Bumps, 5),
+                    (Mode::Erase, "Erase", Icon::Erase, 6),
+                ]
+            };
             for row in modes.chunks(3) {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
@@ -213,13 +244,21 @@ impl App {
         section(ui, "pal bset", "Brush", None, true, |ui| {
             let b = &mut self.brush;
             field(ui, "Size", Some("Radius ([ and ])"), |ui| ui.add(egui::DragValue::new(&mut b.radius).speed(5.0).range(30.0..=5000.0).suffix(" units")));
-            field(ui, "Strength", Some("Raise, lower, bumps: units per second at the middle. Others: how fast they act"), |ui| ui.add(egui::DragValue::new(&mut b.strength).speed(1.0).range(1.0..=2000.0)));
+            field(ui, "Strength", Some(if grows.is_some() { "How fast it goes on: at 100, it's all there after a second" } else { "Raise, lower, bumps: units per second at the middle. Others: how fast they act" }), |ui| ui.add(egui::DragValue::new(&mut b.strength).speed(1.0).range(1.0..=2000.0)));
             field(ui, "Hard core", Some("The share of the radius at full strength"), |ui| ui.add(egui::Slider::new(&mut b.falloff, 0.0..=0.95).show_value(false)));
             if b.mode == Mode::Bumps {
                 field(ui, "Bump size", None, |ui| ui.add(egui::DragValue::new(&mut b.bump_scale).speed(5.0).range(50.0..=5000.0)));
                 field(ui, "Seed", None, |ui| ui.add(egui::DragValue::new(&mut b.seed)));
             }
             falloff_curve(ui, b.falloff, b.radius, brush_colour(b.mode));
+            if let Some(k) = grows {
+                widgets::hint(ui, "Drag over the floor: it thins out into what's under it.");
+                let g = &mut self.doc.outline.growth[k];
+                if g.painted.is_some() && widgets::button(ui, Some(Icon::Erase), "Clear all of it", Some(ui.available_width()), true).clicked() {
+                    g.painted = None;
+                }
+                return;
+            }
             widgets::hint(ui, "One smooth height offset over everything: regions, paths and bridges ride on it, ponds stay level. Region heights stay as they are.");
             if self.doc.terrain.is_some() && widgets::button(ui, Some(Icon::Erase), "Clear all painted terrain", Some(ui.available_width()), true).clicked() {
                 self.doc.terrain = None;
@@ -471,6 +510,10 @@ impl App {
     /// A texture from the library as an egui texture (for swatches), loaded once.
     pub(super) fn lib_texture(&mut self, ctx: &egui::Context, name: &str) -> Option<egui::TextureId> {
         let lib = self.lib.clone()?;
+        // (one of the world's own may not have reached the library yet: that isn't remembered)
+        if name.starts_with("own-") && !self.textures.contains_key(&format!("{name} (one)")) && lib.rgba(name).is_none() {
+            return None;
+        }
         let h = self.textures.entry(format!("{name} (one)")).or_insert_with(|| {
             // (of a picture that covers several repeats, the first)
             let (w0, h0, px) = lib.rgba(name)?;
@@ -510,8 +553,16 @@ pub fn combo_heading(ui: &mut egui::Ui, text: &str) {
 
 /// Every built-in theme to choose from, outdoors and in. True if another was chosen.
 pub fn theme_combo(ui: &mut egui::Ui, id: &str, theme: &mut String) -> bool {
+    theme_combo_or(ui, id, theme, false)
+}
+
+/// The same, with the world's own textures if there are any.
+pub fn theme_combo_or(ui: &mut egui::Ui, id: &str, theme: &mut String, own: bool) -> bool {
     let before = theme.clone();
     egui::ComboBox::from_id_salt(id).selected_text(overworld::kit::label(&before)).width(ui.available_width()).height(LIST).show_ui(ui, |ui| {
+        if own {
+            ui.selectable_value(theme, overworld::own::OWN.to_string(), overworld::kit::label(overworld::own::OWN));
+        }
         for (i, &t) in overworld::theme::BUILTIN.iter().enumerate() {
             if i == 0 {
                 combo_heading(ui, "Outdoors");
@@ -524,16 +575,56 @@ pub fn theme_combo(ui: &mut egui::Ui, id: &str, theme: &mut String) -> bool {
     *theme != before
 }
 
-/// A theme wall style, or the theme's own (`none`).
+/// Another theme to take the colours of, or none. True if that changed.
+pub fn colours_combo(ui: &mut egui::Ui, id: &str, of: &mut String, none: &str) -> bool {
+    let before = of.clone();
+    let text = if before.is_empty() { RichText::new(none).color(FAINT) } else { RichText::new(overworld::kit::label(&before)).color(TEXT) };
+    let room = if before.is_empty() { 0.0 } else { 32.0 };
+    egui::ComboBox::from_id_salt(id).selected_text(text).width(ui.available_width() - room).height(LIST).show_ui(ui, |ui| colours_list(ui, of, none));
+    if !before.is_empty() && widgets::reset(ui).on_hover_text("Its own colours again").clicked() {
+        of.clear();
+    }
+    *of != before
+}
+
+fn colours_list(ui: &mut egui::Ui, of: &mut String, none: &str) {
+    ui.selectable_value(of, String::new(), none);
+    for (i, &t) in overworld::theme::BUILTIN.iter().enumerate() {
+        if i == 0 {
+            combo_heading(ui, "Outdoors");
+        } else if i == overworld::theme::OUTDOORS {
+            combo_heading(ui, "Dungeons, caves and houses");
+        }
+        ui.selectable_value(of, t.to_string(), overworld::kit::label(t));
+    }
+}
+
+/// How a wall style or a floor is called: another theme's is `<theme>:<name>`.
+fn style_label(s: &str) -> String {
+    let s = overworld::theme::in_colours(s, None);
+    match s.split_once(':') {
+        Some((t, n)) => format!("{n} ({})", overworld::kit::label(t)),
+        None => s,
+    }
+}
+
+/// A theme wall style, or the theme's own (`none`), in its own colours or another theme's
+/// (`<style>^<theme>`).
 pub fn style_combo(ui: &mut egui::Ui, id: &str, value: &mut Option<String>, styles: &[String], none: &str) -> bool {
     let before = value.clone();
-    // another theme's is `<theme>:<name>`: shown under that theme's name
-    let own = |s: &str| match s.split_once(':') {
-        Some((t, n)) => format!("{n} ({})", overworld::kit::label(t)),
-        None => s.to_string(),
-    };
-    let text = RichText::new(value.as_deref().map_or(none.into(), own)).color(if value.is_some() { TEXT } else { FAINT });
-    egui::ComboBox::from_id_salt(id).selected_text(text).width(ui.available_width() - if value.is_some() { 32.0 } else { 0.0 }).height(LIST).show_ui(ui, |ui| {
+    // only what a texture has can be in other colours: not fences
+    let paints = styles.iter().any(|s| s.contains(':'));
+    let mut of = value.as_deref().and_then(overworld::theme::colours_in).unwrap_or_default().to_string();
+    if let Some(v) = value.as_mut().filter(|_| !of.is_empty()) {
+        *v = overworld::theme::in_colours(v, None);
+    }
+    // (nor nothing, nor the dirt of the paths)
+    let takes = |v: &str| paints && v != overworld::theme::NONE && v != super::inspector::PATH;
+    let coloured = value.as_deref().is_some_and(takes);
+    let text = value.as_deref().map_or(none.into(), style_label) + &if of.is_empty() { String::new() } else { format!(", as {}", overworld::kit::label(&of)) };
+    let text = RichText::new(text).color(if value.is_some() { TEXT } else { FAINT });
+    let room = if value.is_some() { 32.0 } else { 0.0 } + if coloured { 32.0 } else { 0.0 };
+    egui::ComboBox::from_id_salt(id).selected_text(text).truncate().width(ui.available_width() - room).height(LIST).show_ui(ui, |ui| {
         ui.selectable_value(value, None, none);
         let mut under = "";
         for s in styles {
@@ -545,8 +636,17 @@ pub fn style_combo(ui: &mut egui::Ui, id: &str, value: &mut Option<String>, styl
             ui.selectable_value(value, Some(s.clone()), n);
         }
     });
+    if coloured {
+        let r = widgets::icon_button(ui, Icon::Colours, 24.0, !of.is_empty()).on_hover_text("In the colours of another place's");
+        egui::Popup::menu(&r).id(ui.id().with((id, "colours"))).show(|ui| {
+            egui::ScrollArea::vertical().max_height(LIST).show(ui, |ui| colours_list(ui, &mut of, "Its own colours"));
+        });
+    }
     if value.is_some() && widgets::reset(ui).clicked() {
         *value = None;
+    }
+    if let Some(v) = value.as_mut().filter(|v| !of.is_empty() && takes(v)) {
+        *v = overworld::theme::in_colours(v, Some(&of));
     }
     *value != before
 }

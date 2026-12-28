@@ -7,6 +7,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
+use crate::own::{OWN, Set};
 use crate::textures::Part;
 
 /// The built-in themes, one per region, in the order the editor lists them; each draws from its region's texture library
@@ -165,7 +166,56 @@ pub struct Theme {
     /// itself (`level.json`'s `scene`); this is for the editor's 3D view, to look the same.
     #[serde(default)]
     pub fog: Option<FogLook>,
+    /// What it was made for (`asked_by`).
+    #[serde(skip)]
+    pub asked: String,
+    /// What there is for a wall's edge or foot that isn't of a wall style: the world's own.
+    #[serde(skip)]
+    strips: BTreeMap<String, Along>,
 }
+
+/// A style's, a floor's or a material's name in the colours of theme `of`, or in its own: the theme's name
+/// follows a `^`, before what says which part of it is meant.
+pub fn in_colours(name: &str, of: Option<&str>) -> String {
+    let cut = name.find(['~', '+']).unwrap_or(name.len());
+    let (whole, part) = name.split_at(cut);
+    let whole = whole.split('^').next().unwrap_or(whole);
+    match of {
+        Some(t) => format!("{whole}^{t}{part}"),
+        None => format!("{whole}{part}"),
+    }
+}
+
+/// Which theme's colours such a name asks for.
+pub fn colours_in(name: &str) -> Option<&str> {
+    let t = name.split_once('^')?.1;
+    Some(&t[..t.find(['~', '+']).unwrap_or(t.len())])
+}
+
+/// Everything a document names in another theme's colours, wherever it does.
+fn coloured(doc: &crate::Doc) -> std::collections::BTreeSet<String> {
+    fn walk(v: &serde_json::Value, out: &mut std::collections::BTreeSet<String>) {
+        match v {
+            serde_json::Value::String(s) if s.contains('^') => { out.insert(in_colours(&s[..s.find(['~', '+']).unwrap_or(s.len())], colours_in(s))); }
+            serde_json::Value::Array(a) => a.iter().for_each(|v| walk(v, out)),
+            serde_json::Value::Object(o) => o.values().for_each(|v| walk(v, out)),
+            _ => {}
+        }
+    }
+    let mut out = Default::default();
+    walk(&serde_json::to_value(doc).unwrap_or_default(), &mut out);
+    out
+}
+
+/// The textures that a place may have more of (`Part::Grown`): ground, sand and rough rock with nothing in
+/// them that has to be where it is. Chosen by eye: tiles, planks and what has a light from one side
+/// come apart, and what's as big as the console holds, or has a finer layer over it, has no need.
+const GROWN: [&str; 47] = [
+    "btw_moss", "dc_stone_rough", "dcv_boulders", "dcv_cracked", "dcv_dirt", "dcv_dirt_light", "dcv_grey_rock", "dcv_stones", "dcv_stones_ceiling", "dmc_ground", "dmc_rock", "dmt_dirt", "dt_leaves", "dt_moss",
+    "dt_rock", "dt_rock_floor", "dt_stone", "fit_ash", "fit_cave_floor", "fit_rock", "fot_grass", "fot_stone", "gc_ceiling", "gc_ground", "gcs_blue_rock", "gcs_cobbles", "gcs_stone", "gf_ground", "gro_brown_rock",
+    "gro_sand", "gro_speckled", "gtg_crazy_paving", "gtg_moss", "gtg_plain", "gtg_rock", "gtg_sand", "ice_rock", "jj_bile", "jj_flesh", "jj_green_gut", "jj_gut", "jj_red", "jj_web", "spt_red_rock", "spt_round_stones", "spt_sand",
+    "spt_sandstone",
+];
 
 /// A scene's fog: its colour, where it starts (`near`, 0-1000 of the depth range, as
 /// `gSPFogPosition` takes it) and the far plane, which it reaches (`far`, units).
@@ -633,12 +683,143 @@ impl Theme {
     /// The theme a document builds with: its `settings.theme` (or `main`, a theme file's, if
     /// given), with every built-in theme's styles reachable as `<theme>:<style>` (`with_others`).
     pub fn for_doc(doc: &crate::Doc, main: Option<Theme>) -> Result<Theme, String> {
+        Theme::for_world(doc, main, &Set::default())
+    }
+
+    /// The same, for a document of a world with textures of its own.
+    pub fn for_world(doc: &crate::Doc, main: Option<Theme>, own: &Set) -> Result<Theme, String> {
         let main = match main {
             Some(t) => t,
             None => Theme::builtin(&doc.settings.theme)
                 .ok_or_else(|| format!("no theme {:?} (themes: {})", doc.settings.theme, BUILTIN.join(", ")))?,
         };
-        Ok(main.with_others(builtins()))
+        let mut t = main.with_others(builtins());
+        if doc.settings.grown {
+            t.grow();
+        }
+        t.add_own(own);
+        for name in coloured(doc) {
+            t.add_coloured(&name);
+        }
+        t.wear(&doc.settings.colours);
+        t.asked = Theme::asked_by(doc, own);
+        Ok(t)
+    }
+
+    /// What of a document its theme is made for: another of these, and it has to be made again.
+    pub fn asked_by(doc: &crate::Doc, own: &Set) -> String {
+        let names: Vec<String> = coloured(doc).into_iter().collect();
+        format!("{}|{}|{}|{}|{}", doc.settings.theme, doc.settings.colours, doc.settings.grown, names.join("|"), own.mark())
+    }
+
+    /// The world's own textures, each a floor and a wall style called `own:<name>`; one with parts cut out is
+    /// something for a wall's edge or its foot.
+    fn add_own(&mut self, own: &Set) {
+        for (name, t) in &own.all {
+            let (Some(called), role) = (own.called(name), format!("{OWN}:{name}")) else { continue };
+            self.textures.insert(role.clone(), called.clone());
+            if t.cut_out() {
+                self.strips.insert(role.clone(), Along { material: format!("{role}~strip"), tile: t.across, height: t.high(), open: 0.0 });
+                continue;
+            }
+            let ws = WallStyle { material: role.clone(), tile_u: t.across, band: Some(t.high()), caps: None, surface: wall(), skirt: None, fringe: None, fringe_min: fringe_min(), foot: None, trim: None };
+            self.wall_styles.insert(role.clone(), ws);
+            // a floor's repeats are as long as they're wide
+            let (w, h) = (t.picture.0, t.picture.1);
+            let material = if w == h { role.clone() } else { format!("{role}.floor") };
+            if w != h {
+                self.textures.insert(material.clone(), format!("{called}@t{}x{}", (h / w).max(1), (w / h).max(1)));
+            }
+            self.floors.insert(role, Surface { material, tile: t.across.max(t.high()), surface: t.surface.clone() });
+        }
+    }
+
+    /// Its plain ground and rock grown to pieces that don't repeat so soon (`GROWN`), wherever they're used
+    /// but in a cliff that's taken apart: that one's rock is grown on its own.
+    fn grow(&mut self) {
+        let capped: std::collections::BTreeSet<&str> = self.wall_styles.values().filter(|w| w.caps.as_ref().is_some_and(|c| c.rows > 0)).map(|w| w.material.as_str()).collect();
+        for (_, t) in self.textures.iter_mut().filter(|(r, _)| !capped.contains(r.as_str())) {
+            let (name, rest) = t.split_at(t.find('@').unwrap_or(t.len()));
+            if GROWN.contains(&name) {
+                *t = format!("{}{rest}", crate::textures::Part::Grown.of(name));
+            }
+        }
+    }
+
+    /// A style or a floor in another theme's colours, by the name a document has for it:
+    /// `<style>^<theme>`.
+    fn add_coloured(&mut self, name: &str) {
+        let Some((base, of)) = name.split_once('^') else { return };
+        if Theme::builtin(of).is_none() {
+            return;
+        }
+        let role = |m: &str| in_colours(m, Some(of));
+        if let Some(mut ws) = self.wall_styles.get(base).cloned() {
+            for m in [Some(&mut ws.material), ws.skirt.as_mut().map(|x| &mut x.material), ws.fringe.as_mut().map(|x| &mut x.material)].into_iter().flatten() {
+                *m = role(m);
+            }
+            // its own foot and trim go with it
+            for s in [ws.foot.as_mut(), ws.trim.as_mut()].into_iter().flatten() {
+                let n = in_colours(&s.style, Some(of));
+                if !self.wall_styles.contains_key(&n) {
+                    self.add_coloured(&n);
+                }
+                s.style = n;
+            }
+            self.wall_styles.insert(name.to_string(), ws);
+        }
+        if let Some(s) = self.strips.get(base).cloned() {
+            self.strips.insert(name.to_string(), Along { material: format!("{}~strip", role(base)), ..s });
+        }
+        if let Some(f) = self.floors.get(base).cloned() {
+            self.floors.insert(name.to_string(), Surface { material: role(&f.material), ..f });
+        }
+    }
+
+    /// Everything it builds with in the colours of `of`, another theme's name: its ground as that one's
+    /// ground, its walls as that one's walls. Water, trees, fences and pieces stay as they are.
+    fn wear(&mut self, of: &str) {
+        if Theme::builtin(of).is_none() || of == self.name {
+            return;
+        }
+        let mut roles: Vec<String> = self.wall_styles.values().flat_map(|w| [Some(&w.material), w.skirt.as_ref().map(|s| &s.material), w.fringe.as_ref().map(|s| &s.material)]).flatten().cloned().collect();
+        roles.extend(self.floors.values().chain([&self.floor, &self.bank, &self.water.bed]).map(|f| f.material.clone()));
+        roles.extend(self.rocks.iter().map(|r| r.top.material.clone()));
+        roles.extend(self.ceiling.iter().map(|c| c.material.clone()));
+        roles.extend(self.steps.iter().map(|s| s.tread.clone()));
+        roles.extend(self.hedge.iter().flat_map(|h| [h.top.clone(), h.side.clone()]));
+        roles.extend(self.tunnel.iter().flat_map(|t| [t.wall.clone(), t.floor.material.clone()]));
+        roles.extend(self.paths.iter().flat_map(|p| [p.bridge.top.material.clone(), p.bridge.side.material.clone(), p.bridge.under.material.clone()]));
+        // (a texture of the world's own is as it was made)
+        roles.retain(|r| !r.contains('^') && !r.starts_with("own:"));
+        roles.iter_mut().for_each(|r| r.truncate(r.find(['~', '+']).unwrap_or(r.len())));
+        roles.sort();
+        roles.dedup();
+        let worn: Vec<(String, String)> = roles.into_iter().map(|r| { let t = self.coloured_texture(&r, of); (r, t) }).collect();
+        self.textures.extend(worn);
+        // a closed room is painted in a colour too
+        self.tint = Theme::builtin(of).and_then(|t| t.tint);
+    }
+
+    /// The texture of `role` in the colours theme `of` has for such a thing.
+    fn coloured_texture(&self, role: &str, of: &str) -> String {
+        let own = self.textures.get(role).cloned().unwrap_or_else(|| role.to_string());
+        let own = own.split_once("@in-").map_or(own.clone(), |x| x.0.to_string());
+        let Some(t) = builtins().iter().find(|t| t.name == of) else { return own };
+        let ground = |f: &Surface| f.material == role;
+        let floor = self.floors.values().chain([&self.floor, &self.bank, &self.water.bed]).any(ground)
+            || self.wall_styles.values().any(|w| [&w.skirt, &w.fringe].into_iter().flatten().any(|s| s.material == role))
+            || self.hedge.as_ref().is_some_and(|h| h.top == role || h.side == role);
+        let like = if self.floor.material != role && self.ceiling.as_ref().is_some_and(|c| c.material == role) {
+            t.ceiling.as_ref().map(|c| &c.material)
+        } else if self.floor.material == role || floor && !self.wall_styles.values().any(|w| w.material == role) {
+            Some(&t.floor.material)
+        } else {
+            // of a style both have the same way, if they do
+            let of = self.wall_styles.iter().filter(|(_, w)| w.material == role).find_map(|(n, _)| t.wall_styles.get(n.rsplit(':').next().unwrap_or(n)));
+            of.or_else(|| t.wall_styles.get(t.wall_style(200.0, false))).map(|w| &w.material)
+        };
+        crate::textures::coloured_name(&own, &t.texture_name(like.unwrap_or(&t.floor.material)))
     }
 
     /// This theme, plus every theme's wall styles under `<theme>:<style>` (its own too, so a style
@@ -690,19 +871,29 @@ impl Theme {
     pub fn style_names(&self) -> Vec<String> {
         let (mut plain, mut pinned): (Vec<String>, Vec<String>) = self.wall_styles.keys().cloned().partition(|k| !k.contains(':'));
         pinned.retain(|k| !k.starts_with(&format!("{}:", self.name)));
+        // (those in other colours are of a style that's there)
+        plain.retain(|k| !k.contains('^'));
+        pinned.retain(|k| !k.contains('^'));
         plain.sort();
         pinned.sort();
+        pinned.sort_by_key(|k| !k.starts_with("own:"));
         plain.into_iter().chain(pinned).collect()
     }
 
     /// The strip for a wall's edge that a document calls `name`: the top of a wall style that has one, or
     /// what some theme trims its walls with.
     pub fn edge(&self, name: &str) -> Option<Along> {
+        if let Some(s) = self.strips.get(name) {
+            return Some(s.clone());
+        }
         self.wall_styles.get(name)?.edge().or_else(|| self.whole_strip(name, |s| &s.trim))
     }
 
     /// The strip for a wall's foot that a document calls `name`.
     pub fn footing(&self, name: &str) -> Option<Along> {
+        if let Some(s) = self.strips.get(name) {
+            return Some(s.clone());
+        }
         self.wall_styles.get(name)?.footing().or_else(|| self.whole_strip(name, |s| &s.foot))
     }
 
@@ -737,13 +928,16 @@ impl Theme {
             }
         }
         let kept: Vec<&String> = best.into_values().collect();
-        std::iter::once(NONE.to_string()).chain(names.iter().filter(|n| kept.contains(n)).cloned()).collect()
+        let own = self.strips.keys().filter(|n| !n.contains('^')).cloned();
+        std::iter::once(NONE.to_string()).chain(own).chain(names.iter().filter(|n| kept.contains(n)).cloned()).collect()
     }
 
     /// The floors a document can name, sorted as `style_names` is.
     pub fn floor_names(&self) -> Vec<String> {
-        let (plain, pinned): (Vec<String>, Vec<String>) = self.floors.keys().cloned().partition(|k| !k.contains(':'));
-        plain.into_iter().chain(pinned.into_iter().filter(|k| !k.starts_with(&format!("{}:", self.name)))).collect()
+        let (plain, pinned): (Vec<String>, Vec<String>) = self.floors.keys().filter(|k| !k.contains('^')).cloned().partition(|k| !k.contains(':'));
+        let mut pinned: Vec<String> = pinned.into_iter().filter(|k| !k.starts_with(&format!("{}:", self.name))).collect();
+        pinned.sort_by_key(|k| !k.starts_with("own:"));
+        plain.into_iter().chain(pinned).collect()
     }
 
     /// The texture a material role uses. A role `<material>~mid` is the middle rows of the
@@ -754,7 +948,9 @@ impl Theme {
             return None;
         }
         let name = self.texture_name(role);
-        self.shades.get(name.split('@').next().unwrap_or(&name)).copied()
+        // (in another's colours, as light as that one is)
+        let name = name.split_once("@in-").map_or(name.as_str(), |x| x.1);
+        self.shades.get(name.split('@').next().unwrap_or(name)).copied()
     }
 
     pub fn texture_name(&self, role: &str) -> String {
@@ -764,6 +960,7 @@ impl Theme {
         }
         if let Some(base) = role.strip_suffix("~mid") {
             let name = self.texture_name(base);
+            let base = base.split('^').next().unwrap_or(base);
             let caps = self.wall_styles.values().filter(|w| w.material == base).find_map(|w| w.caps.as_ref().filter(|c| c.rows > 0));
             return match caps {
                 Some(c) => {
@@ -776,6 +973,7 @@ impl Theme {
         }
         if let Some((base, part)) = role.rsplit_once('~') {
             let name = self.texture_name(base);
+            let base = base.split('^').next().unwrap_or(base);
             let caps = || self.wall_styles.values().filter(|w| w.material == base).find_map(|w| w.caps.as_ref().filter(|c| c.rows > 0));
             let part = match (part, caps()) {
                 ("strip", _) => Part::Strip,
@@ -789,6 +987,9 @@ impl Theme {
             };
             return part.of(&name);
         }
+        if let Some((base, of)) = role.split_once('^') {
+            return self.coloured_texture(base, of);
+        }
         self.textures.get(role).cloned().unwrap_or_else(|| role.to_string())
     }
 
@@ -801,7 +1002,12 @@ impl Theme {
                 let d = self.dirt.as_ref()?;
                 Some(crate::textures::composite_name(&self.texture_name(base), &self.texture_name(&d.texture), d.tint, d.opacity, d.repeats, d.columns))
             }
-            _ => None,
+            // something that grows on it: `<base>+<floor>*<x>x<y>`
+            _ => {
+                let (cover, of) = over.rsplit_once('*')?;
+                let (x, y) = of.split_once('x')?;
+                Some(crate::textures::over_name(&self.texture_name(base), &self.texture_name(cover), x.parse().ok()?, y.parse().ok()?))
+            }
         }
     }
 

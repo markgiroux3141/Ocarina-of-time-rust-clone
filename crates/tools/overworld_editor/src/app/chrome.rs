@@ -341,7 +341,7 @@ impl App {
         if src(ui, &format!("Theme: {}", self.theme.name), theme_where, "Load…") {
             ui.close();
             if let Some(p) = rfd::FileDialog::new().add_filter("theme", &["json"]).set_directory(Path::new(ROOT).join("crates/tools/overworld/themes")).pick_file() {
-                match Theme::load(&p.to_string_lossy()).and_then(|t| Theme::for_doc(&self.doc, Some(t))) {
+                match Theme::load(&p.to_string_lossy()).and_then(|t| Theme::for_world(&self.doc, Some(t), &self.own())) {
                     Ok(t) => {
                         self.theme = Arc::new(t);
                         self.theme_file = Some(p);
@@ -894,7 +894,7 @@ impl App {
                 Some("How the level looks: every wall, floor and tree not pinned to another theme's style. Styles of other themes stay pinned when you switch."),
                 |ui| super::palette::theme_combo(ui, "level theme", &mut self.doc.settings.theme),
             ) {
-                let chosen = overworld::theme::Theme::for_doc(&self.doc, None);
+                let chosen = overworld::theme::Theme::for_world(&self.doc, None, &self.own());
                 if let (Some(c), Ok(now)) = (&mut self.doc.carved, chosen) {
                     c.redress(&self.theme.name, &overworld::carve::Looks::of(&self.theme), &overworld::carve::Looks::of(&now));
                 }
@@ -903,6 +903,14 @@ impl App {
                 crate::edit::theme_switched(&mut self.doc);
             }
             let s = &mut self.doc.settings;
+            field(
+                ui,
+                "Colours",
+                Some("Draws all of it in another place's colours: its ground in that one's ground's, its walls in that one's walls'. Water, trees, fences and pieces keep theirs. For one wall or floor alone, the spots of paint beside its name do the same."),
+                |ui| super::palette::colours_combo(ui, "level colours", &mut s.colours, "its own"),
+            );
+            widgets::toggle(ui, &mut s.grown, "Grow the ground")
+                .on_hover_text("Plain ground, sand and rough rock in pieces twice as large, put together from bits of the original's, so that they don't repeat so soon. Tiles, planks and whatever else has a pattern stay as they are, as does what's as large already or has a finer layer over it.");
             field(
                 ui,
                 "Detail",

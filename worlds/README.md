@@ -19,10 +19,10 @@ barrow's gate open, and goes in: one room bites, one burns, one watches, and the
 
 | Place | Made with | Shows |
 |---|---|---|
-| `vale`, outdoors | Kakariko's materials | A hill with a cave, a bluff, a pond with an island, a ramp, dirt paths, a fence, houses to go into; a switch and a gate; people by day and by night, one who digs for Rupees; walls in parts, with Zora's River's moss along the bluff's brick; a crossing stone run by a script; a chest that only comes once the boss is beaten |
-| `home`, `shop` | Lon Lon Ranch's | Rooms with a ceiling; a chest; a shop whose shelves change with what Link has |
-| `barrow` | The Forest Temple's | Six rooms: sliding doors, a small key, a boss door; enemies to clear, torches to light in time, eyes to shoot, a ladder to bring down; a pool; Gohma. The hall and the last room are carved. Skulls, gargoyles, stalactites, coffins and bones from the original's dungeons; grass from Hyrule Castle's cliffs up the first room's walls |
-| `grotto` | The grottos' | A domed cave behind a wall to bomb |
+| `vale`, outdoors | Kakariko's materials | A hill with a cave, a bluff, a pond with an island, a ramp, dirt paths, a fence, houses to go into; a switch and a gate; people by day and by night, one who digs for Rupees; walls in parts, with Zora's River's moss along the bluff's brick; a crossing stone run by a script; ground worn bare along the shore and the walls; a chest that only comes once the boss is beaten |
+| `home`, `shop` | Lon Lon Ranch's | Rooms with a ceiling; a chest; a hearth of the world's own bricks; a shop whose shelves change with what Link has |
+| `barrow` | The Forest Temple's | Six rooms: sliding doors, a small key, a boss door; enemies to clear, torches to light in time, eyes to shoot, a ladder to bring down; a pool; Gohma. The hall and the last room are carved. Skulls, gargoyles, stalactites, coffins and bones from the original's dungeons; grass from Hyrule Castle's cliffs up the walls of the first room and the hall; grass and leaves growing from the walls; the first room's paving, a texture of the world's own |
+| `grotto` | The grottos' | A domed cave behind a wall to bomb, in the Ice Cavern's colours |
 
 ### The way through (it gives everything away)
 
@@ -34,6 +34,8 @@ barrow's gate open, and goes in: one room bites, one burns, one watches, and the
 6. Gohma. Afterwards, talk to Nell: her bombs open the cracked wall in the bluff.
 
 ### Changing it
+
+Its own textures are the two files in `textures`: bricks and cobbles, drawn from a few settings.
 
 Open it in the editor like any world. To keep this one as it is, copy its folder into `out\worlds` under another name first.
 A test goes through it (`the_showcase_can_be_gone_through` in the editor's `world/walk.rs`), so moving the vines, the gate,

@@ -630,6 +630,9 @@ pub struct Outline {
     pub wall_edge: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wall_foot: Option<String>,
+    /// What grows over its floors and walls, the first over the next (`growth.rs`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub growth: Vec<Growth>,
     /// Bumps on the ground.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub noise: Option<Noise>,
@@ -642,6 +645,66 @@ pub struct Outline {
     /// ends, open to the sky. See `ceilings.rs`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ceiling: Option<Ceiling>,
+}
+
+/// Something that grows over a room's floors and walls: a second material, blended in (`growth.rs`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Growth {
+    /// What: a floor's name (`Theme::floors`; the theme's own is "floor"), or "path", the dirt of its paths.
+    pub what: String,
+    /// Where it starts from.
+    pub at: Where,
+    #[serde(default, skip_serializing_if = "On::is_both")]
+    pub on: On,
+    /// How far from there it goes, thinning out; how big a patch is.
+    #[serde(default = "growth_reach")]
+    pub reach: f64,
+    /// How thick it is where it starts, up to 1; how much of the floor the patches take.
+    #[serde(default = "one")]
+    pub amount: f64,
+    /// Where it's painted, in hundredths.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub painted: Option<crate::terrain::Terrain>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Where {
+    /// Along the water, and up what stands in it.
+    Water,
+    /// Along the foot of walls.
+    Walls,
+    /// Along the top of drops.
+    Drops,
+    /// Here and there.
+    Patches,
+    /// By hand.
+    Painted,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum On {
+    #[default]
+    Both,
+    Ground,
+    Walls,
+}
+
+impl On {
+    fn is_both(&self) -> bool {
+        *self == On::Both
+    }
+}
+
+fn growth_reach() -> f64 {
+    120.0
+}
+
+impl Growth {
+    pub fn new(what: &str, at: Where) -> Growth {
+        Growth { what: what.into(), at, on: On::Both, reach: if at == Where::Patches { 400.0 } else { growth_reach() }, amount: if at == Where::Patches { 0.35 } else { 1.0 }, painted: None }
+    }
 }
 
 /// What lies beyond an outline edge, instead of the forest: ground climbing from the edge to a
@@ -1280,6 +1343,13 @@ pub struct Settings {
     /// doesn't pin to a theme looks. `Theme::for_doc`.
     #[serde(skip_serializing_if = "is_kokiri")]
     pub theme: String,
+    /// Another theme whose colours all it's built of is drawn in, or empty (`Theme::for_doc`). One style
+    /// alone is by its name: `<style>^<theme>`, wherever a style or a floor is named.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub colours: String,
+    /// Plain ground and rock in pieces that don't repeat so soon, made of the original's (`theme::GROWN`).
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub grown: bool,
 }
 
 fn is_kokiri(t: &String) -> bool {
@@ -1298,6 +1368,8 @@ impl Default for Settings {
             edges: "smooth".into(),
             wall_texture: "tiled".into(),
             theme: "kokiri".into(),
+            colours: String::new(),
+            grown: false,
         }
     }
 }

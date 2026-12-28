@@ -47,6 +47,8 @@ pub(super) struct Carving {
     pub peak: f64,
     /// The theme whose materials are shown, if not the place's own.
     from: Option<String>,
+    /// The theme whose colours they're in, if not their own.
+    colours: String,
 }
 
 impl Carving {
@@ -608,6 +610,9 @@ impl App {
         inspector::icon_header(ui, Icon::Carve, "Carved room", ACCENT, name, false);
         let (Some(&first), looks) = (fs.first(), Looks::of(&self.theme)) else {
             section(ui, "carve none", "Nothing picked", None, true, |ui| hint(ui, "Click a face in 3D to change it: push it, open it through, or say what it's made of. Shift-click picks several. A wall comes with its foot and trim: click it again for the one face."));
+            let o = &mut self.doc.outline;
+            section(ui, "carve strips", "Walls", None, true, |ui| inspector::strips_ui(ui, "carved", &self.theme, &mut o.wall_edge, &mut o.wall_foot, "none"));
+            self.growth_section(ui);
             return;
         };
         section(ui, "carve shape", "Its shape", None, true, |ui| {
@@ -655,8 +660,11 @@ impl App {
             // (a theme may call the same thing by two names)
             let mut all: Vec<&Look> = vec![];
             let mut from = self.carve.from.clone().unwrap_or_else(|| self.theme.name.clone());
-            widgets::field(ui, "From", Some("Whose materials to choose from: this place's theme, or any other's"), |ui| super::palette::theme_combo(ui, "carve from", &mut from));
+            widgets::field(ui, "From", Some("Whose materials to choose from: this place's theme, any other's, or the world's own"), |ui| super::palette::theme_combo_or(ui, "carve from", &mut from, !self.own().all.is_empty()));
             self.carve.from = (from != self.theme.name).then_some(from);
+            widgets::field(ui, "Colours", Some("Whose colours to choose them in"), |ui| super::palette::colours_combo(ui, "carve colours", &mut self.carve.colours, "their own"));
+            let colours = self.carve.colours.clone();
+            let of = Some(colours.as_str()).filter(|c| !c.is_empty());
             let theirs = |l: &&Look| match &self.carve.from {
                 Some(t) => l.name.split_once(':').is_some_and(|x| x.0 == t),
                 None => !l.name.contains(':'),
@@ -673,6 +681,10 @@ impl App {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 8.0;
                     for l in two {
+                        let l = &match of {
+                            Some(_) => Look { material: overworld::theme::in_colours(&l.material, of), ..(*l).clone() },
+                            None => (*l).clone(),
+                        };
                         let tex = self.lib_texture(ui.ctx(), &self.theme.texture_name(&l.material));
                         let on = made.iter().all(|&f| c.faces[f].material == l.material && c.faces[f].surface == l.surface);
                         let what = if l.surface == "wall" { "" } else { &l.surface };

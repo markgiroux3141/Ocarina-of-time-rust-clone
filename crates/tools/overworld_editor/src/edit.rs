@@ -759,12 +759,12 @@ pub fn blank_doc() -> Doc {
             vec![(2000.0 * a.cos()).round(), (1400.0 * a.sin()).round()]
         })
         .collect();
-    // new levels start light and low-poly, as the game's own: low detail and hard edges, and walls
-    // in parts (a document without these settings keeps the old defaults)
+    // new levels start light and low-poly, as the game's own: low detail and hard edges, walls in
+    // parts and ground that doesn't repeat so soon (a document without these settings keeps the old defaults)
     serde_json::from_value(serde_json::json!({
         "name": "untitled",
         "outline": { "nodes": nodes, "z": 0 },
-        "settings": { "detail": "low", "edges": "hard", "wall_texture": "parts" }
+        "settings": { "detail": "low", "edges": "hard", "wall_texture": "parts", "grown": true }
     }))
     .unwrap()
 }
@@ -871,7 +871,7 @@ pub fn delete_storey(doc: &mut Doc) -> bool {
 /// A room's outline: straight walls between its corners, under a ceiling.
 fn walls_round(corners: &[P2], z: f64, height: f64) -> Outline {
     let nodes = corners.iter().map(|p| vec![p[0], p[1], 1.0]).collect();
-    Outline { wall_edge: None, wall_foot: None, nodes, z, floor: None, noise: None, beyond: vec![], ceiling: Some(Ceiling::Closed(Cover { height, ..Default::default() })) }
+    Outline { growth: vec![], wall_edge: None, wall_foot: None, nodes, z, floor: None, noise: None, beyond: vec![], ceiling: Some(Ceiling::Closed(Cover { height, ..Default::default() })) }
 }
 
 /// A place that starts as one empty room.
@@ -972,6 +972,9 @@ pub fn move_room(doc: &mut Doc, d: [f64; 3]) {
     }
     for n in &mut doc.outline.nodes {
         (n[0], n[1]) = (n[0] + d[0], n[1] + d[1]);
+    }
+    for t in doc.outline.growth.iter_mut().filter_map(|g| g.painted.as_mut()) {
+        *t = t.moved([d[0], d[1]]);
     }
     if let Some(c) = &mut doc.carved {
         c.move_by(d);

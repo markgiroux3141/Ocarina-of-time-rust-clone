@@ -32,5 +32,5 @@ And a cliff's picture is an edge of grass, rock and a foot in one, so rock could
 - A wall in parts costs about as many triangles as a tiled one, and as little collision as a stretched one.
 - The scenes have to be extracted afresh once (`ootx extract --only scenes`): older extracts don't say which second texture a material has.
   The export says so if it's needed. Materials are numbered differently in a fresh extract, and nine region lists follow that now.
-- Carving a room leaves its strips behind. A carved face can be painted with any style's rock alone (*(plain)*).
+- Carving a room leaves its strips behind (no longer, since [ADR 0118](0118-colours-growth-and-a-worlds-own-textures.md)). A carved face can be painted with any style's rock alone (*(plain)*).
 - Rocks, arches and the rock under bridges aren't taken apart: they're textured as tiled.

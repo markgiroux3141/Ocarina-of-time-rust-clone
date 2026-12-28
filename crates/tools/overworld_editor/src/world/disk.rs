@@ -10,7 +10,7 @@ use std::time::{Duration, Instant, SystemTime};
 use kit_project::{Place, Project, SCRIPT};
 use overworld::pieces::Kit;
 use overworld::textures::Library;
-use overworld::{Doc, Theme, build_with, export};
+use overworld::{Doc, Theme, build_with, export, own};
 
 use super::{Checks, Kept, Key, ThingLooks, World, rooms};
 
@@ -52,7 +52,7 @@ fn stamp(folder: &Path) -> Stamp {
         }
     };
     look(folder.join("project.json"));
-    for (dir, files) in [("conversations", ".json"), ("scripts", ".luau")] {
+    for (dir, files) in [("conversations", ".json"), ("scripts", ".luau"), (own::FOLDER, ".json"), (own::FOLDER, ".png")] {
         for e in std::fs::read_dir(folder.join(dir)).into_iter().flatten().flatten() {
             if e.file_name().to_string_lossy().ends_with(files) {
                 look(e.path());
@@ -64,6 +64,16 @@ fn stamp(folder: &Path) -> Stamp {
         look(e.path().join(SHAPE));
     }
     out
+}
+
+fn of_texture(p: &Path) -> bool {
+    p.parent().is_some_and(|d| d.ends_with(own::FOLDER))
+}
+
+/// When the files changed of the world's own textures that a document uses.
+fn textures_used(folder: &Path, doc: &Doc) -> impl Iterator<Item = SystemTime> {
+    let dir = folder.join(own::FOLDER);
+    own::used(doc).into_iter().flat_map(move |n| [dir.join(format!("{n}.png")), dir.join(format!("{n}.json"))]).filter_map(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok())
 }
 
 fn read_doc(path: &Path) -> Result<Doc, String> {
@@ -122,8 +132,9 @@ impl World {
             // A model at least as new as the document is taken to be of it.
             let time = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
             let model = project.model_folder(id).and_then(|m| time(m.join("level.json")));
+            let old = textures_used(&project.folder, d).any(|t| model < Some(t));
             let d = rooms::shared_with_doorways(d, &project.places[id]);
-            if model.is_some() && model >= time(project.place_folder(id).join(SHAPE)) {
+            if !old && model.is_some() && model >= time(project.place_folder(id).join(SHAPE)) {
                 disk.exported.insert(keys[id], d);
             } else {
                 disk.stale.push((id.clone(), d));
@@ -141,6 +152,7 @@ impl World {
             exports: Exports::new(),
             checks: Checks::new(),
             looks: ThingLooks::new(Path::new(crate::app::ROOT)),
+            own: Arc::new(own::Set::read(&project.folder)),
             project,
         };
         let doc = w.take_doc();
@@ -153,7 +165,7 @@ impl World {
         for (id, doc) in std::mem::take(&mut self.disk.stale) {
             if let (Some(&key), Some(out)) = (self.keys.get(&id), self.project.model_folder(&id)) {
                 self.disk.exported.insert(key, doc.clone());
-                self.exports.send(ExportJob { place: id, doc, out, parts: parts.clone() });
+                self.exports.send(ExportJob { place: id, doc, out, parts: parts.clone(), own: self.own.clone() });
             }
         }
     }
@@ -194,7 +206,7 @@ impl World {
                 continue;
             }
             if let Some(out) = self.project.model_folder(id) {
-                self.exports.send(ExportJob { place: id.clone(), doc: d.clone(), out, parts: parts.clone() });
+                self.exports.send(ExportJob { place: id.clone(), doc: d.clone(), out, parts: parts.clone(), own: self.own.clone() });
                 self.disk.exported.insert(key, d.clone());
             }
         }
@@ -274,11 +286,68 @@ impl World {
         self.disk.seen.extend(now.into_iter().filter(|(p, _)| p.extension().is_some_and(|x| x == SCRIPT)));
     }
 
+    /// The world's own textures as they are now: they're painted elsewhere. True if they've changed.
+    pub fn read_textures(&mut self) -> bool {
+        let now: Stamp = stamp(&self.project.folder).into_iter().filter(|(p, _)| of_texture(p)).collect();
+        if self.disk.seen.iter().filter(|(p, _)| of_texture(p)).eq(now.iter()) {
+            return false;
+        }
+        self.disk.seen.retain(|p, _| !of_texture(p));
+        self.disk.seen.extend(now);
+        let was = self.own.mark();
+        self.own = Arc::new(own::Set::read(&self.project.folder));
+        self.own.mark() != was
+    }
+
+    /// Writes how the texture `name` is used, or drawn. (Its picture is a file of its own.)
+    pub fn write_texture(&mut self, name: &str) -> Result<(), String> {
+        let Some(t) = self.own.all.get(name) else { return Ok(()) };
+        let to = self.project.folder.join(own::FOLDER).join(format!("{name}.json"));
+        let s = serde_json::to_string_pretty(t).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(to.parent().unwrap()).and_then(|_| std::fs::write(&to, s + "\n")).map_err(|e| format!("{}: {e}", to.display()))?;
+        self.seen_textures();
+        Ok(())
+    }
+
+    /// The files as they are now were written here.
+    fn seen_textures(&mut self) {
+        let now = stamp(&self.project.folder);
+        self.disk.seen.retain(|p, _| !of_texture(p));
+        self.disk.seen.extend(now.into_iter().filter(|(p, _)| of_texture(p)));
+    }
+
+    /// Puts the texture `name`'s files with the deleted places' folders.
+    pub fn delete_texture(&mut self, name: &str) -> Result<(), String> {
+        let (from, to) = (self.project.folder.join(own::FOLDER), self.project.folder.join(FOLDER_OF_DELETED).join(own::FOLDER));
+        let free = (1..).map(|n| if n == 1 { name.to_string() } else { format!("{name}_{n}") }).find(|n| ["png", "json"].iter().all(|x| !to.join(format!("{n}.{x}")).exists())).unwrap();
+        std::fs::create_dir_all(&to).map_err(|e| format!("{}: {e}", to.display()))?;
+        for x in ["png", "json"] {
+            let f = from.join(format!("{name}.{x}"));
+            if f.exists() {
+                std::fs::rename(&f, to.join(format!("{free}.{x}"))).map_err(|e| format!("{}: {e}", f.display()))?;
+            }
+        }
+        Arc::make_mut(&mut self.own).remove(name);
+        self.seen_textures();
+        Ok(())
+    }
+
+    /// Has the models made again of the places that use the world's own textures, which changed.
+    pub fn make_again(&mut self, parts: &Parts) {
+        for (id, key) in &self.keys {
+            let (Some(doc), Some(out)) = (self.disk.exported.get(key).cloned(), self.project.model_folder(id)) else { continue };
+            if !own::used(&doc).is_empty() {
+                self.exports.send(ExportJob { place: id.clone(), doc, out, parts: parts.clone(), own: self.own.clone() });
+            }
+        }
+    }
+
     /// Reads everything again, as another program left it, at the same place if it's still there.
     /// Returns that place's document.
     pub fn read_again(&mut self) -> Result<Option<Doc>, String> {
         let project = Project::read(&self.project.folder).map_err(|e| format!("{e:#}"))?;
         self.docs = read_docs(&project)?;
+        self.own = Arc::new(own::Set::read(&project.folder));
         self.project = project;
         let mut keys = BTreeMap::new();
         for id in self.project.places.keys() {
@@ -330,6 +399,7 @@ struct ExportJob {
     doc: Arc<Doc>,
     out: PathBuf,
     parts: Parts,
+    own: Arc<own::Set>,
 }
 
 /// Builds places' models on a thread of its own, one after another.
@@ -377,26 +447,29 @@ impl Exports {
 pub fn make_models(folder: &Path, all: bool, parts: &Parts) -> Result<Vec<(String, Result<Vec<String>, String>)>, String> {
     let project = Project::read(folder).map_err(|e| format!("{e:#}"))?;
     let time = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let own = Arc::new(own::Set::read(folder));
     let mut out = vec![];
     for (id, doc) in read_docs(&project)? {
         let (place, Some(model)) = (project.place_folder(&id), project.model_folder(&id)) else { continue };
         let made = time(model.join("level.json"));
         // (its doors make openings, so what's in it counts too)
-        if !all && made.is_some() && made >= time(place.join(SHAPE)) && made >= time(place.join("place.json")) {
+        let old = textures_used(folder, &doc).any(|t| made < Some(t));
+        if !all && !old && made.is_some() && made >= time(place.join(SHAPE)) && made >= time(place.join("place.json")) {
             continue;
         }
         let doc = rooms::shared_with_doorways(&doc, &project.places[&id]);
-        out.push((id.clone(), export_place(&ExportJob { place: id, doc, out: model, parts: parts.clone() })));
+        out.push((id.clone(), export_place(&ExportJob { place: id, doc, out: model, parts: parts.clone(), own: own.clone() })));
     }
     Ok(out)
 }
 
 /// Builds a place's model and writes it. With what the builder found wrong.
 fn export_place(j: &ExportJob) -> Result<Vec<String>, String> {
-    let theme = Theme::for_doc(&j.doc, None)?;
+    let theme = Theme::for_world(&j.doc, None, &j.own)?;
+    let lib = j.parts.lib.as_ref().map(|l| l.with_own(j.own.clone()));
     let level = build_with(&j.doc, &theme, j.parts.kit.as_deref())?;
     std::fs::create_dir_all(&j.out).map_err(|e| format!("{}: {e}", j.out.display()))?;
-    export::write(&j.doc, &theme, &level, j.parts.lib.as_deref(), &j.out)?;
+    export::write(&j.doc, &theme, &level, lib.as_ref(), &j.out)?;
     // For other programs: a world has no use for them.
     for f in ["level.obj", "level.mtl"] {
         let _ = std::fs::remove_file(j.out.join(f));

@@ -1349,6 +1349,177 @@ fn carved_with_the_pointer(s: &mut Screen) {
     s.settle();
 }
 
+/// What grows in a place: chosen in the inspector, painted with the brush, also once it's carved, and
+/// in the colours of another place.
+#[test]
+fn what_grows_is_chosen_and_painted() {
+    use overworld::doc::Where;
+    let (mut s, folder) = made("growth");
+    s.app.sel = Sel::Loop(0);
+    (0..3).for_each(|_| s.frame(vec![]));
+    s.click("WHAT GROWS HERE");
+    s.click("Grow something");
+    s.settle();
+    let mats = |s: &Screen| s.app.level.as_ref().unwrap().mesh.materials.clone();
+    assert_eq!(s.app.problems, [""; 0]);
+    assert!(mats(&s).iter().any(|m| m.contains("+dirt")), "{:?}", mats(&s));
+    s.picture("growth_1_list");
+    // (the rest of the list is further down than the panel is high)
+    s.app.doc.outline.growth.push(overworld::doc::Growth::new("colossus:floor", Where::Walls));
+    s.settle();
+    s.scroll(Pos2::new(SIZE.x - 200.0, 300.0), -500.0);
+    s.picture("growth_1_more");
+    s.click_nth("Along the walls", 1);
+    s.click("Painted by hand");
+    s.settle();
+    assert_eq!((s.app.tool, s.app.painted_growth(), s.app.doc.outline.growth[1].at), (Tool::Brush, Some(1), Where::Painted));
+    let paint = |s: &mut Screen| {
+        let (a, b) = (s.on_plan([-150.0, 0.0]), s.on_plan([150.0, 60.0]));
+        for _ in 0..4 {
+            s.drag(a, b);
+        }
+        s.settle();
+    };
+    paint(&mut s);
+    let most = |s: &Screen| s.app.doc.outline.growth.iter().filter_map(|g| g.painted.as_ref()).flat_map(|t| t.chunks.values().flatten().copied()).fold(0.0, f64::max);
+    assert!(most(&s) > 50.0 && most(&s) <= 100.0 && s.app.doc.terrain.is_none(), "{}", most(&s));
+    s.picture("growth_2_painted");
+    // the one that's painted first, and the brush goes with it
+    s.app.sel = Sel::Loop(0);
+    (0..3).for_each(|_| s.frame(vec![]));
+    s.scroll(Pos2::new(SIZE.x - 200.0, 300.0), -500.0);
+    s.click("Put it first");
+    s.settle();
+    assert_eq!((s.app.painted_growth(), s.app.doc.outline.growth[0].what.as_str()), (Some(0), "colossus:floor"));
+    assert!(mats(&s).iter().any(|m| m.contains("+colossus:sand*")), "{:?}", mats(&s));
+    // the ground's height again
+    s.app.painting = None;
+    paint(&mut s);
+    assert!(s.app.doc.terrain.is_some());
+    (0..4).for_each(|_| s.undo());
+    assert!(s.app.doc.terrain.is_none() && most(&s) > 50.0);
+    // the whole place in another's colours, and not
+    s.app.doc.settings.colours = "ice_cavern".into();
+    s.settle();
+    assert_eq!(s.app.problems, [""; 0]);
+    assert!(s.app.theme.texture_name("ground").contains("@in-"), "{}", s.app.theme.texture_name("ground"));
+    s.picture("growth_3_colours");
+    s.app.doc.settings.colours.clear();
+    // it's kept, and moves with the room
+    s.save();
+    let was = s.app.doc.outline.growth.clone();
+    crate::edit::move_room(&mut s.app.doc, [500.0, 0.0, 0.0]);
+    assert_eq!(s.app.doc.outline.growth[0].painted.as_ref().unwrap().at([500.0, 0.0]), was[0].painted.as_ref().unwrap().at([0.0, 0.0]));
+    // and taken away again
+    s.app.tool = Tool::Select;
+    (0..3).for_each(|_| s.frame(vec![]));
+    s.click("Take it away");
+    s.click("Take it away");
+    s.settle();
+    assert!(s.app.doc.outline.growth.is_empty() && !mats(&s).iter().any(|m| m.contains('+')));
+    drop(s);
+    gone(&folder);
+}
+
+/// A world's own textures: drawn, brought, chosen for a floor and a wall, changed from outside, called
+/// something else and deleted; and the models follow.
+#[test]
+fn a_world_has_textures_of_its_own() {
+    use overworld::doc::Growth;
+    let (mut s, folder) = made("textures");
+    s.click("Textures…");
+    s.click("Draw one…");
+    s.click("Bricks");
+    let dir = folder.join("textures");
+    assert!(dir.join("bricks.json").exists(), "{}", s.app.status);
+    s.picture("textures_1_drawn");
+    // chosen as any floor or wall is
+    s.app.doc.outline.floor = Some("own:bricks".into());
+    s.app.doc.outline.growth = vec![Growth::new("own:bricks^fire_temple", overworld::doc::Where::Walls)];
+    s.settle();
+    assert_eq!(s.app.problems, [""; 0]);
+    let drawn = |s: &Screen| s.app.theme.texture_name("own:bricks");
+    let first = drawn(&s);
+    assert!(first.starts_with("own-bricks-"), "{first}");
+    assert!(s.app.theme.floor_names().iter().any(|n| n == "own:bricks"));
+    s.save();
+    s.settle();
+    let made_of = |folder: &Path| std::fs::read_to_string(folder.join("places/start/model/level.json")).unwrap();
+    if s.app.lib.is_some() {
+        assert!(made_of(&folder).contains(&first), "the model has it");
+        assert!(folder.join(format!("places/start/model/textures/{first}.png")).exists());
+    }
+    // how it's drawn, changed: the file and the model follow
+    let mut t = s.app.world.as_ref().unwrap().own.all["bricks"].clone();
+    t.drawn.as_mut().unwrap().light = "#4060c0".into();
+    std::fs::write(dir.join("bricks.json"), serde_json::to_string(&t).unwrap()).unwrap();
+    std::thread::sleep(Duration::from_millis(1100));
+    s.frame(vec![]);
+    s.settle();
+    let second = drawn(&s);
+    assert!(second != first && !s.app.dirty(), "{second}");
+    if s.app.lib.is_some() {
+        assert!(made_of(&folder).contains(&second));
+    }
+    // a picture of any size
+    let px: Vec<u8> = (0..300 * 150u32).flat_map(|i| [(i % 300) as u8, (i / 300) as u8, 40, 255]).collect();
+    std::fs::write(dir.join("mine.png"), overworld::textures::encode_png(300, 150, &px)).unwrap();
+    std::thread::sleep(Duration::from_millis(1100));
+    s.frame(vec![]);
+    s.settle();
+    assert_eq!(s.app.own().all["mine"].picture.0, 64);
+    s.click("mine");
+    s.picture("textures_2_brought");
+    s.app.wui.textures.at = Some("bricks".into());
+    s.settle();
+    s.scroll(egui::pos2(580.0, 600.0), -2000.0);
+    s.picture("textures_3_drawn_how");
+    s.app.rename_texture("bricks", "wall_1");
+    s.settle();
+    assert_eq!((s.app.doc.outline.floor.as_deref(), s.app.doc.outline.growth[0].what.as_str()), (Some("own:wall_1"), "own:wall_1^fire_temple"));
+    assert!(s.app.problems.is_empty() && dir.join("wall_1.json").exists() && !dir.join("bricks.json").exists(), "{:?}", s.app.problems);
+    // deleted, it's said where it's missed
+    s.app.world.as_mut().unwrap().delete_texture("wall_1").unwrap();
+    s.settle();
+    assert!(folder.join(".deleted/textures/wall_1.json").exists());
+    assert!(s.app.problems.iter().any(|p| p.contains("own:wall_1")), "{:?}", s.app.problems);
+    drop(s);
+    gone(&folder);
+}
+
+/// The same in a carved room.
+#[test]
+fn a_carved_room_has_strips_and_growth() {
+    use overworld::doc::{Growth, Where};
+    let (mut s, folder) = made("carved_growth");
+    s.app.doc.outline.ceiling = Some(overworld::doc::Ceiling::Closed(overworld::doc::Cover { height: 400.0, ..Default::default() }));
+    s.settle();
+    s.app.doc = overworld::build::carve(&s.app.doc, &s.app.theme).unwrap();
+    s.settle();
+    s.app.set_tool(Tool::Brush);
+    assert_ne!(s.app.tool, Tool::Brush, "there's no plan to raise");
+    s.app.set_tool(Tool::Carve);
+    (0..3).for_each(|_| s.frame(vec![]));
+    assert!(s.find("Foot", 0).is_some(), "{:?}", s.words());
+    s.app.doc.outline.growth = vec![Growth::new("path", Where::Painted)];
+    s.app.doc.outline.wall_foot = Some("cliff".into());
+    (0..3).for_each(|_| s.frame(vec![]));
+    s.ctx.data_mut(|d| d.clear());
+    s.settle();
+    s.click("Paint it");
+    assert_eq!((s.app.tool, s.app.painted_growth()), (Tool::Brush, Some(0)), "{}", s.app.status);
+    let (a, b) = (s.on_plan([-150.0, 0.0]), s.on_plan([150.0, 60.0]));
+    (0..4).for_each(|_| s.drag(a, b));
+    s.settle();
+    assert!(s.app.doc.outline.growth[0].painted.is_some() && s.app.doc.terrain.is_none());
+    let l = s.app.level.as_ref().unwrap();
+    assert!(l.mesh.materials.iter().any(|m| m.ends_with("+dirt")), "{:?}", l.mesh.materials);
+    assert!(l.mesh.materials.iter().any(|m| m.ends_with("~foot")), "{:?}", l.mesh.materials);
+    s.picture("growth_4_carved");
+    drop(s);
+    gone(&folder);
+}
+
 fn ceiling(doc: &overworld::doc::Doc) -> f64 {
     match &doc.outline.ceiling {
         Some(overworld::doc::Ceiling::Closed(c)) => c.height,

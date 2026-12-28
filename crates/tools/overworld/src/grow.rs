@@ -64,22 +64,36 @@ fn seam(cost: &[Vec<f32>], round: bool) -> Vec<usize> {
 /// one another where they agree, each cut along the way that shows least (Efros and Freeman's image
 /// quilting, on a torus). For rock, bark, moss and grass; a wall laid in courses wants `laid`.
 pub fn body(src: &Picture, r0: usize, r1: usize) -> Picture {
+    grown(src, r0, r1, None)
+}
+
+/// The same of a picture that repeats every `of`: no patch goes on as the ones beside it do there, or
+/// what's grown would be the same repeat again.
+pub fn ground(src: &Picture, of: [usize; 2]) -> Picture {
+    grown(src, 0, src.1 as usize, Some(of))
+}
+
+fn grown(src: &Picture, r0: usize, r1: usize, of: Option<[usize; 2]>) -> Picture {
     static MADE: OnceLock<Mutex<HashMap<u64, Arc<Picture>>>> = OnceLock::new();
     let mut h = DefaultHasher::new();
-    (src, r0, r1).hash(&mut h);
+    (src, r0, r1, of).hash(&mut h);
     let key = h.finish();
     let made = MADE.get_or_init(Default::default);
     if let Some(p) = made.lock().unwrap().get(&key) {
         return (**p).clone();
     }
     // the best of a few: one unlucky patch shows on every repeat
-    let best = (1..=4).map(|seed| quilt(src, r0, r1, seed)).min_by(|a, b| a.0.total_cmp(&b.0)).unwrap().1;
+    let tries: Vec<(f32, Picture)> = std::thread::scope(|s| {
+        let all: Vec<_> = (1..=4).map(|seed| s.spawn(move || quilt(src, r0, r1, of, seed))).collect();
+        all.into_iter().map(|t| t.join().unwrap()).collect()
+    });
+    let best = tries.into_iter().min_by(|a, b| a.0.total_cmp(&b.0)).unwrap().1;
     made.lock().unwrap().insert(key, Arc::new(best.clone()));
     best
 }
 
 /// `body` by one seed, and how badly its worst patch fits.
-fn quilt(src: &Picture, r0: usize, r1: usize, seed: u64) -> (f32, Picture) {
+fn quilt(src: &Picture, r0: usize, r1: usize, of: Option<[usize; 2]>, seed: u64) -> (f32, Picture) {
     let (w, rows) = (src.0 as usize, r1 - r0);
     let size = 18.min(rows);
     let lap = (size * 2 / 5).max(1);
@@ -103,15 +117,28 @@ fn quilt(src: &Picture, r0: usize, r1: usize, seed: u64) -> (f32, Picture) {
     };
     let mut worst = 0.0f32;
     let step = size - lap;
+    let mut laid: Vec<([usize; 2], [usize; 2])> = vec![];
     for y in (0..SIDE).step_by(step) {
         for x in (0..SIDE).step_by(step) {
             let at = |i: usize, j: usize| ((y + j) % SIDE) * SIDE + (x + i) % SIDE;
             let under: Vec<(usize, usize, Rgb)> = (0..size * size).filter_map(|k| Some((k % size, k / size, out[at(k % size, k / size)]?))).collect();
             let fit: Vec<f32> = patches.iter().map(|&(px, py, odd)| under.iter().map(|&(i, j, c)| far(c, from(px + i, py + j))).sum::<f32>() / under.len().max(1) as f32 + 0.5 * odd).collect();
+            // where in the repeat a patch would have to be to go on as one beside it does
+            let same = |k: usize| of.is_some_and(|of| laid.iter().any(|&(at, from)| {
+                let by = [x, y].iter().zip(at).map(|(&a, b)| (a as i64 - b as i64 + SIDE as i64 / 2).rem_euclid(SIDE as i64) - SIDE as i64 / 2).collect::<Vec<_>>();
+                let to = [patches[k].0, patches[k].1];
+                (0..2).all(|i| (by[i].unsigned_abs() as usize) < 2 * size) && (0..2).all(|i| {
+                    let n = of[i] as i64;
+                    let off = (to[i] as i64 - from[i] as i64 - by[i]).rem_euclid(n);
+                    off.min(n - off) < 4
+                })
+            }));
+            let fit: Vec<f32> = fit.into_iter().enumerate().map(|(k, f)| if same(k) { f32::MAX } else { f }).collect();
             let least = fit.iter().fold(f32::MAX, |a, &b| a.min(b));
             worst = worst.max(least);
             let good: Vec<usize> = (0..fit.len()).filter(|&k| fit[k] <= least * 1.1 + 1e-3).collect();
             let (px, py, _) = patches[good[(next() % good.len() as u64) as usize]];
+            laid.push(([x, y], [px, py]));
             let old: Vec<Option<Rgb>> = (0..size * size).map(|k| out[at(k % size, k / size)]).collect();
             let gap = |i: usize, j: usize| old[j * size + i].map_or(0.0, |c| far(c, from(px + i, py + j)));
             let mut take = vec![true; size * size];

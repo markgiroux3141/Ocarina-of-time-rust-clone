@@ -54,6 +54,8 @@ struct Tri {
     p: [[f32; 3]; 3],
     uv: [[f32; 2]; 3],
     c: [[u8; 3]; 3],
+    /// How much of it there is at each corner: what covers another floor thins out.
+    w: [f32; 3],
     mat: u16,
     bb: [f32; 4],
 }
@@ -65,19 +67,6 @@ pub struct Mat {
     pub info: TexInfo,
     /// A blend material's second texture (the ground with dirt over it), drawn by vertex weight.
     pub overlay: Option<String>,
-}
-
-/// The mean colour of a library texture (0-1).
-fn mean_colour(lib: &Library, name: &str) -> Option<[f64; 3]> {
-    let (_, _, px) = lib.rgba(name)?;
-    let n = (px.len() / 4).max(1) as f64;
-    let mut c = [0.0; 3];
-    for q in px.chunks(4) {
-        for k in 0..3 {
-            c[k] += q[k] as f64 / 255.0;
-        }
-    }
-    Some(c.map(|x| x / n))
 }
 
 pub struct Scene {
@@ -107,7 +96,7 @@ impl Scene {
     /// Of the rooms `of` says (`Object::room`). With `band`, only what lies in it: one storey of
     /// several (`Level::storeys`).
     pub fn new(lvl: &Level, theme: &Theme, lib: Option<&Library>, band: Option<(f64, f64)>, of: &dyn Fn(u8) -> bool) -> Scene {
-        let mats: Vec<Mat> = lvl
+        let mut mats: Vec<Mat> = lvl
             .mesh
             .materials
             .iter()
@@ -117,17 +106,14 @@ impl Scene {
                 Mat { role: role.clone(), name, info, overlay: theme.overlay_texture(role) }
             })
             .collect();
-        // seen from above, a blend shows its second texture as a tint of the first: their mean
-        // colours' ratio, by each vertex's weight
-        let tints: Vec<Option<[f64; 3]>> = mats
-            .iter()
-            .map(|m| {
-                let (o, l) = (m.overlay.as_ref()?, lib?);
-                let (a, b) = (mean_colour(l, &m.name)?, mean_colour(l, o)?);
-                Some([0, 1, 2].map(|k| b[k] / a[k].max(1e-3)))
-            })
-            .collect();
-        let (mut tris, mut floors, mut walls) = (vec![], vec![], vec![]);
+        // a blend's second texture is drawn over the first, as much of it as each corner says
+        let mut over: Vec<Option<u16>> = vec![None; mats.len()];
+        for m in 0..over.len() {
+            let Some(name) = mats[m].overlay.clone().filter(|_| lib.is_some()) else { continue };
+            over[m] = Some(mats.len() as u16);
+            mats.push(Mat { role: mats[m].role.clone(), info: mats[m].info.clone(), name, overlay: None });
+        }
+        let (mut tris, mut covers, mut floors, mut walls) = (vec![], vec![], vec![], vec![]);
         let mut bounds = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
         let mut zr = (f32::INFINITY, f32::NEG_INFINITY);
         // the plan shows what's under ceilings and roofs (`ceilings.rs`): the floors you edit
@@ -160,13 +146,7 @@ impl Scene {
                 if o.collision_only || doorway && up < 0.0 {
                     continue;
                 }
-                let mut c = tri.map(|v| o.colors.get(v).copied().unwrap_or([255, 255, 255]));
-                if let (Some(Some(r)), false) = (tints.get(o.mat[t]), o.blend.is_empty()) {
-                    for (k, &v) in tri.iter().enumerate() {
-                        let w = o.blend[v];
-                        c[k] = [0, 1, 2].map(|j| (c[k][j] as f64 * (1.0 + (r[j] - 1.0) * w)).round().clamp(0.0, 255.0) as u8);
-                    }
-                }
+                let c = tri.map(|v| o.colors.get(v).copied().unwrap_or([255, 255, 255]));
                 let pf = p.map(|q| [q[0] as f32, q[1] as f32, q[2] as f32]);
                 if o.name == "ground" {
                     for q in &pf {
@@ -179,10 +159,16 @@ impl Scene {
                     pf.iter().map(|q| q[0]).fold(f32::NEG_INFINITY, f32::max),
                     pf.iter().map(|q| q[1]).fold(f32::NEG_INFINITY, f32::max),
                 ];
-                tris.push(Tri { p: pf, uv: o.uvs[t].map(|u| mats[o.mat[t]].info.uv(u).map(|x| x as f32)), c, mat: o.mat[t] as u16, bb });
+                let uv = o.uvs[t].map(|u| mats[o.mat[t]].info.uv(u).map(|x| x as f32));
+                tris.push(Tri { p: pf, uv, c, w: [1.0; 3], mat: o.mat[t] as u16, bb });
+                let w = tri.map(|v| o.blend.get(v).copied().unwrap_or(0.0) as f32);
+                if let Some(mat) = over[o.mat[t]].filter(|_| w != [0.0; 3]) {
+                    covers.push(Tri { p: pf, uv, c, w, mat, bb });
+                }
             }
         }
-        // lowest first; on ties keep the builder's order
+        // lowest first; on ties keep the builder's order, what covers another after it
+        tris.append(&mut covers);
         tris.sort_by(|a, b| {
             let z = |t: &Tri| t.p.iter().map(|q| q[2]).sum::<f32>();
             z(a).total_cmp(&z(b))
@@ -250,7 +236,7 @@ impl Scene {
     fn add_tri(&mut self, p: [[f64; 3]; 3], shade: [u8; 3], mat: u16) {
         let p = p.map(|q| q.map(|v| v as f32));
         let (low, high) = (|k: usize| p.iter().map(|q| q[k]).fold(f32::INFINITY, f32::min), |k: usize| p.iter().map(|q| q[k]).fold(f32::NEG_INFINITY, f32::max));
-        self.tris.push(Tri { p, uv: [[0.0; 2]; 3], c: [shade; 3], mat, bb: [low(0), low(1), high(0), high(1)] });
+        self.tris.push(Tri { p, uv: [[0.0; 2]; 3], c: [shade; 3], w: [1.0; 3], mat, bb: [low(0), low(1), high(0), high(1)] });
     }
 
     fn add_floor(&mut self, f: Floor) {
@@ -376,11 +362,12 @@ impl Scene {
                 batch = Some((id, epaint::Mesh::with_texture(id)));
             }
             let mesh = &mut batch.as_mut().unwrap().1;
-            let alpha = if m.info.alpha == "blend" { (m.info.opacity * 255.0) as u8 } else { 255 };
+            let all = if m.info.alpha == "blend" { m.info.opacity as f32 * 255.0 } else { 255.0 };
             let base = mesh.vertices.len() as u32;
             for k in 0..3 {
                 let p = t.p[k];
                 let c = t.c[k];
+                let alpha = (all * t.w[k]) as u8;
                 let h = ((p[2] - z0) / (z1 - z0)).clamp(0.0, 1.0);
                 let color = match (shading, tid) {
                     (Shading::Textured, Some(_)) => {

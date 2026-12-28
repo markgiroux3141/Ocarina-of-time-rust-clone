@@ -178,6 +178,9 @@ pub fn scene(theme: &str) -> Option<&'static SceneTextures> {
 
 /// A region's label ("Kakariko Village"), or the region's own name if its manifest doesn't read.
 pub fn label(region: &str) -> String {
+    if region == crate::own::OWN {
+        return "Your own".into();
+    }
     scene(region).map_or(region.to_string(), |s| s.label.clone())
 }
 

@@ -82,6 +82,9 @@ impl App {
         if ui.add(egui::Button::selectable(self.wui.settings, "World…")).on_hover_text("Its name, and how a new game starts").clicked() {
             self.wui.settings = !self.wui.settings;
         }
+        if ui.add(egui::Button::selectable(self.wui.textures.open, "Textures…")).on_hover_text("The world's own: pictures of yours, and ones drawn from a few settings").clicked() {
+            self.wui.textures.open = !self.wui.textures.open;
+        }
         if ui.add(egui::Button::selectable(self.wui.facts, "Story…")).on_hover_text("Every fact and conversation, and what has to do with each").clicked() {
             self.wui.facts = !self.wui.facts;
         }
@@ -119,7 +122,8 @@ impl App {
         let Some(w) = &self.world else { return vec![] };
         let models = w.exports.failed.iter().map(|(p, e)| Problem { file: format!("places/{p}/model"), what: e.clone() });
         let shape = self.wui.no_shape.iter().map(|e| Problem { file: format!("places/{}", w.at), what: format!("its shape can't be shown: {e}") });
-        w.checks.problems.iter().cloned().chain(models).chain(shape).collect()
+        let own = w.own.problems.iter().map(|e| Problem { file: "textures".into(), what: e.clone() });
+        w.checks.problems.iter().cloned().chain(own).chain(models).chain(shape).collect()
     }
 
     /// Goes to what a problem is about.
@@ -141,6 +145,7 @@ impl App {
                     self.open_file(&f);
                 }
             }
+            ["textures"] => self.wui.textures.open = true,
             _ => self.wui.settings = true,
         }
     }
@@ -175,6 +180,11 @@ impl App {
             self.world_settings(ui);
         });
         self.wui.settings &= open;
+        let mut open = self.wui.textures.open;
+        window("Textures", 400.0, [380.0, 100.0]).default_height(620.0).open(&mut open).show(ctx, |ui| {
+            egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.own_textures(ui));
+        });
+        self.wui.textures.open &= open;
         let mut open = self.wui.facts;
         window("Story", 460.0, [420.0, 110.0]).default_height(560.0).open(&mut open).show(ctx, |ui| {
             egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| self.story(ui));
@@ -212,7 +222,7 @@ impl App {
         }
     }
 
-    fn open_folder(&mut self, folder: &std::path::Path) {
+    pub(super) fn open_folder(&mut self, folder: &std::path::Path) {
         let r = std::process::Command::new(if cfg!(windows) { "explorer" } else { "xdg-open" }).arg(folder).spawn();
         if let Err(e) = r {
             self.status = format!("{}: {e}", folder.display());

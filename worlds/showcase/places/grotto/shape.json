@@ -50,6 +50,7 @@
   ],
   "settings": {
     "theme": "grotto",
-    "edges": "hard"
+    "edges": "hard",
+    "colours": "ice_cavern"
   }
 }
