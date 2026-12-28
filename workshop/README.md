@@ -73,6 +73,15 @@ the floor, what's above it, where feet go.
 them somewhere. [clay.py](craft/clay.py) is for what's soft: shapes that melt into each other. `gullet/bearers.py` and `gullet/diners.py` are made with it.
 What they wear is in [pics.py](craft/pics.py).
 
+### Painting over a room from the editor
+
+[over.py](craft/over.py) takes a place the editor built and gives chosen rooms pictures of their own. The shape, what's bumped into, the doors and the things stay as
+they are; furniture keeps the pictures it had and gets wear, dust and the room's light. `python workshop/weighhouse/painted.py` does it for
+the Weighhouse's five rooms, into `out/worlds/weighhouse_painted` (`scripts\run\world.bat weighhouse_painted`). Name rooms after it (`porch hall count
+sort shaft`) to paint only those; the others are then as the editor made them. What has been painted is kept, so changing one room's mood paints
+only that room again; changing a material paints everything again, which takes about twenty minutes. Its materials are the ones to start from for a house: limewash, marble
+squares, a carpet, joists, planks, brick, wet flags, and dark water.
+
 ### Learned the hard way
 
 - A running jump carries Link about 160. Platforms 200 apart and 110 wide work.
