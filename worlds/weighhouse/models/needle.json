@@ -1,0 +1,33 @@
+{
+ "about": "The needle of the dial: it leans to the side that's heavier.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [5, 3, 40],
+   "at": [0, 0, 0],
+   "material": "own:needle",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [0, 0],
+    [7, 0],
+    [7, 4],
+    [0, 5]
+   ],
+   "sides": 8,
+   "at": [0, 1, 0],
+   "material": "own:band",
+   "fit": [2, 1],
+   "faces": {
+    "top": {
+     "material": "own:weight_top",
+     "fit": [2, 2]
+    }
+   },
+   "turn": [90, 0, 0],
+   "solid": false
+  }
+ ]
+}

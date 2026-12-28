@@ -14,7 +14,7 @@ use std::f32::consts::PI;
 use std::sync::Arc;
 
 use eng_anim::skeleton::Skeleton;
-use eng_collision::dyna::{BG_ACTOR_MAX, DYNA_TRANSFORM_POS};
+use eng_collision::dyna::{BG_ACTOR_MAX, DYNA_INTERACT_PLAYER_ON_TOP, DYNA_TRANSFORM_POS};
 use eng_collision::math3d::Cylinder16;
 use eng_gfx::{DrawCmd, MeshKey};
 use glam::Vec3;
@@ -56,7 +56,7 @@ pub static KINDS: [ThingKind; 2] = [
             about: "someone or something that does what its script says",
             settings: &[
                 SCRIPT,
-                Setting::new("model", Kind::Asset(Asset::Model), "how it looks: the file and the name of any model of the original's"),
+                Setting::new("model", Kind::Asset(Asset::Model), "how it looks: the file and the name of any model of the original's, or own/ and the name of one of the world's"),
                 Setting::new("animation", Kind::Asset(Asset::Animation), "how it moves until its script says otherwise, if the model has bones"),
                 Setting::new("scale", SCALE, "how big the model is drawn: 0.01 for most, 0.1 for some of the large ones"),
                 Setting::new("radius", Kind::Number(0.0, 1000.0, Some(20.0)), "how wide its body is, which Link can't walk through; 0: it has none"),
@@ -84,8 +84,8 @@ pub static KINDS: [ThingKind; 2] = [
             about: "something to stand on, a lift or a bridge, that does what its script says",
             settings: &[
                 SCRIPT,
-                Setting::new("model", Kind::Asset(Asset::Model), "how it looks: the file and the name of any model of the original's").needed(),
-                Setting::new("shape", Kind::Asset(Asset::Shape), "what Link stands on and bumps into: the file and the name of the model's collision").needed(),
+                Setting::new("model", Kind::Asset(Asset::Model), "how it looks: the file and the name of any model of the original's, or own/ and the name of one of the world's").needed(),
+                Setting::new("shape", Kind::Asset(Asset::Shape), "what Link stands on and bumps into: the file and the name of the model's collision, or own/ and the name of one of the world's").needed(),
                 Setting::new("scale", Kind::Number(0.0001, 100.0, Some(0.1)), "how big the two are: 0.1 for most, 1 for some"),
                 PATH,
                 VALUES,
@@ -431,9 +431,28 @@ impl Scripted {
                 Ok(Value::Nothing)
             }
             "scale" => {
-                self.actor.scale = Vec3::splat(number(a.first(), "a scale, such as 0.01")? as f32);
+                self.actor.scale = match a.first() {
+                    Some(Value::Vector(v)) => Vec3::from(*v),
+                    v => Vec3::splat(number(v, "a scale, such as 0.01, or one each way in a vector")? as f32),
+                };
                 Ok(Value::Nothing)
             }
+            // Forward, then to its right.
+            "tilt" => {
+                let angle = |v: Option<&Value>| match v {
+                    None | Some(Value::Nothing) => Ok(0),
+                    v => number(v, "how far it leans, in degrees").map(|d| (d * (65536.0 / 360.0)).round() as i64 as i16),
+                };
+                (self.actor.shape_rot.x, self.actor.shape_rot.z) = (angle(a.first())?, angle(a.get(1))?);
+                Ok(Value::Nothing)
+            }
+            "effect" => {
+                let name = text(a.first(), "what to show: \"dust\", \"fire\" or \"splash\"")?;
+                let at = if let None | Some(Value::Nothing) = a.get(1) { self.actor.world_pos } else { point(a.get(1))? };
+                let size = if let None | Some(Value::Nothing) = a.get(2) { 1.0 } else { number(a.get(2), "how big, 1 for as usual")? };
+                self.effect(play, name, at, size.clamp(0.05, 20.0) as f32)
+            }
+            "link_on" => Ok(Value::YesNo(self.bg != BG_ACTOR_MAX && play.col.dyna.interact_flag(self.bg, DYNA_INTERACT_PLAYER_ON_TOP))),
             "drop" => {
                 let name = text(a.first(), "something to drop")?;
                 let what = item_names::dropped(name).ok_or_else(|| unknown("thing to drop", name, item_names::names()[2].iter()))?;
@@ -495,6 +514,34 @@ impl Scripted {
                 }
                 Ok(Value::YesNo(done))
             }
+            // Another of the place's things, if it's there.
+            "world_where" => {
+                let id = text(a.first(), "a thing's id")?;
+                let place = self.thing.name.split('.').next().unwrap_or_default();
+                let whole = if id == "me" { self.thing.name.clone() } else { format!("{place}.{id}") };
+                let Some(t) = play.things.iter().find(|t| t.thing.name == whole) else {
+                    let all: Vec<String> = play.things.iter().map(|t| t.thing.name[place.len() + 1..].to_string()).collect();
+                    return Err(format!("there's no thing \"{id}\" here{}", nearest(id, all.iter())));
+                };
+                if whole == self.thing.name {
+                    return vector(self.actor.world_pos);
+                }
+                Ok(t.actor.and_then(|h| play.actors.actor(h)).filter(|a| !a.killed).map_or(Value::Nothing, |a| Value::Vector(a.world_pos.to_array())))
+            }
+            "world_shake" => {
+                let how = number(a.first(), "how hard: 1 to 10")?.clamp(0.0, 40.0);
+                let long = if let None | Some(Value::Nothing) = a.get(1) { 1.0 } else { number(a.get(1), "for how many seconds")? };
+                play.actor_request_quake_and_rumble(0.0, how.round() as i16, (long * 20.0).clamp(1.0, 600.0) as i16);
+                Ok(Value::Nothing)
+            }
+            "world_watch" => {
+                let (from, at) = (point(a.first())?, point(a.get(1))?);
+                if from.distance(at) < 1.0 {
+                    return Err("wants two places: where to look from, and what to look at".into());
+                }
+                play.watch(from, at, (number(a.get(2), "for how many seconds")? * 20.0).clamp(1.0, 1200.0) as i16);
+                Ok(Value::Nothing)
+            }
             "link_pos" => vector(player_pos(play)),
             "link_facing" => Ok(Value::Number(play.player_view().map_or(0.0, |p| Facing::from_game_angle(p.shape_yaw).0 as f64))),
             "link_hurt" => {
@@ -528,13 +575,34 @@ impl Scripted {
                 });
                 c.asks(&mut |of| match of {
                     Condition::Has(i) if !item_names::names()[1].contains(&i.as_str()) => wrong = Some(unknown("item", i, item_names::names()[1].iter())),
-                    Condition::Wears(m) if !item_names::MASKS.contains(&m.as_str()) => wrong = Some(unknown("mask", m, item_names::MASKS.iter())),
+                    Condition::Wears(m) if !item_names::wearable().contains(&m.as_str()) => wrong = Some(unknown("something to wear", m, item_names::wearable().iter())),
                     _ => {}
                 });
                 wrong.map_or_else(|| Ok(Value::YesNo(play.holds(Some(&c)))), Err)
             }
             _ => Err(format!("there's no {asked}")),
         }
+    }
+
+    fn effect(&mut self, play: &mut PlayState, name: &str, at: Vec3, size: f32) -> Result<Value, String> {
+        let up = Vec3::new(0.0, 0.3, 0.0);
+        match name {
+            // A ring of it, going out.
+            "dust" => {
+                let (scale, n) = ((300.0 * size) as i16, 12);
+                play.with_ss(|ss| {
+                    for k in 0..n {
+                        let turn = k as f32 / n as f32 * 2.0 * PI + ss.rand.zero_one() * 0.4;
+                        let out = Vec3::new(turn.sin(), 0.0, turn.cos());
+                        ss.func_800286cc(at + out * 20.0 * size, out * 3.0 * size.sqrt(), up - out * 0.12, scale, 30);
+                    }
+                })
+            }
+            "fire" => play.with_ss(|ss| ss.d_fire_spawn(at, Vec3::new(0.0, 1.0, 0.0), Vec3::ZERO, (100.0 * size) as i16, 35, 255, 20, 8)),
+            "splash" => play.with_ss(|ss| ss.g_splash_spawn(at, None, None, 0, (500.0 * size) as i16)),
+            _ => return Err(unknown("effect", name, ["dust", "fire", "splash"].iter())),
+        }
+        Ok(Value::Nothing)
     }
 
     /// A fact's whole name, from how a condition in this place would write it.
@@ -567,7 +635,8 @@ impl Scripted {
             && b.base.ac_flags & AC_HIT != 0
         {
             b.base.ac_flags &= !AC_HIT;
-            r = r.and(script.start("on_hit").map(drop));
+            let by = b.info.ac_hit_elem.map_or(0, |h| h.at_dmg_info.dmg_flags);
+            r = r.and(script.start_with("on_hit", vec![Value::Text(struck_by(by).into())]).map(drop));
         }
         // `answer` is this thing's own, so the script is out of it meanwhile.
         let r = r.and_then(|()| script.update(&mut |asked, args| self.answer(play, asked, args)));
@@ -577,6 +646,25 @@ impl Scripted {
             Err(e) => trouble(play, self.thing.script.as_ref().map_or("", |s| &s.file), &e),
         }
     }
+}
+
+/// What Link struck it with, as a script reads it.
+fn struck_by(flags: u32) -> &'static str {
+    const NAMES: [(u32, &str); 12] = [
+        (DMG_FIRE, "fire"),
+        (DMG_ARROW_ICE | DMG_MAGIC_ICE, "ice"),
+        (DMG_ARROW_LIGHT | DMG_MAGIC_LIGHT, "light"),
+        (DMG_ARROW, "arrow"),
+        (DMG_SWORD, "sword"),
+        (DMG_HAMMER, "hammer"),
+        (DMG_EXPLOSIVE, "bomb"),
+        (DMG_HOOKSHOT, "hookshot"),
+        (DMG_SLINGSHOT, "slingshot"),
+        (DMG_BOOMERANG, "boomerang"),
+        (DMG_DEKU_STICK, "stick"),
+        (DMG_DEKU_NUT, "nut"),
+    ];
+    NAMES.iter().find(|(f, _)| flags & f != 0).map_or("something", |n| n.1)
 }
 
 /// Says what went wrong, once.

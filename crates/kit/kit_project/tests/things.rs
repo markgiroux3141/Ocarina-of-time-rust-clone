@@ -52,6 +52,7 @@ fn project(things: &str) -> Project {
         places: [("yard".to_string(), place(things)), ("cave".to_string(), cave)].into(),
         conversations: Default::default(),
         scripts: Default::default(),
+        models: Default::default(),
     }
 }
 

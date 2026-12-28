@@ -1,0 +1,257 @@
+{
+ "about": "A counter, with its scale and weights.",
+ "theme": "lon_lon_buildings",
+ "grounded": 0.35,
+ "parts": [
+  {
+   "box": [150, 44, 8],
+   "at": [0, 0, 34],
+   "material": "own:board_edge",
+   "fit": [0, 1],
+   "faces": {
+    "top": {
+     "material": "own:counter_top",
+     "fit": [2, 1]
+    }
+   }
+  },
+  {
+   "box": [140, 36, 34],
+   "at": [0, 0, 0],
+   "material": "own:counter_front",
+   "fit": [2, 1],
+   "faces": {
+    "ends": {
+     "material": "own:counter_end",
+     "fit": [1, 1]
+    }
+   }
+  },
+  {
+   "round": [
+    [9, 0],
+    [3, 6],
+    [3, 34],
+    [0, 36]
+   ],
+   "sides": 8,
+   "at": [-34, 0, 42],
+   "material": "own:bronze_shaft",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [44, 3, 4],
+   "at": [-34, 0, 74],
+   "material": "own:band",
+   "fit": [4, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [0, 0],
+    [9, 3],
+    [10, 5]
+   ],
+   "sides": 8,
+   "at": [-54, 0, 50],
+   "material": "own:bowl",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [0, 0],
+    [9, 3],
+    [10, 5]
+   ],
+   "sides": 8,
+   "at": [-14, 0, 58],
+   "material": "own:bowl",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [10, 5],
+    [0, 4]
+   ],
+   "sides": 8,
+   "at": [-54, 0, 50],
+   "material": "own:weight_top",
+   "fit": [2, 2],
+   "solid": false
+  },
+  {
+   "round": [
+    [10, 5],
+    [0, 4]
+   ],
+   "sides": 8,
+   "at": [-14, 0, 58],
+   "material": "own:weight_top",
+   "fit": [2, 2],
+   "solid": false
+  },
+  {
+   "cross": [3, 21.5],
+   "at": [-62, 0, 55],
+   "material": "own:chain",
+   "across": 3,
+   "turn": [-21.8, 0, -90.0]
+  },
+  {
+   "cross": [3, 21.5],
+   "at": [-46, 0, 55],
+   "material": "own:chain",
+   "across": 3,
+   "turn": [-21.8, 0, 90.0]
+  },
+  {
+   "cross": [3, 14.4],
+   "at": [-22, 0, 63],
+   "material": "own:chain",
+   "across": 3,
+   "turn": [-33.69, 0, -90.0]
+  },
+  {
+   "cross": [3, 14.4],
+   "at": [-6, 0, 63],
+   "material": "own:chain",
+   "across": 3,
+   "turn": [-33.69, 0, 90.0]
+  },
+  {
+   "round": [
+    [9.0, 0.0],
+    [9.6, 1.2],
+    [9.0, 2.4],
+    [8.1, 11.1],
+    [6.3, 13.8]
+   ],
+   "sides": 8,
+   "at": [14, 4, 42],
+   "material": "own:weight_body",
+   "fit": [2, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [6.3, 13.8],
+    [3.0, 15.0],
+    [2.4, 16.8],
+    [0.0, 16.8]
+   ],
+   "sides": 8,
+   "at": [14, 4, 42],
+   "material": "own:weight_top",
+   "fit": [2, 2],
+   "faces": {
+    "sides": {
+     "material": "own:band",
+     "fit": [2, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "round": [
+    [7.0, 0.0],
+    [7.47, 0.93],
+    [7.0, 1.87],
+    [6.3, 8.63],
+    [4.9, 10.73]
+   ],
+   "sides": 8,
+   "at": [33, 4, 42],
+   "material": "own:weight_body",
+   "fit": [2, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [4.9, 10.73],
+    [2.33, 11.67],
+    [1.87, 13.07],
+    [0.0, 13.07]
+   ],
+   "sides": 8,
+   "at": [33, 4, 42],
+   "material": "own:weight_top",
+   "fit": [2, 2],
+   "faces": {
+    "sides": {
+     "material": "own:band",
+     "fit": [2, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "round": [
+    [5.5, 0.0],
+    [5.87, 0.73],
+    [5.5, 1.47],
+    [4.95, 6.78],
+    [3.85, 8.43]
+   ],
+   "sides": 8,
+   "at": [48, 4, 42],
+   "material": "own:weight_body",
+   "fit": [2, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [3.85, 8.43],
+    [1.83, 9.17],
+    [1.47, 10.27],
+    [0.0, 10.27]
+   ],
+   "sides": 8,
+   "at": [48, 4, 42],
+   "material": "own:weight_top",
+   "fit": [2, 2],
+   "faces": {
+    "sides": {
+     "material": "own:band",
+     "fit": [2, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "round": [
+    [4.0, 0.0],
+    [4.27, 0.53],
+    [4.0, 1.07],
+    [3.6, 4.93],
+    [2.8, 6.13]
+   ],
+   "sides": 8,
+   "at": [59, 4, 42],
+   "material": "own:weight_body",
+   "fit": [2, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [2.8, 6.13],
+    [1.33, 6.67],
+    [1.07, 7.47],
+    [0.0, 7.47]
+   ],
+   "sides": 8,
+   "at": [59, 4, 42],
+   "material": "own:weight_top",
+   "fit": [2, 2],
+   "faces": {
+    "sides": {
+     "material": "own:band",
+     "fit": [2, 1]
+    }
+   },
+   "solid": false
+  }
+ ]
+}

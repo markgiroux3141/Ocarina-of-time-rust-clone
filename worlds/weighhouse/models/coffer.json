@@ -1,0 +1,41 @@
+{
+ "about": "An empty coffer, its lid thrown back.",
+ "theme": "lon_lon_buildings",
+ "grounded": 0.35,
+ "parts": [
+  {
+   "box": [70, 44, 30],
+   "at": [0, 0, 0],
+   "material": "own:coffer_front",
+   "fit": [1, 1],
+   "faces": {
+    "top": {
+     "material": "own:coffer_in",
+     "fit": [1, 1]
+    },
+    "ends": {
+     "material": "own:coffer_side",
+     "fit": [1, 1]
+    }
+   }
+  },
+  {
+   "box": [70, 5, 42],
+   "at": [0, 25, 27],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "faces": {
+    "front": {
+     "material": "own:coffer_lid",
+     "fit": [1, 1]
+    },
+    "back": {
+     "material": "own:coffer_lid",
+     "fit": [1, 1]
+    }
+   },
+   "turn": [-18, 0, 0],
+   "solid": false
+  }
+ ]
+}

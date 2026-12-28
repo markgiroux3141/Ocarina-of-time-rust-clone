@@ -1,0 +1,15 @@
+{
+ "across": 12,
+ "surface": "stone",
+ "drawn": {
+  "kind": "layers",
+  "across": 1,
+  "up": 4,
+  "joint": 1.2,
+  "rough": 0.3,
+  "uneven": 0.2,
+  "dark": "#5a4020",
+  "light": "#d8b070",
+  "seed": 2
+ }
+}

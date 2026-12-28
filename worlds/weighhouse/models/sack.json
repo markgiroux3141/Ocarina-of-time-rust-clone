@@ -1,0 +1,33 @@
+{
+ "about": "A sack of something that weighs less than it should.",
+ "theme": "lon_lon_buildings",
+ "grounded": 0.35,
+ "parts": [
+  {
+   "round": [
+    [20, 0],
+    [26, 8],
+    [27, 20],
+    [20, 34],
+    [8, 42],
+    [6, 46],
+    [11, 54]
+   ],
+   "sides": 10,
+   "at": [0, 0, 0],
+   "material": "own:sack",
+   "fit": [2, 1]
+  },
+  {
+   "round": [
+    [11, 54],
+    [0, 50]
+   ],
+   "sides": 10,
+   "at": [0, 0, 0],
+   "material": "own:sack",
+   "fit": [2, 1],
+   "solid": false
+  }
+ ]
+}

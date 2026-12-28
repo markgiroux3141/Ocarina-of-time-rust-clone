@@ -232,6 +232,7 @@ echo   218  test-breadth         The games, the masks, the side quests, the pond
 echo   219  world                A world of your own: a project in out\worlds (asks which)
 echo   220  test-world           The kit against the port, projects, the layers (cargo test)
 echo   221  showcase             A small world made with the editor alone: a valley and its barrow
+echo   222  weighhouse           A dungeon of its own, as far as it's built: the scale hall and the west side
 echo.
 echo     0  quit (or an empty line)
 echo.
@@ -463,6 +464,7 @@ if "%pick%"=="218" set "script=test-breadth"
 if "%pick%"=="219" goto world
 if "%pick%"=="220" set "script=test-world"
 if "%pick%"=="221" set "script=showcase"
+if "%pick%"=="222" set "script=weighhouse"
 if not defined script goto menu
 echo.
 call "%~dp0%script%.bat"

@@ -23,7 +23,7 @@ pub(super) struct Own {
     unsaved: bool,
 }
 
-const KINDS: [(Kind, &str); 5] = [(Kind::Bricks, "Bricks"), (Kind::Blocks, "Blocks"), (Kind::Planks, "Planks"), (Kind::Layers, "Layered rock"), (Kind::Cobbles, "Cobbles")];
+const KINDS: [(Kind, &str); 6] = [(Kind::Bricks, "Bricks"), (Kind::Blocks, "Blocks"), (Kind::Planks, "Planks"), (Kind::Layers, "Layered rock"), (Kind::Cobbles, "Cobbles"), (Kind::Chain, "Chain")];
 const SURFACES: [(&str, &str); 6] = [("stone", "Stone"), ("ground", "Grass"), ("dirt", "Earth"), ("sand", "Sand"), ("planks", "Boards"), ("wood", "Wood")];
 
 /// `name` as one may be called that isn't there yet.

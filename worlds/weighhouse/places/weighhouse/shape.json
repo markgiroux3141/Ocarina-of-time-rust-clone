@@ -1,0 +1,1283 @@
+{
+ "name": "weighhouse",
+ "outline": {
+  "nodes": [
+   [-200, -560, 1],
+   [200, -560, 1],
+   [200, -40, 1],
+   [-200, -40, 1]
+  ],
+  "z": 0,
+  "ceiling": {
+   "kind": "closed",
+   "height": 260
+  },
+  "floor": "forest_temple:checkers",
+  "walls": "own:plaster",
+  "ceiling_of": "lon_lon_buildings:boards"
+ },
+ "room_name": "the toll porch",
+ "regions": [
+  {
+   "name": "carpet",
+   "nodes": [
+    [-60, -560, 1],
+    [60, -560, 1],
+    [60, -40, 1],
+    [-60, -40, 1]
+   ],
+   "z": 0,
+   "floor": "temple_of_time:carpet"
+  },
+  {
+   "name": "pan pit",
+   "nodes": [
+    [-200, -134, 1],
+    [-122, -134, 1],
+    [-122, -56, 1],
+    [-200, -56, 1]
+   ],
+   "z": -34,
+   "edge": "ganons_castle:small_blocks^kakariko",
+   "floor": "temple_of_time:grey_tiles"
+  }
+ ],
+ "props": [
+  {
+   "piece": "own:pilaster_260",
+   "at": [-200, -520],
+   "z": 0,
+   "yaw": -90
+  },
+  {
+   "piece": "own:pilaster_260",
+   "at": [-200, -320],
+   "z": 0,
+   "yaw": -90
+  },
+  {
+   "piece": "own:pilaster_260",
+   "at": [200, -520],
+   "z": 0,
+   "yaw": 90
+  },
+  {
+   "piece": "own:pilaster_260",
+   "at": [200, -320],
+   "z": 0,
+   "yaw": 90
+  },
+  {
+   "piece": "own:pilaster_260",
+   "at": [200, -90],
+   "z": 0,
+   "yaw": 90
+  },
+  {
+   "piece": "own:pilaster_260",
+   "at": [-90, -40],
+   "z": 0,
+   "yaw": 180
+  },
+  {
+   "piece": "own:pilaster_260",
+   "at": [90, -40],
+   "z": 0,
+   "yaw": 180
+  },
+  {
+   "piece": "own:pilaster_260",
+   "at": [-90, -560],
+   "z": 0,
+   "yaw": 0
+  },
+  {
+   "piece": "own:pilaster_260",
+   "at": [90, -560],
+   "z": 0,
+   "yaw": 0
+  },
+  {
+   "piece": "own:panel_520",
+   "at": [200, -300.0],
+   "z": 0,
+   "yaw": 90
+  },
+  {
+   "piece": "own:panel_134",
+   "at": [133.0, -40],
+   "z": 0,
+   "yaw": 180
+  },
+  {
+   "piece": "own:panel_410",
+   "at": [-200, -355.0],
+   "z": 0,
+   "yaw": -90
+  },
+  {
+   "piece": "own:panel_400",
+   "at": [0.0, -560],
+   "z": 0,
+   "yaw": 0
+  },
+  {
+   "piece": "own:rafter_400",
+   "at": [0, -460],
+   "z": 260,
+   "yaw": 0
+  },
+  {
+   "piece": "own:rafter_400",
+   "at": [0, -300],
+   "z": 260,
+   "yaw": 0
+  },
+  {
+   "piece": "own:rafter_400",
+   "at": [0, -140],
+   "z": 260,
+   "yaw": 0
+  },
+  {
+   "piece": "own:toll_post",
+   "at": [-92, -58],
+   "z": 0,
+   "yaw": 0
+  },
+  {
+   "piece": "own:counter",
+   "at": [166, -250],
+   "z": 0,
+   "yaw": 90
+  },
+  {
+   "piece": "own:sack",
+   "at": [170, -400],
+   "z": 0,
+   "yaw": 10
+  },
+  {
+   "piece": "own:crate",
+   "at": [-166, -510],
+   "z": 0,
+   "yaw": 4
+  },
+  {
+   "piece": "own:crate",
+   "at": [-160, -450],
+   "z": 0,
+   "yaw": 20
+  }
+ ],
+ "rooms": [
+  {
+   "room": 1,
+   "name": "the scale hall",
+   "outline": {
+    "nodes": [
+     [-500, 0, 1],
+     [500, 0, 1],
+     [500, 900, 1],
+     [-500, 900, 1]
+    ],
+    "z": 0,
+    "ceiling": {
+     "kind": "closed",
+     "height": 900
+    },
+    "floor": "forest_temple:checkers",
+    "walls": "own:plaster",
+    "ceiling_of": "lon_lon_buildings:boards"
+   },
+   "regions": [
+    {
+     "name": "west shaft",
+     "nodes": [
+      [-500, 330, 1],
+      [-200, 330, 1],
+      [-200, 640, 1],
+      [-500, 640, 1]
+     ],
+     "z": -384,
+     "floor": "ganons_castle:mosaic"
+    },
+    {
+     "name": "east shaft",
+     "nodes": [
+      [200, 330, 1],
+      [500, 330, 1],
+      [500, 640, 1],
+      [200, 640, 1]
+     ],
+     "z": -384,
+     "floor": "ganons_castle:mosaic"
+    },
+    {
+     "name": "pedestal",
+     "nodes": [
+      [-90, 400, 1],
+      [90, 400, 1],
+      [90, 580, 1],
+      [-90, 580, 1]
+     ],
+     "z": 40,
+     "floor": "temple_of_time:grey_tiles",
+     "edge": "lon_lon_buildings:wall"
+    },
+    {
+     "name": "boss steps",
+     "nodes": [
+      [-150, 760, 1],
+      [150, 760, 1],
+      [150, 900, 1],
+      [-150, 900, 1]
+     ],
+     "z": 40,
+     "floor": "temple_of_time:carpet",
+     "edge": "lon_lon_buildings:wall"
+    },
+    {
+     "name": "way",
+     "nodes": [
+      [-60, 0, 1],
+      [60, 0, 1],
+      [60, 400, 1],
+      [-60, 400, 1]
+     ],
+     "z": 0,
+     "floor": "temple_of_time:carpet"
+    }
+   ],
+   "props": [
+    {
+     "piece": "own:scale_column",
+     "at": [0, 490],
+     "z": 40,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [-500, 26],
+     "z": 0,
+     "yaw": -90
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [-500, 225],
+     "z": 0,
+     "yaw": -90
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [-500, 690],
+     "z": 0,
+     "yaw": -90
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [500, 26],
+     "z": 0,
+     "yaw": 90
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [500, 225],
+     "z": 0,
+     "yaw": 90
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [500, 690],
+     "z": 0,
+     "yaw": 90
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [-340, 0],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [-170, 0],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [170, 0],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [340, 0],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [-340, 900],
+     "z": 0,
+     "yaw": 180
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [-190, 900],
+     "z": 0,
+     "yaw": 180
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [190, 900],
+     "z": 0,
+     "yaw": 180
+    },
+    {
+     "piece": "own:pilaster_900",
+     "at": [340, 900],
+     "z": 0,
+     "yaw": 180
+    },
+    {
+     "piece": "own:belt_1000",
+     "at": [0.0, 0],
+     "z": 322,
+     "yaw": 0
+    },
+    {
+     "piece": "own:belt_1000",
+     "at": [0.0, 900],
+     "z": 322,
+     "yaw": 180
+    },
+    {
+     "piece": "own:belt_900",
+     "at": [-500, 450.0],
+     "z": 322,
+     "yaw": -90
+    },
+    {
+     "piece": "own:belt_900",
+     "at": [500, 450.0],
+     "z": 322,
+     "yaw": 90
+    },
+    {
+     "piece": "own:rafter_1000",
+     "at": [0, 120],
+     "z": 900,
+     "yaw": 0
+    },
+    {
+     "piece": "own:rafter_1000",
+     "at": [0, 300],
+     "z": 900,
+     "yaw": 0
+    },
+    {
+     "piece": "own:rafter_1000",
+     "at": [0, 680],
+     "z": 900,
+     "yaw": 0
+    },
+    {
+     "piece": "own:rafter_1000",
+     "at": [0, 820],
+     "z": 900,
+     "yaw": 0
+    },
+    {
+     "piece": "own:panel_434",
+     "at": [-283.0, 0],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:panel_434",
+     "at": [283.0, 0],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:panel_350",
+     "at": [-325.0, 900],
+     "z": 0,
+     "yaw": 180
+    },
+    {
+     "piece": "own:panel_350",
+     "at": [325.0, 900],
+     "z": 0,
+     "yaw": 180
+    },
+    {
+     "piece": "own:panel_44",
+     "at": [-500, 22.0],
+     "z": 0,
+     "yaw": -90
+    },
+    {
+     "piece": "own:panel_154",
+     "at": [-500, 253.0],
+     "z": 0,
+     "yaw": -90
+    },
+    {
+     "piece": "own:panel_260",
+     "at": [-500, 770.0],
+     "z": 0,
+     "yaw": -90
+    },
+    {
+     "piece": "own:panel_44",
+     "at": [500, 22.0],
+     "z": 0,
+     "yaw": 90
+    },
+    {
+     "piece": "own:panel_154",
+     "at": [500, 253.0],
+     "z": 0,
+     "yaw": 90
+    },
+    {
+     "piece": "own:panel_260",
+     "at": [500, 770.0],
+     "z": 0,
+     "yaw": 90
+    },
+    {
+     "piece": "own:kerb_300",
+     "at": [-350.0, 323],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:kerb_300",
+     "at": [-350.0, 647],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:kerb_324",
+     "at": [-193, 485.0],
+     "z": 0,
+     "yaw": 90
+    },
+    {
+     "piece": "own:kerb_300",
+     "at": [350.0, 323],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:kerb_300",
+     "at": [350.0, 647],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:kerb_324",
+     "at": [193, 485.0],
+     "z": 0,
+     "yaw": 90
+    },
+    {
+     "piece": "own:shut_door",
+     "at": [-500, 590],
+     "z": 0,
+     "yaw": -90
+    },
+    {
+     "piece": "own:shut_door",
+     "at": [500, 590],
+     "z": 0,
+     "yaw": 90
+    },
+    {
+     "piece": "own:shut_door",
+     "at": [-500, 440],
+     "z": 360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:shut_door",
+     "at": [-500, 840],
+     "z": 360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:shut_door",
+     "at": [500, 485],
+     "z": 360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:shut_door",
+     "at": [500, 840],
+     "z": 360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:shut_door",
+     "at": [500, 110],
+     "z": 0,
+     "yaw": 90
+    },
+    {
+     "piece": "own:shut_door",
+     "at": [500, 380],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:shut_door",
+     "at": [0, 900],
+     "z": 40,
+     "yaw": 180
+    },
+    {
+     "piece": "own:pulley",
+     "at": [410, 560],
+     "z": 892,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pulley",
+     "at": [-480, 560],
+     "z": 892,
+     "yaw": 90
+    },
+    {
+     "piece": "own:slot",
+     "at": [-500, 110],
+     "z": 240,
+     "yaw": -90
+    },
+    {
+     "piece": "own:counter",
+     "at": [-330, 70],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:counter",
+     "at": [330, 70],
+     "z": 0,
+     "yaw": 0
+    },
+    {
+     "piece": "own:shelves",
+     "at": [-420, 880],
+     "z": 0,
+     "yaw": 180
+    },
+    {
+     "piece": "own:shelves",
+     "at": [420, 880],
+     "z": 0,
+     "yaw": 180
+    },
+    {
+     "piece": "own:sack",
+     "at": [-250, 800],
+     "z": 0,
+     "yaw": 20
+    },
+    {
+     "piece": "own:sack",
+     "at": [-285, 830],
+     "z": 0,
+     "yaw": 80
+    },
+    {
+     "piece": "own:coffer",
+     "at": [300, 815],
+     "z": 0,
+     "yaw": 160
+    },
+    {
+     "piece": "fot_ladder",
+     "at": [-222, 330],
+     "z": -360,
+     "yaw": 0,
+     "scale": [1, 1, 2.627737226277372]
+    },
+    {
+     "piece": "fot_ladder",
+     "at": [222, 330],
+     "z": -360,
+     "yaw": 0,
+     "scale": [1, 1, 2.627737226277372]
+    }
+   ]
+  },
+  {
+   "room": 2,
+   "name": "the drowned counting-house",
+   "outline": {
+    "nodes": [
+     [-1100, 240, 1],
+     [-540, 240, 1],
+     [-540, 900, 1],
+     [-1100, 900, 1]
+    ],
+    "z": -360,
+    "ceiling": {
+     "kind": "closed",
+     "height": 280
+    },
+    "floor": "ganons_castle:mosaic",
+    "walls": "ganons_castle:wall",
+    "ceiling_of": "lon_lon_buildings:boards"
+   },
+   "regions": [
+    {
+     "name": "pool",
+     "nodes": [
+      [-900, 620, 1],
+      [-540, 620, 1],
+      [-540, 900, 1],
+      [-900, 900, 1]
+     ],
+     "z": -520,
+     "kind": "water",
+     "surface": -374,
+     "edge": "ganons_castle:wall"
+    },
+    {
+     "name": "quay",
+     "nodes": [
+      [-1100, 820, 1],
+      [-900, 820, 1],
+      [-900, 900, 1],
+      [-1100, 900, 1]
+     ],
+     "z": -360
+    }
+   ],
+   "props": [
+    {
+     "piece": "own:pilaster_280",
+     "at": [-1100, 290],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:pilaster_280",
+     "at": [-1100, 500],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:pilaster_280",
+     "at": [-1100, 700],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:pilaster_280",
+     "at": [-540, 470],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:pilaster_280",
+     "at": [-540, 600],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:pilaster_280",
+     "at": [-1040, 240],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pilaster_280",
+     "at": [-860, 240],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pilaster_280",
+     "at": [-590, 240],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pilaster_280",
+     "at": [-1070, 900],
+     "z": -360,
+     "yaw": 180
+    },
+    {
+     "piece": "own:pilaster_280",
+     "at": [-880, 900],
+     "z": -360,
+     "yaw": 180
+    },
+    {
+     "piece": "own:panel_660",
+     "at": [-1100, 570.0],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:panel_324",
+     "at": [-938.0, 240],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:panel_104",
+     "at": [-592.0, 240],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:panel_74",
+     "at": [-540, 277.0],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:panel_174",
+     "at": [-540, 533.0],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:panel_54",
+     "at": [-1073.0, 900],
+     "z": -360,
+     "yaw": 180
+    },
+    {
+     "piece": "own:rafter_560",
+     "at": [-820, 360],
+     "z": -80,
+     "yaw": 0
+    },
+    {
+     "piece": "own:rafter_560",
+     "at": [-820, 520],
+     "z": -80,
+     "yaw": 0
+    },
+    {
+     "piece": "own:rafter_560",
+     "at": [-820, 700],
+     "z": -80,
+     "yaw": 0
+    },
+    {
+     "piece": "own:counter",
+     "at": [-960, 430],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:counter",
+     "at": [-820, 400],
+     "z": -360,
+     "yaw": 8
+    },
+    {
+     "piece": "own:counter",
+     "at": [-820, 540],
+     "z": -360,
+     "yaw": -4
+    },
+    {
+     "piece": "own:shelves",
+     "at": [-1098, 600],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:shelves",
+     "at": [-1098, 400],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:coffer",
+     "at": [-960, 580],
+     "z": -360,
+     "yaw": 70
+    },
+    {
+     "piece": "own:coffer",
+     "at": [-640, 560],
+     "z": -360,
+     "yaw": 200
+    },
+    {
+     "piece": "own:coffer",
+     "at": [-700, 700],
+     "z": -520,
+     "yaw": 30
+    },
+    {
+     "piece": "own:counter",
+     "at": [-800, 800],
+     "z": -520,
+     "yaw": 60
+    },
+    {
+     "piece": "own:sack",
+     "at": [-590, 300],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:sack",
+     "at": [-628, 275],
+     "z": -360,
+     "yaw": 50
+    }
+   ]
+  },
+  {
+   "room": 3,
+   "name": "the sorting room",
+   "outline": {
+    "nodes": [
+     [-1200, 940, 1],
+     [-560, 940, 1],
+     [-560, 1540, 1],
+     [-1200, 1540, 1]
+    ],
+    "z": -360,
+    "ceiling": {
+     "kind": "closed",
+     "height": 270
+    },
+    "floor": "lon_lon_buildings:boards",
+    "walls": "own:plaster",
+    "ceiling_of": "lon_lon_buildings:boards"
+   },
+   "regions": [],
+   "props": [
+    {
+     "piece": "own:pilaster_270",
+     "at": [-1200, 1000],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-1200, 1150],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-1200, 1330],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-1200, 1480],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-560, 1000],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-560, 1150],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-560, 1330],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-560, 1480],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-1140, 1540],
+     "z": -360,
+     "yaw": 180
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-970, 1540],
+     "z": -360,
+     "yaw": 180
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-790, 1540],
+     "z": -360,
+     "yaw": 180
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-620, 1540],
+     "z": -360,
+     "yaw": 180
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-1140, 940],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-870, 940],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-740, 940],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pilaster_270",
+     "at": [-620, 940],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:panel_600",
+     "at": [-1200, 1240.0],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:panel_600",
+     "at": [-560, 1240.0],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:panel_640",
+     "at": [-880.0, 1540],
+     "z": -360,
+     "yaw": 180
+    },
+    {
+     "piece": "own:panel_154",
+     "at": [-1123.0, 940],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:panel_354",
+     "at": [-737.0, 940],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:rafter_640",
+     "at": [-880, 1070],
+     "z": -90,
+     "yaw": 0
+    },
+    {
+     "piece": "own:rafter_640",
+     "at": [-880, 1240],
+     "z": -90,
+     "yaw": 0
+    },
+    {
+     "piece": "own:rafter_640",
+     "at": [-880, 1410],
+     "z": -90,
+     "yaw": 0
+    },
+    {
+     "piece": "own:table",
+     "at": [-1080, 1240],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:table",
+     "at": [-680, 1240],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:shelves",
+     "at": [-1198, 1075],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:shelves",
+     "at": [-1198, 1405],
+     "z": -360,
+     "yaw": -90
+    },
+    {
+     "piece": "own:shelves",
+     "at": [-562, 1075],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:shelves",
+     "at": [-562, 1405],
+     "z": -360,
+     "yaw": 90
+    },
+    {
+     "piece": "own:crate",
+     "at": [-604, 984],
+     "z": -360,
+     "yaw": 8
+    },
+    {
+     "piece": "own:crate",
+     "at": [-598, 986],
+     "z": -308,
+     "yaw": 30
+    },
+    {
+     "piece": "own:crate",
+     "at": [-668, 974],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:sack",
+     "at": [-1155, 1500],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:sack",
+     "at": [-610, 1500],
+     "z": -360,
+     "yaw": 40
+    },
+    {
+     "piece": "own:coffer",
+     "at": [-1090, 1500],
+     "z": -360,
+     "yaw": 190
+    }
+   ]
+  },
+  {
+   "room": 4,
+   "name": "the west weight shaft",
+   "outline": {
+    "nodes": [
+     [-1000, -300, 1],
+     [-540, -300, 1],
+     [-540, 200, 1],
+     [-1000, 200, 1]
+    ],
+    "z": -360,
+    "ceiling": {
+     "kind": "closed",
+     "height": 640
+    },
+    "floor": "ganons_castle:mosaic",
+    "walls": "ganons_castle:small_blocks^kakariko",
+    "ceiling_of": "lon_lon_buildings:boards"
+   },
+   "regions": [
+    {
+     "name": "ledge 1",
+     "nodes": [
+      [-1000, 40, 1],
+      [-880, 40, 1],
+      [-880, 200, 1],
+      [-1000, 200, 1]
+     ],
+     "z": -285,
+     "floor": "lon_lon_buildings:boards",
+     "edge": "lon_lon_buildings:boards"
+    },
+    {
+     "name": "ledge 2",
+     "nodes": [
+      [-1000, -150, 1],
+      [-880, -150, 1],
+      [-880, 40, 1],
+      [-1000, 40, 1]
+     ],
+     "z": -210,
+     "floor": "lon_lon_buildings:boards",
+     "edge": "lon_lon_buildings:boards"
+    },
+    {
+     "name": "ledge 3",
+     "nodes": [
+      [-1000, -300, 1],
+      [-850, -300, 1],
+      [-850, -150, 1],
+      [-1000, -150, 1]
+     ],
+     "z": -135,
+     "floor": "lon_lon_buildings:boards",
+     "edge": "lon_lon_buildings:boards"
+    },
+    {
+     "name": "ledge 4",
+     "nodes": [
+      [-850, -300, 1],
+      [-700, -300, 1],
+      [-700, -180, 1],
+      [-850, -180, 1]
+     ],
+     "z": -65,
+     "floor": "lon_lon_buildings:boards",
+     "edge": "lon_lon_buildings:boards"
+    },
+    {
+     "name": "ledge 5",
+     "nodes": [
+      [-700, -300, 1],
+      [-540, -300, 1],
+      [-540, -135, 1],
+      [-700, -135, 1]
+     ],
+     "z": 0,
+     "floor": "lon_lon_buildings:boards",
+     "edge": "lon_lon_buildings:boards"
+    },
+    {
+     "name": "ledge 6",
+     "nodes": [
+      [-650, -5, 1],
+      [-540, -5, 1],
+      [-540, 200, 1],
+      [-650, 200, 1]
+     ],
+     "z": 0,
+     "floor": "lon_lon_buildings:boards",
+     "edge": "lon_lon_buildings:boards"
+    },
+    {
+     "name": "lamp post",
+     "nodes": [
+      [-822, 38, 1],
+      [-778, 38, 1],
+      [-778, 82, 1],
+      [-822, 82, 1]
+     ],
+     "z": -34,
+     "edge": "ganons_castle:small_blocks^kakariko",
+     "floor": "temple_of_time:grey_tiles"
+    }
+   ],
+   "props": [
+    {
+     "piece": "own:pulley",
+     "at": [-700, 110],
+     "z": 280,
+     "yaw": 0
+    },
+    {
+     "piece": "own:pulley",
+     "at": [-966, 60],
+     "z": 280,
+     "yaw": 90
+    },
+    {
+     "piece": "own:cleat",
+     "at": [-998, 60],
+     "z": 30,
+     "yaw": -90
+    },
+    {
+     "piece": "own:slot",
+     "at": [-540, 110],
+     "z": 240,
+     "yaw": 90
+    },
+    {
+     "piece": "own:rafter_460",
+     "at": [-770, -220],
+     "z": 280,
+     "yaw": 0
+    },
+    {
+     "piece": "own:rafter_460",
+     "at": [-770, -60],
+     "z": 280,
+     "yaw": 0
+    },
+    {
+     "piece": "own:rafter_460",
+     "at": [-770, 110],
+     "z": 280,
+     "yaw": 0
+    },
+    {
+     "piece": "own:belt_500",
+     "at": [-1000, -50],
+     "z": 40,
+     "yaw": -90
+    },
+    {
+     "piece": "own:belt_500",
+     "at": [-540, -50],
+     "z": 70,
+     "yaw": 90
+    },
+    {
+     "piece": "own:crate",
+     "at": [-590, -60],
+     "z": -360,
+     "yaw": 12
+    },
+    {
+     "piece": "own:crate",
+     "at": [-592, -120],
+     "z": -360,
+     "yaw": 0
+    },
+    {
+     "piece": "own:crate",
+     "at": [-588, -90],
+     "z": -308,
+     "yaw": 40
+    },
+    {
+     "piece": "own:sack",
+     "at": [-660, -120],
+     "z": -360,
+     "yaw": 30
+    },
+    {
+     "piece": "own:great_weight",
+     "at": [-600, -235],
+     "z": 0,
+     "yaw": 20
+    }
+   ]
+  }
+ ],
+ "settings": {
+  "theme": "lon_lon_buildings",
+  "edges": "hard",
+  "detail": "high",
+  "wall_texture": "tiled",
+  "grown": false
+ }
+}

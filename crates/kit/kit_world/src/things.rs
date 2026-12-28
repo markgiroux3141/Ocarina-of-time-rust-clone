@@ -189,7 +189,7 @@ impl Overlays {
     /// What a project can place and name.
     pub fn catalogue(&self) -> Catalogue {
         let [items, has, drops] = item_names::names();
-        Catalogue { prefabs: self.kinds.iter().map(|k| &k.prefab).collect(), items, has, drops, mixes: item_names::mixes(), wears: item_names::MASKS.into_iter().chain(item_names::worn()).collect(), sells: shop::names() }
+        Catalogue { prefabs: self.kinds.iter().map(|k| &k.prefab).collect(), items, has, drops, mixes: item_names::mixes(), wears: item_names::wearable(), sells: shop::names() }
     }
 }
 

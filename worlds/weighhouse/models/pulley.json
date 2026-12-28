@@ -1,0 +1,38 @@
+{
+ "about": "A pulley on a bracket, for a ceiling.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [12, 30, 30],
+   "at": [0, 0, -30],
+   "material": "own:iron_face",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [0, -5],
+    [18, -5],
+    [14, 0],
+    [18, 5],
+    [0, 5]
+   ],
+   "sides": 12,
+   "at": [0, 0, -32],
+   "material": "own:band",
+   "fit": [4, 1],
+   "faces": {
+    "top": {
+     "material": "own:wheel",
+     "fit": [2, 2]
+    },
+    "bottom": {
+     "material": "own:wheel",
+     "fit": [2, 2]
+    }
+   },
+   "turn": [90, 0, 0],
+   "solid": false
+  }
+ ]
+}

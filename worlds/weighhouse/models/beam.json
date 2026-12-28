@@ -1,0 +1,147 @@
+{
+ "about": "The beam of the great scales, on its pivot.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [300, 30, 42],
+   "at": [-170, 0, -21],
+   "material": "own:timber_long",
+   "fit": [5, 1],
+   "faces": {
+    "ends": {
+     "material": "own:timber",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [300, 30, 42],
+   "at": [170, 0, -21],
+   "material": "own:timber_long",
+   "fit": [5, 1],
+   "faces": {
+    "ends": {
+     "material": "own:timber",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [130, 42, 60],
+   "at": [0, 0, -30],
+   "material": "own:sleeve",
+   "fit": [2, 1],
+   "faces": {
+    "top": {
+     "material": "own:band",
+     "fit": [4, 1]
+    },
+    "bottom": {
+     "material": "own:band",
+     "fit": [4, 1]
+    },
+    "ends": {
+     "material": "own:iron_face",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [14, 36, 48],
+   "at": [-270, 0, -24],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [14, 36, 48],
+   "at": [-170, 0, -24],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [14, 36, 48],
+   "at": [170, 0, -24],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [14, 36, 48],
+   "at": [270, 0, -24],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [0, -11],
+    [32, -11],
+    [28, -5],
+    [28, 5],
+    [32, 11],
+    [0, 11]
+   ],
+   "sides": 16,
+   "at": [-318, 0, 0],
+   "material": "own:band",
+   "fit": [8, 1],
+   "faces": {
+    "top": {
+     "material": "own:wheel",
+     "fit": [2, 2]
+    },
+    "bottom": {
+     "material": "own:wheel",
+     "fit": [2, 2]
+    }
+   },
+   "turn": [90, 0, 0],
+   "solid": false
+  },
+  {
+   "round": [
+    [0, -11],
+    [32, -11],
+    [28, -5],
+    [28, 5],
+    [32, 11],
+    [0, 11]
+   ],
+   "sides": 16,
+   "at": [318, 0, 0],
+   "material": "own:band",
+   "fit": [8, 1],
+   "faces": {
+    "top": {
+     "material": "own:wheel",
+     "fit": [2, 2]
+    },
+    "bottom": {
+     "material": "own:wheel",
+     "fit": [2, 2]
+    }
+   },
+   "turn": [90, 0, 0],
+   "solid": false
+  },
+  {
+   "round": [
+    [30, 30],
+    [34, 42],
+    [16, 72],
+    [22, 86],
+    [0, 122]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:band",
+   "fit": [4, 3],
+   "solid": false
+  }
+ ]
+}

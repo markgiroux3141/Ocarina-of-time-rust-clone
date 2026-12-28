@@ -624,6 +624,13 @@ pub struct Outline {
     /// What the floor is made of, by the theme's name for it (`Theme::floors`): its usual one if none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub floor: Option<String>,
+    /// The wall style of its walls, and of every region's that doesn't say (`Theme::wall_styles`): as the theme's
+    /// rules say if none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub walls: Option<String>,
+    /// What its ceiling is made of, by the name of a floor or a wall style: the theme's ceiling if none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ceiling_of: Option<String>,
     /// What runs along the top of its walls and along their foot, there and in every region that
     /// doesn't say (`Theme::edge`): each wall style's own if none, `theme::NONE` for nothing.
     #[serde(default, skip_serializing_if = "Option::is_none")]

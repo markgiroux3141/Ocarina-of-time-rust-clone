@@ -35,6 +35,7 @@ fn project() -> Project {
         places: [("yard".to_string(), place(yard)), ("cave".to_string(), place(cave))].into(),
         conversations: [("hoot".to_string(), serde_json::from_str(hoot).unwrap())].into(),
         scripts: [("fly".to_string(), "if world.is(\"night and switch.on\") then world.set(\"eggs\", 0) end".to_string())].into(),
+        models: Default::default(),
     }
 }
 

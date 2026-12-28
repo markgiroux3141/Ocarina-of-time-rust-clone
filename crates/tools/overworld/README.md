@@ -308,6 +308,10 @@ Earlier numbers, triangles at high / medium / low: tiled 11,075 / 5,589 / 3,960,
 - **Grown ground** (`settings.grown`, `grow::ground`): the textures in `theme::GROWN` as `<tex>@grown`, a 64 x 64 tile of the same texels.
 - **A world's own** (`src/own.rs`): `textures/<name>.png`, and `textures/<name>.json` for its size and surface or how it's drawn. In a
   document it's `own:<name>`; the library calls it `own-<name>-<hash>`.
+- **A room's own look** (`outline.walls`, a wall style's name, and `outline.ceiling_of`, a floor's or a wall style's): what all of it is, where
+  the theme would choose (`Theme::dressed`, [ADR 0119](../../../docs/adr/0119-a-worlds-own-models.md)).
+- **A world's own models** (`src/models.rs`, [MODELS.md](../../../docs/engine/MODELS.md)): `models/<name>.json` as a kit piece `own:<name>`
+  (`Models::with`), and written as a level of its own for things (`models::write`).
 - **Carved rooms** (`src/dress.rs`) get their strips and growth from their faces, worked out at each build.
 
 To look at them: `GROWN_OUT=<dir>` (tests/themes.rs, `ground_is_grown`) and `OWN_OUT=<dir>` (the tests in `own.rs`) write pictures.

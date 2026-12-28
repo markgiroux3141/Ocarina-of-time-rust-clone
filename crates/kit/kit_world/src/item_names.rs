@@ -356,6 +356,11 @@ pub fn worn() -> Vec<&'static str> {
     HAS.iter().filter(|h| matches!(h.1, Has::Worn(..))).map(|h| h.0).collect()
 }
 
+/// All he can wear: what a condition's `wears` can ask for.
+pub fn wearable() -> Vec<&'static str> {
+    MASKS.into_iter().chain(worn()).collect()
+}
+
 /// Whether he wears `name`, one of `worn`'s.
 pub fn wears(save: &SaveContext, name: &str) -> bool {
     HAS.iter().any(|h| h.0 == name && matches!(h.1, Has::Worn(of, which) if save.cur_equip_value(of) == which + 1))

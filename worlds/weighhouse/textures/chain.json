@@ -1,0 +1,9 @@
+{
+ "across": 26,
+ "surface": "stone",
+ "drawn": {
+  "kind": "chain",
+  "dark": "#18130c",
+  "light": "#c8a060"
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "format": 1,
+ "name": "The Weighhouse",
+ "start": {
+  "place": "weighhouse",
+  "link": "adult",
+  "time": "12:00",
+  "hearts": 8,
+  "has": [
+   "master_sword",
+   "hylian_shield",
+   "bow",
+   "hookshot",
+   "bomb_bag_20",
+   "ocarina_of_time"
+  ]
+ }
+}

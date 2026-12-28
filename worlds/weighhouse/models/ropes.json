@@ -1,0 +1,27 @@
+{
+ "about": "The rope that holds the weight over the east pan: up, along the ceiling, down the west wall and out through it.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [8, 8, 160.0],
+   "at": [0, 0, -160],
+   "material": "own:rope",
+   "solid": false,
+   "turn": [-0.0, 0, 0.0]
+  },
+  {
+   "box": [8, 8, 880.0],
+   "at": [0, 0, 0],
+   "material": "own:rope",
+   "solid": false,
+   "turn": [-90.0, 0, 90.0]
+  },
+  {
+   "box": [8, 8, 774.4],
+   "at": [-880, 0, 0],
+   "material": "own:rope",
+   "solid": false,
+   "turn": [-144.45, 0, 177.96]
+  }
+ ]
+}

@@ -55,6 +55,11 @@ difference `kit_compare` finds is a mistake.
 | Where Navi speaks | Gone, or only there, by a switch's number or once the room is cleared; set by its angle | `when` |
 | Things that move and are solid | 50 in a place | As many as you like |
 | Enemies' health, what they do to Link, what they leave | Fixed for each kind, or a drop table's number | `health`, `hurts` and `drops` of each one's. An Octorok with health left goes under when it's hit |
+| Lizalfos and Dinolfos | A type each: a Lizalfos that falls in, a Dinolfos that's there from the start, and a pair of Lizalfos | Two things to place; `drops_in` and `takes_turns` are settings of both. A Lizalfos without either is there from the start |
+| Lizalfos that fall in | From 300 up, whatever is there | From under a lower ceiling, or another floor |
+| The Lizalfos that fight in turns | Two, in one room: the places they jump to are written into them. They're gone if Link is on another floor or a switch's number is set, have their own music, and jump to him from one platform to the next | As many as you like in any room, by `takes_turns`. The ones that wait jump away from Link to wherever there's floor, and hop in a corner. The one that fights moves as one alone does. No music of their own |
+| When one of them has had enough | Under 4 of its 6 health. Beaten, it leaves the other with 3 at least | Under two thirds of `health`, and half of it |
+| A Lizalfos beaten by ice | It leaves nothing | Nothing by chance; what `drops` names, it leaves |
 | Withered Deku Babas | They grow back or not by their type | `grows_back` |
 | Deku Scrubs in an order | Three, the wrong one first brings all back, and the room is marked cleared once they're beaten | As many as you like in a room, by their `order`; each stays beaten with `remembered` |
 | A Deku Scrub that has talked | It leaves when its words say so | Also when they're over |

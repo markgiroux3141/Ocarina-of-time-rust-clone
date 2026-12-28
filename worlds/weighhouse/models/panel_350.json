@@ -1,0 +1,23 @@
+{
+ "about": "Panelling along the foot of a wall.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [350, 8, 82],
+   "at": [0, 4, 0],
+   "material": "own:timber",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:wainscot",
+     "fit": [0, 1]
+    },
+    "top": {
+     "material": "own:board_edge",
+     "fit": [0, 1]
+    }
+   },
+   "solid": false
+  }
+ ]
+}

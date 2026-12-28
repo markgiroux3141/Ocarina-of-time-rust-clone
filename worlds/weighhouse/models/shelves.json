@@ -1,0 +1,239 @@
+{
+ "about": "Shelves of boxes, each with its label.",
+ "theme": "lon_lon_buildings",
+ "grounded": 0.3,
+ "parts": [
+  {
+   "box": [140, 36, 8],
+   "at": [0, 18, 0],
+   "material": "own:board_edge",
+   "fit": [0, 1],
+   "faces": {
+    "top": {
+     "material": "own:timber_long",
+     "fit": [0, 1]
+    },
+    "bottom": {
+     "material": "own:timber_long",
+     "fit": [0, 1]
+    }
+   }
+  },
+  {
+   "box": [140, 36, 8],
+   "at": [0, 18, 172],
+   "material": "own:board_edge",
+   "fit": [0, 1],
+   "faces": {
+    "top": {
+     "material": "own:timber_long",
+     "fit": [0, 1]
+    },
+    "bottom": {
+     "material": "own:timber_long",
+     "fit": [0, 1]
+    }
+   }
+  },
+  {
+   "box": [124, 4, 164],
+   "at": [0, 2, 8],
+   "material": "own:shelf_back",
+   "fit": [3, 4],
+   "solid": false
+  },
+  {
+   "box": [8, 36, 164],
+   "at": [-66, 18, 8],
+   "material": "own:timber",
+   "fit": [1, 2]
+  },
+  {
+   "box": [8, 36, 164],
+   "at": [66, 18, 8],
+   "material": "own:timber",
+   "fit": [1, 2]
+  },
+  {
+   "box": [124, 32, 5],
+   "at": [0, 18, 46],
+   "material": "own:board_edge",
+   "fit": [0, 1],
+   "faces": {
+    "top": {
+     "material": "own:timber_long",
+     "fit": [0, 1]
+    },
+    "bottom": {
+     "material": "own:timber_long",
+     "fit": [0, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [124, 32, 5],
+   "at": [0, 18, 88],
+   "material": "own:board_edge",
+   "fit": [0, 1],
+   "faces": {
+    "top": {
+     "material": "own:timber_long",
+     "fit": [0, 1]
+    },
+    "bottom": {
+     "material": "own:timber_long",
+     "fit": [0, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [124, 32, 5],
+   "at": [0, 18, 130],
+   "material": "own:board_edge",
+   "fit": [0, 1],
+   "faces": {
+    "top": {
+     "material": "own:timber_long",
+     "fit": [0, 1]
+    },
+    "bottom": {
+     "material": "own:timber_long",
+     "fit": [0, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [34, 24, 28],
+   "at": [-40, 18, 8],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:box_label",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [38, 24, 32],
+   "at": [2, 18, 8],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:box_pull",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [28, 24, 24],
+   "at": [42, 18, 8],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:box_bound",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [46, 24, 30],
+   "at": [-34, 18, 51],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:box_bound",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [40, 24, 28],
+   "at": [24, 18, 51],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:box_label",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [28, 24, 30],
+   "at": [-44, 18, 93],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:box_pull",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [34, 24, 26],
+   "at": [-8, 18, 93],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:box_label",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [40, 24, 30],
+   "at": [36, 18, 93],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:box_bound",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [48, 24, 28],
+   "at": [-24, 18, 135],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:box_label",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [32, 24, 30],
+   "at": [36, 18, 135],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:box_pull",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  }
+ ]
+}

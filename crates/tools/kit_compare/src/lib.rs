@@ -516,9 +516,16 @@ impl Ground {
             spawn: DEFAULT_SPAWN.into(),
             link: if start.child { Age::Child } else { Age::Adult },
             time: start.time(),
+            hearts: 3,
+            has: vec![],
             all_items: start.all_items,
         };
         let mut save = w.new_game(&new_game)?;
+        if start.all_items {
+            // as the port's debug save has them
+            save.inventory.dungeon_keys = [8; 19];
+            save.inventory.dungeon_items = std::array::from_fn(|i| if i < 10 { 7 } else { 0 });
+        }
         let story = self.story;
         story.has.iter().for_each(|q| save.inventory.quest_items |= 1 << q);
         story.items.iter().for_each(|&i| {

@@ -1,0 +1,13 @@
+{
+ "about": "A crate.",
+ "theme": "lon_lon_buildings",
+ "grounded": 0.35,
+ "parts": [
+  {
+   "box": [60, 60, 54],
+   "at": [0, 0, 0],
+   "material": "own:crate_side",
+   "fit": [1, 1]
+  }
+ ]
+}

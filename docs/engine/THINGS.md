@@ -994,6 +994,40 @@ Its fact `taken`: Link has taken what it left behind, if that's there only once.
 | `drops` | something to drop, a mixture, or `"nothing"` | something by chance | What it leaves behind (a key, a heart piece or a heart container only until Link has taken it) |
 | `remembered` | `true` or `false` | `false` | It stays beaten for good; no: it's back when Link comes again |
 
+## enemies/lizalfos
+
+- `enemies/lizalfos`: a Lizalfos: a big lizard with a sword, that goes for Link wherever he is in its room, circles him and dodges arrows
+
+Its fact `beaten`: Link has beaten it.
+
+Its fact `taken`: Link has taken what it left behind, if that's there only once.
+
+| Setting | Takes | Left out | Means |
+|---|---|---|---|
+| `drops_in` | `true` or `false` | `false` | It isn't there until Link comes near, then falls in from above |
+| `takes_turns` | `true` or `false` | `false` | Of those in its room that do, only one fights; the others keep away from Link, and can't be hit, until it has had enough or is beaten |
+| `health` | a number from 1 to 250 | 6 | How much it takes: a cut of the Kokiri Sword takes 1, of the Master Sword 2 |
+| `hurts` | a number from 0 to 15 | 0.5 | How many hearts its attack costs Link, in quarters |
+| `drops` | something to drop, a mixture, or `"nothing"` | something by chance | What it leaves behind (a key, a heart piece or a heart container only until Link has taken it) |
+| `remembered` | `true` or `false` | `false` | It stays beaten for good; no: it's back when Link comes again |
+
+## enemies/dinolfos
+
+- `enemies/dinolfos`: a Dinolfos: a tougher and faster Lizalfos, that leaps back or at Link when he swings his sword
+
+Its fact `beaten`: Link has beaten it.
+
+Its fact `taken`: Link has taken what it left behind, if that's there only once.
+
+| Setting | Takes | Left out | Means |
+|---|---|---|---|
+| `drops_in` | `true` or `false` | `false` | It isn't there until Link comes near, then falls in from above |
+| `takes_turns` | `true` or `false` | `false` | Of those in its room that do, only one fights; the others keep away from Link, and can't be hit, until it has had enough or is beaten |
+| `health` | a number from 1 to 250 | 12 | How much it takes: a cut of the Kokiri Sword takes 1, of the Master Sword 2 |
+| `hurts` | a number from 0 to 15 | 0.5 | How many hearts its attack costs Link, in quarters |
+| `drops` | something to drop, a mixture, or `"nothing"` | something by chance | What it leaves behind (a key, a heart piece or a heart container only until Link has taken it) |
+| `remembered` | `true` or `false` | `false` | It stays beaten for good; no: it's back when Link comes again |
+
 ## bosses/gohma
 
 - `bosses/gohma`: Queen Gohma: put her in the middle of the floor she fights on. She hangs from the ceiling over it until Link comes, and leaves a heart container and a blue warp
@@ -1045,7 +1079,7 @@ Its fact `count`: a number its script keeps.
 | Setting | Takes | Left out | Means |
 |---|---|---|---|
 | `script` | a script | needed | What it does: a file in scripts |
-| `model` | a model of the original's | nothing to see | How it looks: the file and the name of any model of the original's |
+| `model` | a model of the original's | nothing to see | How it looks: the file and the name of any model of the original's, or own/ and the name of one of the world's |
 | `animation` | an animation of the original's | stands stiff | How it moves until its script says otherwise, if the model has bones |
 | `scale` | a number from 0.0001 to 100 | 0.01 | How big the model is drawn: 0.01 for most, 0.1 for some of the large ones |
 | `radius` | a number from 0 to 1000 | 20 | How wide its body is, which Link can't walk through; 0: it has none |
@@ -1067,8 +1101,8 @@ Its fact `count`: a number its script keeps.
 | Setting | Takes | Left out | Means |
 |---|---|---|---|
 | `script` | a script | needed | What it does: a file in scripts |
-| `model` | a model of the original's | needed | How it looks: the file and the name of any model of the original's |
-| `shape` | a shape of the original's | needed | What Link stands on and bumps into: the file and the name of the model's collision |
+| `model` | a model of the original's | needed | How it looks: the file and the name of any model of the original's, or own/ and the name of one of the world's |
+| `shape` | a shape of the original's | needed | What Link stands on and bumps into: the file and the name of the model's collision, or own/ and the name of one of the world's |
 | `scale` | a number from 0.0001 to 100 | 0.1 | How big the two are: 0.1 for most, 1 for some |
 | `path` | one of the place's paths | none | A path for the script, as me:path() |
 | `values` | names and values of your own | none | For the script, as me.values, so that one script can do for many things |

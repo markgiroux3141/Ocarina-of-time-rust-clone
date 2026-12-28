@@ -1,0 +1,52 @@
+{
+ "about": "The pan of the toll scale, for a block.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [76, 76, 12],
+   "at": [0, 0, -12],
+   "material": "own:band",
+   "fit": [3, 1],
+   "faces": {
+    "top": {
+     "material": "own:toll_quarter",
+     "fit": [2, 2]
+    }
+   }
+  },
+  {
+   "cross": [8, 138.6],
+   "at": [-34, -34, 0],
+   "material": "own:chain",
+   "across": 8,
+   "turn": [-20.3, 0, -45.0]
+  },
+  {
+   "cross": [8, 138.6],
+   "at": [-34, 34, 0],
+   "material": "own:chain",
+   "across": 8,
+   "turn": [-20.3, 0, -135.0]
+  },
+  {
+   "cross": [8, 138.6],
+   "at": [34, -34, 0],
+   "material": "own:chain",
+   "across": 8,
+   "turn": [-20.3, 0, 45.0]
+  },
+  {
+   "cross": [8, 138.6],
+   "at": [34, 34, 0],
+   "material": "own:chain",
+   "across": 8,
+   "turn": [-20.3, 0, 135.0]
+  },
+  {
+   "cross": [8, 60],
+   "at": [0, 0, 130],
+   "material": "own:chain",
+   "across": 8
+  }
+ ]
+}

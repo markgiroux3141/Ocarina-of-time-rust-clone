@@ -46,6 +46,8 @@ pub struct World {
     pub looks: ThingLooks,
     /// Its own textures (`overworld::own`), as its files have them.
     pub own: Arc<overworld::own::Set>,
+    /// Its own models (`overworld::models`), the same.
+    pub models: Arc<overworld::models::Models>,
 }
 
 /// Everything there is to undo: a level's document alone, or a world.

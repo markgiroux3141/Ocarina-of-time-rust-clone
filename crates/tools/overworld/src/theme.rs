@@ -748,7 +748,7 @@ impl Theme {
 
     /// A style or a floor in another theme's colours, by the name a document has for it:
     /// `<style>^<theme>`.
-    fn add_coloured(&mut self, name: &str) {
+    pub(crate) fn add_coloured(&mut self, name: &str) {
         let Some((base, of)) = name.split_once('^') else { return };
         if Theme::builtin(of).is_none() {
             return;
@@ -1009,6 +1009,30 @@ impl Theme {
                 Some(crate::textures::over_name(&self.texture_name(base), &self.texture_name(cover), x.parse().ok()?, y.parse().ok()?))
             }
         }
+    }
+
+    /// This theme with the walls and the ceiling a room asks for, and what's wrong with what it asks.
+    pub fn dressed(&self, o: &crate::doc::Outline) -> (Theme, Vec<String>) {
+        let (mut t, mut wrong) = (self.clone(), vec![]);
+        match &o.walls {
+            Some(w) if self.wall_styles.contains_key(w) => {
+                t.wall_rules = vec![WallRule { max_height: None, over_water: None, style: w.clone() }];
+                if let Some(r) = &mut t.rocks {
+                    r.style = w.clone();
+                }
+            }
+            Some(w) => wrong.push(format!("theme {} has no wall style {w:?}, so the walls are as usual", self.name)),
+            None => {}
+        }
+        if let Some(c) = &o.ceiling_of {
+            let look = |material: &String, tile, tile_v| CeilingLook { material: material.clone(), tile, tile_v, surface: wall() };
+            match (self.floors.get(c), self.wall_styles.get(c)) {
+                (Some(f), _) => t.ceiling = Some(look(&f.material, f.tile, None)),
+                (None, Some(w)) => t.ceiling = Some(look(&w.material, w.tile_u, w.band.or(w.caps.as_ref().map(|c| c.tile_v)))),
+                _ => wrong.push(format!("theme {} has no floor or wall style {c:?} for a ceiling, so it's as usual", self.name)),
+            }
+        }
+        (t, wrong)
     }
 
     pub fn wall_style(&self, height: f64, over_water: bool) -> &str {

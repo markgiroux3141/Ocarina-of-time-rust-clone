@@ -56,6 +56,7 @@ pub mod en_st;
 pub mod en_sw;
 pub mod en_goma;
 pub mod en_okuta;
+pub mod en_zf;
 pub mod boss_goma;
 pub mod obj_makekinsuta;
 pub mod en_fish;
@@ -201,7 +202,7 @@ pub fn overlays() -> Overlays {
 
 /// What can be placed in a place, in the order the editor lists it.
 pub fn kinds() -> impl Iterator<Item = &'static ThingKind> {
-    let all: [&[ThingKind]; 50] = [
+    let all: [&[ThingKind]; 51] = [
         &obj_switch::KINDS,
         &gate::KINDS,
         &en_box::KINDS,
@@ -249,6 +250,7 @@ pub fn kinds() -> impl Iterator<Item = &'static ThingKind> {
         &en_sw::KINDS,
         &en_goma::KINDS,
         &en_okuta::KINDS,
+        &en_zf::KINDS,
         &boss_goma::KINDS,
         &en_karebaba::KINDS,
         &scripted::KINDS,

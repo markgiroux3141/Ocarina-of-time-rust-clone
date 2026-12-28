@@ -1,0 +1,20 @@
+{
+ "about": "The rope in the west shaft: from the hole in its wall over to the far side.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [8, 8, 163.6],
+   "at": [0, 0, 0],
+   "material": "own:rope",
+   "solid": false,
+   "turn": [-78.0, 0, 90.0]
+  },
+  {
+   "box": [8, 8, 270.7],
+   "at": [-160, 0, 34],
+   "material": "own:rope",
+   "solid": false,
+   "turn": [-90.0, 0, 100.65]
+  }
+ ]
+}

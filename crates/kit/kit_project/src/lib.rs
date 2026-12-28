@@ -8,6 +8,7 @@
 //!   places/yard/model/       the place's shape, as the level builder exports it
 //!   conversations/tour.json  what somebody says
 //!   scripts/giant.luau       what something does that no setting says
+//!   models/beam.json         a model of the world's own; what's made of it is in models/beam/
 //! ```
 //!
 //! A project names the original's assets (`"like": "spot04"`) and never contains them. This crate
@@ -70,9 +71,24 @@ pub struct NewGame {
     pub link: Age,
     #[serde(default)]
     pub time: TimeOfDay,
-    /// Every item, upgrade and song from the start, for trying things out.
+    /// How many hearts he has.
+    #[serde(default = "default_hearts", skip_serializing_if = "is_default_hearts")]
+    pub hearts: u8,
+    /// What he has already, by the names `gives` has (`bow`, `hylian_shield`), and `master_sword`. He wears what can be
+    /// worn, and the first three that can be are on the C buttons.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub has: Vec<String>,
+    /// Every item, upgrade and song from the start, for trying things out. Not the dungeons' keys and maps.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub all_items: bool,
+}
+
+fn default_hearts() -> u8 {
+    3
+}
+
+fn is_default_hearts(n: &u8) -> bool {
+    *n == default_hearts()
 }
 
 /// `places/<id>/place.json`. What it leaves out is as in the place of the original it's `like`.
@@ -155,6 +171,10 @@ fn is_default_model(s: &str) -> bool {
     s == MODEL || s.is_empty()
 }
 
+/// The folder of its own models, and what their files are called by among the original's.
+pub const OWN_MODELS: &str = "models";
+pub const OWN: &str = "own";
+
 /// A project read from its folder.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Project {
@@ -166,6 +186,8 @@ pub struct Project {
     pub conversations: BTreeMap<String, Conversation>,
     /// The scripts, by name: their files'.
     pub scripts: BTreeMap<String, String>,
+    /// The names of its own models: their files' (docs/engine/MODELS.md).
+    pub models: BTreeSet<String>,
 }
 
 /// Something wrong with a project: where, and what to do about it.
@@ -228,7 +250,9 @@ impl Project {
                 }
             }
         }
-        Ok(Project { folder: folder.to_path_buf(), info, places, conversations, scripts })
+        let models = std::fs::read_dir(folder.join(OWN_MODELS)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_file() && p.extension().is_some_and(|x| x == "json"));
+        let models = models.map(|p| p.file_stem().unwrap_or_default().to_string_lossy().into_owned()).collect();
+        Ok(Project { folder: folder.to_path_buf(), info, places, conversations, scripts, models })
     }
 
     /// Writes `project.json`, every place's file and the conversations; models and scripts are left
@@ -253,6 +277,11 @@ impl Project {
         Some(self.place_folder(id).join(&self.places.get(id)?.model))
     }
 
+    /// Where one of its own models is, as it's made for the game.
+    pub fn own_model_folder(&self, name: &str) -> PathBuf {
+        self.folder.join(OWN_MODELS).join(name)
+    }
+
     /// Everything wrong with the project that can be told without the original's assets.
     pub fn check(&self) -> Vec<Problem> {
         let mut out = Vec::new();
@@ -271,6 +300,13 @@ impl Project {
         }
         for id in self.scripts.keys().filter(|id| !is_id(id)) {
             say(format!("scripts/{id}.{SCRIPT}"), format!("\"{id}\" can't be a script's name: use small letters, digits and _"));
+        }
+        for id in self.models.iter() {
+            if !is_id(id) {
+                say(format!("{OWN_MODELS}/{id}.json"), format!("\"{id}\" can't be a model's name: use small letters, digits and _"));
+            } else if !self.own_model_folder(id).join("level.json").is_file() {
+                say(format!("{OWN_MODELS}/{id}.json"), "it hasn't been made yet: open the world in the editor, which makes it".into());
+            }
         }
         for (id, p) in &self.places {
             let file = format!("places/{id}/place.json");
@@ -330,9 +366,9 @@ impl Project {
     /// A project with nothing in it yet, where a new game starts in the place `start`. Nothing is
     /// written.
     pub fn create_empty(folder: &Path, name: &str, start: &str) -> Project {
-        let start = NewGame { place: start.into(), spawn: default_spawn(), link: Age::default(), time: TimeOfDay::default(), all_items: false };
+        let start = NewGame { place: start.into(), spawn: default_spawn(), link: Age::default(), time: TimeOfDay::default(), hearts: default_hearts(), has: vec![], all_items: false };
         let info = Info { format: FORMAT, name: name.into(), start, facts: BTreeMap::new() };
-        Project { folder: folder.to_path_buf(), info, places: BTreeMap::new(), conversations: BTreeMap::new(), scripts: BTreeMap::new() }
+        Project { folder: folder.to_path_buf(), info, places: BTreeMap::new(), conversations: BTreeMap::new(), scripts: BTreeMap::new(), models: BTreeSet::new() }
     }
 
     /// Adds a place with a copy of `model`'s `level.json` and textures. `write` writes its file.

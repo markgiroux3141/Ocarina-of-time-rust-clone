@@ -212,6 +212,16 @@ pub(crate) fn build_room(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<
     if let Some(c) = &doc.carved {
         return build_carved(c, doc, theme, kit);
     }
+    if doc.outline.walls.is_some() || doc.outline.ceiling_of.is_some() {
+        let (theme, notes) = theme.dressed(&doc.outline);
+        let mut lvl = build_drawn(doc, &theme, kit)?;
+        lvl.problems.splice(0..0, notes);
+        return Ok(lvl);
+    }
+    build_drawn(doc, theme, kit)
+}
+
+fn build_drawn(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, String> {
     if doc.storeys.is_empty() {
         if !doc.regions.iter().any(|r| r.kind == "open") {
             return build_one(doc, theme, kit);
@@ -3920,7 +3930,7 @@ mod tests {
         };
         Doc {
             name: "test".into(),
-            outline: Outline { growth: vec![], wall_edge: None, wall_foot: None, nodes: outline, z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
+            outline: Outline { walls: None, ceiling_of: None, growth: vec![], wall_edge: None, wall_foot: None, nodes: outline, z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
             regions: vec![
                 Region { wall_edge: None, wall_foot: None, name: "north".into(), nodes: north, z: 160.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
                 Region { wall_edge: None, wall_foot: None, name: "island".into(), nodes: ring(-500.0, -300.0, 300.0), z: 120.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
@@ -4064,7 +4074,7 @@ mod tests {
         let n = |x: f64, y: f64| vec![Some(x), Some(y)];
         Doc {
             name: "paths".into(),
-            outline: Outline { growth: vec![], wall_edge: None, wall_foot: None, nodes: sq(-2000.0, -2000.0, 4000.0, 4000.0), z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
+            outline: Outline { walls: None, ceiling_of: None, growth: vec![], wall_edge: None, wall_foot: None, nodes: sq(-2000.0, -2000.0, 4000.0, 4000.0), z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
             regions: vec![
                 Region { wall_edge: None, wall_foot: None, name: "east".into(), nodes: sq(600.0, 600.0, 800.0, 800.0), z: 240.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
                 Region { wall_edge: None, wall_foot: None, name: "west".into(), nodes: sq(-1400.0, 600.0, 800.0, 800.0), z: 240.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
@@ -5313,6 +5323,26 @@ mod tests {
     }
 
     #[test]
+    fn a_room_says_what_its_walls_and_ceiling_are() {
+        let doc = |walls: &str| -> Doc {
+            serde_json::from_value(serde_json::json!({
+                "outline": { "nodes": [[0, 0, 1], [400, 0, 1], [400, 400, 1], [0, 400, 1]], "z": 0, "ceiling": { "kind": "closed", "height": 200 }, "walls": walls, "ceiling_of": "lon_lon_buildings:boards" },
+                "settings": { "theme": "forest_temple" }
+            })).unwrap()
+        };
+        let built = |walls: &str| {
+            let d = doc(walls);
+            build(&d, &Theme::for_doc(&d, None).unwrap()).unwrap()
+        };
+        let l = built("ganons_castle:wall");
+        assert!(l.problems.is_empty(), "{:?}", l.problems);
+        for m in ["ganons_castle:", "lon_lon_buildings:"] {
+            assert!(l.mesh.materials.iter().any(|x| x.starts_with(m)), "{m} {:?}", l.mesh.materials);
+        }
+        assert!(built("ganons_castle:wal").problems.iter().any(|p| p.contains("no wall style")));
+    }
+
+    #[test]
     fn a_region_raised_against_a_rock_face_buries_its_foot() {
         // a square 4000 across, Kakariko's rock face beyond its north edge, and a floor drawn
         // against the west half of that edge: the face's walls and ledges stay at one height all
@@ -5324,6 +5354,8 @@ mod tests {
             let doc = Doc {
                 name: "buried".into(),
                 outline: Outline {
+                    walls: None,
+                    ceiling_of: None,
                     growth: vec![],
                     wall_edge: None,
                     wall_foot: None,

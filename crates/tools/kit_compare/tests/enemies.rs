@@ -125,6 +125,16 @@ fn deku_babas_rise_and_lunge() {
     all_beaten(vec![baba("near", false, [0.0, 0.0, 60.0]), baba("left", false, [-200.0, 0.0, -80.0]), baba("big", true, [300.0, 0.0, -200.0])], 1..17, 2000);
 }
 
+/// One that drops in, and a Dinolfos. (What each keeps in its params is nobody else's business.)
+#[test]
+fn lizalfos_and_dinolfos_fight() {
+    if kit_compare::current_pack().is_none() {
+        return;
+    }
+    random(vec![Pair::new("En_Zf", 0xFFFF, "lizalfos", "enemies/lizalfos", json!({ "drops_in": true }), [0.0, 0.0, 0.0]).apart(&["params"])], 1..5, 1500);
+    random(vec![Pair::new("En_Zf", 0xFFFE, "dinolfos", "enemies/dinolfos", json!({}), [0.0, 0.0, 0.0]).apart(&["params"])], 1..5, 1500);
+}
+
 /// Link behind his shield, sending nuts back where he looks, with a while of `random` in between.
 fn behind_a_shield(seed: u64, updates: usize) -> Vec<PadState> {
     let up = pads::parse("s1")[0];

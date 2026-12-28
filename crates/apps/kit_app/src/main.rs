@@ -121,6 +121,12 @@ struct Play {
     /// updates (u d l r the stick, a b z, s for R, x c v C-Left, C-Down and C-Right, n nothing).
     #[arg(long)]
     pad: Option<String>,
+    /// With --picture: seen from x,y,z rather than from behind Link.
+    #[arg(long, value_delimiter = ',', allow_hyphen_values = true, requires = "towards")]
+    from: Vec<f32>,
+    /// With --from: the point it looks at, x,y,z.
+    #[arg(long, value_delimiter = ',', allow_hyphen_values = true, requires = "from")]
+    towards: Vec<f32>,
     /// An asset pack other than the current one.
     #[arg(long)]
     pack: Option<PathBuf>,
@@ -206,7 +212,12 @@ fn main() -> Result<()> {
             match o.picture {
                 Some(to) => {
                     let pad = o.pad.map_or_else(|| Ok(vec![PadState::default(); o.after]), |p| pad::script(&p)).map_err(anyhow::Error::msg)?;
-                    kit_app::picture(start, &pad, &to)?;
+                    let view = match (&o.from[..], &o.towards[..]) {
+                        ([], []) => None,
+                        (&[x, y, z], &[a, b, c]) => Some((Vec3::new(x, y, z), Vec3::new(a, b, c))),
+                        _ => anyhow::bail!("--from and --towards want x,y,z"),
+                    };
+                    kit_app::picture(start, &pad, view, &to)?;
                     println!("{}", to.display());
                 }
                 None => kit_app::window::run(start, !o.no_audio, (o.width, o.height))?,

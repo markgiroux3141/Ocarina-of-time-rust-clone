@@ -28,7 +28,8 @@ There are two things to give a script to ([THINGS.md](THINGS.md) has their setti
   only watches something.
 - **`scripted/ground`**: something Link can stand on: a lift, a bridge, a wall that moves.
 
-`kit find owl` lists the original's models, animations, shapes and sounds with "owl" in their name.
+`kit find owl` lists the original's models, animations, shapes and sounds with "owl" in their name. A model can also be one
+of your own, `own/<name>` ([MODELS.md](MODELS.md)), with `"scale": 1`.
 
 ## When it runs
 
@@ -36,7 +37,7 @@ There are two things to give a script to ([THINGS.md](THINGS.md) has their setti
 |---|---|
 | `on_start(me)` | Once, when the thing is there: as Link comes into the place, or its `when` begins to hold |
 | `on_talk(me)` | When Link talks to it. Without this function he can't |
-| `on_hit(me)` | When one of Link's weapons strikes it (figures only) |
+| `on_hit(me, by)` | When one of Link's weapons strikes it (figures only). `by` says what with: `"sword"`, `"arrow"`, `"fire"`, `"ice"`, `"light"`, `"hammer"`, `"bomb"`, `"hookshot"`, `"slingshot"`, `"boomerang"`, `"stick"`, `"nut"`, or `"something"`. An arrow through a flame is `"fire"` |
 
 Each can wait halfway while the others go on. One that hasn't ended isn't called again until it has.
 
@@ -69,7 +70,10 @@ A loop that goes on needs a `wait()` in it. One without is stopped after a momen
 | `me:turn_to(180, 90)` | Turns that way, 90 degrees a second, and waits until it has. A point will do too |
 | `me:near_link(100)`, `me:link_distance()` | Whether Link is nearer than that, and how far he is |
 | `me:path()` | The points of its setting `path`, in order |
-| `me:show(false)`, `me:scale(0.02)` | Unseen (but still there); another size |
+| `me:show(false)`, `me:scale(0.02)` | Unseen (but still there); another size, or one for each way: `me:scale(vector.create(1, 0.5, 1))` |
+| `me:tilt(0, 10)` | Leans so many degrees forward, and to its right, until told otherwise |
+| `me:link_on()` | Whether Link stands on it (`scripted/ground`) |
+| `me:effect("dust")` | A puff of `"dust"`, a flame (`"fire"`) or a `"splash"`. Where and how large if you say: `me:effect("fire", me:pos(), 0.5)` |
 | `me:remove()` | It's gone, until Link comes into the place again |
 | `me:get("count")`, `me:set("count", 3)` | Its own two facts, `on` and `count`, which mean whatever the script wants |
 | `me.values` | What its setting `values` holds: with `"values": { "speed": 80 }`, `me.values.speed` is 80. So one script does for many things |
@@ -83,6 +87,9 @@ A loop that goes on needs a `wait()` in it. One without is stopped after a momen
 | `world.is("night and has bombs")` | Whether a [condition](PROJECT-FORMAT.md#conditions) holds, with everything conditions can ask |
 | `world.get("eggs")`, `world.set("eggs", 3)` | A fact, by the name a condition here would use: `eggs`, `switch.on`, `cave.chest.opened`. `true` and `false` are 1 and 0 |
 | `world.sound("NA_SE_SY_CORRECT_CHIME")` | A sound that comes from nowhere |
+| `world.where("gate")` | Where another thing of this place is, by its id; `nil` if it isn't there now. So a beam can follow two pans |
+| `world.shake(5, 0.5)` | Shakes the picture: how hard, 1 to 10, and for how many seconds |
+| `world.watch(from, at, 3)` | Shows the game from one point towards another for 3 seconds, with Link held still. The script goes on meanwhile, so it can make what's to be seen happen |
 
 Places and directions are Luau's own vectors: `vector.create(0, 100, 0)`, `p.x`, `a + b`, `p * 2`,
 `vector.magnitude(p)`. The rest of the language is there too: `math`, `string`, `table`.
@@ -136,5 +143,5 @@ end
 ## What isn't there yet
 
 - Scripts for a place or a conversation, and for things that have a behaviour already.
-- Moving the camera, making new things, leading Link to another place, sharing pieces between scripts.
+- Making new things, leading Link to another place, sharing pieces between scripts.
 - Hitting Link by touch, and health: what a fight needs.

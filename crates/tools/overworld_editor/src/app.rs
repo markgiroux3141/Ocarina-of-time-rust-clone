@@ -263,6 +263,8 @@ pub struct App {
     /// What clicks in the plan pick.
     pickable: Pickable,
     thumbs: thumbs::Thumbs,
+    /// The world's own models that are in the kit, and the textures they were made with.
+    kit_of: (Arc<overworld::models::Models>, String),
     show_keys: bool,
     show_level: bool,
     /// The actors there are to place, and how the game places them.
@@ -596,6 +598,7 @@ impl App {
             filter: String::new(),
             pickable: Pickable { regions: true, edges: true, paths: true, lines: true, props: true, actors: true },
             thumbs: thumbs::Thumbs::default(),
+            kit_of: Default::default(),
             show_keys: false,
             show_level: false,
             catalogue: Catalogue::load(Path::new(ROOT)),
@@ -878,7 +881,15 @@ impl App {
         // the library has the world's own textures as they are now
         let own = self.own();
         if let Some(l) = self.lib.as_ref().filter(|l| !Arc::ptr_eq(l.own(), &own) && own.mark() != l.own().mark()) {
-            self.lib = Some(Arc::new(l.with_own(own)));
+            self.lib = Some(Arc::new(l.with_own(own.clone())));
+            self.sent = None;
+        }
+        // and the kit its own models
+        let of = self.world.as_ref().map_or_else(Default::default, |w| (w.models.clone(), own.mark()));
+        if !Arc::ptr_eq(&of.0, &self.kit_of.0) || of.1 != self.kit_of.1 {
+            self.kit = of.0.with(self.kit.as_ref(), &own);
+            self.kit_of = of;
+            self.thumbs = Default::default();
             self.sent = None;
         }
         if self.world.as_ref().is_some_and(|w| !w.drawn) {

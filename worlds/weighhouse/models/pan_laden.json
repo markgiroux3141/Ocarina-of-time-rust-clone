@@ -1,0 +1,170 @@
+{
+ "about": "The west pan, with the weight that has always lain on it.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [290, 300, 20],
+   "at": [0, 0, -20],
+   "material": "own:band",
+   "fit": [9, 1],
+   "faces": {
+    "top": {
+     "material": "own:pan_quarter",
+     "fit": [2, 2]
+    },
+    "bottom": {
+     "material": "own:pan_quarter",
+     "fit": [2, 2]
+    }
+   }
+  },
+  {
+   "round": [
+    [0, -60],
+    [60, -52],
+    [120, -20]
+   ],
+   "sides": 12,
+   "at": [0, 0, 0],
+   "material": "own:bowl",
+   "fit": [3, 1],
+   "faces": {
+    "bottom": {
+     "material": "own:weight_top",
+     "fit": [2, 2]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [12, 12, 18],
+   "at": [-134, -140, 0],
+   "material": "own:iron_face",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [12, 12, 18],
+   "at": [-134, 140, 0],
+   "material": "own:iron_face",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [12, 12, 18],
+   "at": [134, -140, 0],
+   "material": "own:iron_face",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [12, 12, 18],
+   "at": [134, 140, 0],
+   "material": "own:iron_face",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "cross": [20, 335.3],
+   "at": [-134, -140, 16],
+   "material": "own:chain",
+   "across": 20,
+   "turn": [-32.12, 0, -43.75]
+  },
+  {
+   "cross": [20, 335.3],
+   "at": [-134, 140, 16],
+   "material": "own:chain",
+   "across": 20,
+   "turn": [-32.12, 0, -136.25]
+  },
+  {
+   "cross": [20, 335.3],
+   "at": [134, -140, 16],
+   "material": "own:chain",
+   "across": 20,
+   "turn": [-32.12, 0, 43.75]
+  },
+  {
+   "cross": [20, 335.3],
+   "at": [134, 140, 16],
+   "material": "own:chain",
+   "across": 20,
+   "turn": [-32.12, 0, 136.25]
+  },
+  {
+   "round": [
+    [10, 296],
+    [24, 296],
+    [28, 306],
+    [24, 316],
+    [10, 316]
+   ],
+   "sides": 12,
+   "at": [0, 0, 0],
+   "material": "own:band",
+   "fit": [4, 1],
+   "solid": false
+  },
+  {
+   "cross": [30, 1500],
+   "at": [0, 0, 314],
+   "material": "own:chain",
+   "across": 30
+  },
+  {
+   "round": [
+    [56.0, 0.0],
+    [59.73, 7.47],
+    [56.0, 14.93],
+    [50.4, 69.07],
+    [39.2, 85.87]
+   ],
+   "sides": 16,
+   "at": [62, 72, 0],
+   "material": "own:weight_body",
+   "fit": [2, 1],
+   "solid": true
+  },
+  {
+   "round": [
+    [39.2, 85.87],
+    [18.67, 93.33],
+    [14.93, 104.53],
+    [0.0, 104.53]
+   ],
+   "sides": 16,
+   "at": [62, 72, 0],
+   "material": "own:weight_top",
+   "fit": [2, 2],
+   "faces": {
+    "sides": {
+     "material": "own:band",
+     "fit": [2, 1]
+    }
+   },
+   "solid": true
+  },
+  {
+   "box": [7.47, 7.47, 31.73],
+   "at": [41.47, 72.0, 97.07],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [7.47, 7.47, 31.73],
+   "at": [82.53, 72.0, 97.07],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [48.53, 7.47, 7.47],
+   "at": [62.0, 72.0, 125.07],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  }
+ ]
+}

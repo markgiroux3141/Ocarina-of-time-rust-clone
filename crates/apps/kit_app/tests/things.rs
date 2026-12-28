@@ -13,6 +13,7 @@ use kit_play::door_warp1::DoorWarp1;
 use kit_play::en_box::{self, EnBox};
 use kit_play::en_firefly::EnFirefly;
 use kit_play::en_girla::EnGirlA;
+use kit_play::en_zf::{self, EnZf};
 use kit_play::gate::{self, Gate};
 use kit_play::{en_dekunuts, en_hintnuts, en_sw};
 use kit_play::obj_oshihiki::{self, ObjOshihiki};
@@ -791,4 +792,105 @@ fn queen_gohma_fights_in_a_yard() {
     assert_eq!((has(&s, "bosses/gohma"), has(&s, "bosses/heart_container")), (false, true));
     assert_eq!((warp(&s).is_some(), slab(&s)), (true, gate::Action::Open));
     assert_ne!(s.play.player().action, kit_play::player::Action::BlueWarpArrive);
+}
+
+fn zf<'a>(s: &'a mut Session, thing: &str) -> &'a mut EnZf {
+    let h = s.play.things.iter().find(|t| t.thing.name == thing).and_then(|t| t.actor).unwrap();
+    s.play.actors.downcast_mut::<EnZf>(h).unwrap_or_else(|| panic!("no {thing}"))
+}
+
+/// Waits until `what` holds of it, Link well all the while.
+fn until(s: &mut Session, thing: &str, updates: usize, what: impl Fn(&EnZf) -> bool) {
+    for _ in 0..updates {
+        s.play.save.health = 0x140;
+        wait(s, 1);
+        if what(zf(s, thing)) {
+            return;
+        }
+    }
+    let z = zf(s, thing);
+    panic!("{thing} still does {:?} at {}", z.func, z.actor.world_pos);
+}
+
+/// As if a sword had cut it, once it can be.
+fn cut(s: &mut Session, thing: &str, damage: u8) {
+    until(s, thing, 400, |z| z.action < en_zf::ENZF_ACTION_STUNNED && z.alpha == 255);
+    let z = zf(s, thing);
+    z.body_collider.base.ac_flags |= AC_HIT;
+    (z.actor.col_chk_info.damage, z.actor.col_chk_info.damage_reaction) = (damage, 0);
+    wait(s, 1);
+}
+
+/// A Lizalfos goes for Link where it's placed, and a Dinolfos falls in when he comes near.
+#[test]
+fn a_lizalfos_fights_where_its_placed() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("lizalfos");
+    let start = yard(
+        &f,
+        json!([
+            { "id": "liz", "prefab": "enemies/lizalfos", "at": [0, 0, 0], "settings": { "health": 2, "hurts": 1 } },
+            { "id": "din", "prefab": "enemies/dinolfos", "at": [0, 0, -700], "settings": { "drops_in": true, "health": 1 } },
+        ]),
+    );
+    let mut s = play(&start);
+    let health = s.play.save.health;
+    for _ in 0..600 {
+        wait(&mut s, 1);
+        if s.play.save.health < health {
+            break;
+        }
+    }
+    assert_eq!((health - s.play.save.health, zf(&mut s, "yard.liz").action), (16, en_zf::ENZF_ACTION_ATTACK));
+    cut(&mut s, "yard.liz", 1);
+    assert_eq!((zf(&mut s, "yard.liz").func, s.play.fact("yard.liz.beaten")), (en_zf::Func::Damaged, 0));
+    cut(&mut s, "yard.liz", 1);
+    assert_eq!((zf(&mut s, "yard.liz").func, s.play.fact("yard.liz.beaten")), (en_zf::Func::Die, 1));
+    wait(&mut s, 120);
+    assert_eq!(there(&s), ["yard.din"]);
+
+    let din = zf(&mut s, "yard.din");
+    assert_eq!((din.func, din.alpha, din.actor.world_pos.y), (en_zf::Func::WaitAppear, 0, 300.0));
+    put(&mut s, 0.0, -600.0);
+    until(&mut s, "yard.din", 60, |z| z.func != en_zf::Func::WaitAppear);
+    let din = zf(&mut s, "yard.din");
+    assert_eq!((din.alpha, din.actor.world_pos.y), (255, 0.0));
+    cut(&mut s, "yard.din", 1);
+    assert_eq!(s.play.fact("yard.din.beaten"), 1);
+}
+
+/// Two that take turns: one keeps away until the other has had enough, or is beaten.
+#[test]
+fn two_lizalfos_take_turns() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("turns");
+    let one = |id, x| json!({ "id": id, "prefab": "enemies/lizalfos", "at": [x, 0, 100], "settings": { "takes_turns": true, "hurts": 0 } });
+    let mut s = play(&yard(&f, json!([one("a", -80), one("b", 80)])));
+    let (mut fights, mut waits) = ("yard.a", "yard.b");
+    if zf(&mut s, fights).waits {
+        (fights, waits) = (waits, fights);
+    }
+    until(&mut s, waits, 400, |z| z.func == en_zf::Func::PairedIdleHop && z.actor.xz_dist_to_player >= 550.0);
+    assert!(zf(&mut s, waits).is_sword_sheathed);
+    // Followed to the yard's edge it stays on the ground.
+    for _ in 0..12 {
+        let at = zf(&mut s, waits).actor.world_pos;
+        put(&mut s, at.x * 0.8, at.z * 0.8);
+        wait(&mut s, 40);
+    }
+    let z = zf(&mut s, waits);
+    assert!(z.waits && z.actor.world_pos.x.abs().max(z.actor.world_pos.z.abs()) > 700.0 && (-1.0..200.0).contains(&z.actor.world_pos.y), "{}", z.actor.world_pos);
+    // From 6 under 4.
+    cut(&mut s, fights, 3);
+    until(&mut s, fights, 60, |z| z.waits);
+    until(&mut s, waits, 400, |z| !z.waits && !z.is_sword_sheathed);
+    assert!(zf(&mut s, fights).waits);
+    zf(&mut s, fights).actor.col_chk_info.health = 1;
+    cut(&mut s, waits, 6);
+    until(&mut s, fights, 400, |z| !z.waits && !z.is_sword_sheathed);
+    assert_eq!((zf(&mut s, fights).actor.col_chk_info.health, s.play.fact(&format!("{waits}.beaten"))), (3, 1));
 }

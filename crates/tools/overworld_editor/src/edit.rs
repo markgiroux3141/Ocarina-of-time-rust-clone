@@ -871,7 +871,7 @@ pub fn delete_storey(doc: &mut Doc) -> bool {
 /// A room's outline: straight walls between its corners, under a ceiling.
 fn walls_round(corners: &[P2], z: f64, height: f64) -> Outline {
     let nodes = corners.iter().map(|p| vec![p[0], p[1], 1.0]).collect();
-    Outline { growth: vec![], wall_edge: None, wall_foot: None, nodes, z, floor: None, noise: None, beyond: vec![], ceiling: Some(Ceiling::Closed(Cover { height, ..Default::default() })) }
+    Outline { walls: None, ceiling_of: None, growth: vec![], wall_edge: None, wall_foot: None, nodes, z, floor: None, noise: None, beyond: vec![], ceiling: Some(Ceiling::Closed(Cover { height, ..Default::default() })) }
 }
 
 /// A place that starts as one empty room.

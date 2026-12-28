@@ -39,6 +39,9 @@ pub const CAM_SET_TURN_AROUND: i16 = crate::camera::CAM_SET_TURN_AROUND;
 const PLAYER_STATE1_27: u32 = 1 << 27;
 const PLAYER_STATE1_29: u32 = 1 << 29;
 
+/// `watch`'s number, of which there's no other: as urgent as the original's gates and lifts.
+pub const WATCH: i16 = 3999;
+
 /// The one-point cutscenes' statics: `z_onepointdemo.c`'s (its data file's tables,
 /// `sDisableAttention`, `sUnused`, `sPrevFrameCs1100`) and the ones `Camera_Unique9` and
 /// `Camera_Demo5` keep in `z_camera_data.inc.c` (`D_8011D3AC`, `sDemo5PrevAction12Frame`,
@@ -316,6 +319,23 @@ impl PlayState {
             next = self.cam_child(cur);
         }
         sub
+    }
+
+    /// A shot that no table of the original's has: from `eye` towards `at` for `timer` updates, Link held meanwhile
+    /// as the original's own hold him, and everything else going on. Whether there was a camera free.
+    pub fn watch(&mut self, eye: Vec3, at: Vec3, timer: i16) -> bool {
+        let sub = self.onepoint_cutscene_init(WATCH, timer, None, CAM_ID_NONE);
+        if sub == CAM_ID_NONE {
+            return false;
+        }
+        self.camera_change_setting(sub, CAM_SET_FREE2);
+        self.camera_set_at_eye(sub, at, eye);
+        if let Some(c) = self.camera_mut(sub) {
+            c.roll = 0;
+            c.fov = 60.0;
+        }
+        self.player_set_cs_action(self.player, 8);
+        true
     }
 
     /// `OnePointCutscene_EndCutscene`: the camera's timer to 0 (5 for an attention cutscene),
@@ -1594,6 +1614,7 @@ impl PlayState {
                 set_cs_info(self, if cs_id == 8010 { "D_80122D54" } else { "D_80122DCC" }, 3);
                 self.play_init_camera_data_using_player(sub, player, CAM_SET_CS_C);
             }
+            WATCH => {}
             _ => log::warn!("onepointdemo camera: demo number not found !! ({cs_id}): not ported"),
         }
         0

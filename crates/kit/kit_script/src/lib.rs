@@ -63,6 +63,8 @@ impl std::error::Error for Error {}
 struct Run {
     of: &'static str,
     thread: Thread,
+    /// What it's called with, after `me`.
+    with: Vec<Value>,
     /// Updates left to wait.
     waits: u32,
 }
@@ -154,12 +156,17 @@ impl Script {
     /// Begins `function` with the next `update`, unless it's still under way or the script hasn't
     /// got it.
     pub fn start(&mut self, function: &str) -> Result<bool, Error> {
+        self.start_with(function, Vec::new())
+    }
+
+    /// The same, with something to tell it besides `me`.
+    pub fn start_with(&mut self, function: &str, with: Vec<Value>) -> Result<bool, Error> {
         let Some((of, f)) = self.functions.get_key_value(function) else { return Ok(false) };
         if self.running(function) {
             return Ok(false);
         }
         let thread = self.lua.create_thread(f.clone()).map_err(|e| error(&self.name, e))?;
-        self.runs.push(Run { of, thread, waits: 0 });
+        self.runs.push(Run { of, thread, with, waits: 0 });
         Ok(true)
     }
 
@@ -181,7 +188,12 @@ impl Script {
         }
         self.left.set((PATIENCE, Instant::now()));
         let me: Table = self.lua.globals().get("me")?;
-        let mut said: MultiValue = run.thread.resume(me)?;
+        let mut with = MultiValue::new();
+        with.push_back(mlua::Value::Table(me));
+        for v in std::mem::take(&mut run.with) {
+            with.push_back(to_lua(&self.lua, &v)?);
+        }
+        let mut said: MultiValue = run.thread.resume(with)?;
         while run.thread.status() == ThreadStatus::Resumable {
             let asked = said.pop_front();
             if let Some(n) = asked.as_ref().and_then(number) {

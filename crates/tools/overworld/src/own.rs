@@ -63,6 +63,8 @@ pub enum Kind {
     Layers,
     /// Stones as they were found.
     Cobbles,
+    /// The links of a chain, with nothing round them: one seen flat, the next from its side.
+    Chain,
 }
 
 /// A texture drawn by rules.
@@ -100,6 +102,7 @@ impl Drawing {
             Kind::Planks => Drawing { across: 4, up: 1, rough: 0.6, uneven: 0.5, dark: "#20140a".into(), light: "#a87848".into(), ..d },
             Kind::Layers => Drawing { across: 1, up: 5, rough: 0.7, uneven: 0.7, dark: "#3a2818".into(), light: "#c09060".into(), ..d },
             Kind::Cobbles => Drawing { across: 4, up: 4, joint: 1.5, rough: 0.4, uneven: 0.6, dark: "#1c1e18".into(), light: "#98a088".into(), ..d },
+            Kind::Chain => Drawing { across: 1, up: 1, joint: 0.0, rough: 0.3, uneven: 0.0, dark: "#201c18".into(), light: "#b0a890".into(), ..d },
         }
     }
 }
@@ -200,9 +203,45 @@ fn lumps(u: f64, v: f64, n: i64, m: i64, seed: u32) -> f64 {
     (at(0, 0) * (1.0 - s) + at(1, 0) * s) * (1.0 - t) + (at(0, 1) * (1.0 - s) + at(1, 1) * s) * t
 }
 
+/// Two links of a chain to each of its squares, hanging.
+fn chain(d: &Drawing, side: u32) -> Picture {
+    let (a, b) = (side as f64 / d.across.clamp(1, 16) as f64, side as f64 / d.up.clamp(1, 16) as f64);
+    let (dark, light) = (colour(&d.dark).unwrap_or([40; 3]), colour(&d.light).unwrap_or([170; 3]));
+    // how thick its iron is, and how long a link is from its middle, of the square's height
+    const THICK: f64 = 0.075;
+    const LONG: f64 = 0.33;
+    let iron = THICK * b;
+    let mut px = Vec::with_capacity((side * side * 4) as usize);
+    for y in 0..side {
+        for x in 0..side {
+            let i = (x as f64 + 0.5) % a - a / 2.0;
+            // how far a link that's `wide` from its middle is from here, and where across its iron that is
+            let link = |middle: f64, wide: f64| {
+                let j = ((y as f64 + 0.5) % b - middle * b + 1.5 * b) % b - b / 2.0;
+                let straight = (LONG * b - wide - iron).max(0.0);
+                let over = (j.abs() - straight).max(0.0) * j.signum();
+                let l = i.hypot(over);
+                (l - wide, if l > 1e-9 { -(i + over) / l } else { 0.0 })
+            };
+            // the one seen from its side goes through the other
+            let (flat, side_on) = (link(0.25, 0.24 * a.min(b)), link(0.75, 0.0));
+            let (off, lit) = if side_on.0.abs() < iron { side_on } else { flat };
+            let there = off.abs() < iron;
+            let grain = lumps(x as f64 / side as f64, y as f64 / side as f64, side as i64 / 2, side as i64 / 2, d.seed + 1) - 0.5;
+            let tone = (0.55 + 0.35 * (1.0 - off.abs() / iron) * 0.8 + 0.2 * lit + grain * d.rough).clamp(0.0, 1.0);
+            px.extend([0, 1, 2].map(|k| if there { five(dark[k] as f64 + (light[k] as f64 - dark[k] as f64) * tone) } else { dark[k] }));
+            px.push(if there { 255 } else { 0 });
+        }
+    }
+    (side, side, px)
+}
+
 /// `d` drawn with sides of `size` texels.
 pub fn draw(d: &Drawing, size: u32) -> Picture {
     let side = if size > 0 { power(size as f64) } else { 32 };
+    if d.kind == Kind::Chain {
+        return chain(d, side);
+    }
     let n = side as f64;
     let (across, up) = (d.across.clamp(1, 16), d.up.clamp(1, 16));
     // bricks have to be an even number high to repeat
@@ -255,6 +294,7 @@ pub fn draw(d: &Drawing, size: u32) -> Picture {
                     let row = edges.iter().rposition(|&e| e <= j).unwrap_or(0).min(up as usize - 1);
                     ([0, row as i64], (j - edges[row]).min(edges[row + 1] - j), if j - edges[row] < edges[row + 1] - j { 1.0 } else { -1.0 })
                 }
+                Kind::Chain => unreachable!("drawn by `chain`"),
                 Kind::Cobbles => {
                     let mut near: Vec<(f64, usize)> = stones.iter().enumerate().map(|(k, (c, _))| ((px_ - c[0]).hypot(py - c[1]), k)).collect();
                     near.sort_by(|a, b| a.0.total_cmp(&b.0));

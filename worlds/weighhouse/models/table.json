@@ -1,0 +1,57 @@
+{
+ "about": "A heavy table to sort things on.",
+ "theme": "lon_lon_buildings",
+ "grounded": 0.35,
+ "parts": [
+  {
+   "box": [170, 80, 10],
+   "at": [0, 0, 36],
+   "material": "own:board_edge",
+   "fit": [0, 1],
+   "faces": {
+    "top": {
+     "material": "own:table_top",
+     "fit": [2, 1]
+    }
+   }
+  },
+  {
+   "box": [12, 12, 36],
+   "at": [-74, -30, 0],
+   "material": "own:timber",
+   "fit": [1, 1]
+  },
+  {
+   "box": [12, 12, 36],
+   "at": [-74, 30, 0],
+   "material": "own:timber",
+   "fit": [1, 1]
+  },
+  {
+   "box": [12, 12, 36],
+   "at": [74, -30, 0],
+   "material": "own:timber",
+   "fit": [1, 1]
+  },
+  {
+   "box": [12, 12, 36],
+   "at": [74, 30, 0],
+   "material": "own:timber",
+   "fit": [1, 1]
+  },
+  {
+   "box": [148, 6, 8],
+   "at": [0, -30, 10],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "solid": false
+  },
+  {
+   "box": [148, 6, 8],
+   "at": [0, 30, 10],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "solid": false
+  }
+ ]
+}

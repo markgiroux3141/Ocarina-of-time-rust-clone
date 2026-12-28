@@ -21,13 +21,17 @@ my_world/
     yard_tour.json           what someone says
   scripts/
     giant.luau               what something does that no setting says
+  textures/                  pictures of your own, or how to draw them
+  models/
+    pan.json                 a model of your own, from simple solids (MODELS.md)
+    pan/                     what's made of it, as a place's model/
   .deleted/                  places you deleted in the editor, in case you want one back
 ```
 
 The game doesn't read `shape.json`. When the editor saves a place that has one, it makes `model/` anew, so change such a
 place's shape there and not in `model/`. A model that's missing or older than its `shape.json` or `place.json` is made when the editor
 opens the world, or by `overworld_editor --build FOLDER` without a window. So a world can be kept or passed on without its models, which
-hold the original's textures.
+hold the original's textures. The same goes for the folders in `models/` ([MODELS.md](MODELS.md)).
 
 A project names the original's assets (`"like": "spot04"`) and never contains them. They come from the pack made
 of each player's own ROM.
@@ -76,7 +80,9 @@ The program lays its files out like the examples here. A file that says the same
 | `start.spawn` | The spawn he starts at there | `start` |
 | `start.link` | `child` or `adult` | `child` |
 | `start.time` | The time of day | `10:00` |
-| `start.all_items` | Every item, upgrade and song, for trying things out | no |
+| `start.hearts` | How many hearts he has | 3 |
+| `start.has` | What he has already: `["master_sword", "hylian_shield", "bow"]`, by the names things `give`. He wears what can be worn; the first three that go on a C button are on one | nothing |
+| `start.all_items` | Every item, upgrade and song, for trying things out. Not keys, maps and compasses: a locked door stays locked | no |
 | `facts` | What the story remembers ([below](#facts)) | none |
 
 ## place.json

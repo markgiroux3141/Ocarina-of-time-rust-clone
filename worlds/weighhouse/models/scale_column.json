@@ -1,0 +1,127 @@
+{
+ "about": "The column the great scales stand on, with the dial in front.",
+ "theme": "lon_lon_buildings",
+ "grounded": 0.3,
+ "parts": [
+  {
+   "round": [
+    [74, 0],
+    [74, 22]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:drum_stone",
+   "fit": [2, 1]
+  },
+  {
+   "round": [
+    [74, 22],
+    [60, 30],
+    [60, 44],
+    [46, 56],
+    [36, 70]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:rough_stone",
+   "fit": [6, 0]
+  },
+  {
+   "round": [
+    [36, 70],
+    [36, 610]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:shaft_stone",
+   "fit": [2, 4]
+  },
+  {
+   "round": [
+    [36, 610],
+    [46, 622],
+    [58, 650]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:rough_stone",
+   "fit": [5, 1]
+  },
+  {
+   "round": [
+    [58, 650],
+    [58, 668]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:drum_stone",
+   "fit": [2, 1]
+  },
+  {
+   "round": [
+    [58, 668],
+    [30, 680],
+    [0, 680]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:rough_stone",
+   "fit": [3, 3]
+  },
+  {
+   "round": [
+    [38, 300],
+    [42, 304],
+    [42, 326],
+    [38, 330]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:band",
+   "fit": [8, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [38, 540],
+    [42, 544],
+    [42, 566],
+    [38, 570]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:band",
+   "fit": [8, 1],
+   "solid": false
+  },
+  {
+   "box": [156, 10, 72],
+   "at": [0, -66, 28],
+   "material": "own:board_edge",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:timber_long",
+     "fit": [2, 1]
+    },
+    "back": {
+     "material": "own:timber_long",
+     "fit": [2, 1]
+    }
+   }
+  },
+  {
+   "box": [142, 4, 58],
+   "at": [0, -73, 35],
+   "material": "own:band",
+   "fit": [0, 1],
+   "faces": {
+    "back": {
+     "material": "own:dial",
+     "fit": [2, 1]
+    }
+   },
+   "solid": false
+  }
+ ]
+}

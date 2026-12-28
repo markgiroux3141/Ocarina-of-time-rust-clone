@@ -1,0 +1,19 @@
+{
+ "about": "The hole in the wall a rope runs through.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [64, 8, 64],
+   "at": [0, 4, -32],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "faces": {
+    "front": {
+     "material": "own:slot",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  }
+ ]
+}

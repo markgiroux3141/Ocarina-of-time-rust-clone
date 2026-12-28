@@ -14,17 +14,21 @@ use std::path::Path;
 
 use anyhow::Result;
 use eng_input::pad::PadState;
+use glam::Vec3;
 use kit_world::play::scripted_input;
 
 use session::{Session, Start};
 
 /// The picture after what's held on the `pad`, update by update, without a window. (A game saved
 /// meanwhile isn't written.)
-pub fn picture(start: Start, pad: &[PadState], to: &Path) -> Result<()> {
+pub fn picture(start: Start, pad: &[PadState], view: Option<(Vec3, Vec3)>, to: &Path) -> Result<()> {
     const SIZE: (u32, u32) = (960, 720);
     let mut s = Session::new(start)?;
     let mut prev = PadState::default();
-    for &cur in pad {
+    for (k, &cur) in pad.iter().enumerate() {
+        if let Some((eye, at)) = view.filter(|_| k + 2 == pad.len().max(2)) {
+            s.play.watch(eye, at, 100);
+        }
         s.play.tick_with(scripted_input(prev, cur));
         prev = cur;
     }

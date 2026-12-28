@@ -1,0 +1,95 @@
+{
+ "about": "The toll scale's beam.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [150, 9, 12],
+   "at": [0, 0, -6],
+   "material": "own:band",
+   "fit": [6, 1],
+   "solid": false
+  },
+  {
+   "box": [26, 13, 20],
+   "at": [0, 0, -10],
+   "material": "own:sleeve",
+   "fit": [2, 1],
+   "faces": {
+    "top": {
+     "material": "own:band",
+     "fit": [1, 1]
+    },
+    "bottom": {
+     "material": "own:band",
+     "fit": [1, 1]
+    },
+    "ends": {
+     "material": "own:iron_bar",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "round": [
+    [0, -5],
+    [8, -5],
+    [8, 5],
+    [0, 5]
+   ],
+   "sides": 8,
+   "at": [-70, 0, 0],
+   "material": "own:band",
+   "fit": [2, 1],
+   "faces": {
+    "top": {
+     "material": "own:weight_top",
+     "fit": [2, 2]
+    },
+    "bottom": {
+     "material": "own:weight_top",
+     "fit": [2, 2]
+    }
+   },
+   "turn": [90, 0, 0],
+   "solid": false
+  },
+  {
+   "round": [
+    [0, -5],
+    [8, -5],
+    [8, 5],
+    [0, 5]
+   ],
+   "sides": 8,
+   "at": [70, 0, 0],
+   "material": "own:band",
+   "fit": [2, 1],
+   "faces": {
+    "top": {
+     "material": "own:weight_top",
+     "fit": [2, 2]
+    },
+    "bottom": {
+     "material": "own:weight_top",
+     "fit": [2, 2]
+    }
+   },
+   "turn": [90, 0, 0],
+   "solid": false
+  },
+  {
+   "round": [
+    [10, 10],
+    [12, 14],
+    [5, 24],
+    [0, 30]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:band",
+   "fit": [2, 1],
+   "solid": false
+  }
+ ]
+}

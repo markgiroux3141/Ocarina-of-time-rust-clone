@@ -1,0 +1,13 @@
+{
+ "about": "The bronze edge of a shaft.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [300, 14, 5],
+   "at": [0, 0, 0],
+   "material": "own:band",
+   "fit": [0, 1],
+   "solid": false
+  }
+ ]
+}

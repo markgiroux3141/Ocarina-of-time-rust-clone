@@ -5,4 +5,5 @@
 __pycache__/
 # made from shape.json, with the ROM's textures
 /worlds/*/places/*/model
+/worlds/*/models/*/
 /worlds/*/.deleted

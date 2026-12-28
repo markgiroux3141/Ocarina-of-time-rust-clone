@@ -178,6 +178,7 @@ impl App {
                 noise_ui(ui, &mut o.noise);
             });
             section(ui, "ins walls", "Walls", None, true, |ui| {
+                field(ui, "Style", Some("The wall style of this room's walls, and of every region's that doesn't say"), |ui| style_combo(ui, "outline walls", &mut o.walls, &styles, "theme rules"));
                 strips_ui(ui, "outline", &self.theme, &mut o.wall_edge, &mut o.wall_foot, "the wall's own");
             });
             section(ui, "ins ceiling", "Ceiling", (o.ceiling.is_some() || over.is_some()).then(|| "enclosed".to_string()), false, |ui| {
@@ -185,6 +186,10 @@ impl App {
                     widgets::hint(ui, format!("Under {name}'s slab: the ceiling is {gap:.0} over this floor (move {name} or change its slab to change it). This storey's own ceiling, below, counts only when it's the top one."));
                 }
                 ceiling_ui(ui, &mut o.ceiling, false, &styles);
+                if o.ceiling.is_some() || over.is_some() {
+                    let made_of: Vec<String> = floors.iter().chain(styles.iter().filter(|s| !floors.contains(s))).cloned().collect();
+                    field(ui, "Made of", Some("What the ceiling is made of"), |ui| style_combo(ui, "ceiling of", &mut o.ceiling_of, &made_of, "the theme's ceiling"));
+                }
             });
             self.growth_section(ui);
             let n = self.doc.outline.nodes.len();
@@ -1213,7 +1218,7 @@ fn ceiling_ui(ui: &mut egui::Ui, c: &mut Option<Ceiling>, region: bool, styles: 
             ("Where a skylight's shaft ends, open to the sky. Automatic: a way over the highest ceiling", "auto")
         };
         field(ui, "Roof", Some(tip), |ui| own_num(ui, &mut cv.roof, cv.height, 1.0, -5000.0..=10000.0, what));
-        field(ui, "Walls", Some("The wall style of the walls it adds (round a skylight, over a cave's mouth). The ceiling itself is always the theme's ceiling rock"), |ui| style_combo(ui, "ceiling style", &mut cv.style, styles, "theme's rock"));
+        field(ui, "Walls", Some("The wall style of the walls it adds (round a skylight, over a cave's mouth)"), |ui| style_combo(ui, "ceiling style", &mut cv.style, styles, "theme's rock"));
     }
     *c != before
 }

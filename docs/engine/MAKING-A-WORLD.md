@@ -99,6 +99,8 @@ For a door that opens when everything in a room is beaten, choose `room_3.cleare
 - **What runs along a wall:** *Edge* is what lies along its top, *Foot* along its bottom: the grass of any of the original's cliffs, moss, a
   frieze, or *none*. They go on every kind of wall, keep their size and follow slopes. Set them for the whole place on its outline
   (under *Walls*), or on one region.
+- **One room unlike the others:** select the room's ground. *Style* under *Walls* is what all its walls are, *Made of* under *Ceiling* its
+  ceiling: a plastered hall over a brick cellar, in one place.
 - **Tall walls:** with *Walls* on *Parts*, as new places are, rock looks the same at any height. The other choices are the older ways.
 - **Other colours:** the spots of paint beside a floor's or a wall's name draw it in another place's colours, and *Colours* in the level
   settings does it for the whole place.
@@ -119,6 +121,11 @@ and colours, so paint at 32 or 64 pixels a side if you want to say where each on
 - **Across** is how many units one repeat takes. *Underfoot* is how it sounds and feels to walk on.
 - Paint it in another program and save: the editor sees it within a second and makes the places again that use it.
 - Deleting one moves its file into the world's `.deleted`. Wherever it was used, the editor says so.
+
+### Your own models
+
+A counter, a bell, a pair of scales: a text file in the world's `models` folder puts it together from boxes and turned outlines
+([MODELS.md](MODELS.md)). It's then under K (Props) with the other pieces, and things with a script can have it.
 
 ## What to put in it
 

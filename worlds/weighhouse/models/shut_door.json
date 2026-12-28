@@ -1,0 +1,88 @@
+{
+ "about": "A door boarded up.",
+ "theme": "lon_lon_buildings",
+ "grounded": 0.25,
+ "parts": [
+  {
+   "box": [112, 10, 140],
+   "at": [0, 5, 0],
+   "material": "own:timber",
+   "fit": [0, 0],
+   "faces": {
+    "front": {
+     "material": "own:door_dark",
+     "fit": [2, 1]
+    }
+   }
+  },
+  {
+   "box": [16, 16, 150],
+   "at": [-60, 8, 0],
+   "material": "own:rough_stone",
+   "fit": [0, 0],
+   "solid": false
+  },
+  {
+   "box": [16, 16, 150],
+   "at": [60, 8, 0],
+   "material": "own:rough_stone",
+   "fit": [0, 0],
+   "solid": false
+  },
+  {
+   "box": [144, 18, 20],
+   "at": [0, 9, 140],
+   "material": "own:rough_stone",
+   "fit": [0, 0],
+   "faces": {
+    "front": {
+     "material": "own:drum_stone",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [130, 5, 20],
+   "at": [0, 13.5, 28],
+   "material": "own:board_edge",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:plank_nailed",
+     "fit": [1, 1]
+    }
+   },
+   "turn": [0, -12, 0],
+   "solid": false
+  },
+  {
+   "box": [130, 5, 20],
+   "at": [0, 13.5, 64],
+   "material": "own:board_edge",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:plank_nailed",
+     "fit": [1, 1]
+    }
+   },
+   "turn": [0, 9, 0],
+   "solid": false
+  },
+  {
+   "box": [130, 5, 20],
+   "at": [0, 13.5, 100],
+   "material": "own:board_edge",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:plank_nailed",
+     "fit": [1, 1]
+    }
+   },
+   "turn": [0, -7, 0],
+   "solid": false
+  }
+ ]
+}

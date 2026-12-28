@@ -9,11 +9,11 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::Arc;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use eng_asset::MemSource;
 use glam::Vec3;
 use kit_project::conversation::original_text;
-use kit_project::{Age, Asset, Board, CLEARED, Catalogue, DEFAULT_SPAWN, Kind, NewGame, Place, Problem, Project, SCRIPT, Value, nearest, room_of};
+use kit_project::{Age, Asset, Board, CLEARED, Catalogue, DEFAULT_SPAWN, Kind, NewGame, OWN, OWN_MODELS, Place, Problem, Project, SCRIPT, Value, nearest, room_of};
 
 use crate::audio::{NA_BGM_NO_MUSIC, NATURE_ID_NONE};
 use crate::conversation::{TALKED, Talk, line_message, talk_of};
@@ -75,6 +75,11 @@ impl World {
         pack.assets.layer(Box::new(records.clone()));
         let original = pack.scene_table()?;
         let mut w = World { assets: Arc::new(GameAssets::load(pack, overlays)?), records, problems: project.check(), notes: Vec::new(), entrances: BTreeMap::new(), places: Vec::new() };
+        for name in &project.models {
+            if let Err(e) = w.add_model(project, name) {
+                w.problems.push(Problem { file: format!("{OWN_MODELS}/{name}/level.json"), what: format!("{e:#}") });
+            }
+        }
         for (id, place) in &project.places {
             if let Err(e) = w.add(project, id, place, &original) {
                 let file = if place.original.is_some() { format!("places/{id}/place.json") } else { format!("places/{id}/{}/level.json", place.model) };
@@ -82,6 +87,11 @@ impl World {
                 if place.original.is_some() || project.model_folder(id).is_some_and(|m| m.join("level.json").is_file()) {
                     w.problems.push(Problem { file, what: format!("{e:#}") });
                 }
+            }
+        }
+        for name in &project.info.start.has {
+            if w.starting_item(name).is_none() {
+                w.problems.push(Problem { file: "project.json".into(), what: format!("start: has: there's no item \"{name}\"{}", nearest(name, crate::item_names::names()[0].iter().map(|n| n.to_string()).collect::<Vec<_>>().iter())) });
             }
         }
         let kinds = w.assets.overlays.catalogue();
@@ -101,6 +111,22 @@ impl World {
         let unused = project.scripts.keys().filter(|s| !used.contains(*s));
         w.notes.extend(unused.map(|s| Problem { file: format!("scripts/{s}.{SCRIPT}"), what: "no thing has this script".into() }));
         Ok(w)
+    }
+
+    /// One of the project's own models, among the original's as `own/<name>`: what's drawn, and its shape.
+    fn add_model(&self, project: &Project, name: &str) -> Result<()> {
+        let folder = project.own_model_folder(name);
+        // (`check` has said it if it isn't there)
+        if !folder.join("level.json").is_file() {
+            return Ok(());
+        }
+        let m = place_model::read(&folder)?;
+        let drawn = m.rooms.into_iter().flat_map(|r| r.entries).find_map(|e| e.opa.or(e.xlu)).context("there's nothing to see in it")?;
+        self.records.put(&keys::mesh(OWN, name), &drawn)?;
+        if !m.collision.polys.is_empty() {
+            self.records.put(&keys::collision(OWN, name), &m.collision)?;
+        }
+        Ok(())
     }
 
     /// Where the numbers in the ground of `place` lead.
@@ -268,6 +294,10 @@ impl World {
         let all: Vec<String> = pack.names(prefix).iter().map(|n| n[prefix.len()..].to_string()).collect();
         // In another file, or spelled otherwise.
         let elsewhere = all.iter().find(|n| n.split_once('/').is_some_and(|(_, n)| n == name)).map(|n| format!("; it's {n}"));
+        if file == OWN {
+            let mine: Vec<String> = all.iter().filter(|n| n.starts_with("own/")).cloned().collect();
+            return Err(format!("this world has no {what} \"{whole}\"{}", nearest(&whole, mine.iter())));
+        }
         Err(format!("the original has no {what} \"{whole}\"{}", elsewhere.unwrap_or_else(|| nearest(&whole, all.iter()))))
     }
 
@@ -337,11 +367,53 @@ impl World {
         self.places.get(scene_id.checked_sub(FIRST_PLACE)? as usize).map(String::as_str)
     }
 
+    /// Gives him what he starts with, on him or on the next free C button.
+    fn start_with(&self, s: &mut SaveContext, name: &str) -> Result<()> {
+        use crate::item::*;
+        let Some(item) = self.starting_item(name) else { bail!("start: has: there's no item \"{name}\"") };
+        item_give(s, None, item);
+        match item {
+            ITEM_SWORD_KOKIRI..=ITEM_SWORD_BIGGORON => s.equip_from_pause_menu(EQUIP_TYPE_SWORD, (item - ITEM_SWORD_KOKIRI) as u16 + 1),
+            ITEM_SHIELD_DEKU..=ITEM_SHIELD_MIRROR => s.inventory_change_equipment(EQUIP_TYPE_SHIELD, (item - ITEM_SHIELD_DEKU) as u16 + 1),
+            _ => {
+                // (a bag comes with what goes in it, and that's what a C button takes)
+                let item = if (ITEM_BOMB_BAG_20..=ITEM_BOMB_BAG_40).contains(&item) { ITEM_BOMB } else { item };
+                let at = slot(item);
+                if let (Some(&there), Some(b)) = (s.inventory.items.get(at), (0..3).find(|&b| s.equips.button_items[b + 1] == ITEM_NONE))
+                    && there == item
+                    && !s.equips.c_button_slots.contains(&(at as u8))
+                {
+                    s.equips.button_items[b + 1] = item;
+                    s.equips.c_button_slots[b] = at as u8;
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn starting_item(&self, name: &str) -> Option<u8> {
+        if name == "master_sword" {
+            return Some(crate::item::ITEM_SWORD_MASTER);
+        }
+        self.assets.items.get_item(crate::item_names::given(name)?).map(|g| g.item_id)
+    }
+
     /// The save a new game starts with.
     pub fn new_game(&self, start: &NewGame) -> Result<SaveContext> {
         let e = self.entrance(&start.place, &start.spawn).with_context(|| format!("a new game can't start at \"{}\" in \"{}\"", start.spawn, start.place))?;
         let (adult, time) = (start.link == Age::Adult, start.time.game_clock());
         let mut s = if start.all_items { SaveContext::debug(e, adult, time) } else { SaveContext::new(e, adult, time) };
+        if start.all_items {
+            // (the debug save has 8 keys for every dungeon, and their maps: a locked door here is to be locked)
+            s.inventory.dungeon_keys = [-1; 19];
+            s.inventory.dungeon_items = [0; 20];
+        } else {
+            let hearts = start.hearts.clamp(1, 20) as i16 * 0x10;
+            (s.health_capacity, s.health) = (hearts, hearts);
+        }
+        for name in &start.has {
+            self.start_with(&mut s, name)?;
+        }
         // File 2, as the file select made it (`Sram_InitSave`).
         s.file_num = 1;
         s.newf = *b"ZELDAZ";

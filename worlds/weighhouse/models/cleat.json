@@ -1,0 +1,27 @@
+{
+ "about": "What the rope is made fast to.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [50, 10, 16],
+   "at": [0, 5, 20],
+   "material": "own:iron_face",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [10, 22, 10],
+   "at": [-14, 14, 22],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [10, 22, 10],
+   "at": [14, 14, 22],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  }
+ ]
+}

@@ -1,0 +1,116 @@
+{
+ "about": "A pan of the great scales, and its chain up to the ceiling.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [290, 300, 20],
+   "at": [0, 0, -20],
+   "material": "own:band",
+   "fit": [9, 1],
+   "faces": {
+    "top": {
+     "material": "own:pan_quarter",
+     "fit": [2, 2]
+    },
+    "bottom": {
+     "material": "own:pan_quarter",
+     "fit": [2, 2]
+    }
+   }
+  },
+  {
+   "round": [
+    [0, -60],
+    [60, -52],
+    [120, -20]
+   ],
+   "sides": 12,
+   "at": [0, 0, 0],
+   "material": "own:bowl",
+   "fit": [3, 1],
+   "faces": {
+    "bottom": {
+     "material": "own:weight_top",
+     "fit": [2, 2]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [12, 12, 18],
+   "at": [-134, -140, 0],
+   "material": "own:iron_face",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [12, 12, 18],
+   "at": [-134, 140, 0],
+   "material": "own:iron_face",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [12, 12, 18],
+   "at": [134, -140, 0],
+   "material": "own:iron_face",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [12, 12, 18],
+   "at": [134, 140, 0],
+   "material": "own:iron_face",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "cross": [20, 335.3],
+   "at": [-134, -140, 16],
+   "material": "own:chain",
+   "across": 20,
+   "turn": [-32.12, 0, -43.75]
+  },
+  {
+   "cross": [20, 335.3],
+   "at": [-134, 140, 16],
+   "material": "own:chain",
+   "across": 20,
+   "turn": [-32.12, 0, -136.25]
+  },
+  {
+   "cross": [20, 335.3],
+   "at": [134, -140, 16],
+   "material": "own:chain",
+   "across": 20,
+   "turn": [-32.12, 0, 43.75]
+  },
+  {
+   "cross": [20, 335.3],
+   "at": [134, 140, 16],
+   "material": "own:chain",
+   "across": 20,
+   "turn": [-32.12, 0, 136.25]
+  },
+  {
+   "round": [
+    [10, 296],
+    [24, 296],
+    [28, 306],
+    [24, 316],
+    [10, 316]
+   ],
+   "sides": 12,
+   "at": [0, 0, 0],
+   "material": "own:band",
+   "fit": [4, 1],
+   "solid": false
+  },
+  {
+   "cross": [30, 1500],
+   "at": [0, 0, 314],
+   "material": "own:chain",
+   "across": 30
+  }
+ ]
+}

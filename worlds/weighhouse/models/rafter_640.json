@@ -1,0 +1,13 @@
+{
+ "about": "A beam under a ceiling.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [640, 34, 40],
+   "at": [0, 0, -40],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "solid": false
+  }
+ ]
+}

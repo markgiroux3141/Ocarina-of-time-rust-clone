@@ -1,0 +1,524 @@
+{
+ "like": "forest_temple",
+ "music": "spirit_temple",
+ "spawns": {
+  "start": {
+   "at": [0, 0, 510],
+   "facing": 0,
+   "room": 0
+  },
+  "hall": {
+   "at": [0, 0, -60],
+   "facing": 0,
+   "room": 1
+  },
+  "west": {
+   "at": [-400, -355, -420],
+   "facing": 180,
+   "room": 1
+  },
+  "counting": {
+   "at": [-640, -360, -380],
+   "facing": 270,
+   "room": 2
+  },
+  "sorting": {
+   "at": [-980, -360, -970],
+   "facing": 0,
+   "room": 3
+  },
+  "shaft": {
+   "at": [-710, -360, -170],
+   "facing": 180,
+   "room": 4
+  },
+  "landing": {
+   "at": [-600, 0, -60],
+   "facing": 270,
+   "room": 4
+  },
+  "back": {
+   "at": [-440, 0, -110],
+   "facing": 90,
+   "room": 1
+  }
+ },
+ "things": [
+  {
+   "id": "d_porch",
+   "prefab": "sliding_doors/castle",
+   "at": [0, 0, 20],
+   "rooms": [0, 1],
+   "settings": {
+    "opens_behind_when": "toll.on"
+   }
+  },
+  {
+   "id": "d_low",
+   "prefab": "sliding_doors/castle",
+   "at": [-520, -360, -380],
+   "facing": 270,
+   "rooms": [1, 2],
+   "settings": {
+    "opens_behind_when": "pan_w.count = -1"
+   }
+  },
+  {
+   "id": "d_sort",
+   "prefab": "sliding_doors/castle",
+   "at": [-980, -360, -920],
+   "rooms": [2, 3],
+   "settings": {
+    "opens_when": "room_3.cleared"
+   }
+  },
+  {
+   "id": "d_shaft",
+   "prefab": "sliding_doors/castle",
+   "at": [-710, -360, -220],
+   "facing": 180,
+   "rooms": [2, 4],
+   "settings": {
+    "needs_key": true
+   }
+  },
+  {
+   "id": "d_back",
+   "prefab": "sliding_doors/castle",
+   "at": [-520, 0, -110],
+   "facing": 270,
+   "rooms": [1, 4],
+   "settings": {
+    "opens_when": "rope.on",
+    "opens_behind_when": "rope.on"
+   }
+  },
+  {
+   "id": "pan_w",
+   "prefab": "scripted/ground",
+   "at": [-350, 0, -485],
+   "rooms": [1],
+   "settings": {
+    "script": "pan",
+    "model": "own/pan_laden",
+    "shape": "own/pan_laden",
+    "scale": 1,
+    "values": {
+     "side": 1
+    }
+   }
+  },
+  {
+   "id": "pan_e",
+   "prefab": "scripted/ground",
+   "at": [350, 0, -485],
+   "rooms": [1],
+   "settings": {
+    "script": "pan",
+    "model": "own/pan",
+    "shape": "own/pan",
+    "scale": 1,
+    "values": {
+     "side": -1
+    }
+   }
+  },
+  {
+   "id": "beam",
+   "prefab": "scripted/figure",
+   "at": [0, 760, -490],
+   "rooms": [1],
+   "settings": {
+    "script": "beam",
+    "model": "own/beam",
+    "scale": 1,
+    "radius": 0,
+    "height": 60,
+    "shadow": 0,
+    "stands": false,
+    "values": {
+     "most": 11
+    }
+   }
+  },
+  {
+   "id": "needle",
+   "prefab": "scripted/figure",
+   "at": [0, 86, -412],
+   "rooms": [1],
+   "settings": {
+    "script": "beam",
+    "model": "own/needle",
+    "scale": 1,
+    "radius": 0,
+    "height": 60,
+    "shadow": 0,
+    "stands": false,
+    "values": {
+     "most": 48
+    }
+   }
+  },
+  {
+   "id": "weight_b",
+   "prefab": "scripted/ground",
+   "at": [410, 580, -560],
+   "rooms": [1],
+   "settings": {
+    "script": "weight_b",
+    "model": "own/great_weight",
+    "shape": "own/great_weight",
+    "scale": 1
+   }
+  },
+  {
+   "id": "ropes",
+   "prefab": "scripted/figure",
+   "at": [410, 860, -560],
+   "rooms": [1],
+   "settings": {
+    "script": "gone_with_rope",
+    "model": "own/ropes",
+    "scale": 1,
+    "radius": 0,
+    "height": 60,
+    "shadow": 0,
+    "stands": false
+   }
+  },
+  {
+   "id": "rope",
+   "prefab": "scripted/figure",
+   "at": [-980, 40, -60],
+   "rooms": [4],
+   "settings": {
+    "script": "rope",
+    "model": "own/rope_down",
+    "scale": 1,
+    "radius": 22,
+    "height": 220,
+    "shadow": 0,
+    "stands": false
+   }
+  },
+  {
+   "id": "rope_above",
+   "prefab": "scripted/figure",
+   "at": [-540, 240, -110],
+   "rooms": [4],
+   "settings": {
+    "script": "gone_with_rope",
+    "model": "own/rope_above",
+    "scale": 1,
+    "radius": 0,
+    "height": 60,
+    "shadow": 0,
+    "stands": false
+   }
+  },
+  {
+   "id": "toll",
+   "prefab": "scripted/ground",
+   "at": [-161, 0, 95],
+   "rooms": [0],
+   "settings": {
+    "script": "toll",
+    "model": "own/toll_pan",
+    "shape": "own/toll_pan",
+    "scale": 1
+   }
+  },
+  {
+   "id": "toll_beam",
+   "prefab": "scripted/figure",
+   "at": [-92, 190, 58],
+   "rooms": [0],
+   "settings": {
+    "script": "toll_beam",
+    "model": "own/toll_beam",
+    "scale": 1,
+    "radius": 0,
+    "height": 60,
+    "shadow": 0,
+    "stands": false
+   }
+  },
+  {
+   "id": "toll_other",
+   "prefab": "scripted/figure",
+   "at": [-22, 100, 58],
+   "rooms": [0],
+   "settings": {
+    "script": "toll_other",
+    "model": "own/toll_other",
+    "scale": 1,
+    "radius": 0,
+    "height": 60,
+    "shadow": 0,
+    "stands": false
+   }
+  },
+  {
+   "id": "block",
+   "prefab": "blocks/small",
+   "at": [-161, 0, 335],
+   "rooms": [0]
+  },
+  {
+   "id": "sign",
+   "prefab": "signs/square",
+   "at": [96, 0, 150],
+   "facing": 190,
+   "rooms": [0],
+   "settings": {
+    "says": "THE ROYAL WEIGHHOUSE\n\nNothing passes this door\nwithout its weight."
+   }
+  },
+  {
+   "id": "lamp_0",
+   "prefab": "torches/golden",
+   "at": [-150, 0, -240],
+   "rooms": [1],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "lamp_1",
+   "prefab": "torches/golden",
+   "at": [150, 0, -240],
+   "rooms": [1],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "lamp_2",
+   "prefab": "torches/golden",
+   "at": [-180, 0, -800],
+   "rooms": [1],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "lamp_3",
+   "prefab": "torches/golden",
+   "at": [180, 0, -800],
+   "rooms": [1],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "porch_lamp_0",
+   "prefab": "torches/golden",
+   "at": [-100, 0, 440],
+   "rooms": [0],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "porch_lamp_1",
+   "prefab": "torches/golden",
+   "at": [100, 0, 440],
+   "rooms": [0],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "count_lamp_0",
+   "prefab": "torches/golden",
+   "at": [-1000, -360, -280],
+   "rooms": [2],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "count_lamp_1",
+   "prefab": "torches/golden",
+   "at": [-570, -360, -460],
+   "rooms": [2],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "sort_lamp_0",
+   "prefab": "torches/golden",
+   "at": [-1155, -360, -985],
+   "rooms": [3],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "sort_lamp_1",
+   "prefab": "torches/golden",
+   "at": [-605, -360, -1440],
+   "rooms": [3],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "shaft_lamp",
+   "prefab": "torches/golden",
+   "at": [-800, -34, -60],
+   "rooms": [4],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "shaft_light",
+   "prefab": "torches/golden",
+   "at": [-960, -210, 60],
+   "rooms": [4],
+   "settings": {
+    "lit": true
+   }
+  },
+  {
+   "id": "k3",
+   "prefab": "chests/small",
+   "at": [-600, -520, -850],
+   "facing": 180,
+   "rooms": [2],
+   "settings": {
+    "holds": "small_key"
+   }
+  },
+  {
+   "id": "k1",
+   "prefab": "chests/small",
+   "at": [-880, -360, -1450],
+   "facing": 180,
+   "rooms": [3],
+   "settings": {
+    "holds": "small_key",
+    "appears_when": "room_3.cleared"
+   }
+  },
+  {
+   "id": "liz_a",
+   "prefab": "enemies/lizalfos",
+   "at": [-960, -360, -1240],
+   "facing": 180,
+   "rooms": [3],
+   "settings": {
+    "takes_turns": true
+   }
+  },
+  {
+   "id": "liz_b",
+   "prefab": "enemies/lizalfos",
+   "at": [-800, -360, -1340],
+   "facing": 180,
+   "rooms": [3],
+   "settings": {
+    "takes_turns": true
+   }
+  },
+  {
+   "id": "octorok",
+   "prefab": "enemies/octorok",
+   "at": [-740, -374, -760],
+   "facing": 180,
+   "rooms": [2]
+  },
+  {
+   "id": "bat_a",
+   "prefab": "enemies/keese",
+   "at": [-700, -60, 100],
+   "rooms": [4]
+  },
+  {
+   "id": "pot_a",
+   "prefab": "pots/dungeon",
+   "at": [-440, 0, -60],
+   "rooms": [1],
+   "settings": {
+    "holds": "recovery_heart"
+   }
+  },
+  {
+   "id": "pot_b",
+   "prefab": "pots/dungeon",
+   "at": [440, 0, -60],
+   "rooms": [1],
+   "settings": {
+    "holds": "arrow"
+   }
+  },
+  {
+   "id": "pot_c",
+   "prefab": "pots/dungeon",
+   "at": [-460, 0, -150],
+   "rooms": [1]
+  },
+  {
+   "id": "pot_d",
+   "prefab": "pots/dungeon",
+   "at": [-1060, -360, -300],
+   "rooms": [2],
+   "settings": {
+    "holds": "recovery_heart"
+   }
+  },
+  {
+   "id": "pot_e",
+   "prefab": "pots/dungeon",
+   "at": [-1060, -360, -345],
+   "rooms": [2],
+   "settings": {
+    "holds": "blue_rupee"
+   }
+  },
+  {
+   "id": "pot_f",
+   "prefab": "pots/dungeon",
+   "at": [-1100, -360, -980],
+   "rooms": [3],
+   "settings": {
+    "holds": "recovery_heart"
+   }
+  },
+  {
+   "id": "pot_g",
+   "prefab": "pots/dungeon",
+   "at": [-650, -360, -1505],
+   "rooms": [3]
+  },
+  {
+   "id": "pot_h",
+   "prefab": "pots/dungeon",
+   "at": [-565, 0, 275],
+   "rooms": [4],
+   "settings": {
+    "holds": "arrow"
+   }
+  },
+  {
+   "id": "pot_i",
+   "prefab": "pots/dungeon",
+   "at": [-570, 0, -180],
+   "rooms": [4],
+   "settings": {
+    "holds": "arrow"
+   }
+  },
+  {
+   "id": "pot_j",
+   "prefab": "pots/dungeon",
+   "at": [-975, -135, 275],
+   "rooms": [4],
+   "settings": {
+    "holds": "recovery_heart"
+   }
+  }
+ ]
+}

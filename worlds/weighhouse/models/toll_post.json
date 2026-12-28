@@ -1,0 +1,63 @@
+{
+ "about": "The toll scale's post.",
+ "theme": "lon_lon_buildings",
+ "grounded": 0.25,
+ "parts": [
+  {
+   "round": [
+    [26, 0],
+    [26, 10]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:band",
+   "fit": [4, 1]
+  },
+  {
+   "round": [
+    [26, 10],
+    [14, 20],
+    [9, 30]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:weight_top",
+   "fit": [2, 2]
+  },
+  {
+   "round": [
+    [9, 30],
+    [9, 178]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:bronze_shaft",
+   "fit": [1, 2]
+  },
+  {
+   "round": [
+    [9, 88],
+    [13, 92],
+    [13, 100],
+    [9, 104]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:band",
+   "fit": [3, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [9, 176],
+    [15, 182],
+    [0, 190]
+   ],
+   "sides": 8,
+   "at": [0, 0, 0],
+   "material": "own:band",
+   "fit": [3, 1],
+   "solid": false
+  }
+ ]
+}

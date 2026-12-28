@@ -18,6 +18,7 @@ pub mod kit;
 pub mod lines;
 pub mod map;
 pub mod mesh;
+pub mod models;
 pub mod noise;
 pub mod openings;
 pub mod own;

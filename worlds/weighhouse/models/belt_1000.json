@@ -1,0 +1,19 @@
+{
+ "about": "A ledge along a wall.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "box": [1000, 16, 28],
+   "at": [0, 8, 0],
+   "material": "own:timber_long",
+   "fit": [0, 1],
+   "faces": {
+    "front": {
+     "material": "own:moulding",
+     "fit": [0, 1]
+    }
+   },
+   "solid": false
+  }
+ ]
+}

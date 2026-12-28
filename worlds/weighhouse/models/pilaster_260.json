@@ -1,0 +1,60 @@
+{
+ "about": "A pilaster on a stone foot.",
+ "theme": "lon_lon_buildings",
+ "grounded": 0.25,
+ "parts": [
+  {
+   "box": [54, 26, 70],
+   "at": [0, 13, 0],
+   "material": "own:rough_stone",
+   "fit": [0, 0],
+   "faces": {
+    "front": {
+     "material": "own:foot_stone",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [40, 18, 140],
+   "at": [0, 9, 70],
+   "material": "own:timber",
+   "fit": [1, 0],
+   "faces": {
+    "front": {
+     "material": "own:pilaster_shaft",
+     "fit": [1, 0]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [46, 22, 14],
+   "at": [0, 11, 70],
+   "material": "own:band",
+   "fit": [0, 1],
+   "solid": false
+  },
+  {
+   "box": [50, 26, 50],
+   "at": [0, 13, 210],
+   "material": "own:rough_stone",
+   "fit": [0, 0],
+   "faces": {
+    "front": {
+     "material": "own:cap_stone",
+     "fit": [1, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [46, 22, 14],
+   "at": [0, 11, 196],
+   "material": "own:band",
+   "fit": [0, 1],
+   "solid": false
+  }
+ ]
+}

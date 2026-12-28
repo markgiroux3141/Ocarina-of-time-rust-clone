@@ -1,0 +1,113 @@
+{
+ "about": "The other pan, with its weight.",
+ "theme": "lon_lon_buildings",
+ "parts": [
+  {
+   "round": [
+    [0, -14],
+    [18, -12],
+    [30, -2],
+    [32, 4]
+   ],
+   "sides": 12,
+   "at": [0, 0, 0],
+   "material": "own:bowl",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [32, 4],
+    [28, 0],
+    [0, -2]
+   ],
+   "sides": 12,
+   "at": [0, 0, 0],
+   "material": "own:weight_top",
+   "fit": [2, 2],
+   "solid": false
+  },
+  {
+   "round": [
+    [18.0, 0.0],
+    [19.2, 2.4],
+    [18.0, 4.8],
+    [16.2, 22.2],
+    [12.6, 27.6]
+   ],
+   "sides": 12,
+   "at": [0, 0, 0],
+   "material": "own:weight_body",
+   "fit": [2, 1],
+   "solid": false
+  },
+  {
+   "round": [
+    [12.6, 27.6],
+    [6.0, 30.0],
+    [4.8, 33.6],
+    [0.0, 33.6]
+   ],
+   "sides": 12,
+   "at": [0, 0, 0],
+   "material": "own:weight_top",
+   "fit": [2, 2],
+   "faces": {
+    "sides": {
+     "material": "own:band",
+     "fit": [2, 1]
+    }
+   },
+   "solid": false
+  },
+  {
+   "box": [2.4, 2.4, 10.2],
+   "at": [-6.6, 0.0, 31.2],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [2.4, 2.4, 10.2],
+   "at": [6.6, 0.0, 31.2],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "box": [15.6, 2.4, 2.4],
+   "at": [0.0, 0.0, 40.2],
+   "material": "own:iron_bar",
+   "fit": [1, 1],
+   "solid": false
+  },
+  {
+   "cross": [6, 76.6],
+   "at": [-26, 0, 2],
+   "material": "own:chain",
+   "across": 6,
+   "turn": [-19.86, 0, -90.0]
+  },
+  {
+   "cross": [6, 76.6],
+   "at": [26, 0, 2],
+   "material": "own:chain",
+   "across": 6,
+   "turn": [-19.86, 0, 90.0]
+  },
+  {
+   "cross": [6, 76.6],
+   "at": [0, -26, 2],
+   "material": "own:chain",
+   "across": 6,
+   "turn": [-19.86, 0, 0.0]
+  },
+  {
+   "cross": [6, 76.6],
+   "at": [0, 26, 2],
+   "material": "own:chain",
+   "across": 6,
+   "turn": [-19.86, 0, 180.0]
+  }
+ ]
+}

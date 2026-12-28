@@ -41,10 +41,10 @@ local function methods(of, called, names, prefix)
 	end
 end
 
-methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "show", "scale", "drop", "remove", "get", "set", "path" }, "")
+methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "show", "scale", "tilt", "effect", "link_on", "drop", "remove", "get", "set", "path" }, "")
 methods(link, "link", { "pos", "facing", "hurt" }, "link_")
 
-for _, name in { "get", "set", "is", "sound" } do
+for _, name in { "get", "set", "is", "sound", "where", "shake", "watch" } do
 	world[name] = function(...)
 		if ... == world then
 			error(`write world.{name}(...), with a dot`, 2)

@@ -40,3 +40,33 @@ Its own textures are the two files in `textures`: bricks and cobbles, drawn from
 Open it in the editor like any world. To keep this one as it is, copy its folder into `out\worlds` under another name first.
 A test goes through it (`the_showcase_can_be_gone_through` in the editor's `world/walk.rs`), so moving the vines, the gate,
 the ramp or the ladder may mean changing that too.
+
+## The Weighhouse
+
+A dungeon of its own, not made after one of the original's: the kingdom's old customs house, where everything was weighed and
+nobody trusted the scales. It's for an adult who has the bow and has yet to find the Iron Boots. **Five of its eighteen rooms are built**; the
+doors to the others are boarded up.
+
+`scripts\run\weighhouse.bat` (menu 222) plays it; with `--all-items` Link has the Iron Boots already. `scripts\run\editor.bat weighhouse` opens it.
+
+| Room | What it's for |
+|---|---|
+| The toll porch | Shows the rule of the house on a small scale: what's heavy goes down, and that opens something |
+| The scale hall | The scales, as high as the hall. Everything leads back here, and what hangs where decides which doors can be reached |
+| The drowned counting-house | Under the west pan: tables, and a flooded corner with a chest at the bottom, out of reach without the Iron Boots |
+| The sorting room | Two Lizalfos, one after the other |
+| The west weight shaft | A climb, and the end of the rope that holds up the second weight |
+
+Its furniture, scales and weights are models of its own ([MODELS.md](../docs/engine/MODELS.md)), with some forty pictures of their own, one for each kind of face, and
+the machinery is eight short scripts.
+
+### The way through so far (it gives everything away)
+
+1. Push the block onto the empty pan in the porch.
+2. The west pan lies at the bottom of its shaft, under the old weight. Climb down the ladder to it: there's a door.
+3. The door in the north of the counting-house leads to the Lizalfos, whose chest has the small key for the door in the south. (The chest under the
+   water is for later: that takes the Iron Boots.)
+4. Climb round the shaft to the ledge in the east. The rope is made fast across from it, with a flame in between: shoot an arrow through the flame.
+5. Go back into the hall and look. With both pans level, Link can walk across them. In the Iron Boots he's heavy enough to press either one down.
+
+Five tests play its machinery (`kit_app/tests/weighhouse.rs`).
