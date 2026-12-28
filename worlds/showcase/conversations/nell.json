@@ -1,0 +1,24 @@
+{
+  "lines": [
+    {
+      "when": "barrow.gohma.beaten and not has bomb_bag",
+      "says": "You did it! It's quiet. I slept\nright through till noon.\n\nGrandfather dug with these.\nThere's a cracked wall south of\nhere he never got to.",
+      "gives": "bomb_bag_20"
+    },
+    {
+      "when": "barrow.gohma.beaten",
+      "says": "A cracked wall, in the bluff\nsouth of the house. Mind your\nears."
+    },
+    {
+      "when": "not has kokiri_sword",
+      "says": "You're awake! Did you hear it?\nThree nights now, something has\nbeen scratching under the hill.\n\nThere's a sword in the chest\nby the hearth. Take it. I'd go\nmyself, but somebody has to\nwatch the soup."
+    },
+    {
+      "when": "not has deku_shield",
+      "says": "Tam sits up by the barrow all\nday. Ask him how it opens.\n\nAnd buy a shield first!"
+    },
+    {
+      "says": "Sword, shield... you look like\nsomebody in a story. Off you go."
+    }
+  ]
+}

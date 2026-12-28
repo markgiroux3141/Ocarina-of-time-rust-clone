@@ -103,8 +103,23 @@ pub struct PieceDef {
     /// `Piece::tiles`.
     #[serde(default)]
     pub tiles: bool,
+    /// `Piece::up`.
+    #[serde(default)]
+    pub up: Option<f64>,
+    /// For what stood against something, and has no back in the scene.
+    #[serde(default)]
+    pub finish: Option<Finish>,
     #[serde(default)]
     pub about: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Finish {
+    /// A side that isn't there is the one across from it, turned half round: a pillar's.
+    Turned,
+    /// Every face is there from behind too: a flat grate.
+    Backed,
 }
 
 fn base() -> Value {
@@ -155,6 +170,9 @@ pub struct CollisionSel {
     pub bbox: Option<[[f64; 3]; 2]>,
     #[serde(default)]
     pub none: bool,
+    /// It collides as it's drawn, as this role: what the scene has no collision for (bars, thin posts).
+    #[serde(default)]
+    pub drawn: Option<String>,
     #[serde(default)]
     pub skip: Vec<u64>,
     #[serde(default)]
@@ -258,6 +276,10 @@ pub struct Piece {
     /// wall, it reaches from the floor to the wall's top however tall that is.
     #[serde(default)]
     pub tiles: bool,
+    /// A wall piece that keeps its own size instead of reaching the wall's top (a lamp, a winged
+    /// face): how far above the floor its foot is, unless the prop has a height of its own.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub up: Option<f64>,
     pub about: String,
 }
 
@@ -280,6 +302,22 @@ pub struct Door {
     pub pos: [f64; 3],
     pub exit: u32,
     pub entrance: String,
+    /// Where the way out of the doorway begins (`fronts`). None in a kit cut before there was one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub front: Option<Front>,
+}
+
+/// The front of a doorway, in the piece's frame: where a door stands in it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Front {
+    pub at: [f64; 3],
+    /// Degrees counter-clockwise from the piece's +y: out of the doorway.
+    pub yaw: f64,
+    /// The doorway's floor: how wide it is, and how far in it goes from here.
+    pub width: f64,
+    pub depth: f64,
+    /// Whether the scene had a door in it, and not just an open doorway.
+    pub door: bool,
 }
 
 /// A piece set into a wall (a log tunnel, a crawlspace): the wall's face is y = 0, the opening's
@@ -606,7 +644,7 @@ pub fn cut(manifest: &Manifest, glb: &[u8], collision: &Value) -> Result<Kit, St
         let csel = def.collision.clone().unwrap_or_default();
         let cb = csel.bbox.as_ref().unwrap_or(b);
         let mut col: Vec<([[f64; 3]; 3], [usize; 3], String, u64)> = vec![];
-        for p in polys.iter().filter(|_| !csel.none) {
+        for p in polys.iter().filter(|_| !csel.none && csel.drawn.is_none()) {
             // polys only the camera collides with (the hedge's walls and top: Link wades through)
             if p["ignore_entities"].as_bool() == Some(true) {
                 continue;
@@ -701,6 +739,7 @@ pub fn cut(manifest: &Manifest, glb: &[u8], collision: &Value) -> Result<Kit, St
             source_origin: origin.map(|x| r(x, 1e3)),
             source_yaw: r(yaw.to_degrees(), 1e3),
             tiles: def.tiles,
+            up: def.up,
             about: def.about.clone(),
             ..Default::default()
         };
@@ -747,6 +786,14 @@ pub fn cut(manifest: &Manifest, glb: &[u8], collision: &Value) -> Result<Kit, St
             piece.col_tris.push(ids);
             piece.col_surf.push(si);
         }
+        match def.finish {
+            Some(Finish::Turned) => add_turned(&mut piece),
+            Some(Finish::Backed) => add_backs(&mut piece),
+            None => {}
+        }
+        if let Some(role) = &csel.drawn {
+            collide_as_drawn(&mut piece, role);
+        }
         if let Some(fd) = &def.fill_down {
             fill_down(&mut piece, fd);
         }
@@ -770,7 +817,7 @@ pub fn cut(manifest: &Manifest, glb: &[u8], collision: &Value) -> Result<Kit, St
         piece.bounds = [lo, hi];
         piece.footprint = hull(piece.verts.iter().chain(&piece.col_verts).map(|q| [q[0], q[1]]).collect());
         piece.door = match (&def.door, door_c) {
-            (Some(d), Some(c)) => Some(Door { pos: local(c).map(|x| r(x, 1e3)), exit: d.exit, entrance: d.entrance.clone() }),
+            (Some(d), Some(c)) => Some(Door { pos: local(c).map(|x| r(x, 1e3)), exit: d.exit, entrance: d.entrance.clone(), front: None }),
             _ => None,
         };
         piece.opening = def.opening.as_ref().map(|o| {
@@ -880,6 +927,88 @@ fn fill_down(piece: &mut Piece, fd: &FillDown) {
     }
 }
 
+/// Adds a copy of the face `t`, each corner through `f` (where it is, its normal); `flip`: seen from
+/// the other side.
+fn add_face(piece: &mut Piece, t: usize, flip: bool, f: impl Fn([f64; 3], [f64; 3]) -> ([f64; 3], [f64; 3])) {
+    let mut ids = piece.tris[t].map(|v| {
+        let v = v as usize;
+        let (p, n) = f(piece.verts[v], piece.normals[v]);
+        piece.verts.push(p);
+        piece.normals.push(n);
+        if !piece.colors.is_empty() {
+            piece.colors.push(piece.colors[v]);
+        }
+        piece.verts.len() as u32 - 1
+    });
+    let mut uv = piece.uvs[t];
+    if flip {
+        ids.swap(1, 2);
+        uv.swap(1, 2);
+    }
+    piece.tris.push(ids);
+    piece.uvs.push(uv);
+    piece.mat.push(piece.mat[t]);
+}
+
+/// `Finish::Backed`.
+fn add_backs(piece: &mut Piece) {
+    for t in 0..piece.tris.len() {
+        add_face(piece, t, true, |p, n| (p, n.map(|x| 0.0 - x)));
+    }
+}
+
+/// `Finish::Turned`: each upright face turned half round its middle, where there's none yet.
+fn add_turned(piece: &mut Piece) {
+    let (lo, hi) = piece.verts.iter().fold(([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]), |(lo, hi), q| ([0, 1].map(|k| lo[k].min(q[k])), [0, 1].map(|k| hi[k].max(q[k]))));
+    let turn = |q: [f64; 3]| [lo[0] + hi[0] - q[0], lo[1] + hi[1] - q[1], q[2]];
+    let faces: Vec<([[f64; 3]; 3], [f64; 3])> = piece.tris.iter().map(|t| t.map(|v| piece.verts[v as usize])).map(|p| (p, face_normal(&p))).collect();
+    let there = |c: [f64; 3], n: [f64; 3]| {
+        faces.iter().any(|(p, m)| {
+            let within = (0..3).all(|k| c[k] >= p.iter().map(|q| q[k]).fold(f64::INFINITY, f64::min) - 3.0 && c[k] <= p.iter().map(|q| q[k]).fold(f64::NEG_INFINITY, f64::max) + 3.0);
+            dot3(*m, n) > 0.9 && dot3(sub3(c, p[0]), *m).abs() < 4.0 && within
+        })
+    };
+    for (t, (p, n)) in faces.iter().enumerate() {
+        let c = turn([0, 1, 2].map(|k| (p[0][k] + p[1][k] + p[2][k]) / 3.0));
+        if n[2].abs() < 0.95 && !there(c, [-n[0], -n[1], n[2]]) {
+            add_face(piece, t, false, |p, n| (turn(p), [0.0 - n[0], 0.0 - n[1], n[2]]));
+        }
+    }
+}
+
+/// Every face of the piece collides, as `role`; one that's nearly all turned one way, as a grate drawn
+/// from both sides at once, from behind too.
+fn collide_as_drawn(piece: &mut Piece, role: &str) {
+    let (mut sum, mut all) = ([0.0; 3], 0.0);
+    for t in &piece.tris {
+        let p = t.map(|v| piece.verts[v as usize]);
+        let n = cross3(sub3(p[1], p[0]), sub3(p[2], p[0]));
+        sum = [0, 1, 2].map(|k| sum[k] + n[k]);
+        all += dot3(n, n).sqrt();
+    }
+    let flat = dot3(sum, sum).sqrt() > 0.75 * all;
+    piece.surfaces.push(role.to_string());
+    let s = piece.surfaces.len() as u32 - 1;
+    let mut at: HashMap<[i64; 3], u32> = HashMap::new();
+    for t in &piece.tris {
+        let ids = t.map(|v| {
+            let q = piece.verts[v as usize];
+            *at.entry(q.map(|x| (x * 10.0).round() as i64)).or_insert_with(|| {
+                piece.col_verts.push(q);
+                piece.col_verts.len() as u32 - 1
+            })
+        });
+        if ids[0] != ids[1] && ids[1] != ids[2] && ids[2] != ids[0] {
+            piece.col_tris.push(ids);
+            piece.col_surf.push(s);
+            if flat {
+                piece.col_tris.push([ids[0], ids[2], ids[1]]);
+                piece.col_surf.push(s);
+            }
+        }
+    }
+}
+
 fn add_col_quad(piece: &mut Piece, quad: [[f64; 3]; 4], tris: [[usize; 3]; 2], role: &str) {
     let s = match piece.surfaces.iter().position(|r| r == role) {
         Some(i) => i as u32,
@@ -982,6 +1111,56 @@ fn close_sides(piece: &mut Piece, cs: &CloseSides, sc: &SceneTextures) {
     }
 }
 
+/// Where the scene's own doors stand, in every setup of it.
+fn scene_doors(scene: &Value) -> Vec<[f64; 3]> {
+    let list = |v: &Value, k: &str| v[k].as_array().cloned().unwrap_or_default();
+    let doors = list(scene, "headers").into_iter().flat_map(|h| list(&h, "commands")).flat_map(|c| list(&c, "transition_actors"));
+    doors
+        .filter(|a| a["overlay"] == "En_Door")
+        .filter_map(|a| {
+            let p: Vec<f64> = a["pos"].as_array()?.iter().filter_map(Value::as_f64).collect();
+            Some(to_builder(p.try_into().ok()?))
+        })
+        .collect()
+}
+
+/// Finds the front of each piece's doorway: where the scene's own door stood in it, else the outer
+/// edge of its floor.
+fn fronts(kit: &mut Kit, scene: &Value) {
+    let doors = scene_doors(scene);
+    for p in &mut kit.pieces {
+        let floor = doorway_floor(p);
+        let (origin, turn) = (p.source_origin, p.source_yaw);
+        let Some(d) = &mut p.door else { continue };
+        if floor.len() < 3 {
+            continue;
+        }
+        let (s, c) = (-turn).to_radians().sin_cos();
+        let theirs = doors.iter().map(|q| {
+            let q = sub3(*q, origin);
+            [q[0] * c - q[1] * s, q[0] * s + q[1] * c, q[2]]
+        });
+        let away = |q: [f64; 3]| (q[0] - d.pos[0]).hypot(q[1] - d.pos[1]);
+        let theirs = theirs.filter(|q| away(*q) < 60.0 && (q[2] - d.pos[2]).abs() < 20.0).min_by(|a, b| away(*a).total_cmp(&away(*b)));
+        let out = theirs.map_or([0.0, 1.0], |q| [(q[0] - d.pos[0]) / away(q), (q[1] - d.pos[1]) / away(q)]);
+        // the edge that looks that way, the hull's corners going counter-clockwise
+        let edges = (0..floor.len()).map(|i| (floor[i], floor[(i + 1) % floor.len()])).map(|(a, b)| {
+            let l = (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-9);
+            (a, b, l, [(b[1] - a[1]) / l, -(b[0] - a[0]) / l])
+        });
+        let Some((a, b, width, n)) = edges.filter(|e| e.2 > 20.0).max_by(|e, f| (e.3[0] * out[0] + e.3[1] * out[1]).total_cmp(&(f.3[0] * out[0] + f.3[1] * out[1]))) else { continue };
+        let depth = floor.iter().map(|q| (a[0] - q[0]) * n[0] + (a[1] - q[1]) * n[1]).fold(0.0, f64::max);
+        let at = theirs.map_or([(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0], |q| [q[0], q[1]]);
+        d.front = Some(Front { at: [at[0], at[1], d.pos[2]].map(|x| r(x, 1e3)), yaw: r((-n[0]).atan2(n[1]).to_degrees(), 1e2), width: r(width, 1e1), depth: r(depth, 1e1), door: theirs.is_some() });
+    }
+}
+
+/// The floor of a piece's doorway, seen from above.
+fn doorway_floor(p: &Piece) -> Vec<[f64; 2]> {
+    let is = |s: u32| p.surfaces.get(s as usize).is_some_and(|r| r == "door");
+    hull(p.col_tris.iter().zip(&p.col_surf).filter(|(_, s)| is(**s)).flat_map(|(t, _)| t.map(|v| p.col_verts[v as usize])).map(|q| [q[0], q[1]]).collect())
+}
+
 /// `overworld kit-pieces`: the manifest's pieces from the extract under `root`, into `out/pieces.json`.
 pub fn export(manifest_path: &Path, root: &Path, out: &Path) -> Result<Kit, String> {
     let m = Manifest::load(manifest_path)?;
@@ -990,7 +1169,9 @@ pub fn export(manifest_path: &Path, root: &Path, out: &Path) -> Result<Kit, Stri
     let glb = std::fs::read(&glb_path).map_err(|e| format!("{}: {e}", glb_path.display()))?;
     let col: Value = serde_json::from_str(&std::fs::read_to_string(&col_path).map_err(|e| format!("{}: {e}", col_path.display()))?)
         .map_err(|e| format!("{}: {e}", col_path.display()))?;
-    let kit = cut(&m, &glb, &col)?;
+    let mut kit = cut(&m, &glb, &col)?;
+    let scene = std::fs::read_to_string(col_path.with_file_name("scene.json")).ok().and_then(|s| serde_json::from_str(&s).ok());
+    fronts(&mut kit, &scene.unwrap_or_default());
     std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
     let p = out.join("pieces.json");
     std::fs::write(&p, serde_json::to_string(&kit).map_err(|e| e.to_string())?).map_err(|e| format!("{}: {e}", p.display()))?;
@@ -1110,6 +1291,41 @@ mod tests {
     }
 
     #[test]
+    fn a_pillar_that_stood_against_a_wall_gets_its_missing_side() {
+        // three sides of a post 20 across: its west one is missing
+        let side = |a: [f64; 2], b: [f64; 2]| [[a[0], a[1], 0.0], [b[0], b[1], 0.0], [b[0], b[1], 90.0], [a[0], a[1], 90.0]];
+        let mut p = quads(&[side([-10.0, -10.0], [10.0, -10.0]), side([10.0, -10.0], [10.0, 10.0]), side([10.0, 10.0], [-10.0, 10.0])]);
+        add_turned(&mut p);
+        assert_eq!(p.tris.len(), 4 * 2);
+        let n = face_normal(&p.tris[7].map(|v| p.verts[v as usize]));
+        assert!(n[0] < -0.99, "{n:?}");
+        collide_as_drawn(&mut p, "stone");
+        assert_eq!((p.col_tris.len(), p.col_verts.len()), (8, 8));
+        // a grate is seen from behind, and stops Link from there
+        let mut g = quads(&[side([-10.0, 0.0], [10.0, 0.0])]);
+        collide_as_drawn(&mut g, "stone");
+        add_backs(&mut g);
+        assert_eq!((g.tris.len(), g.col_tris.len()), (4, 4));
+    }
+
+    #[test]
+    fn a_door_stands_where_the_scene_had_one() {
+        // a doorway's floor, 60 wide and deep, in a house turned to the east
+        let mut p = quads(&[[[-30.0, 100.0, 0.0], [30.0, 100.0, 0.0], [30.0, 160.0, 0.0], [-30.0, 160.0, 0.0]]]);
+        (p.col_verts, p.col_tris, p.col_surf, p.surfaces) = (p.verts.clone(), p.tris.clone(), vec![0; p.tris.len()], vec!["door".into()]);
+        (p.source_origin, p.source_yaw) = ([1000.0, 500.0, 40.0], -90.0);
+        p.door = Some(Door { pos: [0.0, 130.0, 0.0], exit: 1, entrance: "X".into(), front: None });
+        let mut kit = Kit { pieces: vec![p], ..Default::default() };
+        fronts(&mut kit, &Value::Null);
+        let f = |k: &Kit| k.pieces[0].door.as_ref().unwrap().front.clone().unwrap();
+        assert_eq!(f(&kit), Front { at: [0.0, 160.0, 0.0], yaw: 0.0, width: 60.0, depth: 60.0, door: false });
+        // the scene's door, in the game's axes: 158 east of its middle
+        let scene = serde_json::json!({ "headers": [{ "commands": [{ "transition_actors": [{ "overlay": "En_Door", "pos": [1158, 40, -500], "rot_y_degrees": 90.0 }] }] }] });
+        fronts(&mut kit, &scene);
+        assert_eq!(f(&kit), Front { at: [0.0, 158.0, 0.0], yaw: 0.0, width: 60.0, depth: 60.0, door: true });
+    }
+
+    #[test]
     fn scale_limits() {
         let s = Scale { min: [1.0; 3], max: [1.5; 3], uniform: true };
         assert_eq!(s.clamp([2.0, 0.5, 1.0]), [1.5; 3]);
@@ -1151,6 +1367,9 @@ mod tests {
             assert!(d.pos[0].abs() < 1.0 && d.pos[1] > 10.0 && d.pos[2].abs() < 0.5, "{n} door at {:?}", d.pos);
             assert!(get(n).functions.contains(&"door".to_string()));
         }
+        // its doorway is open, and skewed a little: the front is its floor's outer edge
+        let f = get("mido_house").door.as_ref().unwrap().front.clone().unwrap();
+        assert!(!f.door && f.at[1] > 90.0 && (55.0..90.0).contains(&f.width) && (40.0..80.0).contains(&f.depth) && f.yaw.abs() < 30.0, "{f:?}");
         // Link's house stands on its foot: the door's up on the porch, 181 above, and its ladder
         // climbs to it
         let link = get("link_house");

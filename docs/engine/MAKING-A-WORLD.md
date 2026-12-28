@@ -4,7 +4,8 @@ How to make a world of your own in the editor: draw a place, put things in it, s
 it writes are described in [PROJECT-FORMAT.md](PROJECT-FORMAT.md), but you don't need to open them.
 
 `scripts\run\editor.bat` (menu 147) opens the editor. `scripts\run\editor.bat yard` opens the world `yard` in
-`out\worlds`.
+`out\worlds`, and `scripts\run\editor.bat showcase` [the showcase](../../worlds/README.md): a valley and its dungeon made with these
+tools alone, to play (menu 221), look into and take apart.
 
 ## A yard, from nothing
 
@@ -45,6 +46,8 @@ They're beside the ones that draw the ground.
 - **Whatever has a name can be renamed**, and everything that names it follows: conditions, doors, conversations. Scripts are
   the one exception, and the editor says which to look at.
 - **Undo** goes back through everything, in every place, and past a save.
+- **How far something gets is drawn while it's selected,** in light blue: where a ladder comes down to, how far a gate opens, how near
+  Link has to come to a spot. *Placement* says how big the thing itself is.
 
 ## Saying when
 
@@ -58,6 +61,10 @@ there instead.
 A door's *Leads to*, or an exit's *To*, is a start in another place. Add the place, give it a start where Link should come
 in, and turn on *Walking* there if he comes in through a door. A way back is a door of its own.
 
+**A house has a doorway for it.** Select the house and click *Put a door in it*: the door stands where the original's did, and a start
+stands before it for the way back. A door, an exit or a start you put near a doorway goes into it by itself, facing out. Hold Alt while you
+drag to leave it anywhere else. When you move or turn the house, they go along.
+
 In a place of the original's the ground itself leads out, as it did. *Place…* lists each such piece of ground under *Where
 its ground leads*: *Show* finds it, the list says where it goes. Add the place it names, and the way there works, both ways.
 
@@ -65,7 +72,8 @@ its ground leads*: *Show* finds it, the list says where it goes. Add the place i
 
 A dungeon is a place of several rooms, of which Link is in one at a time. The original's have theirs. In a place you draw:
 
-1. **Start with a room.** Add a place and choose *A room*: a closed one with four walls. Draw it as you like.
+1. **Start with a room.** Click the place's name at the top, then *Add a place*, and choose *A room*: a closed one with four walls and a
+   ceiling. Draw it as you like. (A new world begins outdoors, without one.)
 2. **Add another.** Press M and drag out its corners beside the first. It lines up with the rooms that are there and leaves
    the 40 units between them that a door needs.
 3. **Put a door between them.** Press C, choose a sliding door or a passage, and click near the wall they share. It goes into
@@ -81,6 +89,49 @@ passage joins two, *Behind it* and *Before it*. If you turn or move one so that 
 stands between now.
 
 For a door that opens when everything in a room is beaten, choose `room_3.cleared` as its *Opens when*.
+
+## What it's made of
+
+- **The theme** says what the ground, the walls and the ceiling are, and gives the place its fog. Choose it in *Place…*: the
+  outdoor ones first, then *Dungeons, caves and houses*. It holds for every room of the place.
+- **Another floor or wall:** select the ground, a ledge or a pool. *Made of* is its floor and *Edge* its own walls. The walls of a
+  room are under its ceiling, as *Walls*. The lists have this theme's first, then every other theme's, so a dungeon can have one room of another's.
+- **Trims come by themselves.** Some walls have a foot or a frieze, which go all round a room with a ceiling.
+- **Light and music** are a different matter: those are what the place is *Like*, under *Place…*.
+
+## What to put in it
+
+Press K (Props) for pieces cut from the original's places: houses, trees and bridges, and from its dungeons pillars, statues,
+arches, grates, coffins, crystals. A piece of any place can stand in any other.
+
+- **Posts and platforms** stand on the floor, and most can be made larger or smaller. A pillar can be made taller by itself.
+- **On walls** (ladders, a lamp, a skeleton) go onto the nearest wall. A ladder or vines reach its top by themselves. A lamp, a
+  skeleton or a winged face keeps its size, and PgUp / PgDn raise and lower it.
+- **Hanging** ones, as stalactites, hang from the ceiling over the spot you click.
+- They only stand there. For bars that open, a torch that burns or a block to push, use Things.
+
+## Carving a room
+
+A drawn room follows its plan. For what a plan can't say (an alcove halfway up a wall, a block with a sloping top, a ceiling that
+draws in), carve it: from then on it's its faces, and you shape those in 3D. The plan's tools leave it alone, and only undo
+brings the drawing back. So draw what you can first.
+
+1. **Carve it.** Press I and click *Carve this room*. It needs a ceiling.
+2. **Push** (1). Drag a wall, the floor or the ceiling in or out. Shift-click picks several, and they go together, joined at the
+   corners. With Ctrl a face leaves its neighbours alone and gets new sides.
+3. **Draw a panel** (3). Drag a rectangle on a face, or click its corners and press Enter. It's picked and ready to push: into the room
+   it's a block or a pillar, back into the wall an alcove. *Open it through* goes all the way to the face behind it, and *Take it across* to the
+   one before it: a pillar from the floor to the ceiling.
+4. **Move** (2) an edge or a corner to make a slope. It goes level, or up and down with Ctrl. Drop it on another corner to join them.
+5. **Cut** (4) a face in two with a click, level or upright. *All the way round* cuts every wall at that height, for a ledge
+   round a room.
+6. **Paint.** What a picked face is made of is in the panel on the right, with how its texture lies. *From* chooses whose materials
+   the list has. A wall is picked with its foot and trim; click it again for the one face.
+
+Everything goes in tens, or in ones with Shift. Turn the view with Alt-drag or the middle button; it goes under the floor too, to see the
+ceiling. What would tear the room open isn't done, and the pointer says why.
+
+Doors, passages and everything you put down work in a carved room as in any other.
 
 ## What to know
 

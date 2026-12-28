@@ -105,6 +105,32 @@ pub fn sample_loops(doc: &Doc) -> Result<Loops, String> {
         loop_nodes.push(ids);
         doc_index.push(from);
     }
+    // a node on another loop's straight edge is one of that edge's too: a ledge drawn against a wall needs no
+    // node of the wall's where it ends
+    for (ids, from) in loop_nodes.iter_mut().zip(&mut doc_index) {
+        let mut k = 0;
+        while k < ids.len() {
+            let (a, b) = (ids[k], ids[(k + 1) % ids.len()]);
+            if matches!(detail.curves, Sampling::Straight { .. }) || (sharp[a] && sharp[b]) {
+                let (p, q) = (nodes[a], nodes[b]);
+                let l = dist(p, q);
+                let d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l];
+                let along = |n: P2| (n[0] - p[0]) * d[0] + (n[1] - p[1]) * d[1];
+                let on = |i: usize| {
+                    let (n, t) = (nodes[i], along(nodes[i]));
+                    t > s.weld && t < l - s.weld && ((n[0] - p[0]) * d[1] - (n[1] - p[1]) * d[0]).abs() <= s.weld && !ids.contains(&i)
+                };
+                let mut there: Vec<usize> = (0..nodes.len()).filter(|&i| on(i)).collect();
+                there.sort_by(|&x, &y| along(nodes[x]).total_cmp(&along(nodes[y])));
+                let edge = from[k];
+                from.splice(k + 1..k + 1, there.iter().map(|_| edge));
+                k += there.len();
+                let at = k + 1 - there.len();
+                ids.splice(at..at, there);
+            }
+            k += 1;
+        }
+    }
     // 2. sample each edge once; the first loop to use an edge shapes its curve
     let mut verts = nodes.clone();
     let mut edges: HashMap<(usize, usize), Vec<usize>> = HashMap::new();
@@ -493,10 +519,10 @@ mod tests {
     fn doc(outline: Vec<Vec<f64>>, regions: Vec<(Vec<Vec<f64>>, f64)>) -> Doc {
         Doc {
             name: "t".into(),
-            outline: Outline { nodes: outline, z: 0.0, noise: None, beyond: vec![], ceiling: None },
+            outline: Outline { nodes: outline, z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
             regions: regions
                 .into_iter()
-                .map(|(nodes, z)| Region { name: String::new(), nodes, z, kind: "floor".into(), surface: None, edge: None, noise: None, profile: None, profiles: vec![], ceiling: None })
+                .map(|(nodes, z)| Region { name: String::new(), nodes, z, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None })
                 .collect(),
             paths: vec![],
             boundary: BoundaryDesign::default(),
@@ -514,6 +540,7 @@ mod tests {
             room_name: String::new(),
             rooms: vec![],
             doorways: vec![],
+            carved: None,
         }
     }
 
@@ -549,10 +576,22 @@ mod tests {
     }
 
     #[test]
-    fn overlapping_edges_without_shared_nodes_are_refused() {
-        // runs along the outline's west side from its corner without sharing a node at (0, 600)
-        let region = vec![vec![0.0, 1000.0, 1.0], vec![0.0, 600.0, 1.0], vec![500.0, 600.0, 1.0], vec![500.0, 1000.0, 1.0]];
-        assert!(Map::build(&doc(sq(0.0, 0.0, 1000.0), vec![(region, 200.0)])).is_err());
+    fn a_region_along_a_straight_side_needs_no_nodes_of_it() {
+        // both along the outline's west side, which has no nodes where they end, and beside each other
+        let a = vec![vec![0.0, 1000.0, 1.0], vec![0.0, 600.0, 1.0], vec![500.0, 600.0, 1.0], vec![500.0, 1000.0, 1.0]];
+        let b = vec![vec![0.0, 600.0, 1.0], vec![0.0, 200.0, 1.0], vec![300.0, 200.0, 1.0], vec![300.0, 600.0, 1.0]];
+        let d = doc(sq(0.0, 0.0, 1000.0), vec![(a, 200.0), (b, 80.0)]);
+        let m = Map::build(&d).unwrap();
+        assert_eq!(m.faces.len(), 3);
+        assert!(m.faces.iter().all(|f| f.holes.is_empty()));
+        let len: f64 = m.void_cycles[0].iter().map(|&h| m.len(h)).sum();
+        assert!((len - 4000.0).abs() < 1e-6, "{len}");
+        // the pieces of a side are still that side's
+        let s = sample_loops(&d).unwrap();
+        for (p, &k) in s.polys[0].iter().zip(&s.edge_of[0]) {
+            let (a, b) = (node_xy(&d.outline.nodes[k]), node_xy(&d.outline.nodes[(k + 1) % 4]));
+            assert!((dist(a, *p) + dist(*p, b) - dist(a, b)).abs() < 1e-6);
+        }
     }
 
     #[test]

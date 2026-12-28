@@ -1,0 +1,45 @@
+{
+ "name": "fire_temple",
+ "label": "Fire Temple",
+ "about": "Textures cut from Fire Temple (HIDAN). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/HIDAN/HIDAN.glb",
+  "collision": "extracted/scenes/dungeons/HIDAN/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "fit_",
+  "roles": ["paving", "", "columns", "", "", "rock", "tiles", "panels", "", "glyphs", "frieze", "ash", "", "", "", "brick", "", "lava", "", "", "", "cave_floor", "", "", "", "", "windows", "", "figures", "", "", "", "", "", "", "", "scales"],
+  "checked": [
+   ["tiles", 32, 32, "repeat", "repeat"],
+   ["brick", 32, 32, "repeat", "repeat"],
+   ["rock", 32, 32, "repeat", "repeat"],
+   ["figures", 32, 64, "repeat", "repeat"],
+   ["windows", 32, 64, "repeat", "repeat"],
+   ["glyphs", 64, 32, "repeat", "repeat"],
+   ["columns", 32, 32, "mirror", "mirror"],
+   ["scales", 32, 32, "repeat", "repeat"],
+   ["frieze", 32, 64, "repeat", "repeat"],
+   ["lava", 32, 32, "repeat", "repeat"],
+   ["panels", 32, 32, "repeat", "repeat"],
+   ["paving", 32, 32, "repeat", "repeat"],
+   ["cave_floor", 32, 32, "repeat", "repeat"],
+   ["ash", 32, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "fit_brazier", "label": "Stone brazier", "kind": "decor", "take": {"box": [[-2321, -401, 4679], [-2279, -359, 4761]], "rooms": ["room_13_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "collision": {"drawn": "stone"}, "about": "A tall square stone bowl full of coals, 80 high."},
+  {"name": "fit_arch", "label": "Low stone arch", "kind": "building", "take": {"box": [[-361, 69, -1], [-199, 91, 121]], "rooms": ["room_17_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A low arch of stones, 160 across and 120 high."},
+  {"name": "fit_pillar", "label": "Red pillar", "kind": "tower", "take": {"box": [[-1081, -561, -1], [-999, -479, 201]], "rooms": ["room_2_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "A square red pillar, 80 across and 200 high."},
+  {"name": "fit_block_pillar", "label": "Pillar of blocks", "kind": "tower", "take": {"box": [[584, 173, 2739], [626, 215, 2941]], "rooms": ["room_16_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "Five blocks one on the other, 200 high."},
+  {"name": "fit_green_pillar", "label": "Green stone pillar", "kind": "tower", "take": {"box": [[2099, -821, 2259], [2141, -779, 2621]], "rooms": ["room_4_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "finish": "turned", "collision": {"drawn": "stone"}, "about": "A square green pillar, 360 high."},
+  {"name": "fit_carved_post", "label": "Carved red post", "kind": "tower", "take": {"box": [[659, -81, 199], [681, -59, 261]], "rooms": ["room_1_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A small carved block, 60 high."},
+  {"name": "fit_block", "label": "Tiled block", "kind": "platform", "take": {"box": [[1719, 919, 2799], [1841, 1081, 2941]], "rooms": ["room_5_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A block of rough tiles, 120 by 160 and 140 high."},
+  {"name": "fit_great_column", "label": "Great column", "kind": "tower", "take": {"box": [[-3458, -798, -101], [-3343, -683, 601]], "rooms": ["room_26_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "finish": "turned", "collision": {"drawn": "stone"}, "about": "A great round column, 700 high."},
+  {"name": "fit_chain_fence", "label": "Chain fence", "kind": "decor", "take": {"box": [[2454, -271, 2229], [2456, -159, 2421]], "rooms": ["room_4_opa"]}, "origin": "base", "facing": [1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "collision": {"drawn": "stone"}, "about": "A piece of chain fence, 110 wide and 190 high."},
+  {"name": "fit_wall_lamp", "label": "Wall lamp", "kind": "wall", "take": {"box": [[-361, 171, -1], [-352, 189, 53]], "rooms": ["room_17_opa"]}, "origin": "base", "facing": [-1, 0], "up": 0, "about": "A stone lamp for a wall, 52 high, which glows. It lights nothing by itself."}
+ ]
+}

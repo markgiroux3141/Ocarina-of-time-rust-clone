@@ -185,6 +185,9 @@ pub fn build_with(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, 
 /// Builds one room, or a level that has no others. With storeys, each is built as a level of its own,
 /// enclosed under the next one's slab, and their meshes put together.
 pub(crate) fn build_room(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, String> {
+    if let Some(c) = &doc.carved {
+        return build_carved(c, doc, theme, kit);
+    }
     if doc.storeys.is_empty() {
         if !doc.regions.iter().any(|r| r.kind == "open") {
             return build_one(doc, theme, kit);
@@ -278,6 +281,95 @@ pub(crate) fn build_room(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<
     lvl.storeys = bands;
     lvl.stairwells = wells;
     Ok(lvl)
+}
+
+/// Builds a room that's carved: its faces as they are, and what stands in it.
+fn build_carved(c: &crate::carve::Carved, doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, String> {
+    let mut mesh = Mesh::default();
+    let mut problems = vec![];
+    c.build(&mut mesh);
+    if !c.open().is_empty() {
+        problems.push("the room isn't closed: there's an edge with a face on one side only".to_string());
+    }
+    crate::shade::paint(&mut mesh, theme.tint.unwrap_or([1.0; 3]));
+    c.build_water(&mut mesh, theme);
+    let props = props::place(&doc.props, kit, &mut mesh, &mut problems);
+    if doc.lines.iter().any(|l| stands(l, theme)) {
+        let ground = props::Ground::new(&mesh);
+        stand_lines(doc, theme, &mut mesh, &ground, &mut problems);
+    }
+    if let Some(l) = &theme.light {
+        let shades: Vec<Option<[f64; 3]>> = mesh.materials.iter().map(|m| theme.shade_of(m)).collect();
+        mesh.shade_with(l, None, &shades);
+    }
+    let (lo, hi) = c.corners.iter().fold((f64::MAX, f64::MIN), |(a, b), p| (a.min(p[2]), b.max(p[2])));
+    let collision_vertices = mesh.collision_vertices();
+    Ok(Level { faces: c.faces.len(), mesh, problems, rim: (lo, hi), props, collision_vertices, tunnels: vec![], storeys: vec![], stairwells: vec![], rooms: vec![] })
+}
+
+/// Whether the document's room has a ceiling over it, on its top storey if it has several.
+pub fn has_ceiling(doc: &Doc) -> bool {
+    doc.stack().last().map(|s| doc.storey_doc(s.at)).is_some_and(|d| matches!(d.outline.ceiling, Some(Ceiling::Closed(_))))
+}
+
+/// The document with its room carved: the faces it's built with, and of what was drawn only what stands
+/// in it. There's no way back from there to the drawing.
+pub fn carve(doc: &Doc, theme: &Theme) -> Result<Doc, String> {
+    if doc.carved.is_some() {
+        return Err("it's carved already".into());
+    }
+    if !has_ceiling(doc) {
+        return Err("only a room with a ceiling can be carved".into());
+    }
+    let mut d = doc.room_doc(None);
+    let mut out = doc.clone();
+    d.settings.unshaded = true;
+    d.props.clear();
+    d.lines.retain(|l| !stands(l, theme));
+    for s in &mut d.storeys {
+        s.props.clear();
+        s.lines.retain(|l| !stands(l, theme));
+    }
+    let l = build_room(&d, theme, None)?;
+    let mut c = crate::carve::Carved::of(&l.mesh, &crate::carve::Looks::of(theme));
+    for s in doc.stack() {
+        let d = doc.storey_doc(s.at);
+        let polys = crate::map::sample_loops(&d)?.polys;
+        for (i, r) in d.regions.iter().enumerate().filter(|(_, r)| r.kind == "water") {
+            c.water.push(crate::carve::Pool { ring: polys[i + 1].clone(), z: r.surface.unwrap_or(r.z + 60.0) });
+        }
+        // what stands in it, of every storey
+        if s.at.is_some() {
+            out.props.extend(d.props);
+            out.actors.extend(d.actors);
+            out.lines.extend(d.lines);
+        }
+    }
+    out.lines.retain(|l| stands(l, theme));
+    (out.regions, out.paths, out.storeys, out.terrain, out.slab) = Default::default();
+    out.storey.clear();
+    out.carved = Some(c);
+    out.follow_carved();
+    Ok(out)
+}
+
+/// Whether a line is something that stands on the ground rather than a piece of it.
+fn stands(l: &crate::doc::Line, theme: &Theme) -> bool {
+    theme.fences.contains_key(&l.kind) || l.kind == "bridge" || l.kind == "hedge"
+}
+
+/// Puts up the document's fences, hanging bridges and hedges.
+fn stand_lines(doc: &Doc, theme: &Theme, mesh: &mut Mesh, ground: &props::Ground, problems: &mut Vec<String>) {
+    let max_slope = theme.paths.as_ref().map_or(35.0, |p| p.max_slope);
+    for l in &doc.lines {
+        if let Some(style) = theme.fences.get(&l.kind) {
+            problems.extend(crate::lines::fence(l, style, mesh, ground));
+        } else if let (true, Some(h)) = (l.kind == "bridge", &theme.hanging) {
+            problems.extend(crate::lines::bridge(l, h, max_slope, mesh, ground));
+        } else if let (true, Some(h)) = (l.kind == "hedge", &theme.hedge) {
+            problems.extend(crate::lines::hedge(l, h, mesh, ground));
+        }
+    }
 }
 
 /// How much room over Link's head stairs need: where their surface comes nearer the ceiling than
@@ -376,6 +468,7 @@ fn stairwells(lower: &mut Doc, upper: &mut Doc, ceiling: f64, name: &str, notes:
         let mut poly = douglas_peucker(&right, 1.0);
         poly.extend(douglas_peucker(&left, 1.0).into_iter().rev());
         let hole = crate::doc::Region {
+            floor: None,
             name: format!("stairwell ({pname})"),
             nodes: poly.iter().map(|q| vec![q[0], q[1], 1.0]).collect(),
             z: upper.outline.z,
@@ -452,7 +545,7 @@ fn holes_under(d: &mut Doc, above: &Doc, name: &str, notes: &mut Vec<String>) {
                 (g.z, g.kind.clone(), g.surface, g.noise.clone())
             }
         };
-        let hole = crate::doc::Region { name: format!("{name}'s hole {:?}", r.name), nodes: r.nodes.clone(), z, kind, surface, edge: None, noise, profile: None, profiles: vec![], ceiling: Some(Ceiling::Sky) };
+        let hole = crate::doc::Region { name: format!("{name}'s hole {:?}", r.name), nodes: r.nodes.clone(), z, kind, surface, edge: None, floor: None, noise, profile: None, profiles: vec![], ceiling: Some(Ceiling::Sky) };
         added.push((hole, r.name.clone()));
     }
     for (hole, hname) in added {
@@ -784,7 +877,7 @@ fn build_one(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, Strin
     let placed = props::place(&doc.props, kit, &mut b.mesh, &mut b.problems);
     lap("props");
     let railed = b.paths.iter().any(|g| g.railings.is_some());
-    if railed || doc.lines.iter().any(|l| theme.fences.contains_key(&l.kind) || l.kind == "bridge" || l.kind == "hedge") {
+    if railed || doc.lines.iter().any(|l| stands(l, theme)) {
         let ground = props::Ground::new(&b.mesh);
         // paths' railings, where their sides drop away
         for g in &b.paths {
@@ -799,20 +892,11 @@ fn build_one(doc: &Doc, theme: &Theme, kit: Option<&Kit>) -> Result<Level, Strin
                 None => b.problems.push(format!("path {}: theme {} has no fence {kind:?} for its railings", g.name, theme.name)),
             }
         }
-        let max_slope = theme.paths.as_ref().map_or(35.0, |p| p.max_slope);
-        for l in &doc.lines {
-            if let Some(style) = theme.fences.get(&l.kind) {
-                let mut pr = crate::lines::fence(l, style, &mut b.mesh, &ground);
-                b.problems.append(&mut pr);
-            } else if let (true, Some(h)) = (l.kind == "bridge", &theme.hanging) {
-                let mut pr = crate::lines::bridge(l, h, max_slope, &mut b.mesh, &ground);
-                b.problems.append(&mut pr);
-            } else if let (true, Some(h)) = (l.kind == "hedge", &theme.hedge) {
-                let mut pr = crate::lines::hedge(l, h, &mut b.mesh, &ground);
-                b.problems.append(&mut pr);
-            }
-        }
+        stand_lines(doc, theme, &mut b.mesh, &ground, &mut b.problems);
         lap("fences, bridges and hedges");
+    }
+    if b.ceil.enclosed && !doc.settings.unshaded {
+        crate::shade::paint(&mut b.mesh, theme.tint.unwrap_or([1.0; 3]));
     }
     b.pit_tints();
     b.cover_tints();
@@ -1157,7 +1241,22 @@ impl<'a> Builder<'a> {
         out
     }
 
+    /// What loop `l`'s floor is made of.
+    fn floor_look(&self, l: usize) -> &'a crate::theme::Surface {
+        let own = l.checked_sub(1).and_then(|r| self.doc.regions.get(r)).and_then(|r| r.floor.as_ref()).or(self.doc.outline.floor.as_ref());
+        own.and_then(|f| self.theme.floors.get(f)).unwrap_or(&self.theme.floor)
+    }
+
+    /// The floors it names that the theme hasn't got.
+    fn missing_floors(&mut self) {
+        let named: std::collections::BTreeSet<&String> = self.doc.regions.iter().filter_map(|r| r.floor.as_ref()).chain(self.doc.outline.floor.as_ref()).collect();
+        for f in named.into_iter().filter(|f| !self.theme.floors.contains_key(*f)) {
+            self.problems.push(format!("theme {} has no floor {f:?}, so it's the theme's own", self.theme.name));
+        }
+    }
+
     fn floors(&mut self) {
+        self.missing_floors();
         let th = self.theme;
         let detail = self.doc.settings.detail().expect("checked by the map");
         let (spacing, rounded, max) = match self.doc.settings.detail.as_str() {
@@ -1171,7 +1270,7 @@ impl<'a> Builder<'a> {
             let outer = self.ring(&self.map.cycles[face.outer]);
             let holes: Vec<Vec<P2>> = face.holes.iter().map(|&c| self.ring(&self.map.cycles[c])).collect();
             let water = if self.water(f) { self.regions[face.region].water } else { None };
-            let surf = if water.is_some() { &th.water.bed } else { &th.floor };
+            let surf = if water.is_some() { &th.water.bed } else { self.floor_look(face.region) };
             // bumps: not under a path (its surface wins), denser points to show them
             let noise = self.regions[face.region].noise.as_ref().filter(|n| n.amplitude != 0.0 && face.paths.is_empty() && !self.regions[face.region].pit);
             let pit = self.pit(f);
@@ -1878,7 +1977,20 @@ impl<'a> Builder<'a> {
         }
         let top = self.ceil.top;
         for c in 0..self.map.cycles.len() {
-            let hs = self.map.cycles[c].clone();
+            let mut hs = self.map.cycles[c].clone();
+            // the texture's repeats start at the sharpest corner, where what's left over of the
+            // last one doesn't show
+            let dir = |h: usize| -> f64 {
+                let (a, b) = (self.map.verts[self.map.from(h)], self.map.verts[self.map.to(h)]);
+                (b[1] - a[1]).atan2(b[0] - a[0])
+            };
+            let turn = |i: usize| -> i64 {
+                let t = dir(hs[i]) - dir(hs[(i + hs.len() - 1) % hs.len()]);
+                (t.sin().atan2(t.cos()).abs().to_degrees() * 100.0).round() as i64
+            };
+            if let Some(i) = (0..hs.len()).max_by_key(|&i| (turn(i), std::cmp::Reverse(i))) {
+                hs.rotate_left(i);
+            }
             let mut u = 0.0;
             for &h in &hs {
                 let l = self.ulen(h);
@@ -1926,9 +2038,35 @@ impl<'a> Builder<'a> {
                 let owner = if self.ceil.owner[rr].is_some() { rr } else { rl.unwrap_or(rr) };
                 let ws = self.cover_style(owner);
                 for [a, b] in ceilings::pair(&d[0], &d[1]) {
-                    let (bot, tp) = ([a.0, b.0], [a.1, b.1]);
-                    let (tile, reps) = self.wall_tiling(ws, 0.5 * ((tp[0] - bot[0]) + (tp[1] - bot[1])), None);
-                    self.wall("walls", None, p, q, bot, tp, ws, [u0, u0 + l], tile, reps, false, 0.0, bot);
+                    let (mut bot, mut tp) = ([a.0, b.0], [a.1, b.1]);
+                    let plain = |b: &mut Self, ws: &'a WallStyle, from: [f64; 2], bot: [f64; 2], tp: [f64; 2]| {
+                        let (tile, reps) = b.wall_tiling(ws, 0.5 * ((tp[0] - from[0]) + (tp[1] - from[1])), None);
+                        b.wall("walls", None, p, q, bot, tp, ws, [u0, u0 + l], tile, reps, false, 0.0, from);
+                    };
+                    // over an opening its texture starts from the ground, as that of the wall beside it
+                    // does: some have grass at their foot. (Outdoors: indoors it may be the edge of a slab.)
+                    let ground = |e: usize| rc[e].iter().map(|x| x.0).filter(|z| z.is_finite() && *z <= bot[e] && !self.ceil.enclosed).reduce(f64::max).unwrap_or(bot[e]);
+                    let mut from = [ground(0), ground(1)];
+                    // its foot and its trim, where there's wall enough between them
+                    let strip = |s: &Option<crate::theme::Strip>| s.as_ref().and_then(|s| Some((self.theme.wall_styles.get(&s.style)?, s.height)));
+                    let (foot, trim) = (strip(&ws.foot), strip(&ws.trim));
+                    let least = (tp[0] - bot[0]).min(tp[1] - bot[1]);
+                    let (hf, ht) = (foot.map_or(0.0, |x| x.1), trim.map_or(0.0, |x| x.1));
+                    if hf + ht > 0.0 && least >= 2.0 * (hf + ht) {
+                        let (z0, z1) = (bot.map(|z| z + hf), tp.map(|z| z - ht));
+                        for (e, v) in [(0, p), (1, q)] {
+                            self.levels[v].extend([z0[e], z1[e]]);
+                        }
+                        if let Some((s, _)) = foot {
+                            plain(self, s, bot, bot, z0);
+                        }
+                        if let Some((s, _)) = trim {
+                            plain(self, s, z1, z1, tp);
+                        }
+                        (bot, tp) = (z0, z1);
+                        from = from.map(|z| z + hf);
+                    }
+                    plain(self, ws, from, bot, tp);
                 }
             }
         }
@@ -1976,7 +2114,8 @@ impl<'a> Builder<'a> {
         // a cave's where it's a cave (Zora's Domain): only lit ones darken
         let shaded: Vec<bool> = self.mesh.materials.iter().map(|m| self.theme.shade_of(m).is_some()).collect();
         let ceil = &self.ceil;
-        for o in self.mesh.objects.iter_mut().filter(|o| !o.collision_only) {
+        // (a closed room's own shade is painted: `shade.rs`)
+        for o in self.mesh.objects.iter_mut().filter(|o| !o.collision_only && (o.fixed.is_empty() || !o.normals.is_empty())) {
             let mut lit = vec![(0usize, 0usize); o.verts.len()];
             for (t, tri) in o.tris.iter().enumerate() {
                 for &v in tri {
@@ -3311,8 +3450,24 @@ pub fn triangulate_full(outer: &[P2], holes: &[Vec<P2>], steiner: f64, extra: &[
     let mut out = vec![];
     for f in cdt.inner_faces() {
         let [a, b, c] = f.positions().map(|p| [p.x, p.y]);
-        let m = [(a[0] + b[0] + c[0]) / 3.0, (a[1] + b[1] + c[1]) / 3.0];
-        if inside(m) {
+        // where a point on a straight edge is a hair off it there's a sliver, whose middle is on the
+        // edge itself: it's in if what's across its long side is
+        let (mut m, mut out_of_it) = (f, false);
+        for _ in 0..8 {
+            let long = m.adjacent_edges().into_iter().max_by(|a, b| a.length_2().total_cmp(&b.length_2())).expect("three edges");
+            if m.area() > 1e-6 * long.length_2() || long.is_constraint_edge() {
+                break;
+            }
+            match long.rev().face().as_inner() {
+                Some(next) => m = next,
+                None => {
+                    out_of_it = true;
+                    break;
+                }
+            }
+        }
+        let m = m.center();
+        if !out_of_it && inside([m.x, m.y]) {
             out.push(if cross(a, b, c) > 0.0 { [a, b, c] } else { [a, c, b] });
         }
     }
@@ -3436,11 +3591,11 @@ mod tests {
         };
         Doc {
             name: "test".into(),
-            outline: Outline { nodes: outline, z: 0.0, noise: None, beyond: vec![], ceiling: None },
+            outline: Outline { nodes: outline, z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
             regions: vec![
-                Region { name: "north".into(), nodes: north, z: 160.0, kind: "floor".into(), surface: None, edge: None, noise: None, profile: None, profiles: vec![], ceiling: None },
-                Region { name: "island".into(), nodes: ring(-500.0, -300.0, 300.0), z: 120.0, kind: "floor".into(), surface: None, edge: None, noise: None, profile: None, profiles: vec![], ceiling: None },
-                Region { name: "pond".into(), nodes: ring(500.0, -400.0, 280.0), z: -100.0, kind: "water".into(), surface: Some(-20.0), edge: None, noise: None, profile: None, profiles: vec![], ceiling: None },
+                Region { name: "north".into(), nodes: north, z: 160.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
+                Region { name: "island".into(), nodes: ring(-500.0, -300.0, 300.0), z: 120.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
+                Region { name: "pond".into(), nodes: ring(500.0, -400.0, 280.0), z: -100.0, kind: "water".into(), surface: Some(-20.0), edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
             ],
             paths: vec![],
             boundary: BoundaryDesign::default(),
@@ -3458,6 +3613,7 @@ mod tests {
             room_name: String::new(),
             rooms: vec![],
             doorways: vec![],
+            carved: None,
         }
     }
 
@@ -3579,10 +3735,10 @@ mod tests {
         let n = |x: f64, y: f64| vec![Some(x), Some(y)];
         Doc {
             name: "paths".into(),
-            outline: Outline { nodes: sq(-2000.0, -2000.0, 4000.0, 4000.0), z: 0.0, noise: None, beyond: vec![], ceiling: None },
+            outline: Outline { nodes: sq(-2000.0, -2000.0, 4000.0, 4000.0), z: 0.0, floor: None, noise: None, beyond: vec![], ceiling: None },
             regions: vec![
-                Region { name: "east".into(), nodes: sq(600.0, 600.0, 800.0, 800.0), z: 240.0, kind: "floor".into(), surface: None, edge: None, noise: None, profile: None, profiles: vec![], ceiling: None },
-                Region { name: "west".into(), nodes: sq(-1400.0, 600.0, 800.0, 800.0), z: 240.0, kind: "floor".into(), surface: None, edge: None, noise: None, profile: None, profiles: vec![], ceiling: None },
+                Region { name: "east".into(), nodes: sq(600.0, 600.0, 800.0, 800.0), z: 240.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
+                Region { name: "west".into(), nodes: sq(-1400.0, 600.0, 800.0, 800.0), z: 240.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None },
             ],
             paths: vec![
                 path("ramp", vec![n(1000.0, -300.0), n(1000.0, 900.0)], vec![]),
@@ -3604,6 +3760,7 @@ mod tests {
             room_name: String::new(),
             rooms: vec![],
             doorways: vec![],
+            carved: None,
         }
     }
 
@@ -3696,7 +3853,7 @@ mod tests {
             footprint: crate::pieces::hull(verts.iter().map(|q| [q[0], q[1]]).collect()),
             bounds: [[-160.0, -128.0, 0.0], [160.0, 128.0, 120.0]],
             verts,
-            door: Some(Door { pos: [0.0, 80.0, 0.0], exit: 1, entrance: "X".into() }),
+            door: Some(Door { pos: [0.0, 80.0, 0.0], exit: 1, entrance: "X".into(), front: None }),
             ..Default::default()
         };
         assert_eq!(hut.base_outline().len(), 4, "the walls' feet, not the eaves");
@@ -3904,6 +4061,7 @@ mod tests {
         let mut d = sample_doc();
         d.settings.edges = "hard".into();
         d.regions = vec![Region {
+            floor: None,
             name: "block".into(),
             nodes: vec![vec![-700.0, -500.0], vec![-300.0, -500.0], vec![-300.0, -100.0], vec![-700.0, -100.0]],
             z: 400.0,
@@ -4012,6 +4170,49 @@ mod tests {
 
     /// Vines (a tiling wall piece) reach from the floor to the wall's top however tall, repeat
     /// their texture instead of stretching, and are as wide as the flat face lets them be.
+    #[test]
+    fn a_wall_piece_with_its_own_size_sits_at_its_height() {
+        use crate::doc::Prop;
+        use crate::pieces::{Kit, Piece, PieceMaterial};
+        let face = Piece {
+            name: "face".into(),
+            label: "Face".into(),
+            kind: "wall".into(),
+            materials: vec![PieceMaterial { texture: "kf_vines".into(), tint: [1.0; 3], vertex_colors: false }],
+            verts: vec![[-30.0, 0.0, 0.0], [30.0, 0.0, 0.0], [30.0, 0.0, 40.0], [-30.0, 0.0, 40.0]],
+            normals: vec![[0.0, 1.0, 0.0]; 4],
+            uvs: vec![[[0.0; 2]; 3]; 2],
+            tris: vec![[0, 2, 1], [0, 3, 2]],
+            mat: vec![0, 0],
+            bounds: [[-30.0, 0.0, 0.0], [30.0, 0.0, 40.0]],
+            footprint: vec![[-30.0, 0.0], [30.0, 0.0]],
+            up: Some(100.0),
+            ..Default::default()
+        };
+        let kit = Kit { pieces: vec![face], ..Default::default() };
+        let mut doc = sample_doc();
+        doc.settings.edges = "hard".into();
+        doc.regions[1].nodes = vec![vec![-700.0, -500.0], vec![-300.0, -500.0], vec![-300.0, -100.0], vec![-700.0, -100.0]];
+        doc.regions[1].z = 300.0;
+        let place = |z: Option<f64>, wall: f64| {
+            let mut d = doc.clone();
+            d.regions[1].z = wall;
+            d.props.push(Prop { level: None, piece: "face".into(), at: [-480.0, -540.0], z, yaw: 0.0, scale: [1.0; 3] });
+            build_with(&d, &Theme::kokiri(), Some(&kit)).unwrap()
+        };
+        // at the height it has in the game, whatever the wall's; or at the one it's given
+        for (z, wall, at) in [(None, 300.0, 100.0), (None, 900.0, 100.0), (Some(0.0), 300.0, 0.0), (Some(260.0), 300.0, 260.0)] {
+            let lvl = place(z, wall);
+            assert_eq!(lvl.props.len(), 1, "{z:?} {wall}: {:?}", lvl.problems);
+            assert_eq!((lvl.props[0].origin[2], lvl.props[0].scale[2]), (at, 1.0), "{z:?} {wall}");
+        }
+        // over the wall's top: refused, saying where it would be on it
+        let lvl = place(Some(280.0), 300.0);
+        assert!(lvl.props.is_empty() && lvl.problems.iter().any(|p| p.contains("between 0 and 260")), "{:?}", lvl.problems);
+        let lvl = place(None, 120.0);
+        assert!(lvl.props.is_empty() && lvl.problems.iter().any(|p| p.contains("between 0 and 80")), "{:?}", lvl.problems);
+    }
+
     #[test]
     fn vines_tile_and_reach_the_top() {
         use crate::doc::Prop;
@@ -4172,7 +4373,7 @@ mod tests {
                 vec![300.0 + 200.0 * a.cos(), 300.0 + 200.0 * a.sin()]
             })
             .collect();
-        doc.regions.push(Region { name: "chasm".into(), nodes: ring, z: -600.0, kind: "pit".into(), surface: None, edge: None, noise: None, profile: None, profiles: vec![], ceiling: None });
+        doc.regions.push(Region { name: "chasm".into(), nodes: ring, z: -600.0, kind: "pit".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None });
         let lvl = build(&doc, &th).unwrap();
         assert!(lvl.problems.is_empty(), "{:?}", lvl.problems);
         let bad = open_edges(&lvl, &["ground", "pits", "walls", "cliffs", "bank", "trees"]);
@@ -4318,7 +4519,7 @@ mod tests {
     fn tunnel_doc(z: f64) -> Doc {
         let sq = |x0: f64, y0: f64, x1: f64, y1: f64| vec![vec![x0, y0, 1.0], vec![x1, y0, 1.0], vec![x1, y1, 1.0], vec![x0, y1, 1.0]];
         let mut doc: Doc = serde_json::from_value(serde_json::json!({ "name": "tunnel", "outline": { "nodes": sq(0.0, 0.0, 3000.0, 2000.0) } })).unwrap();
-        doc.regions.push(Region { name: "plateau".into(), nodes: sq(1000.0, 500.0, 2000.0, 1500.0), z, kind: "floor".into(), surface: None, edge: None, noise: None, profile: None, profiles: vec![], ceiling: None });
+        doc.regions.push(Region { name: "plateau".into(), nodes: sq(1000.0, 500.0, 2000.0, 1500.0), z, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None });
         doc.lines.push(Line { name: "cave".into(), kind: "tunnel".into(), nodes: vec![vec![500.0, 1000.0], vec![1500.0, 1150.0], vec![2500.0, 1000.0]], width: None, closed: false, height: None, noise: None, ..Default::default() });
         doc
     }
@@ -4373,7 +4574,7 @@ mod tests {
         assert!(lvl.problems.iter().any(|p| p.starts_with("two areas' edges of the world run into each other")), "{:?}", lvl.problems);
         // too little ground over it (a dip in the plateau): built, and reported
         let mut doc = tunnel_doc(300.0);
-        doc.regions.push(Region { name: "dip".into(), nodes: vec![vec![1350.0, 800.0, 1.0], vec![1650.0, 800.0, 1.0], vec![1650.0, 1400.0, 1.0], vec![1350.0, 1400.0, 1.0]], z: 150.0, kind: "floor".into(), surface: None, edge: None, noise: None, profile: None, profiles: vec![], ceiling: None });
+        doc.regions.push(Region { name: "dip".into(), nodes: vec![vec![1350.0, 800.0, 1.0], vec![1650.0, 800.0, 1.0], vec![1650.0, 1400.0, 1.0], vec![1350.0, 1400.0, 1.0]], z: 150.0, kind: "floor".into(), surface: None, edge: None, floor: None, noise: None, profile: None, profiles: vec![], ceiling: None });
         let lvl = build(&doc, &theme).unwrap();
         assert!(lvl.problems.iter().any(|p| p.starts_with("line 0 (cave): it comes out of the ground")), "{:?}", lvl.problems);
         // a wall too low for it: not built, and why
@@ -4792,6 +4993,7 @@ mod tests {
             let doc = Doc {
                 name: "buried".into(),
                 outline: Outline {
+                    floor: None,
                     nodes: vec![n(-2000.0, -2000.0), n(2000.0, -2000.0), n(2000.0, 2000.0), n(0.0, 2000.0), n(-2000.0, 2000.0)],
                     z: 0.0,
                     noise: None,
@@ -4799,6 +5001,7 @@ mod tests {
                     ceiling: None,
                 },
                 regions: vec![Region {
+                    floor: None,
                     name: "fill".into(),
                     nodes: vec![n(0.0, 2000.0), n(-2000.0, 2000.0), n(-1800.0, 1400.0), n(0.0, 1400.0)],
                     z,
@@ -4826,6 +5029,7 @@ mod tests {
                 room_name: String::new(),
                 rooms: vec![],
                 doorways: vec![],
+                carved: None,
             };
             let th = Theme::for_doc(&doc, None).unwrap();
             let lvl = build(&doc, &th).unwrap();
@@ -5369,6 +5573,26 @@ mod tests {
         thick.storeys[0].slab = Some(380.0);
         let lvl = build(&thick, &Theme::kokiri()).unwrap();
         assert!(lvl.problems.iter().any(|p| p.starts_with("1F: ")), "{:?}", lvl.problems);
+    }
+
+    /// A dome over a ledge across a corner: the points of the ledge's straight edges are a hair off them.
+    #[test]
+    fn a_dome_over_a_ledge_is_closed() {
+        let doc: Doc = serde_json::from_value(serde_json::json!({
+            "name": "cave",
+            "outline": { "nodes": [[-60, 0, 1], [60, 0, 1], [70, 180, 1], [300, 260, 1], [380, 520, 1], [180, 760, 1], [-140, 780, 1], [-360, 600, 1], [-300, 300, 1], [-70, 180, 1]], "z": 0, "ceiling": { "kind": "closed", "height": 260, "rise": 90 } },
+            "regions": [
+                { "name": "pool", "nodes": [[40, 470], [230, 430], [260, 600], [90, 660]], "z": -70, "kind": "water", "surface": -15, "profile": { "kind": "slope", "angle": 45 } },
+                { "name": "shelf", "nodes": [[-140, 780, 1], [-360, 600, 1], [-230, 520, 1], [-60, 640, 1]], "z": 70 },
+            ],
+            "settings": { "edges": "hard", "theme": "grotto" }
+        }))
+        .unwrap();
+        let theme = Theme::for_doc(&doc, None).unwrap();
+        let lvl = build(&doc, &theme).unwrap();
+        let bad = open_edges(&lvl, &["ground", "roofs", "walls", "ceilings"]);
+        assert!(bad.is_empty(), "{} open edges, e.g. {:?}", bad.len(), &bad[..bad.len().min(4)]);
+        assert!(carve(&doc, &theme).unwrap().carved.unwrap().open().is_empty());
     }
 
     #[test]

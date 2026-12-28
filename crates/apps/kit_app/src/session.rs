@@ -78,8 +78,10 @@ fn read(start: &Start) -> Result<Project> {
     let model = p.model_folder(&p.info.start.place);
     let new = &mut p.info.start;
     if let (Some((at, facing)), Some(model), Some(place)) = (start.at, model, p.places.get_mut(&new.place)) {
-        // One that was built says where its rooms are; the original's only where things are in them.
-        let built = if place.original.is_none() { place_model::room_at(&model, at) } else { None };
+        let built = match &place.original {
+            None => place_model::room_at(&model, at),
+            Some(o) => place_model::original_room_at(&open_pack(start.pack.as_deref())?, o, at),
+        };
         let room = built.unwrap_or_else(|| place.room_at(at.to_array()));
         place.spawns.insert(HERE.into(), Spawn { at: at.to_array(), facing, walks_in: false, room });
         new.spawn = HERE.into();

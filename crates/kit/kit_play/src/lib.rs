@@ -111,6 +111,7 @@ pub mod oceff_wipe2;
 pub mod oceff_wipe3;
 pub mod oceff_wipe4;
 pub mod player;
+pub mod reach;
 pub mod scripted;
 
 use dummy_target::DummyTarget;

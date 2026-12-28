@@ -1,0 +1,35 @@
+{
+ "name": "water_temple",
+ "label": "Water Temple",
+ "about": "Textures cut from Water Temple (MIZUsin). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/MIZUsin/MIZUsin.glb",
+  "collision": "extracted/scenes/dungeons/MIZUsin/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "wat_",
+  "roles": ["rock", "", "", "tiles", "", "", "marble", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "frames", "blocks", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "red_panels", "aqua_tiles", "", "", "", "", "panels", "big_tiles"],
+  "checked": [
+   ["tiles", 32, 32, "mirror", "mirror"],
+   ["blocks", 32, 32, "repeat", "repeat"],
+   ["rock", 32, 32, "repeat", "repeat"],
+   ["marble", 32, 32, "repeat", "repeat"],
+   ["panels", 32, 32, "mirror", "mirror"],
+   ["red_panels", 32, 32, "mirror", "mirror"],
+   ["frames", 32, 32, "repeat", "repeat"],
+   ["aqua_tiles", 32, 32, "mirror", "mirror"],
+   ["big_tiles", 32, 32, "mirror", "mirror"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "wat_dragon_post", "label": "Dragon post", "kind": "decor", "take": {"box": [[-3242, 1541, 1059], [-3199, 1641, 1211]], "rooms": ["room_6_opa"]}, "origin": "base", "facing": [1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A dragon rearing up a post, 150 high."},
+  {"name": "wat_dragon_head", "label": "Dragon head", "kind": "decor", "take": {"box": [[-1621, 1798, -230], [-1411, 1875, -22]], "rooms": ["room_8_opa"]}, "origin": "base", "facing": [-1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "The great dragon's head, 208 long and 206 high."},
+  {"name": "wat_doorway", "label": "Water doorway", "kind": "building", "take": {"box": [[-2144, -971, 319], [-2127, -749, 521]], "rooms": ["room_3_opa"]}, "origin": "base", "facing": [1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A flat stone doorway, 220 across and 200 high."},
+  {"name": "wat_post", "label": "Pale post", "kind": "tower", "take": {"box": [[-281, -445, 779], [-249, -413, 1015]], "rooms": ["room_0_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "finish": "turned", "collision": {"drawn": "stone"}, "about": "A slim pale stone post, 234 high."},
+  {"name": "wat_spikes", "label": "Row of spikes", "kind": "decor", "take": {"box": [[-863, 2982, 1029], [-799, 3304, 1071]], "rooms": ["room_22_opa"]}, "origin": "base", "facing": [1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "finish": "backed", "collision": {"drawn": "stone"}, "about": "A row of low spikes, 320 long and 40 high. They only look sharp."}
+ ]
+}

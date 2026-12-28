@@ -1,0 +1,36 @@
+{
+ "name": "shadow_temple",
+ "label": "Shadow Temple",
+ "about": "Textures cut from Shadow Temple (HAKAdan). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/HAKAdan/HAKAdan.glb",
+  "collision": "extracted/scenes/dungeons/HAKAdan/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "sht_",
+  "roles": ["", "", "", "blocks_floor", "", "", "", "", "", "bones", "", "", "", "moss", "", "blocks", "", "", "", "", "", "", "", "", "mossy_rock", "brick", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "dirt"],
+  "checked": [
+   ["blocks_floor", 32, 32, "repeat", "repeat"],
+   ["blocks", 32, 32, "repeat", "repeat"],
+   ["mossy_rock", 32, 32, "repeat", "repeat"],
+   ["brick", 32, 32, "repeat", "repeat"],
+   ["bones", 32, 32, "repeat", "repeat"],
+   ["moss", 32, 32, "repeat", "repeat"],
+   ["dirt", 32, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "sht_skull_post", "label": "Skull post", "kind": "tower", "take": {"box": [[-6044, 1232, -1052], [-6016, 1260, -930]], "rooms": ["room_12_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "finish": "turned", "collision": {"drawn": "stone"}, "about": "A post with a skull on top, 120 high."},
+  {"name": "sht_brick_pillar", "label": "Brick pillar", "kind": "tower", "take": {"box": [[-4732, 1557, -1364], [-4673, 1616, -1122]], "rooms": ["room_15_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "An eight-sided brick pillar, 240 high."},
+  {"name": "sht_iron_post", "label": "Iron post", "kind": "tower", "take": {"box": [[500, -4156, -1184], [532, -4124, -992]], "rooms": ["room_10_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "finish": "turned", "collision": {"drawn": "stone"}, "about": "A round post with iron bands, 190 high."},
+  {"name": "sht_wooden_post", "label": "Bound wooden post", "kind": "tower", "take": {"box": [[1380, -3766, -1344], [1402, -3744, -1182]], "rooms": ["room_10_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "finish": "turned", "collision": {"drawn": "stone"}, "about": "A square wooden post bound with iron, 160 high."},
+  {"name": "sht_beam", "label": "Bound beams", "kind": "platform", "take": {"box": [[3247, 445, -544], [3279, 707, -502]], "rooms": ["room_6_opa"]}, "origin": "base", "facing": [1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A stack of iron-bound beams, 260 long and 40 high."},
+  {"name": "sht_skull_wall", "label": "Wall of skulls", "kind": "building", "take": {"box": [[-1670, 64, -64], [-1438, 296, 58]], "rooms": ["room_0_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A block of skulls in niches with candles, 230 across and 120 high."},
+  {"name": "sht_dais", "label": "Hexagonal dais", "kind": "platform", "take": {"box": [[1383, -1175, -1344], [1595, -991, -1322]], "rooms": ["room_14_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A six-sided step with iron round it, 210 across and 20 high."},
+  {"name": "sht_cage", "label": "Cage corner", "kind": "decor", "take": {"box": [[135, -4046, -1184], [417, -3964, -1062]], "rooms": ["room_10_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "collision": {"drawn": "stone"}, "about": "Two sides of a cage, 280 and 80 long and 120 high."}
+ ]
+}

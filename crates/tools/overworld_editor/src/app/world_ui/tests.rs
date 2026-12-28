@@ -143,6 +143,21 @@ impl Screen {
         self.frame(vec![]);
     }
 
+    /// Clicks `what` in the list beside `label`, wherever in it that is.
+    fn pick(&mut self, label: &str, what: &str) {
+        let r = self.sure(label, 0);
+        self.click_beside(label);
+        for _ in 0..60 {
+            if self.find(what, 0).is_some() {
+                // (it glides on a little)
+                (0..20).for_each(|_| self.frame(vec![]));
+                return self.click(what);
+            }
+            self.scroll(Pos2::new(r.left() + widgets::LABEL_W + 40.0, r.bottom() + 60.0), -150.0);
+        }
+        panic!("there's no {what:?} in the list of {label:?}");
+    }
+
     fn world(&mut self) -> &mut World {
         self.app.world.as_mut().unwrap()
     }
@@ -337,7 +352,7 @@ fn pictures_of_a_world() {
 /// A new world in a folder of the test's own, as File > New world makes it.
 fn made(name: &str) -> (Screen, PathBuf) {
     let folder = scratch(name).join(name);
-    let mut s = Screen::open(None, false);
+    let mut s = Screen::open(None, std::env::var_os("UI_PICTURES").is_some());
     s.app.new_world(&folder);
     s.settle();
     assert!(s.app.world.is_some(), "{}", s.app.status);
@@ -507,6 +522,91 @@ fn what_stands_on_the_ground_moves_with_it() {
     gone(&folder);
 }
 
+/// A door, a start and a way out go to their spots in a house's doorway, and along with the house.
+#[test]
+fn doors_go_in_the_doorways_of_houses() {
+    let (mut s, folder) = made("fronts");
+    if s.app.kit.as_ref().is_none_or(|k| k.get("kak_boss_house").is_none()) {
+        return eprintln!("skipped: no kit pieces");
+    }
+    s.app.layout = super::super::Layout::Plan;
+    s.app.view.fit([-600.0, -600.0, 600.0, 600.0]);
+    let prop = |piece: &str, at: P2| serde_json::from_value(serde_json::json!({ "piece": piece, "at": at, "yaw": -90 })).unwrap();
+    s.app.doc.props = vec![prop("kak_boss_house", [-200.0, 0.0]), prop("mido_house", [100.0, -300.0])];
+    s.settle();
+    let click = |s: &mut Screen, tool: Tool, prefab: &str, p: P2| {
+        s.app.set_tool(tool);
+        s.app.wui.prefab = prefab.into();
+        s.frame(vec![]);
+        let at = s.on_plan(p);
+        s.click_at(at, 1);
+        s.app.set_tool(Tool::Select);
+        s.settle();
+    };
+    // turned to the east, its door is 175 out from its middle and 95 to the north
+    click(&mut s, Tool::Thing, "doors/field", [0.0, 70.0]);
+    let door = s.place().things[0].clone();
+    assert_eq!((door.at, door.facing.0), ([-25.0, 0.0, -95.0], 90.0));
+    click(&mut s, Tool::Spawn, "", [20.0, 85.0]);
+    let out = *s.place().spawns.values().find(|w| w.walks_in).expect("a start before the door");
+    assert_eq!((out.at, out.facing.0), ([8.0, 0.0, -95.0], 90.0));
+    s.picture("fronts");
+
+    // the open doorway of the other gets a way out that fills it, from its own panel
+    s.app.sel = Sel::Prop(1);
+    s.frame(vec![]);
+    s.frame(vec![]);
+    s.picture("fronts_house");
+    s.click("Make it a way in");
+    s.settle();
+    let exit = s.place().things[1].clone();
+    assert_eq!((exit.prefab.as_str(), &exit.settings["size"]), ("exits/box", &serde_json::json!([60.0, 100.0, 60.0])));
+    assert!(s.place().spawns.contains_key(&exit.id));
+    s.picture("fronts_exit");
+
+    // the house is moved and turned, and they go along, in the same step
+    s.app.doc.props[0] = serde_json::from_value(serde_json::json!({ "piece": "kak_boss_house", "at": [-300, 100], "yaw": 0 })).unwrap();
+    s.settle();
+    assert_eq!((s.place().things[0].at, s.place().things[0].facing.0), ([-395.0, 0.0, -275.0], 0.0));
+    let out = |s: &Screen| s.place().spawns.values().find(|w| w.walks_in && w.facing.0 == 0.0).map(|w| w.at);
+    assert_eq!(out(&s), Some([-395.0, 0.0, -308.0]));
+    assert_eq!(s.place().things[1], exit, "the other house's stays");
+    s.undo();
+    assert_eq!((s.place().things[0].at, out(&s)), (door.at, None));
+
+    // dragged away by hand, it's an ordinary door
+    let (a, b) = (s.on_plan([-25.0, 95.0]), s.on_plan([200.0, 300.0]));
+    s.drag(a, b);
+    s.settle();
+    assert_eq!(s.place().things[0].at, [200.0, 0.0, -300.0]);
+    drop(s);
+    gone(&folder);
+}
+
+/// What the selected thing gets to is drawn, and how big it is said.
+#[test]
+fn what_a_thing_reaches_is_shown() {
+    let (mut s, folder) = made("reaches");
+    let gpu = s.rs.is_some();
+    s.app.layout = if gpu { super::super::Layout::Split } else { super::super::Layout::Plan };
+    s.app.view.fit([-400.0, -400.0, 400.0, 400.0]);
+    let put = |id: &str, prefab: &str, at: [f32; 3]| Thing { id: id.into(), prefab: prefab.into(), at, facing: Default::default(), when: None, rooms: vec![], settings: Default::default() };
+    s.world().place_mut().things = vec![put("ladder", "ladders/falling", [0.0, 280.0, 0.0]), put("fence", "gates/fence", [0.0, 0.0, 0.0]), put("call", "spots/navi_calls", [150.0, 0.0, -100.0])];
+    s.world().place_mut().things[2].settings.insert("within".into(), 120.into());
+    s.settle();
+    for (i, says) in ["falls 280", "open: 150", "within 120"].iter().enumerate() {
+        assert!(s.find(says, 0).is_none());
+        s.app.sel = Sel::Thing(i);
+        s.app.frame_sel();
+        (0..3).for_each(|_| s.frame(vec![]));
+        s.sure(says, 0);
+        s.picture(&format!("reach_{i}"));
+        s.frame(vec![]);
+    }
+    drop(s);
+    gone(&folder);
+}
+
 /// Undo goes back through what was done in other places too, and what's saved is what there is.
 #[test]
 fn undo_goes_back_across_places() {
@@ -672,6 +772,8 @@ fn a_conversation_is_made_from_who_says_it() {
     s.app.wui.prefab = "people/dampe".into();
     s.app.place_mark([0.0, 0.0], None);
     s.settle();
+    // (its settings are below the fold)
+    s.scroll(s.sure("SETTINGS", 0).center(), -300.0);
     let r = s.sure("Talks", 0);
     s.click_at(Pos2::new(r.left() + 60.0, r.bottom() + 20.0), 1);
     s.choose("Night Watch");
@@ -942,4 +1044,313 @@ fn a_yard_is_drawn_and_filled() {
     }
     drop(s);
     gone(&folder);
+}
+
+/// A room of a dungeon's materials: its theme, its floors, and once it's carved whose they are.
+#[test]
+fn a_dungeon_is_made_of_a_dungeons_materials() {
+    use super::super::carve_ui::Eye;
+    let gpu = std::env::var_os("UI_PICTURES").is_some();
+    let folder = scratch("stone").join("stone");
+    let mut s = Screen::open(None, gpu);
+    s.app.new_world(&folder);
+    s.app.add_place("hall", new_place(), Some(edit::blank_room()));
+    s.app.layout = if gpu { super::super::Layout::Split } else { super::super::Layout::Plan };
+    s.settle();
+
+    // the place's theme, from the list
+    s.app.show_level = true;
+    s.settle();
+    s.click_beside("Theme");
+    s.picture("stone_1_themes");
+    s.click_beside("Theme");
+    s.pick("Theme", "Forest Temple");
+    s.settle();
+    s.app.show_level = false;
+    assert_eq!((s.app.doc.settings.theme.as_str(), s.app.theme.name.as_str()), ("forest_temple", "forest_temple"));
+
+    // the ground's, and a ledge's own
+    let z = s.app.doc.outline.z;
+    let n = s.app.doc.outline.nodes.len();
+    s.app.doc.regions.push(serde_json::from_value(serde_json::json!({"name": "ledge", "nodes": [[-150, -150, 1], [150, -150, 1], [150, 50, 1], [-150, 50, 1]], "z": z + 60.0})).unwrap());
+    assert!(n > 2);
+    s.settle();
+    s.app.sel = Sel::Loop(1);
+    s.frame(vec![]);
+    s.click_beside("Made of");
+    s.picture("stone_2_floors");
+    s.click_beside("Made of");
+    s.pick("Made of", "checkers");
+    s.settle();
+    assert_eq!(s.app.doc.regions[0].floor.as_deref(), Some("checkers"));
+    s.app.sel = Sel::Loop(0);
+    s.frame(vec![]);
+    s.pick("Made of", "grass");
+    s.settle();
+    assert_eq!((s.app.doc.outline.floor.as_deref(), s.app.problems.clone()), (Some("grass"), vec![]));
+
+    // carved: a wall's picked with its trim, and once more without it
+    s.key(Key::I, Modifiers::NONE);
+    s.click("Carve this room");
+    s.settle();
+    let cam = crate::view3d::Camera { target: glam::Vec3::new(0.0, 0.0, z as f32 + 60.0), yaw: -1.4, pitch: 0.3, dist: 1300.0 };
+    let eye = Eye { cam: &cam, rect: Rect::from_min_size(Pos2::new(100.0, 50.0), Vec2::new(900.0, 700.0)) };
+    let north = s.app.doc.outline.nodes.iter().map(|n| n[1]).fold(f64::MIN, f64::max);
+    let p = eye.see([0.0, north, z + 120.0]).unwrap();
+    s.app.carve_click(&eye, p, 10.0, false);
+    assert_eq!(s.app.carve.faces.len(), 2, "{}", s.app.status);
+    s.frame(vec![]);
+    s.picture("stone_3_carved");
+
+    // another theme's material, for the wall and not the trim
+    let fs = s.app.carve.faces.clone();
+    s.pick("From", "Spirit Temple");
+    s.settle();
+    for _ in 0..20 {
+        if s.find("cobbles", 0).is_none_or(|r| r.height() < 8.0) {
+            s.scroll(Pos2::new(SIZE.x - 150.0, 400.0), -60.0);
+        }
+    }
+    s.click("cobbles");
+    s.settle();
+    let made: Vec<String> = fs.iter().map(|&f| s.app.doc.carved.as_ref().unwrap().faces[f].material.clone()).collect();
+    assert_eq!(made, ["spirit_temple:cobbles", "relief"]);
+    s.picture("stone_4_cobbles");
+    s.app.carve_click(&eye, p, 10.0, false);
+    assert_eq!(s.app.carve.faces.len(), 1);
+
+    // and the place's theme again: the walls follow, what was chosen stays
+    s.app.show_level = true;
+    s.settle();
+    s.pick("Theme", "Fire Temple");
+    s.settle();
+    s.app.show_level = false;
+    let c = s.app.doc.carved.clone().unwrap();
+    assert_eq!(c.faces[fs[0]].material, "spirit_temple:cobbles");
+    assert!(c.faces.iter().any(|f| f.material == s.app.theme.wall_styles["wall"].material) && c.faces.iter().any(|f| f.material == "forest_temple:grass"));
+    assert_eq!(s.app.problems, [""; 0]);
+    s.picture("stone_5_fire");
+    s.undo();
+    assert_eq!(s.app.doc.settings.theme, "forest_temple");
+    drop(s);
+    gone(&folder);
+}
+
+/// Two rooms with a door between them, the first carved: its faces pushed, moved, cut and painted as the
+/// pointer does it, and then undone, moved, saved and opened. `UI_KEEP_CARVED`, a folder, keeps it.
+#[test]
+fn a_room_is_carved() {
+    use super::super::carve_ui::{Eye, Mode};
+    let gpu = std::env::var_os("UI_PICTURES").is_some();
+    let folder = scratch("carved").join("carved");
+    let mut s = Screen::open(None, gpu);
+    s.app.new_world(&folder);
+    s.app.add_place("tomb", new_place(), Some(edit::blank_room()));
+    s.app.layout = if gpu { super::super::Layout::Split } else { super::super::Layout::Plan };
+    s.settle();
+    s.app.view.fit([-600.0, -600.0, 1600.0, 600.0]);
+    s.key(Key::M, Modifiers::NONE);
+    s.drag(s.on_plan([440.0, -300.0]), s.on_plan([1200.0, 300.0]));
+    s.settle();
+    s.app.set_tool(Tool::Thing);
+    s.app.wui.prefab = "sliding_doors/plain".into();
+    s.frame(vec![]);
+    s.click_at(s.on_plan([405.0, 23.0]), 1);
+    s.app.set_tool(Tool::Select);
+    s.app.go_to_room(0);
+    s.settle();
+    assert_eq!(s.app.problems, [""; 0]);
+    let z = s.app.doc.outline.z;
+    let open = |s: &Screen| s.app.level.as_ref().unwrap().mesh.objects.iter().filter(|o| o.name == "doorways").map(|o| o.tris.len()).sum::<usize>() / 8;
+    assert_eq!(open(&s), 2);
+
+    // drawn, until the button's clicked
+    s.key(Key::I, Modifiers::NONE);
+    assert_eq!((s.app.tool, s.app.carving()), (Tool::Carve, false));
+    s.click("Carve this room");
+    s.settle();
+    assert!(s.app.carving() && s.app.doc.rooms[0].carved.is_none(), "{}", s.app.status);
+    let count = |s: &Screen| s.app.doc.carved.as_ref().unwrap().faces.len();
+    let plain = count(&s);
+    assert_eq!((plain, open(&s), s.app.problems.clone()), (6, 2, vec![]));
+    s.picture("carve_1");
+
+    if gpu {
+        carved_with_the_pointer(&mut s);
+    }
+
+    // from the south and above: the north wall's in sight, and the floor
+    let mut cam = crate::view3d::Camera { target: glam::Vec3::new(0.0, 0.0, z as f32 + 60.0), yaw: -1.4, pitch: 0.45, dist: 1300.0 };
+    let rect = Rect::from_min_size(Pos2::new(100.0, 50.0), Vec2::new(900.0, 700.0));
+    let at = |cam: &crate::view3d::Camera, p: [f64; 3]| Eye { cam, rect }.see(p).unwrap();
+    let drag = |s: &mut Screen, cam: &crate::view3d::Camera, from: [f64; 3], to: [f64; 3], more: bool| {
+        let eye = Eye { cam, rect };
+        let (a, b) = (at(cam, from), at(cam, to));
+        assert!(s.app.carve_grab(&eye, a, 10.0));
+        (1..=6).for_each(|k| s.app.carve_drag(&eye, a.lerp(b, k as f32 / 6.0), 10.0, more));
+        s.app.carve_drop();
+        s.app.fix_carving();
+        s.settle();
+    };
+    let north = s.app.doc.outline.nodes.iter().map(|n| n[1]).fold(f64::MIN, f64::max);
+
+    // a panel on the wall, in line with the tens, and pushed back: an alcove
+    s.app.carve.mode = Mode::Panel;
+    drag(&mut s, &cam, [-198.0, north, z + 42.0], [-61.0, north, z + 139.0], false);
+    assert_eq!((count(&s), s.app.carve.mode, s.app.carve.faces.len()), (plain + 1, Mode::Push, 1), "{}", s.app.status);
+    let c = s.app.doc.carved.clone().unwrap();
+    let f = s.app.carve.faces[0];
+    assert_eq!(c.area(f).round(), 140.0 * 100.0);
+    drag(&mut s, &cam, [-130.0, north, z + 90.0], [-130.0, north + 80.0, z + 90.0], false);
+    assert_eq!(count(&s), plain + 5, "{}", s.app.status);
+    let c = s.app.doc.carved.clone().unwrap();
+    assert!((c.middle(s.app.carve.faces[0])[1] - north - 80.0).abs() < 0.01);
+    s.picture("carve_2_alcove");
+
+    // its lower edge up: the sill's a slope
+    s.app.carve.mode = Mode::Move;
+    drag(&mut s, &cam, [-130.0, north + 80.0, z + 40.0], [-130.0, north + 80.0, z + 70.0], true);
+    let c = s.app.doc.carved.clone().unwrap();
+    assert!((0..c.faces.len()).any(|f| c.normal(f)[2] > 0.5 && c.normal(f)[2] < 0.99), "{}", s.app.status);
+
+    // what can't be done changes nothing, and says why
+    let was = s.app.doc.clone();
+    s.app.carve.faces = (0..c.faces.len()).filter(|&f| c.normal(f)[2] < -0.9 && c.area(f) > 1e5).collect();
+    assert_eq!(s.app.carve.faces.len(), 1);
+    s.app.push_picked(5000.0, false);
+    assert!(s.app.doc == was && !s.app.status.is_empty());
+
+    // the floor cut across, and one half of it painted
+    s.app.carve.mode = Mode::Cut;
+    s.app.carve.faces.clear();
+    let n = count(&s);
+    let eye = Eye { cam: &cam, rect };
+    s.app.carve_click(&eye, at(&cam, [100.0, 103.0, z]), 10.0, false);
+    assert_eq!(count(&s), n + 1, "{}", s.app.status);
+    s.app.carve.mode = Mode::Push;
+    s.app.carve_click(&eye, at(&cam, [100.0, 0.0, z]), 10.0, false);
+    s.settle();
+    assert_eq!(s.app.carve.faces.len(), 1);
+    let looks = overworld::carve::Looks::of(&s.app.theme);
+    let f = s.app.carve.faces[0];
+    let is = s.app.doc.carved.as_ref().unwrap().faces[f].material.clone();
+    let other = looks.all.iter().find(|l| l.material != is).unwrap().clone();
+    s.click(&other.name);
+    s.settle();
+    assert_eq!(s.app.doc.carved.as_ref().unwrap().faces[f].material, other.material);
+    // down it goes, by a key
+    s.key(Key::PageDown, Modifiers::NONE);
+    s.settle();
+    assert!(s.app.doc.carved.as_ref().unwrap().corners.iter().any(|c| (c[2] - z + 10.0).abs() < 0.01), "{}", s.app.status);
+    assert_eq!((open(&s), s.app.problems.clone()), (2, vec![]));
+    s.picture("carve_3_floor");
+    s.undo();
+    s.undo();
+    assert_eq!(s.app.doc.carved.as_ref().unwrap().faces[f].material, is);
+
+    // from below, the ceiling
+    cam.pitch = -0.6;
+    s.app.carve_click(&Eye { cam: &cam, rect }, at(&cam, [100.0, 0.0, was.outline.z + ceiling(&was)]), 10.0, false);
+    assert!(s.app.carve.faces.first().is_some_and(|&f| s.app.doc.carved.as_ref().unwrap().normal(f)[2] < -0.9));
+
+    // the drawing tools say no, and there's nothing of the plan to take hold of
+    s.app.set_tool(Tool::Region);
+    assert_eq!(s.app.tool, Tool::Carve);
+    assert!(s.app.status.contains("carved"), "{}", s.app.status);
+    s.app.set_tool(Tool::Select);
+    s.frame(vec![]);
+    let (doc, a) = (s.app.doc.clone(), s.app.doc.outline.nodes[0].clone());
+    s.drag(s.on_plan([a[0], a[1]]), s.on_plan([a[0] - 80.0, a[1]]));
+    s.settle();
+    assert!(s.app.doc == doc && s.app.sel == Sel::None);
+
+    s.app.add_storey(true);
+    assert!(s.app.doc.storeys.is_empty());
+
+    // the other room's still drawn, and this one moves as a whole
+    s.app.go_to_room(1);
+    s.app.set_tool(Tool::Region);
+    assert_eq!(s.app.tool, Tool::Region);
+    s.app.set_tool(Tool::Select);
+    s.app.go_to_room(0);
+    let corner = s.app.doc.carved.as_ref().unwrap().corners[0];
+    edit::move_room(&mut s.app.doc, [0.0, 0.0, 20.0]);
+    s.settle();
+    assert_eq!(s.app.doc.carved.as_ref().unwrap().corners[0][2], corner[2] + 20.0);
+    assert_eq!(s.app.problems, [""; 0]);
+
+    // kept as it is
+    s.save();
+    let doc = s.app.doc.in_order();
+    drop(s);
+    let mut s = Screen::open(Some(&folder), false);
+    s.app.go_to_place("tomb");
+    s.settle();
+    assert_eq!(s.app.doc.in_order(), doc);
+    assert!(!s.app.dirty() && s.app.doc.carved.is_some());
+    drop(s);
+    if let Some(to) = std::env::var_os("UI_KEEP_CARVED") {
+        let _ = std::fs::rename(copy(&folder, "kept_carved"), to);
+    }
+    gone(&folder);
+}
+
+/// The same through the 3D view itself, which there only is with `UI_PICTURES`; then undone.
+fn carved_with_the_pointer(s: &mut Screen) {
+    use super::super::carve_ui::{Eye, Mode};
+    let was = s.app.doc.clone();
+    let z = was.outline.z;
+    let north = was.outline.nodes.iter().map(|n| n[1]).fold(f64::MIN, f64::max);
+    s.app.v3.as_mut().unwrap().cam = crate::view3d::Camera { target: glam::Vec3::new(0.0, 100.0, z as f32 + 80.0), yaw: -1.3, pitch: 0.4, dist: 900.0 };
+    s.frame(vec![]);
+    // the view's the biggest picture there is
+    let rect = s.shapes.iter().filter_map(|x| {
+        let r = x.shape.visual_bounding_rect();
+        (x.shape.texture_id() != egui::TextureId::default()).then_some(r)
+    });
+    let rect = rect.max_by(|a, b| a.area().total_cmp(&b.area())).unwrap();
+    let see = |s: &Screen, p: [f64; 3]| Eye { cam: &s.app.v3.as_ref().unwrap().cam, rect }.see(p).unwrap();
+    let count = |s: &Screen| s.app.doc.carved.as_ref().unwrap().faces.len();
+    let hover = |s: &mut Screen, p: Pos2| {
+        s.frame(vec![Event::PointerMoved(p)]);
+        s.frame(vec![]);
+    };
+    hover(s, see(s, [100.0, 0.0, z]));
+    s.picture("carve_view_1_hover");
+    // a panel, out into the room: a block
+    s.key(Key::Num3, Modifiers::NONE);
+    let (a, b) = (see(s, [-100.0, north, z + 40.0]), see(s, [60.0, north, z + 120.0]));
+    s.drag(a, b);
+    s.settle();
+    assert_eq!((count(s), s.app.carve.mode), (7, Mode::Push), "{}", s.app.status);
+    let (a, b) = (see(s, [0.0, north, z + 80.0]), see(s, [0.0, north - 100.0, z + 80.0]));
+    s.drag(a, b);
+    s.settle();
+    assert_eq!(count(s), 11, "{}", s.app.status);
+    hover(s, b);
+    s.picture("carve_view_2_block");
+    // a cut all round, shown before it's made
+    s.key(Key::Num4, Modifiers::NONE);
+    s.app.carve.round = true;
+    hover(s, see(s, [100.0, north, z + 180.0]));
+    s.picture("carve_view_3_cut");
+    s.app.carve.round = false;
+    // an edge, by the pointer, and what's under the floor
+    s.key(Key::Num2, Modifiers::NONE);
+    hover(s, see(s, [-50.0, north - 100.0, z + 120.0]));
+    s.picture("carve_view_4_edge");
+    s.app.v3.as_mut().unwrap().cam.pitch = -0.5;
+    s.key(Key::Num1, Modifiers::NONE);
+    s.click_at(rect.center(), 1);
+    s.picture("carve_view_5_below");
+    s.key(Key::Escape, Modifiers::NONE);
+    s.app.doc = was;
+    s.settle();
+}
+
+fn ceiling(doc: &overworld::doc::Doc) -> f64 {
+    match &doc.outline.ceiling {
+        Some(overworld::doc::Ceiling::Closed(c)) => c.height,
+        _ => panic!("it has no ceiling"),
+    }
 }

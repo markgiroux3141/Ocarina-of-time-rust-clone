@@ -291,6 +291,32 @@ fn a_hundred_chests_remember() {
     }
 }
 
+/// The slow opening is a big chest's: a small one is kicked open even for a sword.
+#[test]
+fn a_small_chest_is_kicked_open() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("kicked");
+    let chest = |id: &str, prefab: &str, x: i32| json!({ "id": id, "prefab": prefab, "at": [x, 0, 0], "facing": 180, "settings": { "holds": "kokiri_sword" } });
+    let start = yard(&f, json!([chest("small", "chests/small", -200), chest("big", "chests/big", 200)]));
+    let start = Start { all_items: false, ..start };
+    for (x, slow, item) in [(-200.0, false, "small"), (200.0, true, "big")] {
+        let mut s = play(&start);
+        put(&mut s, x, 30.0);
+        wait(&mut s, 5);
+        press(&mut s, BTN_A);
+        wait(&mut s, 5);
+        let how = s.play.actors.all().into_iter().filter_map(|h| s.play.actors.downcast::<EnBox>(h)).map(|c| c.unk_1f4).find(|&n| n != 0);
+        assert_eq!(how.map(|n| n > 0), Some(slow), "{item}");
+        wait(&mut s, 200);
+        press(&mut s, BTN_A);
+        wait(&mut s, 40);
+        assert_eq!(s.play.fact(&format!("yard.{item}.opened")), 1);
+        assert_ne!(kit_world::item::item_check_obtainability(&s.play.save, 0x3B), kit_world::item::ITEM_NONE, "he has the sword");
+    }
+}
+
 /// The original had a second block on the switch for when Link comes back.
 #[test]
 fn a_block_stays_on_its_switch() {

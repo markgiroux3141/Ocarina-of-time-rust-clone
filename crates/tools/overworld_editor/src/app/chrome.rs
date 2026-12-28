@@ -23,9 +23,10 @@ pub struct ToolInfo {
 }
 
 /// The rail's tools, in groups.
-pub const RAIL: [&[Tool]; 7] = [
+pub const RAIL: [&[Tool]; 8] = [
     &[Tool::Select],
     &[Tool::Region, Tool::Path],
+    &[Tool::Carve],
     &[Tool::Brush],
     &[Tool::Prop],
     &[Tool::Actor],
@@ -59,6 +60,13 @@ pub fn tool_info(t: Tool) -> ToolInfo {
             key: "M",
             about: "Another room for this place, with walls and a ceiling of its own.",
             hint: "drag from corner to corner, or click its corners and the first again (or Enter) · Alt: anywhere · Backspace: undo point · Esc: cancel",
+        },
+        Tool::Carve => ToolInfo {
+            icon: Icon::Carve,
+            name: "Carve",
+            key: "I",
+            about: "Push, cut and paint a room's faces in 3D.",
+            hint: "in the 3D view: drag a face to push it, an edge or a corner to move it · 1 to 4: push, move, panel, cut",
         },
         Tool::Path => ToolInfo {
             icon: Icon::Path,
@@ -698,6 +706,10 @@ impl App {
     /// them): click one to edit it, right-click the one you're on for its name, height and slab, +
     /// to add one on top or underneath. A level without storeys has only the + button.
     fn storey_bar(&mut self, ui: &mut egui::Ui, at: Pos2) {
+        // a carved room has no plans to have over each other
+        if self.doc.carved.is_some() {
+            return;
+        }
         let tip_add = |above: bool| if above { "Add a storey on top of the top one, and edit it" } else { "Add a storey under the bottom one, and edit it" };
         egui::Area::new(Id::new(("overlay", "storeys"))).pivot(Align2::LEFT_TOP).fixed_pos(at).order(egui::Order::Middle).show(ui.ctx(), |ui| {
             glass().show(ui, |ui| {
@@ -876,22 +888,16 @@ impl App {
             if !in_world {
                 field(ui, "Name", Some("Also the export folder's name"), |ui| ui.add(egui::TextEdit::singleline(&mut self.doc.name).desired_width(ui.available_width())));
             }
-            let themes: Vec<(String, String)> = overworld::theme::BUILTIN.iter().map(|&t| (t.to_string(), overworld::kit::label(t))).collect();
-            let label = |t: &str| themes.iter().find(|x| x.0 == t).map_or(t.to_string(), |x| x.1.clone());
             if field(
                 ui,
                 "Theme",
                 Some("How the level looks: every wall, floor and tree not pinned to another theme's style. Styles of other themes stay pinned when you switch."),
-                |ui| {
-                    let before = self.doc.settings.theme.clone();
-                    egui::ComboBox::from_id_salt("level theme").selected_text(label(&before)).width(ui.available_width()).show_ui(ui, |ui| {
-                        for (t, name) in &themes {
-                            ui.selectable_value(&mut self.doc.settings.theme, t.clone(), name);
-                        }
-                    });
-                    self.doc.settings.theme != before
-                },
+                |ui| super::palette::theme_combo(ui, "level theme", &mut self.doc.settings.theme),
             ) {
+                let chosen = overworld::theme::Theme::for_doc(&self.doc, None);
+                if let (Some(c), Ok(now)) = (&mut self.doc.carved, chosen) {
+                    c.redress(&self.theme.name, &overworld::carve::Looks::of(&self.theme), &overworld::carve::Looks::of(&now));
+                }
                 // a theme file loaded by hand gives way to the one chosen here
                 self.theme_file = None;
                 crate::edit::theme_switched(&mut self.doc);
@@ -1057,7 +1063,7 @@ fn play_button(ui: &mut egui::Ui) -> egui::Response {
 /// Every key, by what it's for.
 fn keys_sheet(ui: &mut egui::Ui) {
     let groups: [(&str, &[(&str, &str)]); 6] = [
-        ("Tools", &[("V", "Select"), ("R", "Draw a region"), ("P", "Draw a path"), ("M", "Draw a room"), ("B", "Brush"), ("K", "Props"), ("C", "Actors, or things"), ("X", "Where Link starts"), ("L", "A path to walk"), ("D", "Dirt path"), ("G", "Fence"), ("H", "Rope bridge"), ("J", "Hedge"), ("U", "Tunnel"), ("O", "Rock"), ("A", "Arch")]),
+        ("Tools", &[("V", "Select"), ("R", "Draw a region"), ("P", "Draw a path"), ("M", "Draw a room"), ("I", "Carve a room"), ("B", "Brush"), ("K", "Props"), ("C", "Actors, or things"), ("X", "Where Link starts"), ("L", "A path to walk"), ("D", "Dirt path"), ("G", "Fence"), ("H", "Rope bridge"), ("J", "Hedge"), ("U", "Tunnel"), ("O", "Rock"), ("A", "Arch")]),
         (
             "Editing",
             &[

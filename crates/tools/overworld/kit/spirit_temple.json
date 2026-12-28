@@ -1,0 +1,45 @@
+{
+ "name": "spirit_temple",
+ "label": "Spirit Temple",
+ "about": "Textures cut from Spirit Temple (jyasinzou). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/jyasinzou/jyasinzou.glb",
+  "collision": "extracted/scenes/dungeons/jyasinzou/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "spt_",
+  "roles": ["", "big_blocks", "sandstone", "stairs", "ledge", "blocks", "", "", "", "round_stones", "", "", "", "glyphs", "", "", "", "", "", "", "", "", "", "", "", "sand", "cobbles", "", "", "", "copper_tiles", "brick", "", "", "red_rock", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "mosaic", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "small_tiles", "", "skulls"],
+  "checked": [
+   ["sandstone", 32, 32, "repeat", "repeat"],
+   ["blocks", 64, 64, "repeat", "repeat"],
+   ["brick", 64, 32, "repeat", "repeat"],
+   ["glyphs", 64, 64, "repeat", "repeat"],
+   ["cobbles", 32, 64, "repeat", "repeat"],
+   ["skulls", 32, 64, "repeat", "mirror"],
+   ["big_blocks", 64, 64, "repeat", "repeat"],
+   ["red_rock", 32, 32, "repeat", "repeat"],
+   ["ledge", 64, 32, "repeat", "repeat"],
+   ["copper_tiles", 32, 32, "repeat", "repeat"],
+   ["small_tiles", 32, 32, "repeat", "repeat"],
+   ["sand", 32, 32, "repeat", "repeat"],
+   ["round_stones", 32, 64, "repeat", "repeat"],
+   ["mosaic", 64, 32, "mirror", "repeat"],
+   ["stairs", 64, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "spt_cobra", "label": "Stone cobra", "kind": "decor", "take": {"box": [[-401, -342, -151], [-258, -193, 131]], "rooms": ["room_0_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A cobra rearing up, 280 high."},
+  {"name": "spt_gravestone", "label": "Round-topped stone", "kind": "decor", "take": {"box": [[-116, -440, -151], [-84, -408, -74]], "rooms": ["room_0_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A round-topped sandstone post, 75 high."},
+  {"name": "spt_pedestal", "label": "Tiled pedestal", "kind": "platform", "take": {"box": [[559, 266, 1542], [601, 308, 1604]], "rooms": ["room_23_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A brick block with a red pattern round its top, 60 high."},
+  {"name": "spt_column", "label": "Brick column", "kind": "tower", "take": {"box": [[-201, 2493, 1006], [-159, 2530, 1168]], "rooms": ["room_28_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "collision": {"drawn": "stone"}, "about": "A round column of bricks, 160 high."},
+  {"name": "spt_ruined_arch", "label": "Ruined arch", "kind": "building", "take": {"box": [[-1110, -1575, 1002], [-1059, -1373, 1234]], "rooms": ["room_10_opa"]}, "origin": "base", "facing": [1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "finish": "turned", "about": "A crumbling arch, 200 across and 230 high."},
+  {"name": "spt_arch", "label": "Sandstone arch", "kind": "building", "take": {"box": [[199, 360, 412], [241, 562, 614]], "rooms": ["room_6_opa"]}, "origin": "base", "facing": [1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A plain arch 40 thick, 200 across and 200 high."},
+  {"name": "spt_broken_pillar", "label": "Broken pillar", "kind": "decor", "take": {"box": [[41, 2481, 1006], [79, 2517, 1088]], "rooms": ["room_28_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "collision": {"drawn": "stone"}, "about": "What is left of a brick pillar, 80 high."},
+  {"name": "spt_dais", "label": "Sandstone dais", "kind": "platform", "take": {"box": [[-1, 1139, 332], [121, 1241, 354]], "rooms": ["room_5_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A low step with a pattern round it, 120 by 100 and 20 high."},
+  {"name": "spt_grate", "label": "Small grate", "kind": "decor", "take": {"box": [[1379, 829, 709], [1381, 891, 771]], "rooms": ["room_15_xlu"]}, "origin": "base", "facing": [1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "finish": "backed", "collision": {"drawn": "stone"}, "about": "A square of iron bars, 60 across."}
+ ]
+}

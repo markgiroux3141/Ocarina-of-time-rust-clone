@@ -1,0 +1,37 @@
+{
+ "name": "ice_cavern",
+ "label": "Ice Cavern",
+ "about": "Textures cut from Ice Cavern (ice_doukutu). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/ice_doukutu/ice_doukutu.glb",
+  "collision": "extracted/scenes/dungeons/ice_doukutu/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "ice_",
+  "roles": ["", "rock", "", "", "", "frost", "icicles", "", "", "", "", "", "", "", "", "", "", "ice_blocks", "clear_ice", "", "", "", "ice", "water"],
+  "checked": [
+   ["frost", 32, 32, "repeat", "repeat"],
+   ["ice", 32, 32, "repeat", "repeat"],
+   ["icicles", 32, 64, "repeat", "repeat"],
+   ["clear_ice", 64, 64, "repeat", "repeat"],
+   ["rock", 32, 32, "repeat", "repeat"],
+   ["ice_blocks", 32, 32, "repeat", "repeat"],
+   ["water", 32, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "ice_spike", "label": "Ice spike", "kind": "rock", "take": {"box": [[1000, -576, -80], [1061, -509, 51]], "rooms": ["room_11_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "collision": {"drawn": "stone"}, "about": "A spike of ice out of the floor, 129 high."},
+  {"name": "ice_spike_tall", "label": "Tall ice spike", "kind": "rock", "take": {"box": [[1054, -571, -72], [1133, -505, 124]], "rooms": ["room_11_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "collision": {"drawn": "stone"}, "about": "The same, 194 high."},
+  {"name": "ice_stump", "label": "Ice stump", "kind": "platform", "take": {"box": [[-1717, 520, -1], [-1639, 601, 113]], "rooms": ["room_5_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A cut-off spike of ice to stand on, 112 high."},
+  {"name": "ice_column", "label": "Ice column", "kind": "platform", "take": {"box": [[321, 1991, -8], [430, 2103, 214]], "rooms": ["room_9_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A round column of ice with snow on top, 220 high."},
+  {"name": "ice_pedestal", "label": "Ice pedestal", "kind": "platform", "take": {"box": [[1464, -442, -52], [1523, -383, -21]], "rooms": ["room_11_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A round cut pedestal of ice, 57 across and 29 high."},
+  {"name": "ice_crystal", "label": "Blue crystal", "kind": "decor", "take": {"box": [[-1300, -1155, 284], [-1282, -1135, 346]], "rooms": ["room_7_xlu"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A blue crystal, 60 high."},
+  {"name": "ice_red_crystal", "label": "Red crystal", "kind": "decor", "take": {"box": [[-237, -872, 166], [-199, -832, 240]], "rooms": ["room_1_xlu"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "finish": "turned", "about": "A red crystal, 72 high."},
+  {"name": "ice_icicle", "label": "Icicle", "kind": "hanging", "take": {"box": [[480, -2261, 106], [499, -2242, 144]], "rooms": ["room_0_xlu"]}, "origin": "top", "scale": {"min": [0.5, 0.5, 0.5], "max": [4, 4, 4], "uniform": true}, "about": "An icicle 36 long. It hangs from the ceiling over it."},
+  {"name": "ice_great_icicle", "label": "Great icicle", "kind": "hanging", "take": {"box": [[1072, -189, -99], [1144, -117, 275]], "rooms": ["room_11_opa"]}, "origin": "top", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "collision": {"drawn": "stone"}, "about": "A blue icicle 372 long. It hangs from the ceiling over it."}
+ ]
+}

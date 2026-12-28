@@ -28,6 +28,8 @@ pub(super) struct Disk {
     conversations: BTreeSet<String>,
     /// The document each place's model was last exported from.
     exported: HashMap<Key, Arc<Doc>>,
+    /// The places whose documents were newer than their models, or had none, when the world was opened.
+    stale: Vec<(String, Arc<Doc>)>,
     seen: Stamp,
     looked: Instant,
 }
@@ -109,7 +111,7 @@ impl World {
     fn new(project: Project) -> Result<(World, Option<Doc>), String> {
         let docs = read_docs(&project)?;
         let mut disk =
-            Disk { folders: HashMap::new(), next: 0, conversations: project.conversations.keys().cloned().collect(), exported: HashMap::new(), seen: stamp(&project.folder), looked: Instant::now() };
+            Disk { folders: HashMap::new(), next: 0, conversations: project.conversations.keys().cloned().collect(), exported: HashMap::new(), stale: vec![], seen: stamp(&project.folder), looked: Instant::now() };
         let mut keys = BTreeMap::new();
         for id in project.places.keys() {
             let k = disk.new_key();
@@ -120,8 +122,11 @@ impl World {
             // A model at least as new as the document is taken to be of it.
             let time = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
             let model = project.model_folder(id).and_then(|m| time(m.join("level.json")));
+            let d = rooms::shared_with_doorways(d, &project.places[id]);
             if model.is_some() && model >= time(project.place_folder(id).join(SHAPE)) {
-                disk.exported.insert(keys[id], rooms::shared_with_doorways(d, &project.places[id]));
+                disk.exported.insert(keys[id], d);
+            } else {
+                disk.stale.push((id.clone(), d));
             }
         }
         let start = &project.info.start.place;
@@ -140,6 +145,17 @@ impl World {
         };
         let doc = w.take_doc();
         Ok((w, doc))
+    }
+
+    /// Has the models made that were missing or older than their documents when the world was opened: a
+    /// world's folder without them is whole, since they're made of it.
+    pub fn make_stale(&mut self, parts: &Parts) {
+        for (id, doc) in std::mem::take(&mut self.disk.stale) {
+            if let (Some(&key), Some(out)) = (self.keys.get(&id), self.project.model_folder(&id)) {
+                self.disk.exported.insert(key, doc.clone());
+                self.exports.send(ExportJob { place: id, doc, out, parts: parts.clone() });
+            }
+        }
     }
 
     /// Writes the world as it is `now`, and has the models exported of the places whose documents
@@ -331,7 +347,7 @@ impl Exports {
         let (done, rx) = channel();
         std::thread::spawn(move || {
             for j in jobs {
-                let r = export_place(&j);
+                let r = export_place(&j).map(|_| ());
                 if done.send((j.place, r)).is_err() {
                     break;
                 }
@@ -356,7 +372,27 @@ impl Exports {
     }
 }
 
-fn export_place(j: &ExportJob) -> Result<(), String> {
+/// Makes the models of the world in `folder` that are missing or older than their documents (or `all` of
+/// them), without a window. Says what's wrong with each place, by its name.
+pub fn make_models(folder: &Path, all: bool, parts: &Parts) -> Result<Vec<(String, Result<Vec<String>, String>)>, String> {
+    let project = Project::read(folder).map_err(|e| format!("{e:#}"))?;
+    let time = |p: PathBuf| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+    let mut out = vec![];
+    for (id, doc) in read_docs(&project)? {
+        let (place, Some(model)) = (project.place_folder(&id), project.model_folder(&id)) else { continue };
+        let made = time(model.join("level.json"));
+        // (its doors make openings, so what's in it counts too)
+        if !all && made.is_some() && made >= time(place.join(SHAPE)) && made >= time(place.join("place.json")) {
+            continue;
+        }
+        let doc = rooms::shared_with_doorways(&doc, &project.places[&id]);
+        out.push((id.clone(), export_place(&ExportJob { place: id, doc, out: model, parts: parts.clone() })));
+    }
+    Ok(out)
+}
+
+/// Builds a place's model and writes it. With what the builder found wrong.
+fn export_place(j: &ExportJob) -> Result<Vec<String>, String> {
     let theme = Theme::for_doc(&j.doc, None)?;
     let level = build_with(&j.doc, &theme, j.parts.kit.as_deref())?;
     std::fs::create_dir_all(&j.out).map_err(|e| format!("{}: {e}", j.out.display()))?;
@@ -365,5 +401,5 @@ fn export_place(j: &ExportJob) -> Result<(), String> {
     for f in ["level.obj", "level.mtl"] {
         let _ = std::fs::remove_file(j.out.join(f));
     }
-    Ok(())
+    Ok(level.problems)
 }

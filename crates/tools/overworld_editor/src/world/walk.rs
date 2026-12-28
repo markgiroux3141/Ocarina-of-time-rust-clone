@@ -27,12 +27,17 @@ impl Drop for Folder {
 }
 
 fn play(p: &Project) -> PlayState {
+    play_knowing(p, &[])
+}
+
+/// With these facts true.
+fn play_knowing(p: &Project, facts: &[&str]) -> PlayState {
     let w = World::load(GamePack::open_default().unwrap(), kit_play::overlays(), p).unwrap();
     assert!(w.problems.is_empty(), "{:?}", w.problems);
     let g = w.assets.clone();
     let (data, rules) = (Arc::new(g.pack.game_data().unwrap()), Arc::new(g.pack.player_rules().unwrap()));
     let audio = GameAudio::boot(g.audio.clone(), g.audio_tables.clone());
-    PlayState::play_init_knowing(g, data, rules, w.new_game(&p.info.start).unwrap(), audio, kit_world::env::WEATHER_MODE_CLEAR, Facts::default()).unwrap()
+    PlayState::play_init_knowing(g, data, rules, w.new_game(&p.info.start).unwrap(), audio, kit_world::env::WEATHER_MODE_CLEAR, Facts::saved(facts.iter().map(|f| (f.to_string(), 1)).collect())).unwrap()
 }
 
 /// Link goes the way he faces for so many updates, or stands.
@@ -131,4 +136,91 @@ fn a_place_of_rooms_plays() {
     wait(&mut s, 20);
     assert!(at(&s).z > 350.0 && at(&s).y.abs() < 2.0, "{}", at(&s));
     assert_eq!((room(&s), there(&s)), ((2, -1), vec!["urn".to_string()]));
+}
+
+/// The world in `worlds/showcase`, made from what's kept of it: nothing's wrong with it, and the ways
+/// through it that aren't fights can be gone.
+#[test]
+fn the_showcase_can_be_gone_through() {
+    if default_pack_path().is_err() {
+        return;
+    }
+    let f = Folder(std::env::temp_dir().join(format!("editor_showcase_{}", std::process::id())));
+    let _ = std::fs::remove_dir_all(&f.0);
+    let from = std::path::Path::new(crate::app::ROOT).join("worlds/showcase");
+    copy(&from, &f.0);
+    let parts = crate::app::load_parts(&crate::app::Options { doc: None, theme: None, textures: None, kit: None, select: None }).0;
+    for (place, r) in super::make_models(&f.0, true, &parts).unwrap() {
+        // (steep banks under water are meant)
+        let wrong: Vec<String> = r.unwrap().into_iter().filter(|w| !w.contains("over the walkable")).collect();
+        assert_eq!(wrong, [""; 0], "{place}");
+    }
+    let mut p = Project::read(&f.0).unwrap();
+    let start = |p: &mut Project, place: &str, spawn: &str| {
+        p.info.start.place = place.into();
+        p.info.start.spawn = spawn.into();
+    };
+    let at = |s: &PlayState| s.player().actor.world_pos;
+    let before = |s: &mut PlayState, to: [f32; 3], facing: f32| {
+        s.place_player(Vec3::from(to), Facing(facing).game_angle());
+        wait(s, 5);
+    };
+
+    // up the vines to the switch, which opens the gate
+    start(&mut p, "vale", "start");
+    let mut s = play(&p);
+    wait(&mut s, 40);
+    before(&mut s, [-1030.0, 0.0, -770.0], 270.0);
+    go(&mut s, 270.0, 160);
+    assert!((at(&s).y - 160.0).abs() < 2.0 && at(&s).x < -1100.0, "on the ledge: {}", at(&s));
+    before(&mut s, [-1420.0, 200.0, -760.0], 270.0);
+    wait(&mut s, 120);
+    assert!(s.fact("switch.on") != 0 || s.fact("vale.switch.on") != 0);
+    before(&mut s, [0.0, 0.0, -720.0], 0.0);
+    go(&mut s, 0.0, 30);
+    assert!(at(&s).z < -790.0, "through the gate: {}", at(&s));
+    // round the pond's shore, and up the hill
+    before(&mut s, [1190.0, 0.0, -520.0], 323.0);
+    go(&mut s, 323.0, 130);
+    assert!((at(&s).y - 320.0).abs() < 3.0, "on the hill: {}", at(&s));
+
+    // the ladder reaches the balcony, whose door leads on
+    start(&mut p, "barrow", "hall");
+    let mut s = play_knowing(&p, &["barrow.ladder.down", "barrow.navi.said"]);
+    wait(&mut s, 40);
+    before(&mut s, [280.0, 0.0, -1170.0], 90.0);
+    go(&mut s, 90.0, 140);
+    assert!((at(&s).y - 140.0).abs() < 2.0 && at(&s).x > 330.0, "on the balcony: {}", at(&s));
+    before(&mut s, [440.0, 140.0, -1170.0], 90.0);
+    go(&mut s, 90.0, 40);
+    wait(&mut s, 10);
+    open(&mut s);
+    assert!(at(&s).x > 530.0 && s.room_ctx.cur.num == 5, "{} in {}", at(&s), s.room_ctx.cur.num);
+
+    // the den lets him in, and not out again
+    let mut s = play_knowing(&p, &["barrow.navi.said"]);
+    wait(&mut s, 40);
+    before(&mut s, [440.0, 0.0, -670.0], 90.0);
+    go(&mut s, 90.0, 40);
+    wait(&mut s, 10);
+    open(&mut s);
+    assert!(at(&s).x > 530.0 && s.room_ctx.cur.num == 2, "{} in {}", at(&s), s.room_ctx.cur.num);
+    before(&mut s, [600.0, 0.0, -670.0], 270.0);
+    go(&mut s, 270.0, 40);
+    wait(&mut s, 10);
+    open(&mut s);
+    assert!(at(&s).x > 530.0 && s.room_ctx.cur.num == 2, "{} in {}", at(&s), s.room_ctx.cur.num);
+}
+
+/// What's kept of a world: all but the models.
+fn copy(from: &std::path::Path, to: &std::path::Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for e in std::fs::read_dir(from).unwrap() {
+        let e = e.unwrap();
+        match e.file_type().unwrap().is_dir() {
+            true if e.file_name() == "model" => {}
+            true => copy(&e.path(), &to.join(e.file_name())),
+            false => drop(std::fs::copy(e.path(), to.join(e.file_name())).unwrap()),
+        }
+    }
 }

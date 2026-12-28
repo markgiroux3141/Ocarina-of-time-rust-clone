@@ -1,0 +1,11 @@
+{
+  "lines": [
+    {
+      "when": "barrow.gohma.beaten",
+      "says": "So it was a spider? I'd have sold\nyou a broom."
+    },
+    {
+      "says": "Going under the hill? Then you'll\nwant a shield, and something\nthat burns."
+    }
+  ]
+}

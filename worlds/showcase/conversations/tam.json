@@ -1,0 +1,20 @@
+{
+  "lines": [
+    {
+      "when": "barrow.gohma.beaten",
+      "says": "I heard it fall over from out\nhere. The whole hill jumped!"
+    },
+    {
+      "id": "open",
+      "when": "switch.on",
+      "says": "It's open! I'm not going in.\nI'm guarding the outside."
+    },
+    {
+      "when": "not me.talked",
+      "says": "You want in? The bars go up if\nyou stand on the switch.\n\nIt's on the ledge over there, to\nthe west. You can climb the\nvines."
+    },
+    {
+      "says": "West. The ledge with the vines."
+    }
+  ]
+}

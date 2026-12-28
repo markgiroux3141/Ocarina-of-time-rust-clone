@@ -57,6 +57,10 @@ pub struct Doc {
     /// kept: any of them can be swapped into the document's own fields (`swap_storey`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub storeys: Vec<Storey>,
+    /// Its faces, once it's carved (`carve.rs`): its shape is these then, not what's drawn. Of the rest
+    /// only what stands in it counts: props, actors, fences, hedges and hanging bridges.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carved: Option<crate::carve::Carved>,
     /// The room the document's own fields are, when the place has several (`rooms`): the number it
     /// goes by in the game, and its name for whoever edits it.
     #[serde(default, skip_serializing_if = "is_0")]
@@ -152,6 +156,8 @@ pub struct Room {
     pub slab: Option<f64>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub storeys: Vec<Storey>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub carved: Option<crate::carve::Carved>,
 }
 
 /// As many rooms as a place can have: the game keeps their numbers in a few bits, one of which says
@@ -210,6 +216,7 @@ impl Doc {
         std::mem::swap(&mut self.storey, &mut r.storey);
         std::mem::swap(&mut self.slab, &mut r.slab);
         std::mem::swap(&mut self.storeys, &mut r.storeys);
+        std::mem::swap(&mut self.carved, &mut r.carved);
     }
 
     /// Every room by its number, with where it's kept (None: the document's own fields).
@@ -223,6 +230,22 @@ impl Doc {
     /// Whether its rooms have numbers that count: there are several, or there were.
     pub fn has_rooms(&self) -> bool {
         !self.rooms.is_empty() || self.room != 0
+    }
+
+    /// Makes the outline what a carved room's walls are from above, and its floor and ceiling the room's
+    /// widest and highest: whatever asks where the room is (the plan, the doors between rooms) finds it.
+    pub fn follow_carved(&mut self) {
+        let Some(c) = &self.carved else { return };
+        let walls = c.footprint();
+        let floors = (0..c.faces.len()).filter(|&f| c.normal(f)[2] > 0.99);
+        let (Some(f), true) = (floors.max_by(|&a, &b| c.area(a).total_cmp(&c.area(b))), walls.len() > 2) else { return };
+        let (z, top) = (c.middle(f)[2], c.corners.iter().map(|p| p[2]).fold(f64::MIN, f64::max));
+        let round = |v: f64| (v * 100.0).round() / 100.0 + 0.0;
+        self.outline.nodes = walls.iter().map(|p| vec![p[0], p[1], 1.0]).collect();
+        self.outline.beyond.clear();
+        self.outline.noise = None;
+        self.outline.z = round(z);
+        self.outline.ceiling = Some(Ceiling::Closed(Cover { height: round((top - z).max(1.0)), ..Cover::default() }));
     }
 
     /// Where the room `n` is kept, if there is one: `Some(None)` is the document's own fields.
@@ -598,6 +621,9 @@ pub struct Outline {
     pub nodes: Vec<Vec<f64>>,
     #[serde(default)]
     pub z: f64,
+    /// What the floor is made of, by the theme's name for it (`Theme::floors`): its usual one if none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub floor: Option<String>,
     /// Bumps on the ground.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub noise: Option<Noise>,
@@ -672,6 +698,9 @@ pub struct Region {
     /// theme's rules: e.g. "vines" for a climbable face.
     #[serde(default)]
     pub edge: Option<String>,
+    /// What its floor is made of, by the theme's name for it (`Theme::floors`): the outline's if none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub floor: Option<String>,
     /// Bumps on this region's floor (a pond's bed).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub noise: Option<Noise>,
@@ -1218,6 +1247,9 @@ pub struct Settings {
     pub steiner: f64,
     /// Nodes closer than this are the same node.
     pub weld: f64,
+    /// Build it without a closed room's shade, and the cuts that takes: what a room is carved from.
+    #[serde(skip)]
+    pub unshaded: bool,
     /// Varies the theme's noise (texture speed, shade) from level to level.
     pub seed: u32,
     /// Mesh resolution: "high" (curves every `sample`, the default), "medium" or "low" (curves
@@ -1248,6 +1280,7 @@ impl Default for Settings {
             sample: 60.0,
             steiner: 250.0,
             weld: 1.0,
+            unshaded: false,
             seed: 0,
             detail: "high".into(),
             edges: "smooth".into(),

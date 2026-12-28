@@ -91,6 +91,10 @@ fn chips(ui: &mut egui::Ui, items: &[(Option<String>, &str)]) {
 
 impl App {
     pub(super) fn inspector(&mut self, ui: &mut egui::Ui) {
+        if self.carving() {
+            self.carve_inspector(ui);
+            return;
+        }
         if !self.multi.is_empty() {
             self.multi_ui(ui);
             return;
@@ -150,7 +154,7 @@ impl App {
         if l >= edit::loop_count(&self.doc) {
             return;
         }
-        let styles = self.theme.style_names();
+        let (styles, floors) = (self.theme.style_names(), self.theme.floor_names());
         let node = match self.sel {
             Sel::Node(r) => Some(r),
             _ => None,
@@ -170,6 +174,7 @@ impl App {
             let o = &mut self.doc.outline;
             section(ui, "ins ground", "Ground", None, true, |ui| {
                 field(ui, "Height", Some("The ground outside every region"), |ui| ui.add(egui::DragValue::new(&mut o.z).speed(1.0)));
+                field(ui, "Made of", Some("What the ground is made of, here and in every region that doesn't say"), |ui| style_combo(ui, "ground floor", &mut o.floor, &floors, "the theme's floor"));
                 noise_ui(ui, &mut o.noise);
             });
             section(ui, "ins ceiling", "Ceiling", (o.ceiling.is_some() || over.is_some()).then(|| "enclosed".to_string()), false, |ui| {
@@ -245,6 +250,9 @@ impl App {
         }
         let r = &mut self.doc.regions[l - 1];
         section(ui, "ins look", "Look", None, true, |ui| {
+            if r.kind != "pit" && r.kind != "open" {
+                field(ui, "Made of", Some("What its floor is made of"), |ui| style_combo(ui, "floor", &mut r.floor, &floors, "as round it"));
+            }
             field(ui, "Edge", Some("The wall style of this region's own walls (where it's the higher side)"), |ui| style_combo(ui, "edge", &mut r.edge, &styles, "theme rules"));
             noise_ui(ui, &mut r.noise);
         });
@@ -807,6 +815,7 @@ impl App {
             "hedge" => "Prop · hedge",
             "opening" => "Prop · opening",
             "wall" => "Prop · on a wall",
+            "hanging" => "Prop · hanging",
             _ => "Prop",
         });
         let label = piece.as_ref().map_or(self.doc.props[i].piece.clone(), |p| p.label.clone());
@@ -815,6 +824,8 @@ impl App {
             egui::Frame::new().inner_margin(Margin { left: 14, right: 14, top: 0, bottom: 12 }).show(ui, |ui| widgets::callout(ui, "This piece isn't in the kit.", BAD));
         }
         self.problems_for(ui, Sel::Prop(i));
+        let in_world = self.world.is_some();
+        let front = self.front_of(i);
         let prop = &mut self.doc.props[i];
         section(ui, "ins place", "Placement", None, true, |ui| {
             field(ui, "Position", None, |ui| {
@@ -829,7 +840,18 @@ impl App {
                     };
                     ui.add(egui::Label::new(RichText::new(t).size(12.5).color(if placed.is_some() { TEXT } else { WARN })).wrap());
                 });
-                if let Some(p) = piece.as_ref().filter(|p| p.kind == "wall") {
+                if piece.as_ref().is_some_and(|p| p.up.is_some()) {
+                    field(ui, "Height", Some("How high its foot is. PgUp / PgDn raise and lower it."), |ui| {
+                        let mut usual = prop.z.is_none();
+                        if widgets::toggle(ui, &mut usual, "as in the game").changed() {
+                            prop.z = if usual { None } else { Some(built_z.unwrap_or(0.0).round()) };
+                        }
+                        let mut z = prop.z.or(built_z).unwrap_or(0.0).round();
+                        if ui.add_enabled(prop.z.is_some(), egui::DragValue::new(&mut z).speed(1.0)).changed() {
+                            prop.z = Some(z);
+                        }
+                    });
+                } else if let Some(p) = piece.as_ref().filter(|p| p.kind == "wall") {
                     let base = (p.bounds[1][0] - p.bounds[0][0]).max(1.0);
                     let lo = base * p.scale.min[0];
                     let hi = room.map_or(base * p.scale.max[0], |r| (r - 2.0 * overworld::openings::WALL_PIECE_MARGIN).min(base * p.scale.max[0])).max(lo);
@@ -903,6 +925,19 @@ impl App {
         });
         prop.at = prop.at.map(|x| (x * 100.0).round() / 100.0);
         let mut dup = false;
+        // its doorway, in a world: with something in it already, or not
+        let mut furnish = false;
+        if let Some((f, taken)) = &front {
+            section(ui, "ins front", "Its doorway", None, true, |ui| {
+                if *taken {
+                    widgets::hint(ui, "What's in its doorway goes along when the house is moved or turned.");
+                } else {
+                    let text = if f.door { "Put a door in it" } else { "Make it a way in" };
+                    furnish = widgets::button(ui, Some(Icon::Thing), text, Some(ui.available_width()), false).clicked();
+                    widgets::hint(ui, "And a start before it, where Link comes out again. Then say where it leads.");
+                }
+            });
+        }
         if let Some(p) = &piece {
             section(ui, "ins piece", "Piece", None, true, |ui| {
                 let size = [p.bounds[1][0] - p.bounds[0][0], p.bounds[1][1] - p.bounds[0][1], p.bounds[1][2] - p.bounds[0][2]];
@@ -915,7 +950,7 @@ impl App {
                         widgets::chip(ui, f, None, true).on_hover_text("Link can use it for this");
                     }
                 });
-                if let Some(d) = &p.door {
+                if let Some(d) = p.door.as_ref().filter(|_| !in_world) {
                     widgets::hint(ui, format!("Its door led to {} (exit {}). Scenery until levels load through Play_Init.", d.entrance, d.exit));
                 }
                 if let Some(o) = &p.opening {
@@ -926,6 +961,9 @@ impl App {
                 }
                 dup = widgets::button(ui, Some(Icon::Duplicate), "Duplicate  (Ctrl+D)", Some(ui.available_width()), false).clicked();
             });
+        }
+        if let Some((f, _)) = front.filter(|_| furnish) {
+            self.furnish(&f);
         }
         if dup {
             self.duplicate_prop();

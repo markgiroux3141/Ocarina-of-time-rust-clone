@@ -1,0 +1,35 @@
+{
+  "name": "shop",
+  "outline": {
+    "nodes": [
+      [-220, 0, 1],
+      [220, 0, 1],
+      [220, 380, 1],
+      [-220, 380, 1]
+    ],
+    "z": 0,
+    "ceiling": {
+      "kind": "closed",
+      "height": 180
+    }
+  },
+  "props": [
+    {
+      "piece": "llb_barrel",
+      "at": [-185, 40]
+    },
+    {
+      "piece": "llb_barrel",
+      "at": [185, 45]
+    },
+    {
+      "piece": "llb_milk_cans",
+      "at": [175, 110],
+      "yaw": 90
+    }
+  ],
+  "settings": {
+    "theme": "lon_lon_buildings",
+    "edges": "hard"
+  }
+}

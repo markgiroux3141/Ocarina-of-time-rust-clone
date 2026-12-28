@@ -53,6 +53,10 @@ impl App {
         let is_sel = |s: Sel| cur == Some(s) || matches!(s, Sel::Loop(l) if loops.contains(&l));
 
         let mut terrain = vec![Row { sel: Sel::Loop(0), name: "Outline".into(), meta: format!("{:.0}", self.doc.outline.z), col: style::FLOOR }];
+        if self.doc.carved.is_some() {
+            // its faces are picked in 3D
+            terrain.clear();
+        }
         for (i, r) in self.doc.regions.iter().enumerate() {
             let water = r.kind == "water";
             terrain.push(Row {
@@ -228,6 +232,7 @@ fn kind_title(kind: &str) -> &str {
         "hedge" => "Hedges",
         "opening" => "Openings",
         "wall" => "On walls",
+        "hanging" => "Hanging",
         _ => "Other",
     }
 }

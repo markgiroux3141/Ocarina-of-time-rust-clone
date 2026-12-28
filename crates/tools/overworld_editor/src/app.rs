@@ -9,8 +9,9 @@ use crate::profile::ProfileView;
 use crate::scene::{self, Scene, Shading, View};
 use crate::view3d::{View3d, FOV};
 use crate::worker::{Done, Job, Msg, Worker};
-use crate::world::{Kept, World};
+use crate::world::{Kept, Parts, World, fronts};
 use eframe::egui::{self, Align2, Color32, FontId, Key, KeyboardShortcut, Modifiers, PointerButton, Pos2, Sense, Shape, Stroke, Vec2};
+use carve_ui::Eye;
 use overworld::doc::Prop;
 use overworld::geom::{dist, dist_to_loop, point_in_poly, signed_area, P2};
 use overworld::openings::Preview;
@@ -25,6 +26,7 @@ use std::process::{Child, Command};
 use std::sync::Arc;
 
 mod actor_ui;
+mod carve_ui;
 mod dialogue_ui;
 mod chrome;
 mod icons;
@@ -51,6 +53,8 @@ enum Tool {
     Path,
     /// In a world: drawing another room of the place.
     Room,
+    /// Pushing, cutting and painting a room's faces (`carve_ui`).
+    Carve,
     Brush,
     /// Placing kit pieces.
     Prop,
@@ -136,6 +140,8 @@ enum Gesture3 {
     Actor { i: usize, off: P2, z: f64 },
     /// Moving a thing, a spawn or a path's point over the plane at the height it's at.
     Mark { drag: world_ui::MarkDrag, z: f64 },
+    /// Pushing a face, moving an edge, drawing on one (`carve_ui`).
+    Carve,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -232,6 +238,7 @@ pub struct App {
     gesture3: Gesture3,
     menu3_at: Option<P2>,
     brush: Brush,
+    carve: carve_ui::Carving,
     /// Flatten's target: the offset where the stroke started.
     flatten_to: f64,
     /// Loops selected besides `sel` (Shift-click).
@@ -382,6 +389,67 @@ impl Pickable {
     }
 }
 
+/// Every region's textures and pieces, cut from the extracted scenes the first time. With what there is
+/// to say of it.
+pub fn load_parts(opts: &Options) -> (Parts, Option<String>) {
+    let mut said = None;
+    // every region's library, each made from its extracted scene the first time
+    let tex_dirs: Vec<PathBuf> = match &opts.textures {
+        Some(d) => vec![d.clone()],
+        None => overworld::kit::scenes()
+            .iter()
+            .filter_map(|sc| {
+                let d = Path::new(ROOT).join("out/overworld/textures").join(&sc.theme);
+                let glb = Path::new(ROOT).join(&sc.glb);
+                let time = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+                let stale = time(&d.join("textures.json")).is_none_or(|t| time(&overworld::kit::manifest_path(&sc.theme)).is_some_and(|m| m > t));
+                if stale && glb.exists() {
+                    match overworld::kit::export(sc, &glb, &d) {
+                        Ok(n) => said = Some(format!("made the {} texture library ({n} textures) in {}", sc.label, d.display())),
+                        Err(e) => said = Some(format!("{} textures: {e}", sc.label)),
+                    }
+                }
+                d.join("textures.json").exists().then_some(d)
+            })
+            .collect(),
+    };
+    let lib = (!tex_dirs.is_empty()).then(|| Library::load_all(&tex_dirs)).and_then(|r| match r {
+        Ok(l) => Some(Arc::new(l)),
+        Err(e) => {
+            said = Some(e);
+            None
+        }
+    });
+    // every region's kit, each cut from its extracted scene the first time (and again when
+    // its manifest changes)
+    let kit = match &opts.kit {
+        Some(d) => Kit::load(d).ok().map(Arc::new),
+        None => {
+            let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
+            for sc in overworld::kit::scenes() {
+                let manifest = overworld::kit::manifest_path(&sc.theme);
+                let kit_dir = overworld::pieces::kit_dir(Path::new(ROOT), &sc.theme);
+                let stale = modified(&kit_dir.join("pieces.json")).is_none_or(|k| modified(&manifest).is_some_and(|m| m > k));
+                if stale && Path::new(ROOT).join(&sc.glb).exists() {
+                    match overworld::pieces::export(&manifest, Path::new(ROOT), &kit_dir) {
+                        Ok(k) if !k.pieces.is_empty() => said = Some(format!("cut the {} kit ({} pieces) into {}", sc.label, k.pieces.len(), kit_dir.display())),
+                        Ok(_) => {}
+                        Err(e) => said = Some(format!("{} kit: {e}", sc.label)),
+                    }
+                }
+            }
+            match overworld::pieces::load_regions(Path::new(ROOT)) {
+                Ok(k) => Some(Arc::new(k)),
+                Err(e) => {
+                    said = Some(e);
+                    None
+                }
+            }
+        }
+    };
+    (Parts { lib, kit }, said)
+}
+
 impl App {
     pub fn new(cc: &eframe::CreationContext, opts: Options) -> App {
         style::apply(&cc.egui_ctx);
@@ -423,58 +491,13 @@ impl App {
             status = e;
             Theme::kokiri().with_others(&[Theme::kakariko()])
         });
-        // every region's library, each made from its extracted scene the first time
-        let tex_dirs: Vec<PathBuf> = match &opts.textures {
-            Some(d) => vec![d.clone()],
-            None => overworld::kit::scenes()
-                .iter()
-                .filter_map(|sc| {
-                    let d = Path::new(ROOT).join("out/overworld/textures").join(&sc.theme);
-                    let glb = Path::new(ROOT).join(&sc.glb);
-                    if !d.join("textures.json").exists() && glb.exists() {
-                        match overworld::kit::export(sc, &glb, &d) {
-                            Ok(n) => status = format!("made the {} texture library ({n} textures) in {}", sc.label, d.display()),
-                            Err(e) => status = format!("{} textures: {e}", sc.label),
-                        }
-                    }
-                    d.join("textures.json").exists().then_some(d)
-                })
-                .collect(),
-        };
-        let lib = (!tex_dirs.is_empty()).then(|| Library::load_all(&tex_dirs)).and_then(|r| match r {
-            Ok(l) => Some(Arc::new(l)),
-            Err(e) => {
-                status = e;
-                None
-            }
-        });
-        // every region's kit, each cut from its extracted scene the first time (and again when
-        // its manifest changes)
-        let kit = match &opts.kit {
-            Some(d) => Kit::load(d).ok().map(Arc::new),
-            None => {
-                let modified = |p: &Path| std::fs::metadata(p).and_then(|m| m.modified()).ok();
-                for sc in overworld::kit::scenes() {
-                    let manifest = overworld::kit::manifest_path(&sc.theme);
-                    let kit_dir = overworld::pieces::kit_dir(Path::new(ROOT), &sc.theme);
-                    let stale = modified(&kit_dir.join("pieces.json")).is_none_or(|k| modified(&manifest).is_some_and(|m| m > k));
-                    if stale && Path::new(ROOT).join(&sc.glb).exists() {
-                        match overworld::pieces::export(&manifest, Path::new(ROOT), &kit_dir) {
-                            Ok(k) if !k.pieces.is_empty() => status = format!("cut the {} kit ({} pieces) into {}", sc.label, k.pieces.len(), kit_dir.display()),
-                            Ok(_) => {}
-                            Err(e) => status = format!("{} kit: {e}", sc.label),
-                        }
-                    }
-                }
-                match overworld::pieces::load_regions(Path::new(ROOT)) {
-                    Ok(k) => Some(Arc::new(k)),
-                    Err(e) => {
-                        status = e;
-                        None
-                    }
-                }
-            }
-        };
+        let (parts, said) = load_parts(&opts);
+        status = said.unwrap_or(status);
+        let Parts { lib, kit } = parts.clone();
+        // a world that came without its models, as its folder does without the game's own: made now
+        if let Some(w) = &mut world {
+            w.make_stale(&parts);
+        }
         let piece = kit.as_ref().and_then(|k| k.pieces.first()).map(|p| p.name.clone()).unwrap_or_default();
         let out_dir = out_dir_for(&doc);
         let sel = match &opts.select {
@@ -554,6 +577,7 @@ impl App {
             gesture3: Gesture3::None,
             menu3_at: None,
             brush: Brush::default(),
+            carve: carve_ui::Carving::new(),
             flatten_to: 0.0,
             multi: vec![],
             edge_multi: vec![],
@@ -647,6 +671,10 @@ impl App {
 
     /// Adds an empty storey over the top one or under the bottom one, and edits it.
     fn add_storey(&mut self, above: bool) {
+        if self.doc.carved.is_some() {
+            self.status = "this room is carved: its floors are its faces".into();
+            return;
+        }
         self.commit();
         let i = edit::add_storey(&mut self.doc, above);
         self.commit();
@@ -654,7 +682,10 @@ impl App {
     }
 
     fn fix_sel(&mut self) {
+        self.fix_carving();
         let ok = match self.sel {
+            // what a carved room was drawn with isn't there to change
+            Sel::Loop(_) | Sel::Path(_) | Sel::Edge(..) | Sel::Node(NodeRef::Loop(..) | NodeRef::Path(..)) if self.doc.carved.is_some() => false,
             Sel::None => true,
             Sel::Loop(l) => l < edit::loop_count(&self.doc),
             Sel::Path(p) => p < self.doc.paths.len(),
@@ -876,6 +907,9 @@ impl App {
             match d.level {
                 Ok(l) => {
                     let t = std::time::Instant::now();
+                    // the doorways as they were, of the same houses
+                    let same = self.built.as_ref().is_some_and(|b| b.room == d.doc.room && b.props.len() == d.doc.props.len());
+                    let was = if same { self.fronts() } else { vec![] };
                     // with storeys, the plan shows the one being edited, and the 3D view cuts away
                     // what's over it
                     let band = l.band(None);
@@ -902,6 +936,8 @@ impl App {
                     }
                     let scene = Arc::new(scene);
                     let floors = if band.is_some() || many { Arc::new(Scene::new(&l, &self.theme, None, None, &|_| true)) } else { scene.clone() };
+                    let fronts = self.kit.as_ref().map_or(vec![], |k| fronts::fronts(k, &l.props));
+                    self.follow_houses(&was, &fronts);
                     self.stand_on(&floors);
                     self.floors = Some(floors);
                     self.scene = Some(scene);
@@ -1331,7 +1367,7 @@ impl App {
             self.sel = Sel::Node(edit::insert_path_node(&mut self.doc, k, i, q));
             return true;
         }
-        if let Some((l, k, q)) = self.shapes.loop_edge_near(w, tol) {
+        if let Some((l, k, q)) = self.shapes.loop_edge_near(w, tol).filter(|_| self.planned()) {
             self.sel = Sel::Node(edit::insert_loop_node(&mut self.doc, l, k, q));
             return true;
         }
@@ -1371,6 +1407,11 @@ impl App {
         None
     }
 
+    /// Whether a node is there to be moved: a carved room's walls are only where its faces are.
+    fn can_change(&self, r: &NodeRef) -> bool {
+        self.planned() || matches!(r, NodeRef::Line(..))
+    }
+
     /// What a click at w picks: nodes, then props, lines, paths and regions, of the kinds the
     /// palette lets clicks pick.
     fn pick(&self, w: P2) -> Sel {
@@ -1384,7 +1425,7 @@ impl App {
                 return Sel::None;
             }
         }
-        if let Some(r) = edit::node_near(&self.doc, w, tol).filter(|r| self.show_nodes && pk.node(r)) {
+        if let Some(r) = edit::node_near(&self.doc, w, tol).filter(|r| self.show_nodes && pk.node(r) && self.can_change(r)) {
             return Sel::Node(r);
         }
         if let Some(i) = self.actor_at(w).filter(|_| pk.actors) {
@@ -1398,6 +1439,9 @@ impl App {
         }
         if let Some(k) = self.shapes.line_at(&self.doc, w).filter(|_| pk.lines) {
             return Sel::Line(k);
+        }
+        if !self.planned() {
+            return Sel::None;
         }
         if let Some((k, _, _)) = self.shapes.path_near(&self.doc, w, tol, true).filter(|_| pk.paths) {
             return Sel::Path(k);
@@ -1572,11 +1616,18 @@ impl App {
             Tool::Room => self.finish_room(pts),
             Tool::Region => self.status = "a region needs 3 points".into(),
             Tool::Path | Tool::Line(_) => self.status = "it needs 2 points".into(),
-            Tool::Select | Tool::Brush | Tool::Prop | Tool::Actor | Tool::Thing | Tool::Spawn | Tool::Walk => {}
+            Tool::Select | Tool::Carve | Tool::Brush | Tool::Prop | Tool::Actor | Tool::Thing | Tool::Spawn | Tool::Walk => {}
         }
     }
 
     fn set_tool(&mut self, t: Tool) {
+        if self.drawn() && self.doc.carved.is_some() && matches!(t, Tool::Region | Tool::Path | Tool::Brush | Tool::Line("dirt" | "tunnel" | "rock" | "arch")) {
+            self.status = "this room is carved: it doesn't follow a plan any more. Change it with Carve (I), in 3D".into();
+            return;
+        }
+        if t == Tool::Carve && self.layout == Layout::Plan && self.v3.is_some() {
+            self.layout = Layout::Split;
+        }
         // a place the builder doesn't draw keeps its shape
         if !self.drawn() && !chrome::PLACING.contains(&t) && t != Tool::Select {
             self.status = "this place's shape isn't drawn here: only things, starts and paths can be placed in it".into();
@@ -1662,6 +1713,9 @@ impl App {
         }
         let pressed = |k: Key| ctx.input(|i| i.key_pressed(k));
         let step = if shift { 100.0 } else { 20.0 };
+        if self.carving() && self.carve_keys(ctx) {
+            return;
+        }
         if pressed(Key::Escape) {
             if !self.drawing.is_empty() {
                 self.drawing.clear();
@@ -1687,6 +1741,9 @@ impl App {
         }
         if pressed(Key::B) {
             self.set_tool(Tool::Brush);
+        }
+        if pressed(Key::I) {
+            self.set_tool(Tool::Carve);
         }
         if pressed(Key::K) {
             self.set_tool(Tool::Prop);
@@ -1852,7 +1909,7 @@ impl App {
                     self.gesture = Gesture::Prop(PropDrag::Turn { i });
                 } else if let Some((i, (_, _, d0))) = handles.filter(|(_, (_, c, _))| dist(o, *c) <= tol * 1.3) {
                     self.gesture = Gesture::Prop(PropDrag::Scale { i, start: self.doc.props[i].scale, d0 });
-                } else if let Some(r) = edit::node_near(&self.doc, o, tol).filter(|r| self.show_nodes && self.tool == Tool::Select && self.pickable.node(r)) {
+                } else if let Some(r) = edit::node_near(&self.doc, o, tol).filter(|r| self.show_nodes && self.tool == Tool::Select && self.pickable.node(r) && self.can_change(r)) {
                     self.sel = Sel::Node(r);
                     self.gesture = Gesture::Nodes(edit::group(&self.doc, r));
                 } else if let Some(i) = self.prop_at(o).filter(|_| self.pickable.props || self.tool == Tool::Prop) {
@@ -1950,7 +2007,7 @@ impl App {
                         let shift = ctx.input(|i| i.modifiers.shift);
                         self.click_select(self.pick(w), shift);
                     }
-                    Tool::Brush => {}
+                    Tool::Brush | Tool::Carve => {}
                     Tool::Prop => match self.prop_at(w) {
                         Some(i) => self.sel = Sel::Prop(i),
                         None => self.place_prop(w),
@@ -1974,8 +2031,8 @@ impl App {
         }
         let mut action = None;
         if let Some(at) = self.menu_at {
-            let near_node = edit::node_near(&self.doc, at, tol).filter(|_| self.drawn());
-            let near_line = self.drawn() && self.shapes.loop_edge_near(at, tol).is_some() || self.shapes.path_near(&self.doc, at, tol, false).is_some();
+            let near_node = edit::node_near(&self.doc, at, tol).filter(|r| self.drawn() && self.can_change(r));
+            let near_line = self.planned() && self.shapes.loop_edge_near(at, tol).is_some() || self.shapes.path_near(&self.doc, at, tol, false).is_some();
             resp.context_menu(|ui| {
                 if ui.button("Play from here").clicked() {
                     action = Some(Action::PlayAt(at));
@@ -1995,7 +2052,7 @@ impl App {
                     action = Some(Action::Insert(at));
                     ui.close();
                 }
-                if near_node.is_none() && self.drawn() {
+                if near_node.is_none() && self.planned() {
                     if let Some(l) = self.shapes.loop_at(at) {
                         ui.separator();
                         ui.label(edit::loop_name(&self.doc, l));
@@ -2109,6 +2166,8 @@ impl App {
         }
         let alt = ctx.input(|i| i.modifiers.alt);
         let painting = self.tool == Tool::Brush && !alt;
+        let carving = self.carving() && !alt;
+        let step3 = if ctx.input(|i| i.modifiers.shift) { 1.0 } else { 10.0 };
         if painting && resp.is_pointer_button_down_on() && ctx.input(|i| i.pointer.primary_down()) {
             let start = ctx.input(|i| i.pointer.primary_pressed());
             if let Some(q) = ctx.input(|i| i.pointer.interact_pos()).and_then(|p| hit_at(&cam, p)).map(|x| x.1) {
@@ -2118,6 +2177,10 @@ impl App {
         if resp.drag_started_by(PointerButton::Primary) {
             self.gesture3 = if painting { Gesture3::Paint } else { Gesture3::Orbit };
             let origin = ctx.input(|i| i.pointer.press_origin());
+            if carving && origin.is_some_and(|o| self.carve_grab(&Eye { cam: &cam, rect }, o, step3)) {
+                self.gesture3 = Gesture3::Carve;
+            }
+            let origin = origin.filter(|_| !self.carving());
             // dragging an actor or a prop moves it, over the plane at its height; a wall piece or
             // opening slides along the walls under the pointer
             let mark = origin.filter(|_| !painting && self.world.is_some() && (self.pickable.actors || self.tool != Tool::Select)).and_then(|o| self.mark_at_3d(&cam, rect, o));
@@ -2162,7 +2225,7 @@ impl App {
             let d = resp.drag_delta();
             let snap = if ctx.input(|i| i.modifiers.shift) { 1.0 } else { 5.0 };
             match &mut self.gesture3 {
-                Gesture3::Orbit => cam.orbit(d),
+                Gesture3::Orbit => cam.orbit(d, self.tool == Tool::Carve),
                 Gesture3::Height { ls, per_px, dy } => {
                     *dy += d.y as f64;
                     // the first region snaps; the others keep their heights relative to it
@@ -2220,19 +2283,36 @@ impl App {
                         }
                     }
                 }
+                Gesture3::Carve => {
+                    if let Some(p) = resp.interact_pointer_pos() {
+                        let more = ctx.input(|i| i.modifiers.command);
+                        self.carve_drag(&Eye { cam: &cam, rect }, p, step3, more);
+                    }
+                }
                 Gesture3::Paint | Gesture3::None => {}
             }
         }
         if resp.dragged_by(PointerButton::Middle) {
-            cam.orbit(resp.drag_delta());
+            cam.orbit(resp.drag_delta(), self.tool == Tool::Carve);
         }
         if resp.dragged_by(PointerButton::Secondary) {
             cam.pan(resp.drag_delta(), rect.height());
         }
         if resp.drag_stopped() {
+            if matches!(self.gesture3, Gesture3::Carve) {
+                self.carve_drop();
+            }
             self.gesture3 = Gesture3::None;
         }
-        if resp.clicked() && !painting {
+        if resp.clicked() && self.tool == Tool::Carve {
+            if let Some(p) = resp.interact_pointer_pos().filter(|_| carving) {
+                if !resp.double_clicked() {
+                    self.carve_click(&Eye { cam: &cam, rect }, p, step3, ctx.input(|i| i.modifiers.shift));
+                } else if let Some((_, q)) = hit_at(&cam, p) {
+                    cam.target = glam::Vec3::from(q.map(|x| x as f32));
+                }
+            }
+        } else if resp.clicked() && !painting {
             let hit = resp.interact_pointer_pos().and_then(|p| hit_at(&cam, p));
             let spot = resp.interact_pointer_pos().and_then(|p| wall_spot(&cam, p));
             let on_wall_prop = spot.and_then(|(q, _)| self.wall_prop_near(q));
@@ -2345,6 +2425,9 @@ impl App {
                     painter.text(p + Vec2::new(14.0, -14.0), Align2::LEFT_BOTTOM, format!("{}  {z:.0}{more}", edit::loop_name(&self.doc, l)), FontId::proportional(14.0), Color32::WHITE);
                 }
             }
+        }
+        if self.carving() {
+            self.paint_carving(&painter, &Eye { cam: &cam, rect }, resp.hover_pos(), step3);
         }
         if self.tool == Tool::Brush {
             if let Some((_, q)) = resp.hover_pos().and_then(|h| hit_at(&cam, h)) {
@@ -2526,6 +2609,8 @@ impl App {
         let hint = {
             if self.tool == Tool::Brush {
                 "drag: paint · Alt-drag or middle-drag: orbit · right-drag: pan · wheel: zoom · Ctrl: lower · Shift: smooth"
+            } else if self.tool == Tool::Carve {
+                self.carve_hint()
             } else if wall_tool {
                 "hover a wall: the ghost shows where it goes (red: why it can't) · click: put it there · drag one along the walls · drag elsewhere: orbit"
             } else if self.tool == Tool::Prop {
@@ -2977,7 +3062,7 @@ impl App {
             Sel::Node(r) => edit::group(&self.doc, r),
             _ => vec![],
         };
-        if self.show_nodes {
+        if self.show_nodes && self.planned() {
             let hovered = hover.filter(|_| self.tool == Tool::Select).and_then(|h| edit::node_near(&self.doc, v.to_world(h), PICK / v.scale));
             for l in 0..edit::loop_count(&self.doc) {
                 for (i, n) in edit::loop_nodes(&self.doc, l).iter().enumerate() {

@@ -14,6 +14,9 @@ target/release/overworld_editor crates/tools/overworld/examples/sketch/sketch_vi
 `--select` selects a region or path by name, a prop by `prop:N`, a line by `line:N`, a region's edge by `edge:<region>:<k>` or an outline edge by `edge:outline:<k>`, at the
 start (handy for screenshots: the profile shows for a path).
 
+`overworld_editor --build <a world's folder> [--all]` opens no window: it makes the models of the world's places that are missing or older
+than what they're made from (or all of them), says what the builder found wrong, and ends.
+
 The texture libraries are `out/overworld/textures/<region>`, one per overworld region, made on first start from the
 extracted scenes (`overworld kit-textures`; ROM data, never committed). So are the kits of pieces,
 `out/overworld/kit/<region>`, cut from the same extracts by `overworld kit-pieces` (and again whenever a region's
@@ -67,6 +70,11 @@ piece. The look is in `app/style.rs`: Segoe UI and Consolas where Windows has th
 - **Rooms (M), in a world:** drag out another room for the place. Click a room's number in the plan, or double-click in it, to
   draw in it; drag the number to move the room. A sliding door or a passage put near the wall between two rooms goes into it,
   and the walls open for it (docs/engine/MAKING-A-WORLD.md, "Rooms"; ADR 0113).
+- **Doorways and reaches, in a world:** a door, an exit or a start put near a house's doorway goes into it (Alt: not) and along with the
+  house; the house's own panel puts one in with a click. What the selected thing reaches is drawn in light blue, in both views (ADR 0116).
+- **Carve (I), in the 3D view:** *Carve this room* makes a room with a ceiling into its faces, one way but for undo. Then 1 to 4:
+  push faces, move edges and corners, draw a panel, cut (docs/engine/MAKING-A-WORLD.md, "Carving a room"; ADR 0114). PgUp/PgDn push
+  the picked faces by 10 (Shift: 1). Regions, paths, the brush, storeys, dirt, tunnels, rocks and arches are for drawn rooms only.
 - **Actors (C):** the game's own actors (docs/EDITOR-ACTORS.md). The palette lists every actor the port has, by group,
   with how often the game places it; pick one, and what it starts as (the game's own configurations for it), then click
   the ground in the plan or 3D to place it. Drag a marker to move it, its handle to turn it (Q / E), PgUp/PgDn to raise
@@ -160,9 +168,9 @@ piece. The look is in `app/style.rs`: Segoe UI and Consolas where Windows has th
   middle-drag orbits). Each stroke is one undo step. The rebuild follows a few times a second while you paint.
 - **Prop (K):** the palette shows every region's pieces as thumbnails (about 200, from Kokiri Forest to the Desert
   Colossus). *Region* narrows them to one region's; the chips below narrow them to a kind (houses, buildings, posts,
-  bridges, platforms, stones, rocks, plants, decor, openings, on walls: only the kinds there are), and the search
+  bridges, platforms, stones, rocks, plants, decor, openings, on walls, hanging: only the kinds there are), and the search
   matches names and regions. Hover one for its region, size, triangles, collision vertices and what Link can use it for. Click in the plan or 3D to place the chosen piece; it
-  stands on the ground (a house on its doorway, a stone in water). Drag a prop to move it, in either view. In the plan,
+  stands on the ground (a house on its doorway, a stone in water, a stalactite from the ceiling). Drag a prop to move it, in either view. In the plan,
   the selected prop has a handle on its facing arrow (drag: turn, in 15° steps) and one on its corner (drag: scale,
   within the piece's limits). Alt: no snapping. Q / E turn it 15° (Shift: 1°), PgUp/PgDn raise or sink it (it then
   keeps its own height; "on the ground" puts it back), Ctrl+D duplicates it, Delete removes it. The inspector sets its
@@ -288,10 +296,10 @@ loops crossing) in the plan.
   ray tests); `app/reference_ui.rs` its panel
   and 3D view.
 - `world/`: the worlds it edits (ADR 0111): `rooms.rs` has what joins rooms and where doors go in their walls,
-  `walk.rs` a test that plays a place of three rooms; `app/rooms_ui.rs` is the rooms' tool, tags and bar.
+  `disk.rs` makes the models (`make_models`), `walk.rs` has tests that play a place of three rooms and go through `worlds/showcase`; `app/rooms_ui.rs` is the rooms' tool, tags and bar.
 - `app.rs`: the editor's state, tools, plan and 3D input, drawing the plan, undo, files and Play; its panels in `app/`:
   `chrome.rs` (top bar, tool rail, status bar, view overlays, keys sheet, level settings), `palette.rs`,
-  `inspector.rs` (with a rock's shape cards and side view), `outliner.rs`, `widgets.rs` (sections, rows, segmented choices, cards, chips, theme-default fields),
+  `inspector.rs` (with a rock's shape cards and side view), `carve_ui.rs` (the Carve tool: its input and drawing in 3D, its panels), `outliner.rs`, `widgets.rs` (sections, rows, segmented choices, cards, chips, theme-default fields),
   `icons.rs` (line icons drawn with egui shapes), `style.rs` (colours, fonts, egui visuals) and `thumbs.rs` (the kit's
   thumbnails, by a small software rasteriser).
 

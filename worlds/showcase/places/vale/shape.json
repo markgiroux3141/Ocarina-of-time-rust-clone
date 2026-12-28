@@ -1,0 +1,468 @@
+{
+  "name": "vale",
+  "outline": {
+    "nodes": [
+      [-1500, -1000, 1],
+      [-700, -1250, 1],
+      [500, -1250, 1],
+      [1400, -950, 1],
+      [1700, -200, 1],
+      [1600, 500, 1],
+      [1500, 1100, 1],
+      [700, 1500, 1],
+      [-700, 1500, 1],
+      [-1500, 1100, 1],
+      [-1750, 100, 1]
+    ],
+    "z": 0,
+    "beyond": [
+      {
+        "z": 940,
+        "profile": {
+          "kind": "stack",
+          "parts": [
+            {
+              "kind": "wall",
+              "rise": 330,
+              "style": "kakariko:cliff"
+            },
+            {
+              "kind": "slope",
+              "angle": 36,
+              "round": 0.5
+            }
+          ]
+        },
+        "rough": 0.12
+      },
+      null,
+      null,
+      {
+        "z": 940,
+        "profile": {
+          "kind": "stack",
+          "parts": [
+            {
+              "kind": "wall",
+              "rise": 330,
+              "style": "kakariko:cliff"
+            },
+            {
+              "kind": "slope",
+              "angle": 36,
+              "round": 0.5
+            }
+          ]
+        },
+        "rough": 0.12
+      },
+      {
+        "z": 940,
+        "profile": {
+          "kind": "stack",
+          "parts": [
+            {
+              "kind": "wall",
+              "rise": 330,
+              "style": "kakariko:cliff"
+            },
+            {
+              "kind": "slope",
+              "angle": 36,
+              "round": 0.5
+            }
+          ]
+        },
+        "rough": 0.12
+      },
+      {
+        "z": 940,
+        "profile": {
+          "kind": "stack",
+          "parts": [
+            {
+              "kind": "wall",
+              "rise": 330,
+              "style": "kakariko:cliff"
+            },
+            {
+              "kind": "slope",
+              "angle": 36,
+              "round": 0.5
+            }
+          ]
+        },
+        "rough": 0.12
+      },
+      {
+        "z": 1160,
+        "profile": {
+          "kind": "stack",
+          "parts": [
+            {
+              "kind": "wall",
+              "rise": 320,
+              "style": "kakariko:brick"
+            },
+            {
+              "kind": "wall",
+              "rise": 160,
+              "style": "kakariko:rock"
+            },
+            {
+              "kind": "slope",
+              "rise": 200,
+              "angle": 65,
+              "style": "kakariko:rock"
+            },
+            {
+              "kind": "slope",
+              "angle": 42,
+              "style": "kakariko:rock"
+            }
+          ]
+        },
+        "rough": 0.4
+      },
+      {
+        "z": 1160,
+        "profile": {
+          "kind": "stack",
+          "parts": [
+            {
+              "kind": "wall",
+              "rise": 320,
+              "style": "kakariko:brick"
+            },
+            {
+              "kind": "wall",
+              "rise": 160,
+              "style": "kakariko:rock"
+            },
+            {
+              "kind": "slope",
+              "rise": 200,
+              "angle": 65,
+              "style": "kakariko:rock"
+            },
+            {
+              "kind": "slope",
+              "angle": 42,
+              "style": "kakariko:rock"
+            }
+          ]
+        },
+        "rough": 0.4
+      },
+      {
+        "z": 1160,
+        "profile": {
+          "kind": "stack",
+          "parts": [
+            {
+              "kind": "wall",
+              "rise": 320,
+              "style": "kakariko:brick"
+            },
+            {
+              "kind": "wall",
+              "rise": 160,
+              "style": "kakariko:rock"
+            },
+            {
+              "kind": "slope",
+              "rise": 200,
+              "angle": 65,
+              "style": "kakariko:rock"
+            },
+            {
+              "kind": "slope",
+              "angle": 42,
+              "style": "kakariko:rock"
+            }
+          ]
+        },
+        "rough": 0.4
+      },
+      {
+        "z": 940,
+        "profile": {
+          "kind": "stack",
+          "parts": [
+            {
+              "kind": "wall",
+              "rise": 330,
+              "style": "kakariko:cliff"
+            },
+            {
+              "kind": "slope",
+              "angle": 36,
+              "round": 0.5
+            }
+          ]
+        },
+        "rough": 0.12
+      },
+      {
+        "z": 940,
+        "profile": {
+          "kind": "stack",
+          "parts": [
+            {
+              "kind": "wall",
+              "rise": 330,
+              "style": "kakariko:cliff"
+            },
+            {
+              "kind": "slope",
+              "angle": 36,
+              "round": 0.5
+            }
+          ]
+        },
+        "rough": 0.12
+      }
+    ]
+  },
+  "regions": [
+    {
+      "name": "hill",
+      "nodes": [
+        [700, 1500, 1],
+        [-700, 1500, 1],
+        [-800, 980, 1],
+        [-450, 820, 1],
+        [-50, 760, 1],
+        [50, 760, 1],
+        [450, 820, 1],
+        [800, 980, 1]
+      ],
+      "z": 320
+    },
+    {
+      "name": "way in",
+      "nodes": [
+        [-50, 760, 1],
+        [50, 760, 1],
+        [50, 870, 1],
+        [-50, 870, 1]
+      ],
+      "z": 0,
+      "ceiling": {
+        "kind": "closed",
+        "height": 110,
+        "style": "brick"
+      }
+    },
+    {
+      "name": "cave",
+      "nodes": [
+        [50, 870, 1],
+        [-50, 870, 1],
+        [-200, 960, 1],
+        [-160, 1230, 1],
+        [160, 1230, 1],
+        [200, 960, 1]
+      ],
+      "z": 0,
+      "ceiling": {
+        "kind": "closed",
+        "height": 190,
+        "rise": 60
+      }
+    },
+    {
+      "name": "ledge",
+      "nodes": [
+        [-1750, 100, 1],
+        [-1500, 1100, 1],
+        [-1100, 980, 1],
+        [-1080, 560, 1],
+        [-1330, 180, 1]
+      ],
+      "z": 160
+    },
+    {
+      "name": "bluff",
+      "nodes": [
+        [-1500, -1000, 1],
+        [-700, -1250, 1],
+        [-620, -960, 1],
+        [-797, -814, 1],
+        [-863, -786, 1],
+        [-1330, -720, 1]
+      ],
+      "z": 300
+    },
+    {
+      "name": "crack",
+      "nodes": [
+        [-797, -814, 1],
+        [-863, -786, 1],
+        [-942, -970, 1],
+        [-876, -998, 1]
+      ],
+      "z": 0,
+      "ceiling": {
+        "kind": "closed",
+        "height": 80,
+        "style": "brick"
+      }
+    },
+    {
+      "name": "pond",
+      "nodes": [
+        [560, -1060],
+        [1080, -880],
+        [1260, -480],
+        [980, -250],
+        [560, -330],
+        [360, -700]
+      ],
+      "z": -150,
+      "kind": "water",
+      "surface": -25,
+      "profile": {
+        "kind": "slope",
+        "angle": 38,
+        "round": 0.4
+      }
+    },
+    {
+      "name": "island",
+      "nodes": [
+        [760, -760],
+        [900, -740],
+        [920, -600],
+        [780, -570]
+      ],
+      "z": 15
+    }
+  ],
+  "paths": [
+    {
+      "name": "up the hill",
+      "nodes": [
+        [1180, 560],
+        [760, 1120]
+      ],
+      "width": 200
+    }
+  ],
+  "props": [
+    {
+      "piece": "kak_boss_house",
+      "at": [-950, -300],
+      "yaw": -70
+    },
+    {
+      "piece": "kak_bazaar",
+      "at": [1150, -20],
+      "yaw": 100
+    },
+    {
+      "piece": "kak_well",
+      "at": [-60, 60]
+    },
+    {
+      "piece": "hf_tree_stump",
+      "at": [330, 380],
+      "yaw": 20
+    },
+    {
+      "piece": "hf_tree_stump",
+      "at": [-1180, -560],
+      "yaw": 130,
+      "scale": [0.8, 0.8, 0.8]
+    },
+    {
+      "piece": "vines",
+      "at": [-1088, 770],
+      "scale": [1.1, 1, 1]
+    },
+    {
+      "piece": "kak_woodpile",
+      "at": [-1000, -10],
+      "yaw": -70
+    },
+    {
+      "piece": "gy_gravestone",
+      "at": [-250, 1180],
+      "yaw": 180
+    },
+    {
+      "piece": "gy_gravestone",
+      "at": [-60, 1220],
+      "yaw": 172
+    },
+    {
+      "piece": "gy_gravestone",
+      "at": [130, 1200],
+      "yaw": 186
+    },
+    {
+      "piece": "llb_hay",
+      "at": [-60, -1000],
+      "yaw": 15
+    }
+  ],
+  "lines": [
+    {
+      "name": "to the hill",
+      "kind": "dirt",
+      "nodes": [
+        [0, 900],
+        [10, 640],
+        [60, 300],
+        [90, 80]
+      ],
+      "width": 130
+    },
+    {
+      "name": "to the house",
+      "kind": "dirt",
+      "nodes": [
+        [-802, -145],
+        [-420, -120],
+        [90, 80]
+      ],
+      "width": 130
+    },
+    {
+      "name": "to the shop",
+      "kind": "dirt",
+      "nodes": [
+        [90, 80],
+        [450, 120],
+        [975, -154]
+      ],
+      "width": 130
+    },
+    {
+      "name": "up",
+      "kind": "dirt",
+      "nodes": [
+        [450, 120],
+        [900, 380],
+        [1180, 560]
+      ],
+      "width": 110
+    },
+    {
+      "name": "pen",
+      "kind": "fence",
+      "nodes": [
+        [-330, -800],
+        [-330, -1140],
+        [250, -1140],
+        [250, -800],
+        [20, -800]
+      ]
+    }
+  ],
+  "settings": {
+    "theme": "kakariko",
+    "edges": "faceted",
+    "detail": "medium"
+  }
+}

@@ -6,6 +6,7 @@
 //! one side only shows up as a difference too.
 
 pub mod pads;
+pub mod shape;
 pub mod things;
 
 use std::fmt::Write;

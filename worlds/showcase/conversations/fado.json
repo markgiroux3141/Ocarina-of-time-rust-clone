@@ -1,0 +1,40 @@
+{
+  "lines": [
+    {
+      "when": "wears bunny_hood",
+      "says": "I had a dream about you. You\nhad very big ears in it.",
+      "aside": true
+    },
+    {
+      "when": "barrow.gohma.beaten",
+      "says": "Now it's only the frogs that keep\nus up."
+    },
+    {
+      "when": "not me.talked",
+      "says": "Do you like the well? If you look\ndown for long enough, it looks\nback.",
+      "then": "ask"
+    },
+    {
+      "id": "ask",
+      "says": "Did you look?",
+      "choices": [
+        {
+          "says": "I did",
+          "then": "did"
+        },
+        {
+          "says": "No!",
+          "then": "no"
+        }
+      ]
+    },
+    {
+      "id": "did",
+      "says": "And? ...I thought so."
+    },
+    {
+      "id": "no",
+      "says": "That's what it said you'd say."
+    }
+  ]
+}

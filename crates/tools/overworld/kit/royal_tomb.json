@@ -1,0 +1,29 @@
+{
+ "name": "royal_tomb",
+ "label": "Royal Family's Tomb",
+ "about": "Textures cut from Royal Family's Tomb (hakaana_ouke). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/misc/hakaana_ouke/hakaana_ouke.glb",
+  "collision": "extracted/scenes/misc/hakaana_ouke/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "rft_",
+  "roles": ["blocks", "rock", "slabs", "", "glyphs", "", "", "", "", "", "", "", "", "", "gravel", "", "mosaic"],
+  "checked": [
+   ["blocks", 64, 64, "repeat", "repeat"],
+   ["rock", 64, 64, "repeat", "repeat"],
+   ["glyphs", 128, 32, "repeat", "repeat"],
+   ["mosaic", 32, 32, "repeat", "repeat"],
+   ["slabs", 64, 64, "repeat", "repeat"],
+   ["gravel", 32, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": ["blocks", "rock", "glyphs", "slabs"]
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "tmb_skeleton", "label": "Sitting skeleton", "kind": "decor", "take": {"box": [[247, -1454, -1], [300, -1404, 54]], "rooms": ["room_0_xlu"]}, "origin": "base", "facing": [1, 0], "about": "A skeleton that sits against a wall. Drawn only: Link walks through it."},
+  {"name": "tmb_altar", "label": "Blue altar", "kind": "platform", "take": {"box": [[-81, -1241, -1], [81, -1159, 121]], "rooms": ["room_0_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "finish": "turned", "about": "A stone altar with two high ends, 160 across and 120 high."}
+ ]
+}

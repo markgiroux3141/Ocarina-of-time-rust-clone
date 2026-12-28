@@ -6,7 +6,7 @@
 //! Waiting (`EnBox_WaitOpen`), it offers its item to a Link standing in front of it and facing
 //! it (`Actor_OfferGetItemNearby` with the get-item id negated: a chest's). Player's get-item interrupt
 //! opens it on A (`Player_ActionHandler_2`): it sets `unk_1F4` to 1 for a new major item (the long
-//! opening, with the light `Demo_Tre_Lgt` for a big chest) or -1 for the kick, and the chest
+//! opening, with the light `Demo_Tre_Lgt`; not of a small chest) or -1 for the kick, and the chest
 //! plays the opening for Link's age and sets its treasure flag. An opened chest (its flag set)
 //! starts open.
 //!
@@ -166,7 +166,7 @@ impl EnBox {
         play.cur_actor.map(|h| play.cam_actor_of(h, &self.actor))
     }
 
-    fn is_small(&self) -> bool {
+    pub fn is_small(&self) -> bool {
         self.thing.kind.look == SMALL
     }
 

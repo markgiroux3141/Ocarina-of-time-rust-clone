@@ -139,6 +139,26 @@ through with the wall's and the floor's own textures. It only looks at the finis
 (the collision object `stops`) stands that far before and behind the door, as in the original's scenes, where only the door
 takes Link through. What can't be cut is a problem, and leaves both walls whole.
 
+## Carved rooms and shade (`carved` in the document, `src/carve.rs`, `src/shade.rs`, ADR 0114)
+
+`build::carve(doc, theme)` turns the document's room into its faces. It returns a document with `carved` (`corners`, `faces`, `water`)
+in place of regions, paths and storeys; props, actors, fences and hedges stay. A face has a `ring` of corners (counter-clockwise from the
+air), `holes`, a `material`, a `surface`, and `lay`, the map from a point to its place in the texture. A room in `rooms` can have
+`carved` too.
+
+`Carved` has the operations: `push` (sides that lie in a neighbour's plane become part of that neighbour), `push_on` (always
+new sides), `drag`, `draw`, `slice_all`, `through`, `across` (as `through`, to the face before it), `join`, `resize`, `peak`, `paint`, `relay`. Each returns an error and changes
+nothing if the room wouldn't be closed afterwards. `it_stays_closed_whatever_is_done` tries them at random.
+
+After changing one, call `Doc::follow_carved`: the outline and its ceiling are kept as the faces' footprint and height, for whoever asks
+where a room is. Carved rooms are never built from it.
+
+`shade::paint` darkens every room with a ceiling, drawn or carved, by how much stands within 120 units of each spot, and cuts edges
+where the shade between their ends would be far off. It takes the theme's `tint`, and leaves water light.
+
+`Carved::of` keeps a wall and its trim apart, and two floors in one plane. `Carved::whole` finds a wall's foot and trim from any of
+them, and `Carved::redress` gives the faces that were the old theme's own the new one's materials.
+
 ## The level document
 
 ```json
@@ -172,7 +192,9 @@ takes Link through. What can't be cut is a problem, and leaves both walls whole.
   third value of 1 marks a sharp node. `settings.edges` changes that for the whole level (see Edges below).
 - **One web of shared nodes.** A region's node within `weld` of another loop's node *is* that node,
   so a region drawn against the outline shares the outline's edge. Each edge is sampled once, and
-  everything touching it uses the same points, which is why the result is watertight. Loops may share
+  everything touching it uses the same points, which is why the result is watertight. A node on another
+  loop's *straight* edge (hard edges, or both its ends sharp) is put into that edge, so a ledge against a
+  wall needs no nodes on the wall. Loops may share
   nodes and edges but may not cross or overlap (refused with the place where they do).
 - **Faces.** The web cuts the plane into faces. Each face belongs to the innermost loop around it,
   which gives its height, so nesting (a region inside a region) just works.
@@ -512,7 +534,7 @@ The manifests are read when the tools run (`kit::scenes`, `kit::load_scene`); th
 | Sacred Forest Meadow | spot05 | `sfm_` | 7 | yes |
 | Hyrule Field | spot00 | `hf_` | 9 | yes |
 | Lon Lon Ranch | spot20 | `llr_` | 7 | yes |
-| Lon Lon Ranch buildings | souko | `llb_` | 11 | no: interiors (furniture, carts, hay) |
+| Lon Lon Ranch buildings | souko | `llb_` | 11 | yes, since 2026-12-27: houses |
 | Hyrule Castle | spot15 | `hc_` | 10 | yes |
 | Kakariko Village | spot01 | `kak_` | 14 | yes |
 | Kakariko Graveyard | spot02 | `gy_` | 5 | yes |
@@ -527,6 +549,10 @@ The manifests are read when the tools run (`kit::scenes`, `kit::load_scene`); th
 | Gerudo's Fortress | spot12 | `gf_` | 9 | yes |
 | Haunted Wasteland | spot13 | `hw_` | 2 | yes |
 | Desert Colossus | spot11 | `dc_` | 5 | yes |
+
+The dungeons and other places indoors are regions too, since 2026-12-27 (ADR 0115 and 0116), each with a theme and with pieces of what
+stands free in it: `deku_tree`, `dodongos_cavern`, `jabu_jabu`, `forest_temple`, `fire_temple`, `water_temple`, `shadow_temple`,
+`spirit_temple`, `well`, `ice_cavern`, `training_ground`, `ganons_castle`, `royal_tomb`, `grotto`, `temple_of_time` and `fairy_fountain`: 92 pieces.
 
 The Market Entrance (`entra`) has no region: it's drawn from prerendered backgrounds, so its extract has no textures.
 Only scene geometry can be cut: actors (the windmill's blades, the drawbridge, most gravestones, the Gerudo gate, the
@@ -547,6 +573,13 @@ re-extraction reordering materials; `detailed` grounds bake in their detail text
 - Surface types a manifest doesn't map get a role from what they say (`kit::default_role`): exits, wall types
   (ladder, vines, crawl, no grab), voids, else their footstep sound (dirt, sand, stone, planks, wood, tall grass,
   ground). `oot_import::level::ROLES` gained `sand`.
+- Kind `hanging`: it hangs from the lowest ceiling over its spot (its `origin` is `top`).
+- `collision.drawn` (a role): it collides as it's drawn, for what the scene has no collision for (bars, thin posts); what's all turned
+  one way does from both sides.
+- `finish`, for what stood against something: `turned` (each upright side that's missing is the one across from it, turned half round) or
+  `backed` (every face from behind too, for a flat grate whose material isn't two-sided already).
+- A house's `door.front` in `pieces.json` is where a door stands in its doorway: the scene's own `En_Door` there, else the middle of the
+  outer edge of the doorway's floor.
 - `close_sides` takes `collide` (a role: the bands collide; the hedge's don't), and an edge counts as covered when a
   face below it reaches under its ends and middle (a wall longer than its eave).
 - `fill_down` (`collide` optional): upright faces' free bottom edges carried down to the base, their texture running
@@ -659,6 +692,9 @@ further beyond the mouth (`openings::span`; the cut's `same_wall` likewise only 
   face (within 3 of a plane, `WALL_PIECE_FLAT`) as wide as they are plus 10 each side; near a corner they slide along
   it like an opening, and on a face too narrow the problem says how wide it is (`Fit::room`). The x scale is their width.
   The vines' collision lies where they're drawn, just in front of the wall, so Link climbs them anywhere.
+- **With a size of their own** (a piece's `up`: a lamp, a skeleton, a winged face): they don't reach for the wall's top.
+  The foot is `up` above the floor in front, which is where the game has it, or at the prop's own `z`. It has to be on
+  the wall all the way up. Test: `a_wall_piece_with_its_own_size_sits_at_its_height`.
 - **Tiling** (a piece's `tiles`, set for the vines): its texture repeats at the piece's own density as it's scaled
   (`props::tiled_uvs` evaluates each triangle's own texture mapping at the scaled corners), instead of stretching, so a
   patch can be any width and reach any height: the height limits don't apply. Test: `vines_tile_and_reach_the_top`.
@@ -1018,7 +1054,18 @@ storey's floor) and cuts its own stairwell there, a hole over the stretch where 
 (`build::stairwells`). With storeys, `level.json` has a `"start"` on the storey in the document's own fields
 (`export::start`), where the game starts Link. Example `sketch_storeys.json`.
 
+Since 2026-12-27 there are 17 more, for what's under a roof (ADR 0115). Apart from Lon Lon's buildings they have materials and no
+pieces: `deku_tree`, `dodongos_cavern`, `jabu_jabu`, `forest_temple`, `fire_temple`, `water_temple`, `shadow_temple`, `spirit_temple`,
+`well`, `ice_cavern`, `training_ground`, `ganons_castle`, `royal_tomb`, `grotto`, `temple_of_time`, `lon_lon_buildings` and
+`fairy_fountain`. `theme::BUILTIN` has the outdoor ones first, `theme::OUTDOORS` of them.
+
 ## Themes (`themes/*.json`, `settings.theme`)
+
+**Under a roof** (2026-12-27, ADR 0115). `floors` are more floors by name; the outline's or a region's `floor` picks one, its own or
+another theme's (`spirit_temple:mosaic`). One that doesn't exist is reported. A wall style's `foot` and `trim`
+(`{ "style": "relief", "height": 60 }`) are strips along its foot and its top in rooms with a ceiling, where the wall is at least twice as tall
+as both. `tint` is the colour of the shade where it's lightest. A wall's repeats start at the room's sharpest corner, and the wall over an
+opening outdoors goes on from the ground up. Tests: `tests/themes.rs`.
 
 **Fog** (2026-10-11, `fog` in a theme): its scene's fog as the game sets it for child Link at 10:00 (`{ "scene": "spot07",
 "color": [25, 100, 100], "near": 990, "far": 12800 }`, read from the game: `oot_sandbox --scene spot07` prints it). The
@@ -1041,7 +1088,7 @@ are unchanged. Test: `vertex_coloured_scenes_shade_their_textures_with_the_games
 
 
 A level's `settings.theme` is any built-in theme (`theme::BUILTIN`): `kokiri` (the default), `kakariko` (2026-10-08),
-or since 2026-10-09 any region's but Lon Lon's buildings (Regions). The document names styles, never
+or any other region's (Regions). The document names styles, never
 textures, so switching the theme reskins the level. `Theme::for_doc` makes the theme a level builds with: the
 level's own, plus every built-in theme's wall styles as `<theme>:<style>` (`Theme::with_others`; their materials
 become `<theme>:<role>`, resolving to that theme's textures). A region's `edge` or a path's `edge` can name either,

@@ -247,8 +247,12 @@ Each step ends with something you can play.
 3. **A small world of your own.** *Decided on 2026-12-27, with the toolset for shapes ([GEOMETRY.md](GEOMETRY.md)).*
    1. Rooms, and doors and passages between them, in a place you build
       ([ADR 0113](../adr/0113-rooms-in-places-you-build.md)). *Built.*
-   2. A trial of the tools for shapes: three of the original's rooms made again, with a first version of carving.
-   3. Your own world. What gets in your way sets the next work.
+   2. A trial of the tools for shapes: three of the original's rooms made again, with a first version of carving
+      ([ADR 0114](../adr/0114-carved-rooms-and-painted-shade.md); [what it showed](GEOMETRY.md#the-trial)). *Built.*
+   3. Materials for dungeons and houses ([ADR 0115](../adr/0115-dungeon-and-house-materials.md)), and a showcase: a valley and
+      its dungeon made with the editor's tools alone ([worlds/README.md](../../worlds/README.md)). It grows with every step from
+      here on. *Built.*
+   4. Your own world. What gets in your way sets the next work.
 4. **The rest of the original,** by kind of actor, most used first; the decomp-free import on the way.
 
 **The first slice is done when:**

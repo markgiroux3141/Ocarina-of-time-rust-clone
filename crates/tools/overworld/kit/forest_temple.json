@@ -1,0 +1,43 @@
+{
+ "name": "forest_temple",
+ "label": "Forest Temple",
+ "about": "Textures cut from Forest Temple (Bmori1). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/Bmori1/Bmori1.glb",
+  "collision": "extracted/scenes/dungeons/Bmori1/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "fot_",
+  "roles": ["", "stone", "", "", "relief", "", "", "", "", "", "", "", "", "leaves", "", "blocks", "", "", "", "", "", "coffers", "", "", "stairs", "", "", "brick", "mossy_brick", "", "", "", "", "", "", "", "", "", "", "ivy", "grass", "arches", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "checkers", "carpet_boards"],
+  "checked": [
+   ["stone", 32, 32, "repeat", "repeat"],
+   ["brick", 32, 32, "mirror", "repeat"],
+   ["mossy_brick", 32, 32, "mirror", "repeat"],
+   ["ivy", 64, 32, "repeat", "repeat"],
+   ["blocks", 64, 64, "repeat", "repeat"],
+   ["arches", 32, 32, "repeat", "repeat"],
+   ["coffers", 32, 64, "mirror", "mirror"],
+   ["relief", 64, 32, "mirror", "repeat"],
+   ["carpet_boards", 32, 32, "repeat", "repeat"],
+   ["checkers", 32, 64, "mirror", "repeat"],
+   ["grass", 32, 32, "repeat", "repeat"],
+   ["leaves", 32, 32, "repeat", "repeat"],
+   ["stairs", 64, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": ["blocks"]
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "fot_pillar", "label": "Forest pillar", "kind": "tower", "take": {"box": [[-1251, 2682, 202], [-1173, 2760, 454]], "rooms": ["room_8_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "A square stone pillar with a cap and a foot, 250 tall, from the courtyard."},
+  {"name": "fot_obelisk", "label": "Forest obelisk", "kind": "tower", "take": {"box": [[-1398, 2679, 202], [-1340, 2737, 364]], "rooms": ["room_8_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A short pointed stone on a foot, 160 tall, from the courtyard."},
+  {"name": "fot_post", "label": "Carved post", "kind": "tower", "take": {"box": [[-1244, 2537, 202], [-1222, 2559, 254]], "rooms": ["room_8_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A carved block 50 tall, the end of a railing."},
+  {"name": "fot_pedestal", "label": "Stone pedestal", "kind": "platform", "take": {"box": [[1518, 1261, 1092], [1682, 1383, 1229]], "rooms": ["room_14_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "finish": "turned", "collision": {"drawn": "stone"}, "about": "A block with a wide lid, 162 across and 135 high."},
+  {"name": "fot_drum", "label": "Red drum", "kind": "platform", "take": {"box": [[1948, 1271, 1052], [2050, 1373, 1229]], "rooms": ["room_14_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A round pedestal hung with red cloth, 175 high."},
+  {"name": "fot_porch", "label": "Pillared porch", "kind": "building", "take": {"box": [[-26, -291, 358], [264, -139, 752]], "rooms": ["room_0_opa"]}, "origin": "base", "facing": [0, -1], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "finish": "turned", "about": "A gabled porch on two pillars, 392 high, to stand before a wall."},
+  {"name": "fot_dead_tree", "label": "Hollow tree", "kind": "plant", "take": {"box": [[112, -543, 307], [490, -282, 871]], "rooms": ["room_0_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A great dead tree with a cut top and hanging moss, 562 high."},
+  {"name": "fot_bars", "label": "Iron bars", "kind": "decor", "take": {"box": [[1354, 1839, -298], [1356, 1961, -176]], "rooms": ["room_7_opa"]}, "origin": "base", "facing": [1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "finish": "backed", "collision": {"drawn": "stone"}, "about": "Four iron bars and two across, 120 square."},
+  {"name": "fot_ladder", "label": "Wooden ladder", "kind": "wall", "take": {"box": [[-2024, 1555, 502], [-1989, 1557, 639]], "rooms": ["room_11_opa"]}, "origin": "base", "facing": "normal", "scale": {"min": [1, 1, 0.5], "max": [1, 1, 6]}, "tiles": true, "about": "A wooden ladder, 135 high; as tall as it is made."}
+ ]
+}

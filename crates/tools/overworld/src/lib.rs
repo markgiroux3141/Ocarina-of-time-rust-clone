@@ -4,6 +4,7 @@
 
 pub mod beyond;
 pub mod build;
+pub mod carve;
 pub mod ceilings;
 pub mod doc;
 pub mod doorways;
@@ -21,6 +22,7 @@ pub mod profiles;
 pub mod props;
 pub mod rocks;
 pub mod rooms;
+pub mod shade;
 pub mod survey;
 pub mod terrain;
 pub mod textures;

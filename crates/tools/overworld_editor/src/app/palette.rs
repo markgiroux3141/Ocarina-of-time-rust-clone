@@ -13,7 +13,7 @@ use overworld::terrain::Mode;
 
 /// The kit's kinds, as the palette's categories, in this order (hedges are drawn with the Hedge
 /// tool; a kind not listed shows as itself, after these).
-const CATS: [(&str, &str); 12] = [
+const CATS: [(&str, &str); 13] = [
     ("all", "All"),
     ("house", "Houses"),
     ("building", "Buildings"),
@@ -26,6 +26,7 @@ const CATS: [(&str, &str); 12] = [
     ("decor", "Decor"),
     ("opening", "Openings"),
     ("wall", "On walls"),
+    ("hanging", "Hanging"),
 ];
 
 /// A kind's name in the palette.
@@ -57,6 +58,7 @@ impl App {
             Tool::Region => self.region_palette(ui),
             Tool::Path => self.path_palette(ui),
             Tool::Room => self.room_palette(ui),
+            Tool::Carve => self.carve_palette(ui),
             Tool::Brush => self.brush_palette(ui),
             Tool::Prop => self.kit_palette(ui),
             Tool::Actor => self.actor_palette(ui),
@@ -493,14 +495,50 @@ pub fn tile_backdrop(p: &egui::Painter, r: Rect) {
     p.add(mesh);
 }
 
+/// How high a long list one chooses from may be.
+const LIST: f32 = 460.0;
+
+/// A heading in a list one chooses from.
+pub fn combo_heading(ui: &mut egui::Ui, text: &str) {
+    ui.add_space(4.0);
+    ui.label(RichText::new(text).size(11.0).color(MUTED));
+}
+
+/// Every built-in theme to choose from, outdoors and in. True if another was chosen.
+pub fn theme_combo(ui: &mut egui::Ui, id: &str, theme: &mut String) -> bool {
+    let before = theme.clone();
+    egui::ComboBox::from_id_salt(id).selected_text(overworld::kit::label(&before)).width(ui.available_width()).height(LIST).show_ui(ui, |ui| {
+        for (i, &t) in overworld::theme::BUILTIN.iter().enumerate() {
+            if i == 0 {
+                combo_heading(ui, "Outdoors");
+            } else if i == overworld::theme::OUTDOORS {
+                combo_heading(ui, "Dungeons, caves and houses");
+            }
+            ui.selectable_value(theme, t.to_string(), overworld::kit::label(t));
+        }
+    });
+    *theme != before
+}
+
 /// A theme wall style, or the theme's own (`none`).
 pub fn style_combo(ui: &mut egui::Ui, id: &str, value: &mut Option<String>, styles: &[String], none: &str) -> bool {
     let before = value.clone();
-    let text = RichText::new(value.clone().unwrap_or(none.into())).color(if value.is_some() { TEXT } else { FAINT });
-    egui::ComboBox::from_id_salt(id).selected_text(text).width(ui.available_width() - if value.is_some() { 32.0 } else { 0.0 }).show_ui(ui, |ui| {
+    // another theme's is `<theme>:<name>`: shown under that theme's name
+    let own = |s: &str| match s.split_once(':') {
+        Some((t, n)) => format!("{n} ({})", overworld::kit::label(t)),
+        None => s.to_string(),
+    };
+    let text = RichText::new(value.as_deref().map_or(none.into(), own)).color(if value.is_some() { TEXT } else { FAINT });
+    egui::ComboBox::from_id_salt(id).selected_text(text).width(ui.available_width() - if value.is_some() { 32.0 } else { 0.0 }).height(LIST).show_ui(ui, |ui| {
         ui.selectable_value(value, None, none);
+        let mut under = "";
         for s in styles {
-            ui.selectable_value(value, Some(s.clone()), s);
+            let (t, n) = s.split_once(':').unwrap_or(("", s));
+            if t != under {
+                under = t;
+                combo_heading(ui, &overworld::kit::label(t));
+            }
+            ui.selectable_value(value, Some(s.clone()), n);
         }
     });
     if value.is_some() && widgets::reset(ui).clicked() {

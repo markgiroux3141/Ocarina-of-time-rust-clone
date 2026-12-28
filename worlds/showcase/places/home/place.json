@@ -1,0 +1,77 @@
+{
+  "like": "links_house",
+  "music": "kokiri_forest",
+  "spawns": {
+    "start": {
+      "at": [110, 0, -120],
+      "facing": 300
+    },
+    "door": {
+      "at": [0, 0, -50],
+      "facing": 0,
+      "walks_in": true
+    }
+  },
+  "things": [
+    {
+      "id": "door",
+      "prefab": "doors/plain",
+      "at": [0, 0, -2],
+      "settings": {
+        "leads_to": "vale.home"
+      }
+    },
+    {
+      "id": "nell",
+      "prefab": "people/kokiri_girl",
+      "at": [-90, 0, -235],
+      "facing": 150,
+      "settings": {
+        "talks": "nell",
+        "turns": "when_talking",
+        "tunic": "#7a4fa0"
+      }
+    },
+    {
+      "id": "chest",
+      "prefab": "chests/small",
+      "at": [165, 18, -285],
+      "facing": 210,
+      "settings": {
+        "holds": "kokiri_sword"
+      }
+    },
+    {
+      "id": "pot_1",
+      "prefab": "pots/clay",
+      "at": [175, 0, -40],
+      "settings": {
+        "holds": "green_rupee"
+      }
+    },
+    {
+      "id": "pot_2",
+      "prefab": "pots/clay",
+      "at": [140, 0, -35],
+      "settings": {
+        "holds": "recovery_heart"
+      }
+    },
+    {
+      "id": "pot_3",
+      "prefab": "pots/clay",
+      "at": [180, 0, -80],
+      "settings": {
+        "holds": "blue_rupee"
+      }
+    },
+    {
+      "id": "fire",
+      "prefab": "torches/wooden",
+      "at": [-185, 0, -170],
+      "settings": {
+        "lit": true
+      }
+    }
+  ]
+}

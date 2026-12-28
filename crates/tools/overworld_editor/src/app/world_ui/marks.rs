@@ -17,6 +17,7 @@ use super::super::{App, Gesture, PICK, Sel, Tool};
 use super::still_named;
 use crate::captures::Found;
 use crate::view3d::{ActorDraw, Camera, actor_transform};
+use crate::world::fronts::{Front, Part};
 use crate::world::{game, plan, rooms};
 
 pub const WALK_COLOUR: Color32 = Color32::from_rgb(120, 220, 255);
@@ -72,7 +73,7 @@ pub struct Mark {
     at_times: bool,
     found: Option<Found>,
     /// Its outline from above, in the plan.
-    outline: Vec<P2>,
+    pub(super) outline: Vec<P2>,
     /// The box it watches: width, height, depth.
     area: Option<[f32; 3]>,
 }
@@ -88,7 +89,7 @@ pub struct MarkDrag {
 }
 
 /// Which way `f` is in the plan.
-fn ahead(f: Facing) -> P2 {
+pub(super) fn ahead(f: Facing) -> P2 {
     let (s, c) = (f.0 as f64).to_radians().sin_cos();
     [s, c]
 }
@@ -108,10 +109,23 @@ impl Mark {
         self.area.map(|[w, h, d]| (Vec3::new(-w / 2.0, -1.0, -d / 2.0), Vec3::new(w / 2.0, h, d / 2.0)))
     }
 
-    /// The box's edges on the screen.
+    pub(super) fn facing(&self) -> Facing {
+        self.facing.unwrap_or_default()
+    }
+
+    /// The box round what's drawn of it.
+    pub(super) fn drawn(&self) -> Option<([f32; 3], [f32; 3])> {
+        self.found.as_ref().map(|f| (f.capture().lo, f.capture().hi))
+    }
+
     fn edges(&self, cam: &Camera, rect: Rect) -> Vec<[Pos2; 2]> {
+        self.edges_at(cam, rect, Vec3::ZERO)
+    }
+
+    /// The box's edges on the screen, if it stood `by` further.
+    pub(super) fn edges_at(&self, cam: &Camera, rect: Rect, by: Vec3) -> Vec<[Pos2; 2]> {
         let Some((lo, hi)) = self.bounds() else { return vec![] };
-        let m = self.matrix();
+        let m = Mat4::from_translation(by) * self.matrix();
         let corner = |k: usize| m.transform_point3(Vec3::new(if k & 1 == 0 { lo.x } else { hi.x }, if k & 2 == 0 { lo.y } else { hi.y }, if k & 4 == 0 { lo.z } else { hi.z }));
         let ends = (0..8usize).flat_map(|a| [1, 2, 4].map(|bit| (a, a | bit))).filter(|(a, b)| a != b);
         ends.filter_map(|(a, b)| Some([cam.project(rect, corner(a))?, cam.project(rect, corner(b))?])).collect()
@@ -129,7 +143,7 @@ fn turned(points: impl Iterator<Item = [f32; 2]>, at: P2, f: Facing) -> Vec<P2> 
     points.map(|[x, z]| (x as f64, z as f64)).map(|(x, z)| [at[0] + x * cs + z * sn, at[1] - (-x * sn + z * cs)]).collect()
 }
 
-fn shadowed(painter: &egui::Painter, p: Pos2, text: &str, size: f32, col: Color32) {
+pub(super) fn shadowed(painter: &egui::Painter, p: Pos2, text: &str, size: f32, col: Color32) {
     painter.text(p + Vec2::splat(1.0), Align2::LEFT_CENTER, text, FontId::proportional(size), Color32::from_black_alpha(210));
     painter.text(p, Align2::LEFT_CENTER, text, FontId::proportional(size), col);
 }
@@ -190,7 +204,7 @@ impl App {
         self.wui.marks = out;
     }
 
-    fn mark(&self, sel: Sel) -> Option<&Mark> {
+    pub(super) fn mark(&self, sel: Sel) -> Option<&Mark> {
         self.wui.marks.iter().find(|m| m.sel == sel)
     }
 
@@ -396,6 +410,14 @@ impl App {
                 *q = game(to, height(to, y, d.over));
             }
         } else {
+            let part = match d.sel {
+                Sel::Spawn(_) => Some(Part::Start),
+                sel => self.dragged(sel).and_then(|t| Part::of(&t.prefab)),
+            };
+            if let Some(f) = self.front_for(part, p).filter(|_| !alt) {
+                self.put_in_front(d.sel, &f);
+                return;
+            }
             if let Some(t) = self.dragged(d.sel).filter(|_| !alt)
                 && let Some(g) = self.gap_for(&t.prefab, p, t.facing.0)
             {
@@ -412,6 +434,28 @@ impl App {
                 *q = game(p, height(p, q[1] as f64, d.over));
             }
             self.follow_rooms(d.sel, was);
+        }
+    }
+
+    /// Puts a door, a way out or a start in a house's doorway.
+    fn put_in_front(&mut self, sel: Sel, f: &Front) {
+        match sel {
+            Sel::Thing(i) => {
+                let Some(mut t) = self.thing_at(i).cloned() else { return };
+                self.fill_front(&mut t, f);
+                self.wui.facing = t.facing.0;
+                if let Some(w) = &mut self.world {
+                    w.place_mut().things[i] = t;
+                }
+            }
+            Sel::Spawn(i) => {
+                let (at, facing) = f.stands(Part::Start);
+                let room = self.rooms_here("", at, facing).first().copied();
+                self.wui.facing = facing.0;
+                let Some(s) = self.world.as_mut().and_then(|w| w.place_mut().spawns.values_mut().nth(i)) else { return };
+                *s = Spawn { at, facing, walks_in: true, room: room.unwrap_or(s.room), ..*s };
+            }
+            _ => {}
         }
     }
 
@@ -538,9 +582,14 @@ impl App {
             place.spawns.insert(id.clone(), Spawn { at, facing, room, ..Default::default() });
             self.sel = Sel::Spawn(place.spawns.keys().position(|k| *k == id).unwrap_or(0));
             self.status = format!("{id}: Link can start here, or come in here from another place");
+            if let Some(f) = self.front_for(Some(Part::Start), p) {
+                self.put_in_front(self.sel, &f);
+                self.status = format!("{id}: where Link comes out of the door here: the door inside leads to it");
+            }
             return;
         }
-        let gap = self.gap_for(&prefab, p, facing.0);
+        let front = self.front_for(Part::of(&prefab), p);
+        let gap = self.gap_for(&prefab, p, facing.0).filter(|_| front.is_none());
         let Some(w) = &self.world else { return };
         let Some(kind) = w.kinds.prefab(&prefab) else {
             self.status = "choose what to place in the palette".into();
@@ -560,6 +609,9 @@ impl App {
             if narrow {
                 t.settings.insert("width".into(), rooms::PASSAGE.into());
             }
+        }
+        if let Some(f) = front {
+            self.fill_front(&mut t, &f);
         }
         let Some(w) = &mut self.world else { return };
         let things = &mut w.place_mut().things;
@@ -670,6 +722,7 @@ impl App {
                 painter.circle(h, 5.5, m.col, Stroke::new(1.0, Color32::BLACK));
             }
         }
+        self.paint_reach(painter);
         // what a click would put there
         if let (Some(h), None, Gesture::None) = (hover, hovered, &self.gesture) {
             let (col, what) = match self.tool {
@@ -677,7 +730,18 @@ impl App {
                 Tool::Spawn => (SPAWN_COLOUR, "where Link can start"),
                 _ => return,
             };
-            painter.circle_stroke(h, 7.0, Stroke::new(2.0, col.gamma_multiply(0.8)));
+            // in the doorway or the wall it would go to
+            let p = v.to_world(h);
+            let part = if self.tool == Tool::Spawn { Some(Part::Start) } else { Part::of(&self.wui.prefab) };
+            let to = match part.and_then(|part| Some(self.front_for(Some(part), p)?.spot(part))) {
+                Some(q) => Some(q),
+                None if self.tool == Tool::Thing => self.gap_for(&self.wui.prefab, p, self.wui.facing).map(|g| g.at),
+                None => None,
+            };
+            if let Some(q) = to {
+                painter.line_segment([h, v.to_screen(q)], Stroke::new(1.0, col.gamma_multiply(0.6)));
+            }
+            painter.circle_stroke(to.map_or(h, |q| v.to_screen(q)), 7.0, Stroke::new(2.0, col.gamma_multiply(0.8)));
             shadowed(painter, h + Vec2::new(12.0, 0.0), what, 11.5, col);
         }
     }
@@ -738,6 +802,7 @@ impl App {
                 shadowed(painter, t + Vec2::new(r + 5.0, 0.0), &m.label, 12.5, Color32::WHITE);
             }
         }
+        self.paint_reach_3d(painter, cam, rect);
     }
 
     /// Whether the level is in the way of `p`.

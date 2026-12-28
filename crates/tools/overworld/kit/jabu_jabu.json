@@ -1,0 +1,32 @@
+{
+ "name": "jabu_jabu",
+ "label": "Inside Jabu-Jabu's Belly",
+ "about": "Textures cut from Inside Jabu-Jabu's Belly (bdan). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/bdan/bdan.glb",
+  "collision": "extracted/scenes/dungeons/bdan/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "jj_",
+  "roles": ["", "", "red", "", "gut", "veins", "flesh", "", "", "", "", "", "", "", "web", "bile", "", "green_gut", "", "", "", "", "", "", "", "", "polyps"],
+  "checked": [
+   ["flesh", 32, 32, "repeat", "repeat"],
+   ["gut", 32, 64, "repeat", "repeat"],
+   ["green_gut", 32, 64, "repeat", "repeat"],
+   ["veins", 32, 64, "repeat", "repeat"],
+   ["polyps", 32, 32, "repeat", "repeat"],
+   ["web", 32, 32, "repeat", "repeat"],
+   ["red", 32, 32, "repeat", "repeat"],
+   ["bile", 32, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "jab_column", "label": "Column of flesh", "kind": "tower", "take": {"box": [[-101, 3022, -681], [21, 3144, -354]], "rooms": ["room_2_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "A round column of flesh, 120 across and 325 high."},
+  {"name": "jab_column_thin", "label": "Thin column of flesh", "kind": "tower", "take": {"box": [[-301, 3362, -761], [-219, 3444, -354]], "rooms": ["room_2_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "The same, 80 across and 405 high."},
+  {"name": "jab_net", "label": "Net of sinews", "kind": "decor", "take": {"box": [[-381, 2786, -341], [-59, 2788, -99]], "rooms": ["room_2_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "finish": "backed", "collision": {"drawn": "stone"}, "about": "A net of sinews across an opening, 320 wide and 240 high."}
+ ]
+}

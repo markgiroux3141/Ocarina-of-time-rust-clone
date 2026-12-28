@@ -778,7 +778,7 @@ impl App {
             }
         }
         if resp.dragged_by(PointerButton::Primary) || resp.dragged_by(PointerButton::Middle) {
-            cam.orbit(resp.drag_delta());
+            cam.orbit(resp.drag_delta(), false);
         }
         if resp.dragged_by(PointerButton::Secondary) {
             cam.pan(resp.drag_delta(), rect.height());

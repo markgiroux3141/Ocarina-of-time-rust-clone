@@ -23,7 +23,7 @@ use std::sync::OnceLock;
 
 /// The overworld regions, in the order the editor lists them: each a kit manifest
 /// `kit/<region>.json` (its scene is the manifest's source).
-pub const REGIONS: [&str; 20] = [
+pub const REGIONS: [&str; 36] = [
     "kokiri",
     "lost_woods",
     "sacred_meadow",
@@ -44,6 +44,22 @@ pub const REGIONS: [&str; 20] = [
     "gerudo_fortress",
     "wasteland",
     "colossus",
+    "deku_tree",
+    "dodongos_cavern",
+    "jabu_jabu",
+    "forest_temple",
+    "fire_temple",
+    "water_temple",
+    "shadow_temple",
+    "spirit_temple",
+    "well",
+    "ice_cavern",
+    "training_ground",
+    "ganons_castle",
+    "royal_tomb",
+    "grotto",
+    "temple_of_time",
+    "fairy_fountain",
 ];
 
 /// Where the kit manifests are.

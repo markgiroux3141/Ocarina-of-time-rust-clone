@@ -1,0 +1,43 @@
+{
+  "lines": [
+    {
+      "when": "not me.talked",
+      "says": "Evening. Don't mind the graves,\nthey're all empty. I checked.",
+      "then": "offer"
+    },
+    {
+      "id": "offer",
+      "says": "Shall I dig here? 10 Rupees.",
+      "choices": [
+        {
+          "says": "Yes",
+          "costs": 10,
+          "too_poor": "poor",
+          "does": "dig",
+          "then": "after"
+        },
+        {
+          "says": "No",
+          "then": "no"
+        }
+      ]
+    },
+    {
+      "id": "after",
+      "when": "me.found",
+      "says": "Ha! Told you."
+    },
+    {
+      "id": "after",
+      "says": "Only earth. Walk with me and\npick another spot."
+    },
+    {
+      "id": "poor",
+      "says": "Come back with 10 Rupees."
+    },
+    {
+      "id": "no",
+      "says": "Suit yourself."
+    }
+  ]
+}

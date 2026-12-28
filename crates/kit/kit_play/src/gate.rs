@@ -109,6 +109,16 @@ pub static KINDS: [ThingKind; 7] = [
     kind("gates/slab", "a stone slab, which falls 140 out of nowhere: a boss's, to shut the way in behind Link", 6),
 ];
 
+/// Where the gate `prefab` is while it's open: so far to its right, up, and ahead.
+pub fn opens(prefab: &str) -> Option<[f32; 3]> {
+    let k = KINDS.iter().find(|k| k.prefab.name == prefab)?;
+    Some(match LOOKS[k.look].how {
+        How::Bars { up } | How::Great { up } | How::Slab { up } => [0.0, up, 0.0],
+        // (a quarter turn up from its facing is its left)
+        How::Fence { yaw, by } => [if yaw > 0 { -by } else { by }, 0.0, 0.0],
+    })
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
     Shut,

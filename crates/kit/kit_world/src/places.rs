@@ -22,7 +22,8 @@ use crate::pack::{GamePack, keys};
 use crate::place_model::{self, CLOCK_SPEED, Model, ROOM_ENV_HOT};
 use crate::play_scene::{EXIT_NOWHERE, GameAssets};
 use crate::save::SaveContext;
-use crate::scene::{ActorEntry, EntranceInfo, LayerData, Path as Walk, RoomData, SceneData, SceneEntry, SceneTable, SoundSettings, Spawn};
+use crate::scene::{ActorEntry, EntranceInfo, LayerData, Path as Walk, RoomData, SceneData, SceneEntry, SceneTable, SoundSettings, SkyboxSettings, Spawn};
+use crate::skybox::{SKYBOX_CUTSCENE_MAP, SKYBOX_NONE, SKYBOX_NORMAL_SKY, SKYBOX_OVERCAST_SUNSET, SKYBOX_UNSET_1D};
 use crate::message::{TEXTBOX_TYPE_BLACK, TEXTBOX_TYPE_WOODEN};
 use crate::message_text::{FIRST_NEW_TEXT_ID, SceneTexts, TextOverride};
 use crate::shop::{self, Good, SOLD};
@@ -473,7 +474,8 @@ impl World {
                 collision: of.map_or(&collision, |o| &o.collision).clone(),
                 spawns: entries.clone(),
                 light_settings: k.light_settings.clone(),
-                skybox: k.skybox,
+                // (a house's or a shop's painted walls are of its own shape: a place with another goes without)
+                skybox: if of.is_none() && !is_sky(k.skybox.skybox_id) { SkyboxSettings { skybox_id: SKYBOX_NONE, ..k.skybox } } else { k.skybox },
                 entrances: spawns.iter().enumerate().map(|(i, s)| Spawn { spawn: i as u8, room: if (s.room as usize) < rooms { s.room } else { 0 } }).collect(),
                 exits: vec![],
                 transition_actors: vec![],
@@ -583,6 +585,11 @@ struct Settings {
 /// A place of the original by its scene file (`spot04`) or its name (`kokiri_forest`).
 pub fn like<'a>(t: &'a SceneTable, name: &str) -> Option<&'a SceneEntry> {
     t.scenes.iter().find(|s| scene_name(&s.file) == name || place_name(s) == name)
+}
+
+/// Whether a skybox is a sky, rather than a room's walls.
+fn is_sky(id: u8) -> bool {
+    [SKYBOX_NORMAL_SKY, SKYBOX_OVERCAST_SUNSET, SKYBOX_CUTSCENE_MAP, SKYBOX_UNSET_1D].contains(&id)
 }
 
 fn nearest_like(t: &SceneTable, name: &str) -> String {

@@ -308,7 +308,33 @@ pub fn pads(props: &[Prop], kit: Option<&Kit>) -> Vec<Pad> {
         .collect()
 }
 
-/// Where a prop's origin goes: its xy, and its height on the ground (or its own `z`).
+/// The lowest thing that faces down over `p` higher than `z`: what a piece of kind "hanging" hangs
+/// from.
+fn over(mesh: &Mesh, p: P2, z: f64) -> Option<f64> {
+    let mut low: Option<f64> = None;
+    for o in mesh.objects.iter().filter(|o| !o.collision_only && o.name != "props") {
+        for tri in &o.tris {
+            let [a, b, c] = tri.map(|v| o.verts[v]);
+            let d = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+            if d >= -1e-6 {
+                continue;
+            }
+            let l2 = ((p[0] - a[0]) * (c[1] - a[1]) - (p[1] - a[1]) * (c[0] - a[0])) / d;
+            let l3 = ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) / d;
+            if l2 < -1e-6 || l3 < -1e-6 || l2 + l3 > 1.0 + 1e-6 {
+                continue;
+            }
+            let h = a[2] + l2 * (b[2] - a[2]) + l3 * (c[2] - a[2]);
+            if h > z + 1.0 {
+                low = Some(low.map_or(h, |m| m.min(h)));
+            }
+        }
+    }
+    low
+}
+
+/// Where a prop's origin goes: its xy, and its height on the ground, or under the ceiling if it hangs
+/// (or its own `z`).
 pub fn stand(piece: &Piece, prop: &Prop, ground: &Ground, mesh: &Mesh) -> (P3, Vec<String>) {
     let mut problems = vec![];
     let anchor = anchor(piece, prop);
@@ -318,6 +344,10 @@ pub fn stand(piece: &Piece, prop: &Prop, ground: &Ground, mesh: &Mesh) -> (P3, V
             let (floor, water) = ground.at(mesh, anchor);
             match (floor, water) {
                 (_, Some(w)) if piece.kind == "stone" => w + STONE_ABOVE_WATER,
+                (Some(f), _) if piece.kind == "hanging" => over(mesh, anchor, f).unwrap_or_else(|| {
+                    problems.push(format!("prop {} has no ceiling over it to hang from: give it a height", piece.name));
+                    f - piece.bounds[0][2] * prop.scale[2] + 200.0
+                }),
                 (Some(f), _) => f,
                 (None, Some(w)) => w,
                 (None, None) => {
@@ -364,7 +394,7 @@ pub fn place(props: &[Prop], kit: Option<&Kit>, mesh: &mut Mesh, problems: &mut 
         problems.append(&mut pr);
         let scale = piece.scale.clamp(prop.scale);
         // uneven ground under its base (eaves may hang over a dip)
-        if prop.z.is_none() && piece.kind != "stone" && piece.kind != "opening" && piece.kind != "wall" {
+        if prop.z.is_none() && piece.kind != "stone" && piece.kind != "opening" && piece.kind != "wall" && piece.kind != "hanging" {
             let mut lowest = origin[2];
             for q in &piece.base_outline() {
                 let w = transform([q[0] * 0.9, q[1] * 0.9, 0.0], origin, prop.yaw, scale);
@@ -484,7 +514,7 @@ mod tests {
             bounds: [[-50.0, -50.0, 0.0], [50.0, 50.0, 50.0]],
             footprint: vec![[-50.0, -50.0], [50.0, -50.0], [50.0, 50.0], [-50.0, 50.0]],
             scale: Scale { min: [1.0; 3], max: [2.0; 3], uniform: true },
-            door: (kind == "house").then(|| Door { pos: [0.0, 50.0, 0.0], exit: 1, entrance: "X".into() }),
+            door: (kind == "house").then(|| Door { pos: [0.0, 50.0, 0.0], exit: 1, entrance: "X".into(), front: None }),
             ..Default::default()
         }
     }
@@ -556,6 +586,21 @@ mod tests {
             }
         }
         assert_eq!((lit, fixed), (3, 3));
+    }
+
+    #[test]
+    fn what_hangs_hangs_from_the_ceiling_over_it() {
+        let kit = Kit { pieces: vec![Piece { bounds: [[-50.0, -50.0, -80.0], [50.0, 50.0, 0.0]], ..test_piece("hanging") }], ..Default::default() };
+        let at = |x: f64| Prop { level: None, piece: "box".into(), at: [x, 0.0], z: None, yaw: 0.0, scale: [1.0; 3] };
+        let mut m = slope_mesh();
+        // a slab over the middle: what faces down at 300, what faces up at 340
+        let uv = [[0.0; 2]; 3];
+        m.tri("ceilings", [[-200.0, -200.0, 300.0], [-200.0, 400.0, 300.0], [400.0, -200.0, 300.0]], uv, "t", "stone");
+        m.tri("walls", [[-200.0, -200.0, 340.0], [400.0, -200.0, 340.0], [-200.0, 400.0, 340.0]], uv, "t", "stone");
+        let mut problems = vec![];
+        let placed = place(&[at(0.0), at(-400.0)], Some(&kit), &mut m, &mut problems);
+        assert!((placed[0].origin[2] - 300.0).abs() < 1e-6, "{:?}", placed[0].origin);
+        assert!(problems.len() == 1 && problems[0].contains("no ceiling"), "{problems:?}");
     }
 
     #[test]

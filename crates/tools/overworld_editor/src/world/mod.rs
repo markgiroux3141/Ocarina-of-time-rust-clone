@@ -8,6 +8,7 @@
 
 mod checks;
 mod disk;
+pub mod fronts;
 mod looks;
 pub mod rooms;
 pub mod shape;
@@ -21,7 +22,7 @@ use kit_project::{Catalogue, Conversation, Info, Place, Project};
 use overworld::Doc;
 
 pub use checks::Checks;
-pub use disk::{Exports, Parts};
+pub use disk::{Exports, Parts, make_models};
 pub use looks::{ThingLooks, kit_exe};
 
 use crate::scene::Scene;

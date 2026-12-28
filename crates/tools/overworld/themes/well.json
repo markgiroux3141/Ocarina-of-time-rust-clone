@@ -1,0 +1,254 @@
+{
+  "name": "well",
+  "textures": {
+    "blocks": "btw_blocks",
+    "brick": "btw_brick",
+    "mossy_rock": "btw_mossy_rock",
+    "bones": "btw_bones",
+    "coffins": "btw_coffins",
+    "water": "kf_water",
+    "k_grass_skirt": "kf_grass_skirt",
+    "k_hedge_top": "kf_hedge_top",
+    "k_dirt_strip": "kf_dirt_strip",
+    "k_fence_post": "kf_fence_post",
+    "k_fence": "kf_fence",
+    "k_log_side": "kf_log_side",
+    "k_log_end": "kf_log_end",
+    "k_rope": "kf_fence@1-8",
+    "k_post_bark": "kf_post_bark",
+    "clay": "btw_clay",
+    "moss": "btw_moss@t2x1",
+    "grate": "btw_grate"
+  },
+  "tint": [0.58, 0.62, 0.5],
+  "ceiling": {
+    "material": "blocks",
+    "tile": 60,
+    "tile_v": 60,
+    "surface": "wall"
+  },
+  "floor": {
+    "material": "blocks",
+    "tile": 60,
+    "surface": "stone"
+  },
+  "floors": {
+    "clay": {
+      "material": "clay",
+      "tile": 283,
+      "surface": "dirt"
+    },
+    "moss": {
+      "material": "moss",
+      "tile": 160,
+      "surface": "dirt"
+    },
+    "grate": {
+      "material": "grate",
+      "tile": 60,
+      "surface": "stone"
+    }
+  },
+  "water": {
+    "material": "water",
+    "tile": 54,
+    "surface": "water",
+    "bed": {
+      "material": "blocks",
+      "tile": 60,
+      "surface": "stone"
+    }
+  },
+  "bank": {
+    "material": "blocks",
+    "tile": 60,
+    "surface": "stone"
+  },
+  "wall_styles": {
+    "wall": {
+      "material": "brick",
+      "tile_u": 100,
+      "band": 50,
+      "surface": "wall"
+    },
+    "blocks": {
+      "material": "blocks",
+      "tile_u": 60,
+      "band": 60,
+      "surface": "wall"
+    },
+    "mossy_rock": {
+      "material": "mossy_rock",
+      "tile_u": 300,
+      "band": 300,
+      "surface": "wall"
+    },
+    "bones": {
+      "material": "bones",
+      "tile_u": 80,
+      "band": 80,
+      "surface": "wall"
+    },
+    "coffins": {
+      "material": "coffins",
+      "tile_u": 60,
+      "band": 60,
+      "surface": "wall"
+    },
+    "vines": {
+      "material": "brick",
+      "tile_u": 100,
+      "band": 50,
+      "surface": "vines"
+    },
+    "outer_wall": {
+      "material": "brick",
+      "tile_u": 100,
+      "band": 50,
+      "surface": "wall_nograb"
+    }
+  },
+  "wall_rules": [
+    {
+      "style": "wall"
+    }
+  ],
+  "boundary_style": "outer_wall",
+  "trees": {
+    "trunks": 300,
+    "trunk_material": "brick",
+    "trunk_tile": 100,
+    "foliage": 200,
+    "foliage_material": "brick",
+    "foliage_tile": 100,
+    "overlap": 100,
+    "foliage_in": 20,
+    "surface": "wall_nograb"
+  },
+  "fog": {
+    "scene": "HAKAdanCH",
+    "color": [20, 40, 20],
+    "near": 970,
+    "far": 7800.0
+  },
+  "light": {
+    "ambient": [61, 65, 53],
+    "lights": [
+      {
+        "dir": [73, -73, 73],
+        "color": [111, 119, 96]
+      },
+      {
+        "dir": [-73, 73, -73],
+        "color": [33, 36, 29]
+      }
+    ]
+  },
+  "dirt": {
+    "texture": "k_dirt_strip",
+    "tint": [155, 140, 52],
+    "opacity": 0.702,
+    "repeats": 2,
+    "columns": [16, 48],
+    "width": 160,
+    "soft": 50,
+    "wobble": 14,
+    "surface": "dirt"
+  },
+  "fences": {
+    "fence": {
+      "material": "k_fence",
+      "height": 40,
+      "tile": 40,
+      "surface": "k_fence"
+    },
+    "lattice": {
+      "material": "k_fence_post",
+      "height": 120,
+      "tile": 30,
+      "surface": "wall_nograb"
+    }
+  },
+  "hedge": {
+    "top": "k_hedge_top",
+    "top_tile": 80,
+    "side": "k_grass_skirt",
+    "side_tile": 140,
+    "height": 28,
+    "spacing": 100,
+    "surface": "tall_grass"
+  },
+  "hanging": {
+    "deck": "k_log_side",
+    "under": "k_log_end",
+    "width": 80,
+    "across": 2,
+    "plank": 20,
+    "sag": 0.06,
+    "rope": "k_rope",
+    "rope_width": 6,
+    "rail": 50,
+    "spacing": 60,
+    "post": "k_post_bark",
+    "post_size": [12, 75],
+    "surface": "planks",
+    "side_surface": "wall_nograb",
+    "side": 70
+  },
+  "tunnel": {
+    "width": 200,
+    "height": 200,
+    "floor": {
+      "material": "blocks",
+      "tile": 60,
+      "surface": "stone"
+    },
+    "wall": "brick",
+    "tile_u": 100,
+    "tile_v": 50,
+    "wall_surface": "wall_nograb",
+    "dark": 0.45,
+    "dark_depth": 350
+  },
+  "rocks": {
+    "style": "wall",
+    "top": {
+      "material": "blocks",
+      "tile": 60,
+      "surface": "stone"
+    },
+    "lumps": 0,
+    "lump_scale": 140,
+    "arch": {
+      "width": 200,
+      "height": 560,
+      "depth": 110,
+      "lip": 14,
+      "bulge": 0.18,
+      "foot": 2.4
+    }
+  },
+  "paths": {
+    "side": "wall",
+    "max_slope": 35,
+    "bridge": {
+      "thickness": 30,
+      "top": {
+        "material": "blocks",
+        "tile": 60,
+        "surface": "stone"
+      },
+      "side": {
+        "material": "brick",
+        "tile_u": 100,
+        "surface": "wall"
+      },
+      "under": {
+        "material": "blocks",
+        "tile": 60,
+        "surface": ""
+      },
+      "shape": "slab"
+    }
+  }
+}

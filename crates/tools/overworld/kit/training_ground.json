@@ -1,0 +1,40 @@
+{
+ "name": "training_ground",
+ "label": "Gerudo Training Ground",
+ "about": "Textures cut from Gerudo Training Ground (men). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/men/men.glb",
+  "collision": "extracted/scenes/dungeons/men/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "gtg_",
+  "roles": ["", "carved", "brick", "", "blocks", "crazy_paving", "", "rock", "", "moss", "", "", "", "", "", "", "frieze", "sand", "", "cobbles", "", "emblems", "plain", "", "", "lava", "", "", "iron"],
+  "checked": [
+   ["blocks", 32, 32, "mirror", "mirror"],
+   ["brick", 64, 32, "repeat", "repeat"],
+   ["cobbles", 64, 32, "repeat", "repeat"],
+   ["rock", 32, 64, "repeat", "repeat"],
+   ["iron", 32, 32, "mirror", "mirror"],
+   ["carved", 64, 32, "repeat", "repeat"],
+   ["frieze", 64, 32, "repeat", "repeat"],
+   ["lava", 32, 32, "repeat", "repeat"],
+   ["sand", 32, 32, "repeat", "repeat"],
+   ["plain", 64, 32, "repeat", "repeat"],
+   ["emblems", 32, 32, "repeat", "repeat"],
+   ["crazy_paving", 64, 32, "repeat", "repeat"],
+   ["moss", 32, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "gtg_statue", "label": "Stone faces", "kind": "decor", "take": {"box": [[-166, 2661, -162], [9, 2836, 111]], "rooms": ["room_4_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A great stone carved with faces, 271 high."},
+  {"name": "gtg_column", "label": "Fluted column", "kind": "tower", "take": {"box": [[-349, 253, -21], [-291, 319, 241]], "rooms": ["room_0_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "A round fluted wooden column, 260 high."},
+  {"name": "gtg_pillar", "label": "Grey pillar", "kind": "tower", "take": {"box": [[-317, 2820, -162], [-264, 2874, 160]], "rooms": ["room_4_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "A pillar of four grey blocks, 320 high."},
+  {"name": "gtg_lava_stump", "label": "Lava stump", "kind": "platform", "take": {"box": [[1080, 1772, -390], [1213, 1908, -238]], "rooms": ["room_6_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "collision": {"drawn": "stone"}, "about": "A six-sided stump with fire up its sides, 131 across and 150 high."},
+  {"name": "gtg_rock", "label": "Mottled rock", "kind": "rock", "take": {"box": [[-1832, 165, -91], [-1691, 323, 43]], "rooms": ["room_1_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A mottled boulder, 156 across and 132 high."},
+  {"name": "gtg_chain_wall", "label": "Climbing fence", "kind": "decor", "take": {"box": [[-701, 1589, -81], [-379, 1611, 121]], "rooms": ["room_8_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "A fence of chains 320 wide and 200 high, which Link can climb."}
+ ]
+}

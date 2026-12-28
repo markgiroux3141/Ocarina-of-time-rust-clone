@@ -4,6 +4,7 @@
 
 mod controls;
 mod marks;
+mod reach_ui;
 mod talk;
 mod things;
 mod windows;
@@ -198,7 +199,10 @@ impl App {
 
     pub(super) fn open_world(&mut self, folder: &Path) {
         match World::open(folder) {
-            Ok((w, d)) => self.set_world(w, d),
+            Ok((mut w, d)) => {
+                w.make_stale(&Parts { lib: self.lib.clone(), kit: self.kit.clone() });
+                self.set_world(w, d);
+            }
             Err(e) => self.status = e,
         }
     }

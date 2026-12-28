@@ -1,0 +1,69 @@
+{
+  "name": "home",
+  "outline": {
+    "nodes": [
+      [-210, 0, 1],
+      [210, 0, 1],
+      [210, 330, 1],
+      [-210, 330, 1]
+    ],
+    "z": 0,
+    "ceiling": {
+      "kind": "closed",
+      "height": 170
+    }
+  },
+  "regions": [
+    {
+      "name": "rug",
+      "nodes": [
+        [-70, 90, 1],
+        [70, 90, 1],
+        [70, 220, 1],
+        [-70, 220, 1]
+      ],
+      "z": 0,
+      "floor": "olive_boards"
+    },
+    {
+      "name": "hearth",
+      "nodes": [
+        [120, 240, 1],
+        [210, 240, 1],
+        [210, 330, 1],
+        [120, 330, 1]
+      ],
+      "z": 18,
+      "floor": "dirt"
+    }
+  ],
+  "props": [
+    {
+      "piece": "llb_table",
+      "at": [0, 155]
+    },
+    {
+      "piece": "llb_cabinet",
+      "at": [-150, 312],
+      "yaw": 180
+    },
+    {
+      "piece": "llb_barrel",
+      "at": [-180, 40]
+    },
+    {
+      "piece": "llb_barrel",
+      "at": [-178, 95],
+      "scale": [0.8, 0.8, 0.8]
+    },
+    {
+      "piece": "llb_bench",
+      "at": [0, 250],
+      "yaw": 0
+    }
+  ],
+  "settings": {
+    "theme": "lon_lon_buildings",
+    "edges": "hard"
+  }
+}

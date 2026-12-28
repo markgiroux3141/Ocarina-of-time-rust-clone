@@ -1,0 +1,35 @@
+{
+ "name": "deku_tree",
+ "label": "Inside the Deku Tree",
+ "about": "Textures cut from Inside the Deku Tree (ydan). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/ydan/ydan.glb",
+  "collision": "extracted/scenes/dungeons/ydan/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "dt_",
+  "roles": ["", "dark_roots", "stone", "leaves", "rock", "", "", "", "", "", "", "wood", "", "", "mossy", "mossy_bark", "moss", "bark_floor", "rock_floor", "", "", "", "", "", "", "", "", "", "roots", "bark", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "glow"],
+  "checked": [
+   ["moss", 32, 64, "mirror", "mirror"],
+   ["bark", 32, 32, "repeat", "repeat"],
+   ["roots", 32, 64, "repeat", "mirror"],
+   ["mossy", 32, 64, "mirror", "mirror"],
+   ["mossy_bark", 32, 64, "mirror", "mirror"],
+   ["wood", 32, 64, "mirror", "repeat"],
+   ["rock", 32, 64, "repeat", "repeat"],
+   ["dark_roots", 32, 64, "repeat", "mirror"],
+   ["glow", 32, 64, "mirror", "mirror"],
+   ["rock_floor", 32, 64, "repeat", "repeat"],
+   ["stone", 32, 32, "repeat", "repeat"],
+   ["leaves", 32, 32, "repeat", "repeat"],
+   ["bark_floor", 32, 64, "mirror", "mirror"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "dkt_ladder", "label": "Dark ladder", "kind": "wall", "take": {"box": [[-255, -225, -1], [-230, -200, 211]], "rooms": ["room_0_opa"]}, "origin": "base", "facing": "normal", "scale": {"min": [1, 1, 0.5], "max": [1, 1, 6]}, "tiles": true, "about": "A dark wooden ladder, 210 high; as tall as it is made."}
+ ]
+}

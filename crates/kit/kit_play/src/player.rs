@@ -12842,7 +12842,9 @@ impl Player {
     ///   (`func_8083E4C4`).
     /// - A negative one, on A: a chest. Link stands 29.4343 in front of it facing its way. A new
     ///   major item gets the long opening (`ageProperties->unk_98`, the chest's long animation
-    ///   and `CAM_SET_SLOW_CHEST_CS`); anything else the kick open (`link_normal_box_kick`).
+    ///   and `CAM_SET_SLOW_CHEST_CS`); anything else the kick open (`link_normal_box_kick`). New
+    ///   here: a small chest is always kicked open, for the long one is a big chest's. The
+    ///   original's small ones hold nothing major.
     ///   Items the table marks (0x40: a blue rupee if not obtainable, 0x20: if had) become a blue
     ///   rupee.
     /// - `GI_NONE` on A: lifting it (`func_8083A0F4` once the item is put away), unless Player
@@ -12891,6 +12893,7 @@ impl Player {
                 let Some(mut gi) = env.items.get_item(-self.get_item_id).copied() else { return false };
                 let Some(chest) = env.target(ih) else { return false };
                 let (chest_pos, chest_yaw) = (chest.world_pos, chest.shape_rot.y);
+                let small = env.actors.downcast::<crate::en_box::EnBox>(ih).is_some_and(|c| c.is_small());
                 let obtainable = |id: u8| item_check_obtainability(&env.io.borrow().save, id);
                 if gi.item_id != ITEM_NONE && ((obtainable(gi.item_id) == ITEM_NONE && gi.field & 0x40 != 0) || (obtainable(gi.item_id) != ITEM_NONE && gi.field & 0x20 != 0)) {
                     self.get_item_id = -GI_RUPEE_BLUE;
@@ -12903,7 +12906,7 @@ impl Player {
                 self.current_yaw = chest_yaw;
                 self.actor.shape_rot.y = chest_yaw;
                 self.func_80832224();
-                if gi.item_id != ITEM_NONE && gi.gi >= 0 && obtainable(gi.item_id) == ITEM_NONE {
+                if !small && gi.item_id != ITEM_NONE && gi.gi >= 0 && obtainable(gi.item_id) == ITEM_NONE {
                     let a = self.age.climb.unk_98;
                     self.skel.play_once_set_speed(env.data, a, 2.0 / 3.0);
                     self.start_anim_movement(0x28F);

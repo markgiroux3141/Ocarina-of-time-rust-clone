@@ -25,7 +25,9 @@ my_world/
 ```
 
 The game doesn't read `shape.json`. When the editor saves a place that has one, it makes `model/` anew, so change such a
-place's shape there and not in `model/`.
+place's shape there and not in `model/`. A model that's missing or older than its `shape.json` or `place.json` is made when the editor
+opens the world, or by `overworld_editor --build FOLDER` without a window. So a world can be kept or passed on without its models, which
+hold the original's textures.
 
 A project names the original's assets (`"like": "spot04"`) and never contains them. They come from the pack made
 of each player's own ROM.
@@ -113,7 +115,8 @@ The program lays its files out like the examples here. A file that says the same
 - **The original's places** go by their name, such as `kokiri_forest` or `death_mountain_crater`, or by their
   scene file, such as `spot04`.
 - **`like` settles everything it covers.** With it, the settings made for the level in the builder (its theme, its
-  music) aren't looked at. Without it they hold, except where `place.json` says otherwise.
+  music) aren't looked at. Without it they hold, except where `place.json` says otherwise. The painted walls of the original's
+  houses and shops don't come with it: a place of your own is drawn as you built it.
 - **`at`** is x east, y up, z south, in the game's units. An adult Link is about 60 tall.
 - **`facing`** is as on a map, in degrees: 0 north, 90 east, 180 south, 270 west.
 - **`walks_in`**: Link comes in walking the way he looks, as through a door or along a road, rather than standing.

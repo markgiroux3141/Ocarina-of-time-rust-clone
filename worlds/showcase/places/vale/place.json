@@ -1,0 +1,402 @@
+{
+  "like": "kakariko_village",
+  "music": "kokiri_forest",
+  "time_passes": true,
+  "spawns": {
+    "start": {
+      "at": [90, 0, 300],
+      "facing": 0
+    },
+    "home": {
+      "at": [-787.04, 0, 139.59],
+      "facing": 70,
+      "walks_in": true
+    },
+    "shop": {
+      "at": [959.25, 0, 156.73],
+      "facing": 259.69,
+      "walks_in": true
+    },
+    "barrow": {
+      "at": [0, 0, -1010],
+      "facing": 180,
+      "walks_in": true
+    },
+    "grotto": {
+      "at": [-800, 0, 730],
+      "facing": 23,
+      "walks_in": true
+    },
+    "square": {
+      "at": [90, 0, 300],
+      "facing": 0
+    }
+  },
+  "paths": {
+    "crossing": [
+      [470, -25, 480],
+      [700, -25, 600]
+    ],
+    "round_the_graves": [
+      [-300, 320, -1050],
+      [0, 320, -1070],
+      [250, 320, -1080],
+      [280, 320, -1300],
+      [-300, 320, -1300],
+      [-300, 320, -1050]
+    ]
+  },
+  "things": [
+    {
+      "id": "home_door",
+      "prefab": "doors/field",
+      "at": [-818.05, 0, 150.88],
+      "facing": 70,
+      "settings": {
+        "leads_to": "home.door"
+      }
+    },
+    {
+      "id": "shop_door",
+      "prefab": "doors/field",
+      "at": [991.72, 0, 150.82],
+      "facing": 259.69,
+      "settings": {
+        "leads_to": "shop.door"
+      }
+    },
+    {
+      "id": "into_the_barrow",
+      "prefab": "exits/box",
+      "at": [0, 0, -1220],
+      "settings": {
+        "to": "barrow.start",
+        "size": [320, 180, 60]
+      }
+    },
+    {
+      "id": "gate",
+      "prefab": "gates/bars_small",
+      "at": [0, 0, -775],
+      "facing": 180,
+      "settings": {
+        "opens_when": "switch.on"
+      }
+    },
+    {
+      "id": "switch",
+      "prefab": "switches/floor",
+      "at": [-1420, 160, -760]
+    },
+    {
+      "id": "crack",
+      "prefab": "walls/bombable",
+      "at": [-844, -20, 832],
+      "facing": 23,
+      "settings": {
+        "chime": true
+      }
+    },
+    {
+      "id": "into_the_grotto",
+      "prefab": "exits/box",
+      "at": [-909, 0, 984],
+      "facing": 23,
+      "settings": {
+        "to": "grotto.start",
+        "size": [150, 120, 90]
+      }
+    },
+    {
+      "id": "tam",
+      "prefab": "people/kokiri_boy",
+      "at": [150, 0, -680],
+      "facing": 170,
+      "settings": {
+        "talks": "tam",
+        "pose": "sitting",
+        "turns": "head"
+      }
+    },
+    {
+      "id": "fado",
+      "prefab": "people/fado",
+      "at": [60, 0, 60],
+      "facing": 60,
+      "when": "day",
+      "settings": {
+        "talks": "fado",
+        "pose": "hands_on_hips",
+        "turns": "when_talking"
+      }
+    },
+    {
+      "id": "moss",
+      "prefab": "people/kokiri_girl",
+      "at": [600, 0, -250],
+      "facing": 250,
+      "settings": {
+        "talks": "moss",
+        "pose": "arms_behind_back",
+        "turns": "when_talking",
+        "tunic": "#a8743c"
+      }
+    },
+    {
+      "id": "dampe",
+      "prefab": "people/dampe",
+      "at": [-300, 320, -1050],
+      "facing": 180,
+      "when": "night",
+      "settings": {
+        "talks": "dampe",
+        "walks": "round_the_graves",
+        "treasure": "heart_piece"
+      }
+    },
+    {
+      "id": "cow",
+      "prefab": "animals/cow",
+      "at": [-160, 0, 960],
+      "facing": 40
+    },
+    {
+      "id": "sign_barrow",
+      "prefab": "signs/square",
+      "at": [-150, 0, -640],
+      "facing": 180,
+      "settings": {
+        "says": "The Barrow\n\nWhat sleeps here, sleeps lightly."
+      }
+    },
+    {
+      "id": "sign_square",
+      "prefab": "signs/arrow",
+      "at": [230, 0, -60],
+      "facing": 90,
+      "settings": {
+        "says": "East: the shop\nNorth: the Barrow\nWest: Nell's house"
+      }
+    },
+    {
+      "id": "sign_road",
+      "prefab": "signs/square",
+      "at": [300, 0, 1190],
+      "settings": {
+        "says": "The road goes on from here,\nonce somebody has built it."
+      }
+    },
+    {
+      "id": "boat",
+      "prefab": "scripted/ground",
+      "at": [470, -25, 480],
+      "facing": 90,
+      "settings": {
+        "script": "ferry",
+        "model": "object_d_lift/gCollapsingPlatformDL",
+        "shape": "object_d_lift/gCollapsingPlatformCol",
+        "path": "crossing",
+        "values": {
+          "speed": 90,
+          "rests": 3
+        }
+      }
+    },
+    {
+      "id": "island_chest",
+      "prefab": "chests/small",
+      "at": [840, 15, 670],
+      "facing": 270,
+      "settings": {
+        "holds": "red_rupee"
+      }
+    },
+    {
+      "id": "fireflies",
+      "prefab": "air/fairies",
+      "at": [0, 30, 0],
+      "when": "night"
+    },
+    {
+      "id": "skulltula",
+      "prefab": "skulltulas/gold",
+      "at": [620, 120, -900],
+      "facing": 152,
+      "settings": {
+        "comes": "at_night"
+      }
+    },
+    {
+      "id": "thanks",
+      "prefab": "chests/small",
+      "at": [-60, 0, 190],
+      "facing": 180,
+      "settings": {
+        "holds": "purple_rupee",
+        "appears_when": "barrow.gohma.beaten",
+        "appears": "falling"
+      }
+    },
+    {
+      "id": "bush_1",
+      "prefab": "plants/bush",
+      "at": [-380, 0, -420],
+      "settings": {
+        "drops": "blue_rupee"
+      }
+    },
+    {
+      "id": "bush_2",
+      "prefab": "plants/bush",
+      "at": [-470, 0, -360],
+      "settings": {
+        "drops": "mix_rupees"
+      }
+    },
+    {
+      "id": "bush_3",
+      "prefab": "plants/bush",
+      "at": [-560, 0, -440],
+      "settings": {
+        "drops": "recovery_heart"
+      }
+    },
+    {
+      "id": "bush_4",
+      "prefab": "plants/bush",
+      "at": [420, 0, 120],
+      "settings": {
+        "drops": "blue_rupee"
+      }
+    },
+    {
+      "id": "bush_5",
+      "prefab": "plants/bush",
+      "at": [520, 0, 60],
+      "settings": {
+        "drops": "mix_rupees"
+      }
+    },
+    {
+      "id": "bush_6",
+      "prefab": "plants/bush",
+      "at": [-420, 0, 420],
+      "settings": {
+        "drops": "recovery_heart"
+      }
+    },
+    {
+      "id": "bush_7",
+      "prefab": "plants/bush",
+      "at": [-520, 0, 520],
+      "settings": {
+        "drops": "blue_rupee"
+      }
+    },
+    {
+      "id": "bush_8",
+      "prefab": "plants/bush",
+      "at": [1330, 0, -300],
+      "settings": {
+        "drops": "mix_rupees"
+      }
+    },
+    {
+      "id": "bush_9",
+      "prefab": "plants/bush",
+      "at": [1400, 0, -380],
+      "settings": {
+        "drops": "recovery_heart"
+      }
+    },
+    {
+      "id": "grass_1",
+      "prefab": "plants/grass",
+      "at": [-250, 0, 880]
+    },
+    {
+      "id": "grass_2",
+      "prefab": "plants/grass",
+      "at": [-180, 0, 1080]
+    },
+    {
+      "id": "grass_3",
+      "prefab": "plants/grass",
+      "at": [80, 0, 1080]
+    },
+    {
+      "id": "grass_4",
+      "prefab": "plants/grass",
+      "at": [150, 0, 930]
+    },
+    {
+      "id": "grass_5",
+      "prefab": "plants/grass",
+      "at": [-650, 0, -560]
+    },
+    {
+      "id": "grass_6",
+      "prefab": "plants/grass",
+      "at": [-700, 0, -480]
+    },
+    {
+      "id": "grass_7",
+      "prefab": "plants/grass",
+      "at": [-620, 0, -640]
+    },
+    {
+      "id": "grass_8",
+      "prefab": "plants/grass",
+      "at": [-1330, 0, 420]
+    },
+    {
+      "id": "grave_1",
+      "prefab": "ground/dig_spot",
+      "at": [-330, 320, -1080]
+    },
+    {
+      "id": "grave_2",
+      "prefab": "ground/dig_spot",
+      "at": [0, 320, -1120]
+    },
+    {
+      "id": "grave_3",
+      "prefab": "ground/dig_spot",
+      "at": [210, 320, -1060]
+    },
+    {
+      "id": "grave_4",
+      "prefab": "ground/dig_spot",
+      "at": [330, 320, -1250]
+    },
+    {
+      "id": "grave_5",
+      "prefab": "ground/dig_spot",
+      "at": [-450, 320, -1300]
+    },
+    {
+      "id": "rock_1",
+      "prefab": "rocks/small",
+      "at": [620, 0, -560],
+      "settings": {
+        "drops": "blue_rupee"
+      }
+    },
+    {
+      "id": "rock_2",
+      "prefab": "rocks/small",
+      "at": [700, 0, -610]
+    },
+    {
+      "id": "flowers",
+      "prefab": "plants/flower",
+      "at": [-640, 0, 160]
+    },
+    {
+      "id": "row",
+      "prefab": "pickups/rupee_row",
+      "at": [-1300, 160, -420],
+      "facing": 20
+    }
+  ]
+}

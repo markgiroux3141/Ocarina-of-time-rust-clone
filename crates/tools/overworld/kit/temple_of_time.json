@@ -1,0 +1,29 @@
+{
+ "name": "temple_of_time",
+ "label": "Temple of Time",
+ "about": "Textures cut from Temple of Time (tokinoma). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/indoors/tokinoma/tokinoma.glb",
+  "collision": "extracted/scenes/indoors/tokinoma/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "tot_",
+  "roles": ["pale_blocks", "grey_tiles", "marble", "bands", "", "", "", "tiles", "", "checkers", "carpet"],
+  "checked": [
+   ["checkers", 32, 32, "repeat", "repeat"],
+   ["marble", 32, 64, "mirror", "repeat"],
+   ["bands", 32, 64, "repeat", "repeat"],
+   ["pale_blocks", 32, 32, "repeat", "repeat"],
+   ["tiles", 32, 32, "repeat", "repeat"],
+   ["grey_tiles", 32, 32, "repeat", "repeat"],
+   ["carpet", 32, 32, "mirror", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "tot_column", "label": "Great white column", "kind": "tower", "take": {"box": [[-458, -1819, -41], [-342, -1704, 639]], "rooms": ["room_1_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "A great square column of white stone, 678 high."}
+ ]
+}

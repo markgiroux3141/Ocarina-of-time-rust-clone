@@ -1,0 +1,35 @@
+{
+ "name": "well",
+ "label": "Bottom of the Well",
+ "about": "Textures cut from Bottom of the Well (HAKAdanCH). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/HAKAdanCH/HAKAdanCH.glb",
+  "collision": "extracted/scenes/dungeons/HAKAdanCH/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "btw_",
+  "roles": ["", "", "", "", "", "", "coffins", "", "", "blocks", "", "", "", "", "", "", "", "", "", "grate", "brick", "", "", "", "", "", "", "clay", "mossy_rock", "", "", "", "", "", "", "", "moss", "", "", "bones"],
+  "checked": [
+   ["blocks", 32, 32, "repeat", "repeat"],
+   ["brick", 32, 32, "repeat", "repeat"],
+   ["mossy_rock", 32, 32, "repeat", "repeat"],
+   ["bones", 32, 32, "repeat", "repeat"],
+   ["coffins", 32, 64, "repeat", "repeat"],
+   ["clay", 32, 32, "repeat", "repeat"],
+   ["moss", 32, 32, "repeat", "repeat"],
+   ["grate", 32, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "wel_coffin", "label": "Stone coffin", "kind": "decor", "take": {"box": [[-2371, 799, -1], [-2319, 921, 41]], "rooms": ["room_2_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "An open stone coffin, 120 long and 40 high."},
+  {"name": "wel_gargoyle", "label": "Gargoyle", "kind": "decor", "take": {"box": [[-2533, 476, -1], [-2444, 649, 207]], "rooms": ["room_2_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A winged stone beast on a pillar, 206 high."},
+  {"name": "wel_face", "label": "Stone face", "kind": "decor", "take": {"box": [[-44, 1647, 51], [44, 1681, 145]], "rooms": ["room_0_opa"]}, "origin": "base", "facing": [0, -1], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A great stone face with an open mouth, 92 high."},
+  {"name": "wel_skeleton", "label": "Hanging skeleton", "kind": "wall", "take": {"box": [[-995, -122, -1], [-977, -54, 79]], "rooms": ["room_0_xlu"]}, "origin": "base", "facing": "normal", "up": 0, "about": "A skeleton for a wall, 78 high."},
+  {"name": "wel_bones", "label": "Heap of bones", "kind": "decor", "take": {"box": [[-81, -929, -1], [-3, -807, 30]], "rooms": ["room_0_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A low heap of skulls and bones, 120 across."},
+  {"name": "wel_bars", "label": "Great bars", "kind": "decor", "take": {"box": [[809, 639, -1], [811, 841, 201]], "rooms": ["room_0_opa"]}, "origin": "base", "facing": [1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "collision": {"drawn": "stone"}, "about": "A wall of iron bars, 200 square."}
+ ]
+}

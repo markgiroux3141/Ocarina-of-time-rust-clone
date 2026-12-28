@@ -1,0 +1,65 @@
+{
+  "like": "grottos",
+  "spawns": {
+    "start": {
+      "at": [0, 0, -90],
+      "facing": 0,
+      "walks_in": true
+    }
+  },
+  "things": [
+    {
+      "id": "way_out",
+      "prefab": "exits/box",
+      "at": [0, 0, -20],
+      "settings": {
+        "to": "vale.grotto",
+        "size": [130, 150, 50]
+      }
+    },
+    {
+      "id": "prize",
+      "prefab": "chests/big",
+      "at": [-200, 70, -650],
+      "facing": 140,
+      "settings": {
+        "holds": "bullet_bag_40"
+      }
+    },
+    {
+      "id": "light",
+      "prefab": "torches/golden",
+      "at": [-60, 0, -330],
+      "settings": {
+        "lit": true
+      }
+    },
+    {
+      "id": "light_2",
+      "prefab": "torches/golden",
+      "at": [240, 0, -300],
+      "settings": {
+        "lit": true
+      }
+    },
+    {
+      "id": "fairy_pot",
+      "prefab": "pots/clay",
+      "at": [290, 0, -560],
+      "settings": {
+        "holds": "fairy"
+      }
+    },
+    {
+      "id": "rupees",
+      "prefab": "pickups/rupee_ring",
+      "at": [-60, 0, -480]
+    },
+    {
+      "id": "skulltula",
+      "prefab": "skulltulas/gold",
+      "at": [150, 150, -765],
+      "facing": 180
+    }
+  ]
+}

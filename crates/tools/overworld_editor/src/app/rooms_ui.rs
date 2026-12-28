@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use eframe::egui::{self, Align2, Color32, FontId, Id, Pos2, Rect, RichText, Stroke, StrokeKind, Vec2};
-use kit_project::{Facing, Place, Thing};
+use kit_project::{Facing, Place, Spawn, Thing};
 use overworld::Doc;
 use overworld::geom::{P2, point_in_poly};
 
@@ -14,6 +14,7 @@ use super::style::{self, ACCENT, FAINT, MUTED, TEXT};
 use super::widgets::{self, field, hint, section};
 use super::{App, Gesture, PICK, Sel, Tool, edit};
 use crate::edit::Shapes;
+use crate::world::fronts::{self, Front, Part};
 use crate::world::plan;
 use crate::world::rooms::{self, Gap, Plot};
 
@@ -284,6 +285,71 @@ impl App {
         rooms::gap_near(&self.plots, p, TO_WALL.max(PICK * 1.5 / self.view.scale), prefer as f64)
     }
 
+    /// The doorways of the houses here, as they were last built.
+    pub(super) fn fronts(&self) -> Vec<Front> {
+        self.level.as_ref().zip(self.kit.as_ref()).map_or(vec![], |(l, k)| fronts::fronts(k, &l.props))
+    }
+
+    /// The house's doorway that `part` goes in if it's put down at `p`.
+    pub(super) fn front_for(&self, part: Option<Part>, p: P2) -> Option<Front> {
+        // a start may well be just near a door: it has to be meant
+        let reach = if part? == Part::Start { 40.0 } else { TO_WALL };
+        fronts::near(&self.fronts(), p, reach.max(PICK * 1.5 / self.view.scale), part?).cloned()
+    }
+
+    /// The doorway of the house that's the prop `i`, in a world, and whether there's a way through it.
+    pub(super) fn front_of(&self, i: usize) -> Option<(Front, bool)> {
+        let place = self.world.as_ref()?.place();
+        let f = self.fronts().into_iter().find(|f| f.prop == i)?;
+        let its = |t: &Thing| Part::of(&t.prefab).is_some_and(|part| fronts::filled_by(std::slice::from_ref(&f), t.at, part).is_some());
+        let taken = place.things.iter().any(its);
+        Some((f, taken))
+    }
+
+    /// Puts a way through a house's doorway: a door if the original had one there, else a box that
+    /// leads away; and a start before it, of the same name.
+    pub(super) fn furnish(&mut self, f: &Front) {
+        let prefab = if f.door { "doors/field" } else { "exits/box" };
+        let (at, facing) = f.stands(Part::Start);
+        let room = self.rooms_here("", at, facing).first().copied().unwrap_or(0);
+        let Some(w) = &mut self.world else { return };
+        let id = w.project.new_thing_id(&w.at, prefab);
+        let mut t = Thing { id: id.clone(), prefab: prefab.into(), at, facing, when: None, rooms: vec![], settings: Default::default() };
+        self.fill_front(&mut t, f);
+        let Some(p) = self.world.as_mut().map(|w| w.place_mut()) else { return };
+        p.things.push(t);
+        let out = kit_project::names::free_id(&id, |s| p.spawns.contains_key(s));
+        p.spawns.insert(out.clone(), Spawn { at, facing, walks_in: true, room });
+        self.sel = Sel::Thing(p.things.len() - 1);
+        self.status = format!("{id} placed: say where it leads. The way back leads to {out} here");
+    }
+
+    /// Whether `t` is in a house's doorway.
+    pub(super) fn in_front(&self, t: &Thing) -> bool {
+        Part::of(&t.prefab).is_some_and(|part| fronts::filled_by(&self.fronts(), t.at, part).is_some())
+    }
+
+    /// Puts a door or a way out in a house's doorway, which it fills.
+    pub(super) fn fill_front(&self, t: &mut Thing, f: &Front) {
+        let Some(part) = Part::of(&t.prefab) else { return };
+        (t.at, t.facing) = f.stands(part);
+        t.rooms = self.rooms_here(&t.prefab, t.at, t.facing);
+        if part == Part::Exit {
+            t.settings.insert("size".into(), f.filled().to_vec().into());
+        }
+    }
+
+    /// What's in the houses' doorways goes along with them: `was` is where they were.
+    pub(super) fn follow_houses(&mut self, was: &[Front], now: &[Front]) {
+        if was.is_empty() || was == now {
+            return;
+        }
+        let Some(w) = &mut self.world else { return };
+        let at = w.at.clone();
+        fronts::follow(w.place_mut(), was, now);
+        self.committed.change_place(&at, |p| fronts::follow(p, was, now));
+    }
+
     /// Puts a door in the wall between two rooms, on the higher of their floors.
     pub(super) fn fit_in(&self, t: &mut Thing, g: &Gap) {
         stand_in(t, g);
@@ -394,8 +460,14 @@ impl App {
         if z != was {
             edit::move_room(&mut self.doc, [0.0, 0.0, z - was]);
         }
-        if widgets::button(ui, None, "Its walls and ceiling", None, false).on_hover_text("In the panel on the right").clicked() {
-            self.click_select(Sel::Loop(0), false);
+        let carved = self.doc.carved.is_some();
+        let tip = if carved { "It's carved: with the Carve tool, in 3D" } else { "In the panel on the right" };
+        if widgets::button(ui, None, "Its walls and ceiling", None, false).on_hover_text(tip).clicked() {
+            if carved {
+                self.set_tool(Tool::Carve);
+            } else {
+                self.click_select(Sel::Loop(0), false);
+            }
             ui.close();
         }
         ui.separator();

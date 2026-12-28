@@ -222,11 +222,9 @@ const EVERY_ROOM: u8 = 0x3F;
 
 /// Which room of the level in `dir` somebody at `at` is in: the one whose floor is the first below.
 pub fn room_at(dir: &Path, at: Vec3) -> Option<u8> {
-    /// How far into a floor he may be.
-    const IN: f32 = 20.0;
     let j: Value = serde_json::from_slice(&std::fs::read(dir.join("level.json")).ok()?).ok()?;
     let water = j["surfaces"].as_array().and_then(|a| a.iter().position(|s| s == "water")).map_or(-1, |i| i as i64);
-    let mut best: Option<(f32, u8)> = None;
+    let mut floor = Floor { at, best: None };
     for o in j["objects"].as_array()? {
         let (verts, tris, surf) = (floats(o, "verts"), ints(o, "tris"), ints(o, "surface"));
         let room = o["room"].as_u64().unwrap_or(0) as u8;
@@ -236,19 +234,46 @@ pub fn room_at(dir: &Path, at: Vec3) -> Option<u8> {
             }
             let corner = |i: i64| Some(game(verts.get(3 * i as usize..)?.first_chunk().copied()?));
             let (Some(a), Some(b), Some(c)) = (corner(i[0]), corner(i[1]), corner(i[2])) else { continue };
-            let n = (b - a).cross(c - a);
-            if n.y <= 0.5 * n.length() {
-                continue;
-            }
-            let y = a.y - (n.x * (at.x - a.x) + n.z * (at.z - a.z)) / n.y;
-            let q = Vec3::new(at.x, y, at.z);
-            let within = [(a, b), (b, c), (c, a)].iter().all(|(u, v)| (*v - *u).cross(q - *u).y >= -1e-3);
-            if within && y <= at.y + IN && best.is_none_or(|b| y > b.0) {
-                best = Some((y, room));
-            }
+            floor.see([a, b, c], room);
         }
     }
-    best.map(|b| b.1)
+    floor.best.map(|b| b.1)
+}
+
+/// The same of the original's `place`, by what's drawn of its rooms.
+pub fn original_room_at(pack: &crate::pack::GamePack, place: &str, at: Vec3) -> Option<u8> {
+    let mut floor = Floor { at, best: None };
+    let table = pack.scene_table().ok()?;
+    for (n, key) in pack.scene(&crate::places::like(&table, place)?.file).ok()?.layers.first()?.rooms.iter().enumerate() {
+        let room = pack.room(key).ok()?;
+        for b in room.entries.iter().filter_map(|e| e.opa.as_ref()).flat_map(|d| &d.batches) {
+            b.vertices.chunks_exact(3).for_each(|v| floor.see([v[0].pos, v[1].pos, v[2].pos], n as u8));
+        }
+    }
+    floor.best.map(|b| b.1)
+}
+
+/// The first floor below `at`, and whose room it is.
+struct Floor {
+    at: Vec3,
+    best: Option<(f32, u8)>,
+}
+
+impl Floor {
+    fn see(&mut self, [a, b, c]: [Vec3; 3], room: u8) {
+        /// How far into a floor he may be.
+        const IN: f32 = 20.0;
+        let n = (b - a).cross(c - a);
+        if n.y <= 0.5 * n.length() {
+            return;
+        }
+        let y = a.y - (n.x * (self.at.x - a.x) + n.z * (self.at.z - a.z)) / n.y;
+        let q = Vec3::new(self.at.x, y, self.at.z);
+        let within = [(a, b), (b, c), (c, a)].iter().all(|(u, v)| (*v - *u).cross(q - *u).y >= -1e-3);
+        if within && y <= self.at.y + IN && self.best.is_none_or(|b| y > b.0) {
+            self.best = Some((y, room));
+        }
+    }
 }
 
 /// Reads the level the builder exported into `dir`.

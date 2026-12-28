@@ -195,6 +195,8 @@ impl App {
         let rooms = self.room_labels();
         let drawn = self.drawn();
         let found = if rooms.len() > 1 { self.rooms_here(&t.prefab, t.at, t.facing) } else { vec![] };
+        let housed = self.in_front(&t);
+        let size = self.size_of(i);
         let Some(w) = &self.world else { return };
         let kind = w.kinds.prefab(&t.prefab);
         let col = group_colour(group_of(&t.prefab));
@@ -215,9 +217,12 @@ impl App {
         section(ui, "ins tplace", "Placement", None, true, |ui| {
             stand(ui, &mut t.at, floor);
             face(ui, &mut t.facing);
+            if let Some([w, h, d]) = size {
+                hint(ui, format!("It's {w:.0} wide, {h:.0} high and {d:.0} deep."));
+            }
             if rooms.len() > 1 {
                 in_rooms(ui, &t.prefab, &mut t.rooms, &rooms, &found);
-                if drawn && joins(&t.prefab) && !is_hole(&t.prefab) && found.first() == found.last() {
+                if drawn && joins(&t.prefab) && !is_hole(&t.prefab) && found.first() == found.last() && !housed {
                     hint(ui, "It isn't in a wall between two rooms: drag it to one, and it makes its own opening there.");
                 }
             }

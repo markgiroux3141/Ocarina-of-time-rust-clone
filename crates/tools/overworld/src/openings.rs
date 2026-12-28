@@ -290,6 +290,20 @@ pub fn fit(piece: &Piece, prop: &Prop, mesh: &Mesh, ground: &Ground) -> Result<F
             return Err(format!("{name}: the wall isn't flat here ({bend:.0} off); it goes on a flat stretch {width:.0} wide"));
         }
         let height = (piece.bounds[1][2] - piece.bounds[0][2]).max(1.0);
+        // one with a size of its own sits at its height, as long as there's wall behind it
+        if let Some(up) = piece.up {
+            let (z, tall) = (prop.z.unwrap_or(floor + up), height * scale[2]);
+            if z < floor - 1.0 || z + tall > top + 1.0 {
+                let (lo, hi) = (floor, top - tall);
+                return Err(if hi < lo {
+                    format!("{name}: the wall is {:.0} tall here; it needs {tall:.0}", top - floor)
+                } else {
+                    format!("{name}: at height {z:.0} it's off the wall; between {lo:.0} and {hi:.0} it's on it")
+                });
+            }
+            fit.origin = [base[0] + n[0] * 1.5, base[1] + n[1] * 1.5, z];
+            return Ok(fit);
+        }
         let need = (top - floor) / height;
         // a tiling piece reaches any height (its texture repeats); others keep to their limits
         if need <= 0.0 || !piece.tiles && (need < piece.scale.min[2] - 1e-9 || need > piece.scale.max[2] + 1e-9) {

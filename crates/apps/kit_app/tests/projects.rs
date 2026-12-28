@@ -131,7 +131,12 @@ fn a_place_is_like_one_of_the_originals() {
     p.add_place("cooler", &f.0.join("level")).unwrap();
     let cooler = p.places.get_mut("cooler").unwrap();
     (cooler.like, cooler.hot, cooler.light) = (Some("spot17".into()), Some(false), Some("spot04".into()));
+    // a house: its light and its music, and not its painted walls
+    p.add_place("house", &f.0.join("level")).unwrap();
+    p.places.get_mut("house").unwrap().like = Some("links_house".into());
     p.write().unwrap();
+    let sky = |place: &str| Session::new(Start { place: Some(place.into()), ..start.clone() }).unwrap().play.scene.as_ref().unwrap().layer_data().skybox.skybox_id;
+    assert_eq!((sky("house"), sky("cooler")), (kit_world::skybox::SKYBOX_NONE, kit_world::skybox::SKYBOX_UNSET_1D));
     let of = |place: &str| {
         let s = Session::new(Start { place: Some(place.into()), ..start.clone() }).unwrap();
         let (hot, seq, lights) = (

@@ -20,6 +20,7 @@ difference `kit_compare` finds is a mistake.
 | Switches, chests, pots | A number from 0 to 63 (31 for chests) in the scene's flags, shared by whatever has the same number | A fact of its own, by name |
 | Doors to other places | A place's exit list, and a floor that says which exit | The door says where it leads |
 | Chests | The number for their facing points out of their back | `facing` is the way the front looks, as for everything else |
+| Opening a chest | Slowly, bent over it, for an important item Link hasn't got yet, whatever the chest's size; its own small ones hold none | A small chest is always kicked open. The big ones go by what's in them, as before |
 | Dampé | Only in the graveyard, only for a child, only from 18:00 to 21:00, looked at once when Link comes in | Anywhere, for as long as his `when` holds; he goes, out of Link's sight, when it stops |
 | Dampé's words, price and treasure | Written into him, and a flag each | A conversation, a setting, and facts of his own |
 | Dampé's path | The place's first | Any of the place's paths, or none |

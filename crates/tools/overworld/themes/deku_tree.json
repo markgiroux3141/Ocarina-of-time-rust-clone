@@ -1,0 +1,282 @@
+{
+  "name": "deku_tree",
+  "textures": {
+    "moss": "dt_moss@t2x1",
+    "bark": "dt_bark",
+    "roots": "dt_roots",
+    "mossy": "dt_mossy",
+    "mossy_bark": "dt_mossy_bark",
+    "wood": "dt_wood",
+    "rock": "dt_rock",
+    "dark_roots": "dt_dark_roots",
+    "glow": "dt_glow",
+    "water": "kf_water",
+    "k_grass_skirt": "kf_grass_skirt",
+    "k_hedge_top": "kf_hedge_top",
+    "k_dirt_strip": "kf_dirt_strip",
+    "k_fence_post": "kf_fence_post",
+    "k_fence": "kf_fence",
+    "k_log_side": "kf_log_side",
+    "k_log_end": "kf_log_end",
+    "k_rope": "kf_fence@1-8",
+    "k_post_bark": "kf_post_bark",
+    "rock_floor": "dt_rock_floor@t2x1",
+    "stone": "dt_stone",
+    "leaves": "dt_leaves",
+    "bark_floor": "dt_bark_floor@t2x1"
+  },
+  "tint": [0.92, 0.92, 0.9],
+  "ceiling": {
+    "material": "rock",
+    "tile": 184,
+    "tile_v": 357,
+    "surface": "wall"
+  },
+  "floor": {
+    "material": "moss",
+    "tile": 398,
+    "surface": "ground"
+  },
+  "floors": {
+    "rock_floor": {
+      "material": "rock_floor",
+      "tile": 566,
+      "surface": "dirt"
+    },
+    "stone": {
+      "material": "stone",
+      "tile": 126,
+      "surface": "stone"
+    },
+    "leaves": {
+      "material": "leaves",
+      "tile": 305,
+      "surface": "ground"
+    },
+    "bark_floor": {
+      "material": "bark_floor",
+      "tile": 150,
+      "surface": "wood"
+    }
+  },
+  "water": {
+    "material": "water",
+    "tile": 54,
+    "surface": "water",
+    "bed": {
+      "material": "moss",
+      "tile": 398,
+      "surface": "ground"
+    }
+  },
+  "bank": {
+    "material": "moss",
+    "tile": 398,
+    "surface": "ground"
+  },
+  "wall_styles": {
+    "wall": {
+      "material": "bark",
+      "tile_u": 207,
+      "band": 320,
+      "surface": "wall"
+    },
+    "roots": {
+      "material": "roots",
+      "tile_u": 160,
+      "band": 240,
+      "surface": "wall"
+    },
+    "mossy": {
+      "material": "mossy",
+      "tile_u": 191,
+      "band": 400,
+      "surface": "wall"
+    },
+    "mossy_bark": {
+      "material": "mossy_bark",
+      "tile_u": 129,
+      "band": 320,
+      "surface": "wall"
+    },
+    "wood": {
+      "material": "wood",
+      "tile_u": 186,
+      "band": 400,
+      "surface": "wall"
+    },
+    "rock": {
+      "material": "rock",
+      "tile_u": 184,
+      "band": 357,
+      "surface": "wall"
+    },
+    "dark_roots": {
+      "material": "dark_roots",
+      "tile_u": 92,
+      "band": 200,
+      "surface": "wall"
+    },
+    "glow": {
+      "material": "glow",
+      "tile_u": 216,
+      "band": 243,
+      "surface": "wall"
+    },
+    "vines": {
+      "material": "bark",
+      "tile_u": 207,
+      "band": 320,
+      "surface": "vines"
+    },
+    "outer_wall": {
+      "material": "bark",
+      "tile_u": 207,
+      "band": 320,
+      "surface": "wall_nograb"
+    }
+  },
+  "wall_rules": [
+    {
+      "style": "wall"
+    }
+  ],
+  "boundary_style": "outer_wall",
+  "trees": {
+    "trunks": 300,
+    "trunk_material": "bark",
+    "trunk_tile": 207,
+    "foliage": 200,
+    "foliage_material": "bark",
+    "foliage_tile": 207,
+    "overlap": 100,
+    "foliage_in": 20,
+    "surface": "wall_nograb"
+  },
+  "fog": {
+    "scene": "ydan",
+    "color": [35, 14, 0],
+    "near": 980,
+    "far": 4000.0
+  },
+  "light": {
+    "ambient": [97, 97, 95],
+    "lights": [
+      {
+        "dir": [73, -73, 73],
+        "color": [176, 176, 172]
+      },
+      {
+        "dir": [-73, 73, -73],
+        "color": [53, 53, 52]
+      }
+    ]
+  },
+  "dirt": {
+    "texture": "k_dirt_strip",
+    "tint": [155, 140, 52],
+    "opacity": 0.702,
+    "repeats": 2,
+    "columns": [16, 48],
+    "width": 160,
+    "soft": 50,
+    "wobble": 14,
+    "surface": "dirt"
+  },
+  "fences": {
+    "fence": {
+      "material": "k_fence",
+      "height": 40,
+      "tile": 40,
+      "surface": "k_fence"
+    },
+    "lattice": {
+      "material": "k_fence_post",
+      "height": 120,
+      "tile": 30,
+      "surface": "wall_nograb"
+    }
+  },
+  "hedge": {
+    "top": "k_hedge_top",
+    "top_tile": 80,
+    "side": "k_grass_skirt",
+    "side_tile": 140,
+    "height": 28,
+    "spacing": 100,
+    "surface": "tall_grass"
+  },
+  "hanging": {
+    "deck": "k_log_side",
+    "under": "k_log_end",
+    "width": 80,
+    "across": 2,
+    "plank": 20,
+    "sag": 0.06,
+    "rope": "k_rope",
+    "rope_width": 6,
+    "rail": 50,
+    "spacing": 60,
+    "post": "k_post_bark",
+    "post_size": [12, 75],
+    "surface": "planks",
+    "side_surface": "wall_nograb",
+    "side": 70
+  },
+  "tunnel": {
+    "width": 200,
+    "height": 200,
+    "floor": {
+      "material": "moss",
+      "tile": 398,
+      "surface": "ground"
+    },
+    "wall": "bark",
+    "tile_u": 207,
+    "tile_v": 320,
+    "wall_surface": "wall_nograb",
+    "dark": 0.45,
+    "dark_depth": 350
+  },
+  "rocks": {
+    "style": "wall",
+    "top": {
+      "material": "moss",
+      "tile": 398,
+      "surface": "ground"
+    },
+    "lumps": 0,
+    "lump_scale": 140,
+    "arch": {
+      "width": 200,
+      "height": 560,
+      "depth": 110,
+      "lip": 14,
+      "bulge": 0.18,
+      "foot": 2.4
+    }
+  },
+  "paths": {
+    "side": "wall",
+    "max_slope": 35,
+    "bridge": {
+      "thickness": 30,
+      "top": {
+        "material": "moss",
+        "tile": 398,
+        "surface": "ground"
+      },
+      "side": {
+        "material": "bark",
+        "tile_u": 207,
+        "surface": "wall"
+      },
+      "under": {
+        "material": "rock",
+        "tile": 184,
+        "surface": ""
+      },
+      "shape": "slab"
+    }
+  }
+}

@@ -7,10 +7,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
-/// The built-in themes, one per region, in the order the editor lists them (`kit::REGIONS`'; Lon
-/// Lon Ranch's buildings, interiors, have none); each draws from its region's texture library
+/// The built-in themes, one per region, in the order the editor lists them; each draws from its region's texture library
 /// (`kit::scenes`) and may borrow others' textures by name.
-pub const BUILTIN: [&str; 19] = [
+pub const BUILTIN: [&str; 36] = [
     "kokiri",
     "lost_woods",
     "sacred_meadow",
@@ -30,9 +29,29 @@ pub const BUILTIN: [&str; 19] = [
     "gerudo_fortress",
     "wasteland",
     "colossus",
+    "deku_tree",
+    "dodongos_cavern",
+    "jabu_jabu",
+    "forest_temple",
+    "fire_temple",
+    "water_temple",
+    "shadow_temple",
+    "spirit_temple",
+    "well",
+    "ice_cavern",
+    "training_ground",
+    "ganons_castle",
+    "royal_tomb",
+    "grotto",
+    "temple_of_time",
+    "lon_lon_buildings",
+    "fairy_fountain",
 ];
 
-const BUILTIN_JSON: [(&str, &str); 19] = [
+/// How many of them are outdoors; the rest are dungeons, caves and houses.
+pub const OUTDOORS: usize = 19;
+
+const BUILTIN_JSON: [(&str, &str); 36] = [
     ("kokiri", include_str!("../themes/kokiri.json")),
     ("lost_woods", include_str!("../themes/lost_woods.json")),
     ("sacred_meadow", include_str!("../themes/sacred_meadow.json")),
@@ -52,6 +71,23 @@ const BUILTIN_JSON: [(&str, &str); 19] = [
     ("gerudo_fortress", include_str!("../themes/gerudo_fortress.json")),
     ("wasteland", include_str!("../themes/wasteland.json")),
     ("colossus", include_str!("../themes/colossus.json")),
+    ("deku_tree", include_str!("../themes/deku_tree.json")),
+    ("dodongos_cavern", include_str!("../themes/dodongos_cavern.json")),
+    ("jabu_jabu", include_str!("../themes/jabu_jabu.json")),
+    ("forest_temple", include_str!("../themes/forest_temple.json")),
+    ("fire_temple", include_str!("../themes/fire_temple.json")),
+    ("water_temple", include_str!("../themes/water_temple.json")),
+    ("shadow_temple", include_str!("../themes/shadow_temple.json")),
+    ("spirit_temple", include_str!("../themes/spirit_temple.json")),
+    ("well", include_str!("../themes/well.json")),
+    ("ice_cavern", include_str!("../themes/ice_cavern.json")),
+    ("training_ground", include_str!("../themes/training_ground.json")),
+    ("ganons_castle", include_str!("../themes/ganons_castle.json")),
+    ("royal_tomb", include_str!("../themes/royal_tomb.json")),
+    ("grotto", include_str!("../themes/grotto.json")),
+    ("temple_of_time", include_str!("../themes/temple_of_time.json")),
+    ("lon_lon_buildings", include_str!("../themes/lon_lon_buildings.json")),
+    ("fairy_fountain", include_str!("../themes/fairy_fountain.json")),
 ];
 
 /// Every built-in theme, parsed once.
@@ -66,6 +102,13 @@ pub struct Theme {
     #[serde(default)]
     pub textures: BTreeMap<String, String>,
     pub floor: Surface,
+    /// Other floors a region can have by name (`Region::floor`): tiles, a carpet, planks.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub floors: BTreeMap<String, Surface>,
+    /// The colour its closed rooms are painted, where they're lightest: a dungeon's scene has no
+    /// lights, only the shade in its vertices, and that has a hue (the Water Temple's is blue).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tint: Option<[f64; 3]>,
     pub water: Water,
     pub bank: Surface,
     pub wall_styles: BTreeMap<String, WallStyle>,
@@ -461,6 +504,18 @@ pub struct WallStyle {
     pub fringe: Option<Overlay>,
     #[serde(default = "fringe_min")]
     pub fringe_min: f64,
+    /// In a closed room: another style along its foot, and one along its top.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub foot: Option<Strip>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trim: Option<Strip>,
+}
+
+/// A strip of a wall in a style of its own, `height` tall.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Strip {
+    pub style: String,
+    pub height: f64,
 }
 
 fn wall() -> String {
@@ -544,7 +599,14 @@ impl Theme {
                     self.textures.insert(q(m), o.texture_name(m));
                     *m = q(m);
                 }
+                for s in [ws.foot.as_mut(), ws.trim.as_mut()].into_iter().flatten() {
+                    s.style = q(&s.style);
+                }
                 self.wall_styles.insert(q(k), ws);
+            }
+            for (k, f) in std::iter::once(("floor", &o.floor)).chain(o.floors.iter().map(|(k, f)| (k.as_str(), f))) {
+                self.textures.insert(q(&f.material), o.texture_name(&f.material));
+                self.floors.insert(q(k), Surface { material: q(&f.material), ..f.clone() });
             }
         }
         // the shades of the textures it borrows (texture names are unique across regions)
@@ -578,7 +640,12 @@ impl Theme {
         plain.into_iter().chain(pinned).collect()
     }
 
-    /// The style of a wall `height` tall, over water or not.
+    /// The floors a document can name, sorted as `style_names` is.
+    pub fn floor_names(&self) -> Vec<String> {
+        let (plain, pinned): (Vec<String>, Vec<String>) = self.floors.keys().cloned().partition(|k| !k.contains(':'));
+        plain.into_iter().chain(pinned.into_iter().filter(|k| !k.starts_with(&format!("{}:", self.name)))).collect()
+    }
+
     /// The texture a material role uses. A role `<material>~mid` is the middle rows of the
     /// texture that capped walls of that material use (`Detail::walls3`).
     /// The shade the game draws material `role`'s texture with, if its scene vertex-colours it.

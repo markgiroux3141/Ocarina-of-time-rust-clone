@@ -1,0 +1,15 @@
+{
+  "lines": [
+    {
+      "when": "barrow.gohma.beaten",
+      "says": "There's a hero for you: goes under\na hill, comes back dusty."
+    },
+    {
+      "when": "day",
+      "says": "The path beside the shop goes up\nthe hill. By night old Dampe digs\nthere.\n\nHe lets you choose the spot, if\nyou pay him."
+    },
+    {
+      "says": "Hear the shovel? That's Dampe, up\non the hill."
+    }
+  ]
+}

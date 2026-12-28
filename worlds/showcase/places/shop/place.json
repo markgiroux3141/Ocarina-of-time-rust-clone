@@ -1,0 +1,58 @@
+{
+  "like": "kokiri_shop",
+  "spawns": {
+    "door": {
+      "at": [0, 0, -50],
+      "facing": 0,
+      "walks_in": true
+    }
+  },
+  "things": [
+    {
+      "id": "door",
+      "prefab": "doors/plain",
+      "at": [0, 0, -2],
+      "settings": {
+        "leads_to": "vale.shop"
+      }
+    },
+    {
+      "id": "keeper",
+      "prefab": "people/bazaar_shopkeeper",
+      "at": [0, 0, -300],
+      "facing": 180,
+      "settings": {
+        "welcome": "Everything a digger needs.\nMind the barrels.",
+        "talks": "keeper",
+        "sells": [
+          "deku_shield",
+          {
+            "item": "deku_sticks_5",
+            "price": 25,
+            "name": "Deku Sticks (5 pieces)",
+            "says": "They burn. So will you,\nif you hold on too long."
+          },
+          "deku_nuts_5",
+          "recovery_heart",
+          {
+            "item": "deku_seeds_30",
+            "price": 20,
+            "when": "has slingshot"
+          },
+          {
+            "item": "bombs_5",
+            "price": 15,
+            "when": "has bomb_bag"
+          },
+          null,
+          {
+            "item": "heart_piece",
+            "price": 120,
+            "left": 1,
+            "when": "barrow.gohma.beaten"
+          }
+        ]
+      }
+    }
+  ]
+}

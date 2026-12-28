@@ -91,10 +91,10 @@ impl Camera {
         Some(egui::Pos2::new(rect.left() + (n.x * 0.5 + 0.5) * rect.width(), rect.top() + (0.5 - n.y * 0.5) * rect.height()))
     }
 
-    /// Orbit drag: yaw and pitch.
-    pub fn orbit(&mut self, d: egui::Vec2) {
+    /// Orbit drag: yaw and pitch, from above only or `under` the ground too, to see a ceiling.
+    pub fn orbit(&mut self, d: egui::Vec2, under: bool) {
         self.yaw -= d.x * 0.008;
-        self.pitch = (self.pitch + d.y * 0.008).clamp(0.03, 1.55);
+        self.pitch = (self.pitch + d.y * 0.008).clamp(if under { -1.55 } else { 0.03 }, 1.55);
     }
 
     /// Pan drag: the target moves with the pointer, across the view.

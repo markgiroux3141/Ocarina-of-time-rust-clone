@@ -1,0 +1,44 @@
+{
+ "name": "ganons_castle",
+ "label": "Inside Ganon's Castle",
+ "about": "Textures cut from Inside Ganon's Castle (ganontika). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/ganontika/ganontika.glb",
+  "collision": "extracted/scenes/dungeons/ganontika/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "gcs_",
+  "roles": ["small_blocks", "", "emblems", "stone", "", "", "", "", "dark_brick", "", "brick", "", "blocks", "stairs", "", "blue_rock", "", "cobbles", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "ice", "", "", "", "ice_floor", "", "", "", "", "", "", "", "", "", "", "", "", "", "mosaic", "", "", "", "", "", "", "", "", "lava"],
+  "checked": [
+   ["stone", 32, 32, "repeat", "repeat"],
+   ["blocks", 64, 32, "repeat", "repeat"],
+   ["small_blocks", 32, 64, "repeat", "repeat"],
+   ["brick", 64, 32, "repeat", "repeat"],
+   ["dark_brick", 32, 64, "repeat", "repeat"],
+   ["blue_rock", 32, 64, "repeat", "repeat"],
+   ["ice", 32, 32, "repeat", "repeat"],
+   ["cobbles", 32, 64, "repeat", "repeat"],
+   ["emblems", 64, 32, "mirror", "repeat"],
+   ["lava", 32, 32, "repeat", "repeat"],
+   ["mosaic", 32, 64, "repeat", "repeat"],
+   ["ice_floor", 32, 32, "repeat", "repeat"],
+   ["stairs", 64, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "gan_urn", "label": "Triforce urn", "kind": "decor", "take": {"box": [[-3300, 704, -241], [-3253, 751, -179]], "rooms": ["room_10_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A round urn with Triforces round it, 60 high."},
+  {"name": "gan_gate_arch", "label": "Dark gate", "kind": "building", "take": {"box": [[2045, 4447, 209], [2168, 4524, 411]], "rooms": ["room_12_xlu"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "finish": "turned", "about": "A spiked iron arch with a mirror over it, 121 across and 200 high."},
+  {"name": "gan_portcullis", "label": "Portcullis", "kind": "decor", "take": {"box": [[-1594, -791, 149], [-1471, -719, 351]], "rooms": ["room_18_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "collision": {"drawn": "stone"}, "about": "A gate of iron bars in a frame, 121 across and 200 high. It never opens: for one that does, use gates."},
+  {"name": "gan_doorway", "label": "Stone doorway", "kind": "building", "take": {"box": [[-1706, -734, 149], [-1585, -646, 351]], "rooms": ["room_18_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A plain stone doorway that stands by itself, 200 high."},
+  {"name": "gan_pillar", "label": "Brown pillar", "kind": "tower", "take": {"box": [[1052, -1195, 109], [1106, -1142, 271]], "rooms": ["room_5_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "finish": "turned", "about": "A square pillar with a cap and a foot, 160 high."},
+  {"name": "gan_column", "label": "Rough column", "kind": "tower", "take": {"box": [[1469, -1867, -411], [1588, -1748, 51]], "rooms": ["room_6_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "A round column of rough stone, 460 high."},
+  {"name": "gan_stone", "label": "Pointed stone", "kind": "rock", "take": {"box": [[-121, -120, 149], [-79, -75, 261]], "rooms": ["room_1_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A pointed stone, 110 high."},
+  {"name": "gan_dais", "label": "Round dais", "kind": "platform", "take": {"box": [[504, 2452, 89], [613, 2561, 151]], "rooms": ["room_12_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A round mossy pedestal, 107 across and 60 high."},
+  {"name": "gan_great_dais", "label": "Great round dais", "kind": "platform", "take": {"box": [[-1649, 2205, 33], [-1290, 2564, 152]], "rooms": ["room_14_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "collision": {"drawn": "stone"}, "about": "A round platform on red bricks, 357 across and 117 high."},
+  {"name": "gan_stalactite", "label": "Pale stalactite", "kind": "hanging", "take": {"box": [[2845, 931, 73], [2956, 1042, 221]], "rooms": ["room_3_opa"]}, "origin": "top", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A stalactite 146 long. It hangs from the ceiling over it."}
+ ]
+}

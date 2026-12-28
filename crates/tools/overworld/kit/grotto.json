@@ -1,0 +1,39 @@
+{
+ "name": "grotto",
+ "label": "Grottos",
+ "about": "Textures cut from Grottos (kakusiana). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/misc/kakusiana/kakusiana.glb",
+  "collision": "extracted/scenes/misc/kakusiana/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "gro_",
+  "roles": ["", "", "", "", "", "pillars", "speckled", "", "", "", "", "gravel", "grey_rock", "dark_rock", "", "blue_rock", "", "sand", "brown_rock", "", "", "", "water", "grass", "mossy_rock", "tiles", "", "", "cobbles", "", "", "", "", "hanging_grass"],
+  "checked": [
+   ["grass", 32, 32, "repeat", "repeat"],
+   ["brown_rock", 32, 64, "repeat", "repeat"],
+   ["mossy_rock", 32, 64, "repeat", "repeat"],
+   ["grey_rock", 64, 64, "repeat", "repeat"],
+   ["pillars", 64, 64, "repeat", "repeat"],
+   ["cobbles", 32, 64, "repeat", "repeat"],
+   ["blue_rock", 32, 32, "repeat", "repeat"],
+   ["hanging_grass", 32, 64, "repeat", "repeat"],
+   ["speckled", 32, 32, "repeat", "repeat"],
+   ["water", 32, 32, "repeat", "repeat"],
+   ["sand", 32, 32, "repeat", "repeat"],
+   ["gravel", 64, 64, "repeat", "repeat"],
+   ["tiles", 32, 32, "repeat", "repeat"],
+   ["dark_rock", 32, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": ["grey_rock", "pillars", "water", "gravel"]
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "gro_light", "label": "Shaft of light", "kind": "decor", "take": {"box": [[-12, -190, 9], [59, -108, 481]], "rooms": ["room_0_xlu"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "collision": {"none": true}, "about": "A shaft of light from above, 470 high, as where a grotto is left. Drawn only: put a way out in it."},
+  {"name": "gro_leaves", "label": "Leaves", "kind": "plant", "take": {"box": [[-86, -138, -2], [-21, -67, 22]], "rooms": ["room_0_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "Four broad leaves, 69 across. Drawn only."},
+  {"name": "gro_leaves_tall", "label": "Standing leaves", "kind": "plant", "take": {"box": [[3452, -849, -1], [3506, -801, 42]], "rooms": ["room_11_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "Two broad leaves standing up, 41 high. Drawn only."},
+  {"name": "gro_web", "label": "Old web", "kind": "decor", "take": {"box": [[3019, 257, 224], [3128, 331, 349]], "rooms": ["room_4_xlu"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A cobweb for a corner, 123 high. Drawn only."}
+ ]
+}

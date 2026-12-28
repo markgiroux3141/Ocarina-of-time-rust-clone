@@ -1,0 +1,28 @@
+{
+ "name": "fairy_fountain",
+ "label": "Great Fairy's Fountain",
+ "about": "Textures cut from Great Fairy's Fountain (daiyousei_izumi). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/indoors/daiyousei_izumi/daiyousei_izumi.glb",
+  "collision": "extracted/scenes/indoors/daiyousei_izumi/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "gff_",
+  "roles": ["tiles", "ivy", "ivy_tiles", "", "", "marble", "", "", "white_marble", "", "", "water"],
+  "checked": [
+   ["marble", 32, 32, "repeat", "repeat"],
+   ["tiles", 32, 32, "repeat", "repeat"],
+   ["ivy", 32, 64, "repeat", "repeat"],
+   ["white_marble", 32, 32, "repeat", "repeat"],
+   ["ivy_tiles", 32, 64, "clamp", "repeat"],
+   ["water", 32, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": ["water"]
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "ffo_angel", "label": "Winged face", "kind": "wall", "take": {"box": [[-49, 381, 177], [14, 390, 212]], "rooms": ["room_0_xlu"]}, "origin": "base", "facing": "normal", "up": 158, "about": "A stone face with wings for a wall, 61 across."}
+ ]
+}

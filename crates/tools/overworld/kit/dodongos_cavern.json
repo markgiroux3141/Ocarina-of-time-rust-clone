@@ -1,0 +1,41 @@
+{
+ "name": "dodongos_cavern",
+ "label": "Dodongo's Cavern",
+ "about": "Textures cut from Dodongo's Cavern (ddan). Definitions only: the pictures come from the extract (ROM data) into out/. Its pieces are what stands free in it (chosen from the survey, 2026-12-27). See ADR 0115.",
+ "source": {
+  "glb": "extracted/scenes/dungeons/ddan/ddan.glb",
+  "collision": "extracted/scenes/dungeons/ddan/collision.json"
+ },
+ "textures": {
+  "about": "Material N -> role (2026-12-27): those its theme draws with, chosen by how much of the scene's floors, walls and ceilings each covers. The rest are mat<N>.",
+  "prefix": "dcv_",
+  "roles": ["", "dirt_light", "dirt", "boulders", "", "cracked", "stones", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "lava_rock", "timber", "", "", "", "", "", "", "", "stones_ceiling", "", "", "", "", "", "", "", "", "strata", "", "", "", "", "", "", "", "lava_crust", "", "", "", "scales", "", "", "", "", "", "", "", "", "grey_rock"],
+  "checked": [
+   ["dirt", 32, 32, "repeat", "repeat"],
+   ["stones", 32, 64, "repeat", "repeat"],
+   ["boulders", 32, 64, "repeat", "repeat"],
+   ["lava_rock", 32, 64, "mirror", "mirror"],
+   ["grey_rock", 32, 64, "repeat", "repeat"],
+   ["strata", 32, 64, "repeat", "repeat"],
+   ["cracked", 32, 64, "repeat", "repeat"],
+   ["timber", 64, 32, "repeat", "repeat"],
+   ["stones_ceiling", 32, 64, "repeat", "repeat"],
+   ["lava_crust", 32, 32, "repeat", "repeat"],
+   ["scales", 32, 32, "repeat", "repeat"],
+   ["dirt_light", 32, 32, "repeat", "repeat"]
+  ],
+  "detailed": [],
+  "opaque": []
+ },
+ "surfaces": {},
+ "pieces": [
+  {"name": "dod_pillar", "label": "Tall cavern pillar", "kind": "tower", "take": {"box": [[1589, 299, 350], [1711, 421, 892]], "rooms": ["room_9_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 3]}, "about": "A square carved pillar, 540 high."},
+  {"name": "dod_block_tall", "label": "Tall cavern block", "kind": "platform", "take": {"box": [[1589, 479, 350], [1711, 601, 592]], "rooms": ["room_9_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A mossy stone block, 120 across and 240 high."},
+  {"name": "dod_block", "label": "Cavern block", "kind": "platform", "take": {"box": [[1769, 179, 350], [1891, 301, 472]], "rooms": ["room_9_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "The same, 120 high."},
+  {"name": "dod_platform", "label": "Hexagonal platform", "kind": "platform", "take": {"box": [[2586, 1811, 39], [2988, 2160, 101]], "rooms": ["room_3_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A six-sided stone platform, 400 across and 60 high, to stand in lava."},
+  {"name": "dod_rib", "label": "Rib", "kind": "decor", "take": {"box": [[3366, 239, 610], [3408, 401, 692]], "rooms": ["room_10_opa"]}, "origin": "base", "facing": [1, 0], "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "collision": {"drawn": "stone"}, "about": "A pair of ribs that meet, 160 across and 80 high."},
+  {"name": "dod_great_ribs", "label": "Great ribs", "kind": "building", "take": {"box": [[1479, 659, 530], [2001, 741, 892]], "rooms": ["room_9_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "collision": {"drawn": "stone"}, "about": "A great arch of bone, 520 across and 360 high."},
+  {"name": "dod_planks", "label": "Hanging planks", "kind": "bridge", "take": {"box": [[-51, 1499, 550], [51, 1581, 592]], "rooms": ["room_0_opa"]}, "origin": "base", "scale": {"min": [0.5, 0.5, 0.5], "max": [2, 2, 2], "uniform": true}, "about": "A piece of a plank bridge, 100 by 80."},
+  {"name": "dod_ladder", "label": "Red ladder", "kind": "wall", "take": {"box": [[1995, 303, 410], [1997, 337, 547]], "rooms": ["room_9_opa"]}, "origin": "base", "facing": "normal", "scale": {"min": [1, 1, 0.5], "max": [1, 1, 6]}, "tiles": true, "about": "A red wooden ladder, 135 high; as tall as it is made."}
+ ]
+}
