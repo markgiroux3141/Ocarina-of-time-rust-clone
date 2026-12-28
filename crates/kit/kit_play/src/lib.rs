@@ -92,6 +92,7 @@ pub mod item_b_heart;
 pub mod item_etcetera;
 pub mod item_inbox;
 pub mod item_shield;
+pub mod lamp;
 pub mod loot;
 pub mod magic_dark;
 pub mod magic_fire;
@@ -202,7 +203,7 @@ pub fn overlays() -> Overlays {
 
 /// What can be placed in a place, in the order the editor lists it.
 pub fn kinds() -> impl Iterator<Item = &'static ThingKind> {
-    let all: [&[ThingKind]; 51] = [
+    let all: [&[ThingKind]; 52] = [
         &obj_switch::KINDS,
         &gate::KINDS,
         &en_box::KINDS,
@@ -254,6 +255,7 @@ pub fn kinds() -> impl Iterator<Item = &'static ThingKind> {
         &boss_goma::KINDS,
         &en_karebaba::KINDS,
         &scripted::KINDS,
+        &lamp::KINDS,
     ];
     all.into_iter().flatten()
 }

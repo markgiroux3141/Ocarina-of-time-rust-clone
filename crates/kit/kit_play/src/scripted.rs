@@ -1,5 +1,6 @@
 //! Things that do what a script says (docs/engine/SCRIPTS.md): a **figure** (a person, a statue, or
-//! nothing one can see), and **ground** to stand on that a script moves. The original has neither.
+//! nothing one can see), an **enemy** (`foe`), and **ground** to stand on that a script moves. The
+//! original has none of them.
 //!
 //! The script's functions run in the thing's update, wherever Link is. `kit_script` runs them; here
 //! is what they can ask (`Scripted::answer`), and how a script's words get into the message box:
@@ -10,6 +11,8 @@
 //! - **He listens until the script has done talking:** in `on_talk` until that ends, whatever it does
 //!   in between; otherwise until something else than words comes next.
 
+pub mod foe;
+
 use std::f32::consts::PI;
 use std::sync::Arc;
 
@@ -18,12 +21,12 @@ use eng_collision::dyna::{BG_ACTOR_MAX, DYNA_INTERACT_PLAYER_ON_TOP, DYNA_TRANSF
 use eng_collision::math3d::Cylinder16;
 use eng_gfx::{DrawCmd, MeshKey};
 use glam::Vec3;
-use kit_project::{Asset, Condition, Facing, Fact, Kind, Prefab, REMEMBERED, Setting, Value as Set, nearest};
+use kit_project::{Asset, Condition, Facing, Fact, Kind, OWN, Prefab, REMEMBERED, Setting, Value as Set, nearest};
 use kit_script::{Script, Value};
 use kit_world::actor::{
-    ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_TALK, ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED, ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor, UPDBGCHECKINFO_FLAG_0, UPDBGCHECKINFO_FLAG_2,
+    ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_HOSTILE, ACTOR_FLAG_TALK, ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED, ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor, UPDBGCHECKINFO_FLAG_0, UPDBGCHECKINFO_FLAG_2,
 };
-use kit_world::actor_ctx::{ACTORCAT_BG, ACTORCAT_NPC, ActorImpl, PLAYER_STATE1_10, actor_set_player_knockback_small, audio_play_actor_sfx2};
+use kit_world::actor_ctx::{ACTORCAT_BG, ACTORCAT_ENEMY, ACTORCAT_NPC, ActorImpl, PLAYER_STATE1_10, actor_set_player_knockback_small, audio_play_actor_sfx2};
 use kit_world::camera::f_atan2f;
 use kit_world::collision_check::*;
 use kit_world::conversation::script_message;
@@ -37,35 +40,35 @@ use kit_world::skelanime_std::{ANIMMODE_LOOP, ANIMMODE_ONCE, Anim, SkelAnimeStd}
 use kit_world::things::{Thing, ThingKind};
 
 use crate::en_item00::item_drop_collectible;
-use crate::helpers::{player_pos, set_bg_actor};
+use crate::enemy;
+use crate::helpers::{NOTICED_FROM, player_pos, set_bg_actor};
+use foe::Foe;
 
 /// No actor of the original's.
 const ID: i16 = 0x7E02;
 
-const FACTS: &[Fact] = &[Fact::new("on", "whatever its script means by it"), Fact::new("count", "a number its script keeps")];
+const ON: Fact = Fact::new("on", "whatever its script means by it");
+const COUNT: Fact = Fact::new("count", "a number its script keeps");
+const FACTS: &[Fact] = &[ON, COUNT];
 
 const SCRIPT: Setting = Setting::new("script", Kind::Script, "what it does: a file in scripts").needed();
 const PATH: Setting = Setting::new("path", Kind::Path, "a path for the script, as me:path()");
 const VALUES: Setting = Setting::new("values", Kind::Values, "for the script, as me.values, so that one script can do for many things");
-const SCALE: Kind = Kind::Number(0.0001, 100.0, Some(0.01));
+const SCALE: Setting = Setting::new("scale", Kind::Number(0.0001, 100.0, Some(0.01)), "how big the model is drawn: 0.01 for most, 0.1 for some of the large ones");
+const MODEL: Setting = Setting::new("model", Kind::Asset(Asset::Model), "how it looks: the file and the name of any model of the original's, or own/ and the name of one of the world's");
+const ANIMATION: Setting = Setting::new("animation", Kind::Asset(Asset::Animation), "how it moves until its script says otherwise, if the model has bones");
+const RADIUS: Setting = Setting::new("radius", Kind::Number(0.0, 1000.0, Some(20.0)), "how wide its body is, which Link can't walk through; 0: it has none");
+const HEIGHT: Setting = Setting::new("height", Kind::Number(0.0, 1000.0, Some(60.0)), "how high its body is");
+const SHADOW: Setting = Setting::new("shadow", Kind::Number(0.0, 500.0, Some(20.0)), "how big its round shadow is");
+const ON_GROUND: Setting = Setting::new("stands", Kind::YesNo(true), "it falls to the ground and stops at walls; no: it stays in the air wherever it's put");
 
-pub static KINDS: [ThingKind; 2] = [
+pub static KINDS: [ThingKind; 3] = [
     ThingKind {
         prefab: Prefab {
             name: "scripted/figure",
             about: "someone or something that does what its script says",
             settings: &[
-                SCRIPT,
-                Setting::new("model", Kind::Asset(Asset::Model), "how it looks: the file and the name of any model of the original's, or own/ and the name of one of the world's"),
-                Setting::new("animation", Kind::Asset(Asset::Animation), "how it moves until its script says otherwise, if the model has bones"),
-                Setting::new("scale", SCALE, "how big the model is drawn: 0.01 for most, 0.1 for some of the large ones"),
-                Setting::new("radius", Kind::Number(0.0, 1000.0, Some(20.0)), "how wide its body is, which Link can't walk through; 0: it has none"),
-                Setting::new("height", Kind::Number(0.0, 1000.0, Some(60.0)), "how high its body is"),
-                Setting::new("shadow", Kind::Number(0.0, 500.0, Some(20.0)), "how big its round shadow is"),
-                Setting::new("stands", Kind::YesNo(true), "it falls to the ground and stops at walls; no: it stays in the air wherever it's put"),
-                PATH,
-                VALUES,
-                REMEMBERED,
+                SCRIPT, MODEL, ANIMATION, SCALE, RADIUS, HEIGHT, SHADOW, ON_GROUND, PATH, VALUES, REMEMBERED,
             ],
             facts: FACTS,
             acts: &[],
@@ -84,7 +87,7 @@ pub static KINDS: [ThingKind; 2] = [
             about: "something to stand on, a lift or a bridge, that does what its script says",
             settings: &[
                 SCRIPT,
-                Setting::new("model", Kind::Asset(Asset::Model), "how it looks: the file and the name of any model of the original's, or own/ and the name of one of the world's").needed(),
+                MODEL.needed(),
                 Setting::new("shape", Kind::Asset(Asset::Shape), "what Link stands on and bumps into: the file and the name of the model's collision, or own/ and the name of one of the world's").needed(),
                 Setting::new("scale", Kind::Number(0.0001, 100.0, Some(0.1)), "how big the two are: 0.1 for most, 1 for some"),
                 PATH,
@@ -100,6 +103,25 @@ pub static KINDS: [ThingKind; 2] = [
         object: "gameplay_keep",
         needs: &[],
         look: 1,
+        init: Scripted::init,
+    },
+    ThingKind {
+        prefab: Prefab {
+            name: "scripted/enemy",
+            about: "an enemy of your own: it does what its script says, and can be beaten",
+            settings: &[
+                SCRIPT, MODEL, ANIMATION, SCALE, RADIUS, HEIGHT, SHADOW, ON_GROUND, enemy::health(4.0), enemy::hurts(0.5), foe::TOUCH, foe::STEADY, NOTICED_FROM, enemy::DROPS, PATH, VALUES,
+                enemy::STAYS_BEATEN,
+            ],
+            facts: &[ON, COUNT, enemy::FACTS[0], enemy::FACTS[1]],
+            acts: &[],
+        },
+        id: ID,
+        category: ACTORCAT_ENEMY,
+        flags: ACTOR_FLAG_UPDATE_CULLING_DISABLED | ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_HOSTILE,
+        object: "gameplay_keep",
+        needs: &[],
+        look: 2,
         init: Scripted::init,
     },
 ];
@@ -130,10 +152,11 @@ const HEART: f32 = 16.0;
 enum Model {
     None,
     Still(MeshKey),
-    /// `file`, for its animations.
+    /// `file` and `name`, for its animations.
     Jointed {
         mesh: MeshKey,
         file: String,
+        name: String,
         skeleton: Arc<Skeleton>,
         skel: SkelAnimeStd,
     },
@@ -181,6 +204,8 @@ pub struct Scripted {
     gift: Gift,
     /// Its script's `on_start` has been called.
     begun: bool,
+    /// What makes it an enemy, if it is one.
+    pub foe: Option<Foe>,
 }
 
 impl Scripted {
@@ -189,9 +214,10 @@ impl Scripted {
         let script = thing.script.as_ref().and_then(|s| s.read().map_err(|e| trouble(play, &s.file, &e)).ok());
         actor.scale = Vec3::splat(s.number("scale").unwrap_or(0.01));
         (actor.culling_volume_distance, actor.culling_volume_scale, actor.culling_volume_downward) = (8000.0, 1500.0, 1500.0);
-        let figure = thing.kind.look == 0;
+        let figure = thing.kind.look != 1;
+        let enemy = thing.kind.look == 2;
         let (radius, height) = (s.number("radius").unwrap_or(0.0), s.number("height").unwrap_or(0.0));
-        let body = (figure && radius > 0.0).then(|| {
+        let mut body = (figure && radius > 0.0).then(|| {
             let mut c = ColliderCylinder::new(&BODY);
             (c.dim.radius, c.dim.height) = (radius as i16, height as i16);
             c
@@ -202,7 +228,11 @@ impl Scripted {
         }
         actor.col_chk_info.set_info2(None, &BODY_INFO);
         (actor.col_chk_info.cyl_radius, actor.col_chk_info.cyl_height) = (radius as i16, height as i16);
-        if script.as_ref().is_some_and(|s| s.has("on_talk")) {
+        let foe = enemy.then(|| Foe::new(&mut actor, body.as_mut(), &thing));
+        if enemy && enemy::is_beaten(play, &thing) {
+            actor.kill();
+        }
+        if !enemy && script.as_ref().is_some_and(|s| s.has("on_talk")) {
             actor.flags |= ACTOR_FLAG_ATTENTION_ENABLED | ACTOR_FLAG_FRIENDLY;
             // Seen from as far as people are (`ATTENTION_RANGE_6`).
             actor.target_mode = 6;
@@ -231,6 +261,7 @@ impl Scripted {
             leaving: false,
             gift: Gift::None,
             begun: false,
+            foe,
             thing,
         })
     }
@@ -275,7 +306,7 @@ impl Scripted {
             }
             other => self.speech = other,
         }
-        let Some(script) = &mut self.script else { return };
+        let Some(script) = self.script.as_mut().filter(|_| self.foe.is_none()) else { return };
         if self.speech == Speech::Quiet && !self.listening && !self.leaving && self.gift == Gift::None && script.has("on_talk") && !script.running("on_talk") {
             if process_talk_request(&mut self.actor) {
                 self.listening = true;
@@ -350,10 +381,33 @@ impl Scripted {
         self.actor.world_rot.y = yaw;
     }
 
+    /// Whether any of it is in the picture, with no wall before it: its foot, its middle, its top or its sides.
+    fn seen(&self, play: &PlayState) -> bool {
+        let (at, eye) = (self.actor.world_pos, play.active_camera().eye);
+        let (radius, height) = (self.actor.col_chk_info.cyl_radius as f32, (self.actor.col_chk_info.cyl_height as f32).max(10.0));
+        let across = Vec3::new(eye.z - at.z, 0.0, at.x - eye.x).normalize_or_zero() * radius;
+        [Vec3::Y * 5.0, Vec3::Y * height / 2.0, Vec3::Y * height, across + Vec3::Y * height / 2.0, Vec3::Y * height / 2.0 - across].iter().any(|&d| {
+            let p = play.view_proj * (at + d).extend(1.0);
+            p.w > 0.0 && p.x.abs() <= p.w && p.y.abs() <= p.w && play.col.entity_line_test(eye, at + d, true, true, true, true).is_none()
+        })
+    }
+
     fn animation(&self, play: &PlayState, name: &str) -> Result<Anim, String> {
-        let Model::Jointed { file, .. } = &self.model else { return Err("its model has no bones to move".into()) };
-        let (file, name) = name.split_once('/').unwrap_or((file, name));
+        let Model::Jointed { file, name: model, .. } = &self.model else { return Err("its model has no bones to move".into()) };
         let assets = play.assets.as_ref().ok_or("no assets")?;
+        // One of the world's own has its movements by their names alone.
+        let own = format!("{model}_");
+        if file == OWN && !name.contains('/') && !name.starts_with(&own) {
+            let whole = format!("{own}{name}");
+            if !assets.pack.assets.contains(&keys::anim(OWN, &whole)) {
+                let all = assets.pack.assets.names(&keys::anim(OWN, &own));
+                let all: Vec<String> = all.iter().filter_map(|n| Some(n.rsplit_once('/')?.1[own.len()..].to_string())).collect();
+                let has = if all.is_empty() { "none at all".into() } else { all.join(", ") };
+                return Err(format!("own/{model} has no movement \"{name}\": it has {has}"));
+            }
+            return assets.animation(OWN, &whole).map_err(|e| format!("{e:#}"));
+        }
+        let (file, name) = name.split_once('/').unwrap_or((file, name));
         if !assets.pack.assets.contains(&keys::anim(file, name)) {
             let all: Vec<String> = assets.pack.assets.names(&format!("anim/{file}/")).iter().filter_map(|n| Some(n.rsplit_once('/')?.1.to_string())).collect();
             return Err(format!("{file} has no animation \"{name}\"{}", nearest(name, all.iter())));
@@ -397,6 +451,11 @@ impl Scripted {
             }
             "near_link" => Ok(Value::YesNo(self.actor.world_pos.distance(player_pos(play)) < number(a.first(), "a distance")? as f32)),
             "link_distance" => Ok(Value::Number(self.actor.world_pos.distance(player_pos(play)) as f64)),
+            "seen" => Ok(Value::YesNo(self.shown && self.seen(play))),
+            "sees_link" => {
+                let from = self.actor.world_pos + Vec3::Y * (self.actor.col_chk_info.cyl_height as f32 * 0.8).max(10.0);
+                Ok(Value::YesNo(play.col.entity_line_test(from, player_pos(play) + Vec3::Y * 40.0, true, true, true, true).is_none()))
+            }
             "path" => {
                 let Some(p) = self.thing.paths.get("path").and_then(|&p| play.setup_path_list().get(p)) else { return Err("it has no path: give it its setting \"path\"".into()) };
                 Ok(Value::List((0..p.count()).map(|i| Value::Vector(p.point(i).to_array())).collect()))
@@ -405,12 +464,16 @@ impl Scripted {
                 let anim = self.animation(play, text(a.first(), "an animation's name")?)?;
                 let Model::Jointed { skel, .. } = &mut self.model else { return Ok(Value::Nothing) };
                 let last = anim.last_frame();
+                let fast = if let None | Some(Value::Nothing) = a.get(1) { 1.0 } else { number(a.get(1), "how fast, 1 for as it was made")?.clamp(0.0, 10.0) as f32 };
                 self.played = false;
                 if asked == "play_once" {
-                    skel.change(anim, 1.0, 0.0, last, ANIMMODE_ONCE, 0.0);
+                    // One that never ended would be waited for in vain.
+                    skel.change(anim, fast.max(0.05), 0.0, last, ANIMMODE_ONCE, 0.0);
                 } else if !skel.is(&anim.name) || skel.mode != ANIMMODE_LOOP {
                     // Into it from how it stands.
-                    skel.change(anim, 1.0, 0.0, last, ANIMMODE_LOOP, -4.0);
+                    skel.change(anim, fast, 0.0, last, ANIMMODE_LOOP, -4.0);
+                } else {
+                    skel.play_speed = fast;
                 }
                 Ok(Value::Nothing)
             }
@@ -580,6 +643,7 @@ impl Scripted {
                 });
                 wrong.map_or_else(|| Ok(Value::YesNo(play.holds(Some(&c)))), Err)
             }
+            "strike" | "landed" | "guard" | "lie_low" | "health" | "heal" => self.foe_answer(asked, a),
             _ => Err(format!("there's no {asked}")),
         }
     }
@@ -625,18 +689,28 @@ impl Scripted {
         })
     }
 
+    /// One of Link's weapons has struck it: what `on_hit` is told, if that counts.
+    fn struck(&mut self, play: &mut PlayState) -> Option<Vec<Value>> {
+        let b = self.body.as_mut().filter(|b| b.base.ac_flags & AC_HIT != 0)?;
+        b.base.ac_flags &= !(AC_HIT | AC_BOUNCED);
+        let by = struck_by(b.info.ac_hit_elem.map_or(0, |h| h.at_dmg_info.dmg_flags));
+        let mut told = vec![Value::Text(by.into())];
+        if self.foe.is_some() {
+            told.push(Value::Number(self.foe_struck(play, by)? as f64));
+        }
+        Some(told)
+    }
+
     fn run(&mut self, play: &mut PlayState) {
+        let struck = self.struck(play);
+        let beaten = self.foe.as_ref().is_some_and(|f| f.fall != foe::Fall::Stands);
         let Some(mut script) = self.script.take() else { return };
         let mut r = Ok(());
-        if !std::mem::replace(&mut self.begun, true) {
+        if !std::mem::replace(&mut self.begun, true) && !beaten {
             r = script.start("on_start").map(drop);
         }
-        if let Some(b) = &mut self.body
-            && b.base.ac_flags & AC_HIT != 0
-        {
-            b.base.ac_flags &= !AC_HIT;
-            let by = b.info.ac_hit_elem.map_or(0, |h| h.at_dmg_info.dmg_flags);
-            r = r.and(script.start_with("on_hit", vec![Value::Text(struck_by(by).into())]).map(drop));
+        if let Some(told) = struck.filter(|_| !beaten) {
+            r = r.and(script.start_with("on_hit", told).map(drop));
         }
         // `answer` is this thing's own, so the script is out of it meanwhile.
         let r = r.and_then(|()| script.update(&mut |asked, args| self.answer(play, asked, args)));
@@ -687,9 +761,10 @@ fn model(play: &PlayState, thing: &Thing) -> Result<Model, String> {
     let skeleton = assets.skeleton(file, name).map_err(wrong)?;
     let anim = match thing.settings.0.get("animation") {
         Some(Set::Asset { file: of, name }) => Some(assets.animation(of.as_deref().unwrap_or(file), name).map_err(wrong)?),
-        _ => None,
+        // One of the world's own stands so by itself.
+        _ => (file == OWN).then(|| format!("{name}_idle")).filter(|n| assets.pack.assets.contains(&keys::anim(OWN, n))).and_then(|n| assets.animation(OWN, &n).ok()),
     };
-    Ok(Model::Jointed { mesh, file: file.into(), skel: SkelAnimeStd::init_flex(skeleton.limbs.len(), anim), skeleton })
+    Ok(Model::Jointed { mesh, file: file.into(), name: name.into(), skel: SkelAnimeStd::init_flex(skeleton.limbs.len(), anim), skeleton })
 }
 
 fn number(v: Option<&Value>, what: &str) -> Result<f64, String> {
@@ -744,10 +819,14 @@ impl ActorImpl for Scripted {
         (self.bg != BG_ACTOR_MAX).then_some(self.bg)
     }
     fn update(&mut self, play: &mut PlayState) {
+        if self.actor.killed {
+            return;
+        }
         self.listen(play);
+        self.foe_before();
         self.run(play);
         self.settle(play);
-        if self.actor.killed {
+        if self.actor.killed || !self.foe_after(play) {
             return;
         }
         if let Model::Jointed { skel, .. } = &mut self.model
@@ -756,6 +835,7 @@ impl ActorImpl for Scripted {
             self.played |= skel.update();
         }
         if self.stands {
+            self.foe_pushed();
             self.actor.move_forward();
             let (radius, height) = (self.actor.col_chk_info.cyl_radius as f32, self.actor.col_chk_info.cyl_height as f32);
             self.actor.update_bg_check_info(&play.col, height / 2.0, radius.max(1.0), 0.0, UPDBGCHECKINFO_FLAG_0 | UPDBGCHECKINFO_FLAG_2);
@@ -763,11 +843,14 @@ impl ActorImpl for Scripted {
         self.actor.set_focus(self.actor.col_chk_info.cyl_height as f32);
         if let Some(b) = &mut self.body {
             b.update(&self.actor);
-            play.collision_check_set_oc(&self.actor, 0, b);
-            if self.script.as_ref().is_some_and(|s| s.has("on_hit")) {
+            if self.foe.as_ref().is_none_or(|f| f.touches()) {
+                play.collision_check_set_oc(&self.actor, 0, b);
+            }
+            if self.foe.as_ref().map_or_else(|| self.script.as_ref().is_some_and(|s| s.has("on_hit")), |f| f.open()) {
                 play.collision_check_set_ac(&self.actor, 0, b);
             }
         }
+        self.foe_reaches(play);
     }
     fn render_state(&self) -> RenderState {
         let mut rs = RenderState::of(&self.actor);
@@ -792,6 +875,10 @@ impl ActorImpl for Scripted {
         }
     }
     fn collider_mut(&mut self, id: u8) -> Option<ColliderMut<'_>> {
-        self.body.as_mut().filter(|_| id == 0).map(ColliderMut::Cylinder)
+        match id {
+            0 => self.body.as_mut().map(ColliderMut::Cylinder),
+            1 => self.foe.as_mut().map(|f| ColliderMut::Cylinder(&mut f.blow)),
+            _ => None,
+        }
     }
 }

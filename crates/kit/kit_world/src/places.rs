@@ -13,9 +13,10 @@ use anyhow::{Context, Result, bail};
 use eng_asset::MemSource;
 use glam::Vec3;
 use kit_project::conversation::original_text;
-use kit_project::{Age, Asset, Board, CLEARED, Catalogue, DEFAULT_SPAWN, Kind, NewGame, OWN, OWN_MODELS, Place, Problem, Project, SCRIPT, Value, nearest, room_of};
+use kit_project::{Age, Asset, Board, CLEARED, CREATURE, Catalogue, DEFAULT_SPAWN, Kind, NewGame, OWN, OWN_MODELS, Place, Problem, Project, SCRIPT, Value, nearest, room_of};
 
 use crate::audio::{NA_BGM_NO_MUSIC, NATURE_ID_NONE};
+use crate::creature;
 use crate::conversation::{TALKED, Talk, line_message, talk_of};
 use crate::object_ctx::{OBJECT_GAMEPLAY_KEEP, OBJECT_LINK_BOY, OBJECT_LINK_CHILD};
 use crate::pack::{GamePack, keys};
@@ -80,6 +81,13 @@ impl World {
                 w.problems.push(Problem { file: format!("{OWN_MODELS}/{name}/level.json"), what: format!("{e:#}") });
             }
         }
+        for name in &project.creatures {
+            let file = format!("{OWN_MODELS}/{name}.{CREATURE}");
+            match w.add_creature(project, name) {
+                Ok(notes) => w.notes.extend(notes.into_iter().map(|what| Problem { file: file.clone(), what })),
+                Err(e) => w.problems.push(Problem { file, what: format!("{e:#}") }),
+            }
+        }
         for (id, place) in &project.places {
             if let Err(e) = w.add(project, id, place, &original) {
                 let file = if place.original.is_some() { format!("places/{id}/place.json") } else { format!("places/{id}/{}/level.json", place.model) };
@@ -127,6 +135,18 @@ impl World {
             self.records.put(&keys::collision(OWN, name), &m.collision)?;
         }
         Ok(())
+    }
+
+    /// One of the project's creatures, `own/<name>` as a model is, with its bones; each of its
+    /// movements is `own/<name>_<movement>`. Gives back what of it the game can't do.
+    fn add_creature(&self, project: &Project, name: &str) -> Result<Vec<String>> {
+        let c = creature::read(&project.folder.join(OWN_MODELS).join(format!("{name}.{CREATURE}")))?;
+        self.records.put(&keys::mesh(OWN, name), &c.mesh)?;
+        self.records.put(&keys::skeleton(OWN, name), &c.skeleton)?;
+        for (m, frames) in &c.moves {
+            self.records.put(&keys::anim(OWN, &format!("{name}_{m}")), frames)?;
+        }
+        Ok(c.notes)
     }
 
     /// Where the numbers in the ground of `place` lead.

@@ -14,6 +14,8 @@ It needs Python 3.12 or later with [requirements.txt](requirements.txt) (`pip in
 | `craft/` | What every world can use: materials, the room painter, meshes, soft bodies, writing it all for the game |
 | `example/` | One cell in thirty lines: a room, a bench, a candle, a pot, a hook that sways. The one to copy from |
 | `gullet/` | The Gullet, four places, with statues, machines and chases |
+| `creatures/` | People, creatures and bosses with bones and movements, to put into any world ([README](creatures/README.md)) |
+| `menagerie/` | Where those that are kept can be seen, talked to and fought |
 | `weighhouse/` | What writes `worlds/weighhouse` (an editor world), its painted furniture, and its plan with a checker |
 | `textures/` | A hundred small repeating textures, for things or for the editor. `python workshop/textures/write.py` puts them in `out/workshop/textures` |
 

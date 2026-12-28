@@ -67,6 +67,9 @@ pub(crate) fn material_uniform_with(m: &Material, dynamic: Option<&SegmentValues
     if m.geometry_mode & eng_gfx::G_FOG != 0 {
         flags |= 16;
     }
+    if m.lit && m.geometry_mode & eng_gfx::G_PAINTED != 0 {
+        flags |= 64;
+    }
     let mut lights = [[0.0f32; 4]; 2 * MAX_POINT_LIGHTS];
     let n = if m.lit { point_lights.len().min(MAX_POINT_LIGHTS) } else { 0 };
     for (i, l) in point_lights.iter().take(n).enumerate() {

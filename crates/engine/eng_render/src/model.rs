@@ -15,6 +15,9 @@ use crate::pipelines::{GpuVertex, PipelineKey};
 
 pub struct GpuModel {
     pub(crate) vertex_buf: wgpu::Buffer,
+    /// Which corner each triangle takes, for a model whose triangles share them (`shared`); the others
+    /// have three of their own each.
+    index_buf: Option<wgpu::Buffer>,
     /// The skinned vertices changed since the last upload.
     pub(crate) dirty: Cell<bool>,
     pub(crate) materials: Vec<Material>,
@@ -119,6 +122,12 @@ impl Renderer {
         let mut draws = Vec::new();
         let mut base = Vec::new();
         let mut bones = Vec::new();
+        // A world's own creatures have twenty times the triangles of the original's, and what each corner
+        // takes to move and to send counts then. (Nothing replaces their corners' colours by number, as
+        // `set_vertex_colors` does for some of the original's.)
+        let shared = draw.materials.iter().any(|m| m.geometry_mode & eng_gfx::G_PAINTED != 0);
+        let mut indices: Vec<u32> = Vec::new();
+        let mut known: HashMap<([u8; std::mem::size_of::<GpuVertex>()], u16), u32> = HashMap::new();
         for batch in &draw.batches {
             let mat = &draw.materials[batch.material];
             let key = (mat.textures, mat.bilinear);
@@ -141,15 +150,24 @@ impl Renderer {
                 color_write: !matches!(mat.blend, BlendMode::DepthOnly(_)),
             };
             self.pipeline(device, pkey);
-            draws.push((base.len() as u32, batch.vertices.len() as u32, batch.material as u32, tbg, pkey));
+            draws.push((if shared { indices.len() } else { base.len() } as u32, batch.vertices.len() as u32, batch.material as u32, tbg, pkey));
             for v in &batch.vertices {
-                base.push(GpuVertex {
+                let vertex = GpuVertex {
                     pos: v.pos.to_array(),
                     normal: v.normal.to_array(),
                     color: v.color,
                     uv0: v.uv[0].to_array(),
                     uv1: v.uv[1].to_array(),
-                });
+                };
+                if shared {
+                    let new = base.len() as u32;
+                    let at = *known.entry((bytemuck::cast(vertex), v.bone)).or_insert(new);
+                    indices.push(at);
+                    if at != new {
+                        continue;
+                    }
+                }
+                base.push(vertex);
                 bones.push(v.bone);
             }
         }
@@ -159,9 +177,20 @@ impl Renderer {
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        let index_buf = shared.then(|| {
+            let b = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("indices"),
+                size: ((indices.len() * 4) as u64).max(4),
+                usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            queue.write_buffer(&b, 0, bytemuck::cast_slice(&indices));
+            b
+        });
         let dynamic = draw.materials.iter().enumerate().filter(|(_, m)| m.is_dynamic()).map(|(i, _)| i).collect();
         GpuModel {
             vertex_buf,
+            index_buf,
             dirty: Cell::new(true),
             materials: draw.materials.clone(),
             dynamic,
@@ -307,15 +336,34 @@ impl GpuModel {
         }
     }
 
+    /// Its corners, for `draw`.
+    pub(crate) fn bind(&self, pass: &mut wgpu::RenderPass) {
+        pass.set_vertex_buffer(0, self.vertex_buf.slice(..));
+        if let Some(b) = &self.index_buf {
+            pass.set_index_buffer(b.slice(..), wgpu::IndexFormat::Uint32);
+        }
+    }
+
+    /// One of its `draws`.
+    pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass, start: u32, count: u32) {
+        if self.index_buf.is_some() {
+            pass.draw_indexed(start..start + count, 0, 0..1);
+        } else {
+            pass.draw(start..start + count, 0..1);
+        }
+    }
+
     /// CPU skinning: every vertex follows the matrix of the bone it was loaded under. A
     /// projective `root` (a bottom row other than `0 0 0 1`, such as a perspective placed on
     /// part of the overlay) is divided by w here, so the texture is interpolated affinely
     /// across each triangle.
     pub fn pose(&mut self, bone_mats: &[Mat4], root: Mat4) {
         let projective = root.row(3) != glam::Vec4::W;
+        let mats: Vec<Mat4> = bone_mats.iter().map(|&b| root * b).collect();
+        let without = root * Mat4::IDENTITY;
         for ((out, v), &bone) in self.skinned.iter_mut().zip(&self.base).zip(&self.bones) {
-            let m = if bone == NO_BONE { root } else { root * bone_mats.get(bone as usize).copied().unwrap_or(Mat4::IDENTITY) };
-            let n = Mat3::from_mat4(m) * Vec3::from(v.normal);
+            let m = if bone == NO_BONE { &root } else { mats.get(bone as usize).unwrap_or(&without) };
+            let n = Mat3::from_mat4(*m) * Vec3::from(v.normal);
             let p = Vec3::from(v.pos);
             out.pos = if projective { m.project_point3(p) } else { m.transform_point3(p) }.to_array();
             out.normal = n.normalize_or_zero().to_array();

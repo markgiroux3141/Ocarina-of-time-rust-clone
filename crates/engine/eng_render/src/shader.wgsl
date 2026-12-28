@@ -86,7 +86,12 @@ fn vs_main(v: VIn) -> VOut {
                 lit += m.lights[2u * i + 1u].rgb * max(dot(n, normalize(dir)), 0.0);
             }
         }
-        o.shade = vec4<f32>(clamp(lit, vec3<f32>(0.0), vec3<f32>(1.0)), v.color.a);
+        lit = clamp(lit, vec3<f32>(0.0), vec3<f32>(1.0));
+        // G_PAINTED: a world's own creatures.
+        if ((flags & 64u) != 0u) {
+            lit *= v.color.rgb;
+        }
+        o.shade = vec4<f32>(lit, v.color.a);
     } else {
         o.shade = v.color;
     }

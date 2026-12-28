@@ -41,7 +41,7 @@ local function methods(of, called, names, prefix)
 	end
 end
 
-methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "show", "scale", "tilt", "effect", "link_on", "drop", "remove", "get", "set", "path" }, "")
+methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "show", "scale", "tilt", "effect", "link_on", "drop", "remove", "get", "set", "path", "seen", "sees_link", "guard", "lie_low", "health", "heal" }, "")
 methods(link, "link", { "pos", "facing", "hurt" }, "link_")
 
 for _, name in { "get", "set", "is", "sound", "where", "shake", "watch" } do
@@ -53,12 +53,18 @@ for _, name in { "get", "set", "is", "sound", "where", "shake", "watch" } do
 	end
 end
 
-function me:play_once(name)
+function me:play_once(name, fast)
 	colon(self, me, "me:play_once")
-	ask("play_once", name)
+	ask("play_once", name, fast)
 	repeat
 		yield(1)
 	until ask("played")
+end
+
+-- The same without waiting for it.
+function me:begin(name, fast)
+	colon(self, me, "me:begin")
+	ask("play_once", name, fast)
 end
 
 -- Says the words, and waits until Link has read them. One at a time.
@@ -90,6 +96,19 @@ end
 function me:ask(words, answers)
 	colon(self, me, "me:ask")
 	return say(words, answers or {})
+end
+
+-- Gives back "hit", "blocked" or "missed", once that's known.
+function me:strike(reach, wide, seconds, hearts, how)
+	colon(self, me, "me:strike")
+	ask("strike", reach, wide, seconds, hearts, how)
+	while true do
+		yield(1)
+		local landed = ask("landed")
+		if landed then
+			return landed
+		end
+	end
 end
 
 function me:give(item)
@@ -142,6 +161,13 @@ end
 function me:walk_to(there, speed)
 	colon(self, me, "me:walk_to")
 	return go(there, speed, true)
+end
+
+-- As far as it gets in one update; gives back how far it still is.
+function me:step_to(there, speed, turn)
+	colon(self, me, "me:step_to")
+	ask("turn", there, (turn or 360) / UPDATES)
+	return ask("step", there, (speed or 60) / UPDATES)
 end
 
 -- A script inside a script couldn't be answered.

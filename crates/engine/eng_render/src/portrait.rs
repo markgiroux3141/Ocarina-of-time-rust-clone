@@ -65,12 +65,12 @@ impl Renderer {
         });
         pass.set_bind_group(0, &self.portrait_globals_bg, &[]);
         for m in models {
-            pass.set_vertex_buffer(0, m.vertex_buf.slice(..));
+            m.bind(&mut pass);
             for &(start, count, mat, tbg, key) in &m.draws {
                 pass.set_pipeline(&self.pipelines[&key]);
                 pass.set_bind_group(1, &m.material_bg, &[mat * MATERIAL_STRIDE as u32]);
                 pass.set_bind_group(2, m.texture_bg(tbg), &[]);
-                pass.draw(start..start + count, 0..1);
+                m.draw(&mut pass, start, count);
             }
         }
     }

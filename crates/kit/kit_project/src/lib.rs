@@ -173,6 +173,8 @@ fn is_default_model(s: &str) -> bool {
 
 /// The folder of its own models, and what their files are called by among the original's.
 pub const OWN_MODELS: &str = "models";
+/// What a creature's file in that folder ends in.
+pub const CREATURE: &str = "glb";
 pub const OWN: &str = "own";
 
 /// A project read from its folder.
@@ -188,6 +190,8 @@ pub struct Project {
     pub scripts: BTreeMap<String, String>,
     /// The names of its own models: their files' (docs/engine/MODELS.md).
     pub models: BTreeSet<String>,
+    /// The names of its creatures: their files' in the same folder (docs/engine/CREATURES.md).
+    pub creatures: BTreeSet<String>,
 }
 
 /// Something wrong with a project: where, and what to do about it.
@@ -250,9 +254,12 @@ impl Project {
                 }
             }
         }
-        let models = std::fs::read_dir(folder.join(OWN_MODELS)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_file() && p.extension().is_some_and(|x| x == "json"));
-        let models = models.map(|p| p.file_stem().unwrap_or_default().to_string_lossy().into_owned()).collect();
-        Ok(Project { folder: folder.to_path_buf(), info, places, conversations, scripts, models })
+        let own = |ends: &str| {
+            let files = std::fs::read_dir(folder.join(OWN_MODELS)).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.is_file() && p.extension().is_some_and(|x| x == ends));
+            files.map(|p| p.file_stem().unwrap_or_default().to_string_lossy().into_owned()).collect()
+        };
+        let (models, creatures) = (own("json"), own(CREATURE));
+        Ok(Project { folder: folder.to_path_buf(), info, places, conversations, scripts, models, creatures })
     }
 
     /// Writes `project.json`, every place's file and the conversations; models and scripts are left
@@ -306,6 +313,13 @@ impl Project {
                 say(format!("{OWN_MODELS}/{id}.json"), format!("\"{id}\" can't be a model's name: use small letters, digits and _"));
             } else if !self.own_model_folder(id).join("level.json").is_file() {
                 say(format!("{OWN_MODELS}/{id}.json"), "it hasn't been made yet: open the world in the editor, which makes it".into());
+            }
+        }
+        for id in &self.creatures {
+            if !is_id(id) {
+                say(format!("{OWN_MODELS}/{id}.{CREATURE}"), format!("\"{id}\" can't be a creature's name: use small letters, digits and _"));
+            } else if self.models.contains(id) {
+                say(format!("{OWN_MODELS}/{id}.{CREATURE}"), format!("there's a model {id}.json too, and own/{id} can be only one of them"));
             }
         }
         for (id, p) in &self.places {
@@ -368,7 +382,7 @@ impl Project {
     pub fn create_empty(folder: &Path, name: &str, start: &str) -> Project {
         let start = NewGame { place: start.into(), spawn: default_spawn(), link: Age::default(), time: TimeOfDay::default(), hearts: default_hearts(), has: vec![], all_items: false };
         let info = Info { format: FORMAT, name: name.into(), start, facts: BTreeMap::new() };
-        Project { folder: folder.to_path_buf(), info, places: BTreeMap::new(), conversations: BTreeMap::new(), scripts: BTreeMap::new(), models: BTreeSet::new() }
+        Project { folder: folder.to_path_buf(), info, places: BTreeMap::new(), conversations: BTreeMap::new(), scripts: BTreeMap::new(), models: BTreeSet::new(), creatures: BTreeSet::new() }
     }
 
     /// Adds a place with a copy of `model`'s `level.json` and textures. `write` writes its file.

@@ -146,7 +146,7 @@ fn wrap(s: &str) -> WrapMode {
 
 /// TEXEL0 x SHADE, colour and alpha, one cycle; with a second texture, TEXEL1 blended over TEXEL0
 /// by SHADE_ALPHA, then x SHADE, alpha one (two cycles).
-fn material(texture: usize, texture2: Option<usize>, wrap_s: WrapMode, wrap_t: WrapMode, blend: BlendMode, cull: CullMode, decal: bool) -> Material {
+pub(crate) fn material(texture: usize, texture2: Option<usize>, wrap_s: WrapMode, wrap_t: WrapMode, blend: BlendMode, cull: CullMode, decal: bool) -> Material {
     // GBI selectors: colour TEXEL0 1, TEXEL1 2, SHADE 4, SHADE_ALPHA 11, COMBINED 0, zero 15 (a, b),
     // 31 (c), 7 (d); alpha TEXEL0 1, SHADE 4, ONE 6, COMBINED 0, zero 7
     let (cc, two_cycle) = match texture2 {
@@ -181,6 +181,13 @@ fn material(texture: usize, texture2: Option<usize>, wrap_s: WrapMode, wrap_t: W
         // the scene's fog, without taking over the vertex alpha
         fog_blend: true,
     }
+}
+
+/// A picture as a mesh has it.
+pub(crate) fn picture(img: image::RgbaImage) -> TextureImage {
+    let h = hash(img.as_raw()) ^ (img.width() as u64) << 48;
+    let (width, height) = img.dimensions();
+    TextureImage { image: DecodedImage { width, height, rgba: img.into_raw() }, fmt: 0, siz: 3, hash: h, source_segments: 0, source_addr: None }
 }
 
 fn hash(bytes: &[u8]) -> u64 {
@@ -305,11 +312,6 @@ pub fn read(dir: &Path) -> Result<Model> {
             _ => (BlendMode::Opaque, 255),
         };
         let cull = if m["cull"].as_str() == Some("none") { CullMode::None } else { CullMode::Back };
-        let picture = |img: image::RgbaImage| {
-            let h = hash(img.as_raw()) ^ (img.width() as u64) << 48;
-            let (width, height) = img.dimensions();
-            TextureImage { image: DecodedImage { width, height, rgba: img.into_raw() }, fmt: 0, siz: 3, hash: h, source_segments: 0, source_addr: None }
-        };
         mats.push(Mat {
             images: [Some(picture(img)), img2.map(picture)],
             wrap: ["wrap_u", "wrap_v"].map(|k| wrap(m[k].as_str().unwrap_or(""))),

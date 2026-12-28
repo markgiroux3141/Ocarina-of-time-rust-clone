@@ -25,13 +25,14 @@ my_world/
   models/
     pan.json                 a model of your own, from simple solids (MODELS.md)
     pan/                     what's made of it, as a place's model/
+    mawk.glb                 a creature of your own, with its movements (CREATURES.md)
   .deleted/                  places you deleted in the editor, in case you want one back
 ```
 
 The game doesn't read `shape.json`. When the editor saves a place that has one, it makes `model/` anew, so change such a
 place's shape there and not in `model/`. A model that's missing or older than its `shape.json` or `place.json` is made when the editor
 opens the world, or by `overworld_editor --build FOLDER` without a window. So a world can be kept or passed on without its models, which
-hold the original's textures. The same goes for the folders in `models/` ([MODELS.md](MODELS.md)).
+hold the original's textures. The same goes for the folders in `models/` ([MODELS.md](MODELS.md)), but not for its `.glb` files: those are the creatures themselves.
 
 A project names the original's assets (`"like": "spot04"`) and never contains them. They come from the pack made
 of each player's own ROM.

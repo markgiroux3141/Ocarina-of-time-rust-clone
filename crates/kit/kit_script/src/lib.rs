@@ -170,6 +170,11 @@ impl Script {
         Ok(true)
     }
 
+    /// Stops every function under way, wherever it is.
+    pub fn leave_off(&mut self) {
+        self.runs.clear();
+    }
+
     /// One update: every function under way goes on until it waits or ends. `answer` is asked what
     /// they ask, and says what's wrong with a question that makes no sense.
     pub fn update(&mut self, answer: &mut Answer) -> Result<(), Error> {

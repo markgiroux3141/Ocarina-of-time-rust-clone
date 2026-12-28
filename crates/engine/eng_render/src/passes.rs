@@ -111,12 +111,12 @@ impl Renderer {
         }
         pass.set_bind_group(0, &self.globals_bg, &[]);
         for m in models {
-            pass.set_vertex_buffer(0, m.vertex_buf.slice(..));
+            m.bind(pass);
             for &(start, count, mat, tbg, key) in &m.draws {
                 pass.set_pipeline(&self.pipelines[&key]);
                 pass.set_bind_group(1, &m.material_bg, &[mat * MATERIAL_STRIDE as u32]);
                 pass.set_bind_group(2, m.texture_bg(tbg), &[]);
-                pass.draw(start..start + count, 0..1);
+                m.draw(pass, start, count);
             }
         }
     }
@@ -243,11 +243,17 @@ impl Renderer {
             })
         };
         let fill_bufs = [screen.opa_fill, screen.xlu_fill, screen.overlay_fill].map(|f| fill_quad(f).and_then(|q| line_buf(&q)));
+        // The last picture's commands have been submitted (its globals are written over above as well).
+        self.belt.recall();
         for m in models.iter().chain(screen.pause_models).chain(screen.overlay_models) {
-            if m.dirty.replace(false) {
-                queue.write_buffer(&m.vertex_buf, 0, bytemuck::cast_slice(&m.skinned));
+            let bytes: &[u8] = bytemuck::cast_slice(&m.skinned);
+            if m.dirty.replace(false)
+                && let Some(size) = wgpu::BufferSize::new(bytes.len() as u64)
+            {
+                self.belt.write_buffer(encoder, &m.vertex_buf, 0, size).copy_from_slice(bytes);
             }
         }
+        self.belt.finish();
 
         // The tint ends the pass and goes on in another: what it drew is kept for that.
         let vis_mono = screen.vis_mono.filter(|c| c[3] > 0);
@@ -295,12 +301,12 @@ impl Renderer {
                 pass.set_bind_group(0, if ortho { &self.overlay_globals_bg } else { &self.globals_bg }, &[]);
                 in_ortho = ortho;
             }
-            pass.set_vertex_buffer(0, m.vertex_buf.slice(..));
+            m.bind(&mut pass);
             for &(start, count, mat, tbg, key) in &m.draws {
                 pass.set_pipeline(&self.pipelines[&key]);
                 pass.set_bind_group(1, &m.material_bg, &[mat * MATERIAL_STRIDE as u32]);
                 pass.set_bind_group(2, m.texture_bg(tbg), &[]);
-                pass.draw(start..start + count, 0..1);
+                m.draw(&mut pass, start, count);
             }
         }
         if screen.opa_models >= models.len() {
@@ -330,12 +336,12 @@ impl Renderer {
                     pass.set_bind_group(0, if ortho { &self.overlay_globals_bg } else { &self.pause_globals_bg }, &[]);
                     in_ortho = ortho;
                 }
-                pass.set_vertex_buffer(0, m.vertex_buf.slice(..));
+                m.bind(&mut pass);
                 for &(start, count, mat, tbg, key) in &m.draws {
                     pass.set_pipeline(&self.pipelines[&key]);
                     pass.set_bind_group(1, &m.material_bg, &[mat * MATERIAL_STRIDE as u32]);
                     pass.set_bind_group(2, m.texture_bg(tbg), &[]);
-                    pass.draw(start..start + count, 0..1);
+                    m.draw(&mut pass, start, count);
                 }
             }
         }
@@ -371,12 +377,12 @@ impl Renderer {
         if !screen.overlay_models.is_empty() {
             pass.set_bind_group(0, &self.overlay_globals_bg, &[]);
             for m in screen.overlay_models {
-                pass.set_vertex_buffer(0, m.vertex_buf.slice(..));
+                m.bind(&mut pass);
                 for &(start, count, mat, tbg, key) in &m.draws {
                     pass.set_pipeline(&self.pipelines[&key]);
                     pass.set_bind_group(1, &m.material_bg, &[mat * MATERIAL_STRIDE as u32]);
                     pass.set_bind_group(2, m.texture_bg(tbg), &[]);
-                    pass.draw(start..start + count, 0..1);
+                    m.draw(&mut pass, start, count);
                 }
             }
         }

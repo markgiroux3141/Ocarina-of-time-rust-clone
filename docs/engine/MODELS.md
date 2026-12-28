@@ -2,7 +2,8 @@
 
 For what the original never had: a pair of scales, a bell, a counter, the beam under your own ceiling. A model is a file in
 the world's `models` folder that puts simple solids together, the way most of the original's furniture was made. Nothing of
-the game's is in the file, so a world can be shared with its models in it.
+the game's is in the file, so a world can be shared with its models in it. For what has bones and moves, a person or a creature, see
+[CREATURES.md](CREATURES.md).
 
 ```json
 {

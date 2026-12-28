@@ -49,7 +49,7 @@ pub fn shot(thing: &Thing, n: u8) -> u8 {
     thing.settings.number("hurts").map_or(n, sixteenths)
 }
 
-fn sixteenths(hearts: f32) -> u8 {
+pub(crate) fn sixteenths(hearts: f32) -> u8 {
     ((hearts * 4.0).round() * 4.0) as u8
 }
 

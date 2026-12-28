@@ -22,6 +22,7 @@ pub mod clock;
 pub mod collision_check;
 pub mod conversation;
 pub mod course;
+pub mod creature;
 pub mod cutscene;
 pub mod data;
 pub mod draw;

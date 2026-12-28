@@ -106,7 +106,7 @@ const fn table(kokiri_jump: u8, hookshot: u8) -> cc::DamageTable {
 }
 
 /// What each weapon does to it (a small plant's, `sDamageTableNormal` in `En_Dekubaba`).
-static DAMAGE_TABLE: cc::DamageTable = table(cc::dmg_entry(4, EN_DEKUBABA_DMG_REACT_SWORD), cc::dmg_entry(2, EN_DEKUBABA_DMG_REACT_NONE));
+pub(crate) static DAMAGE_TABLE: cc::DamageTable = table(cc::dmg_entry(4, EN_DEKUBABA_DMG_REACT_SWORD), cc::dmg_entry(2, EN_DEKUBABA_DMG_REACT_NONE));
 
 #[derive(Debug, Clone)]
 pub struct DummyTarget {

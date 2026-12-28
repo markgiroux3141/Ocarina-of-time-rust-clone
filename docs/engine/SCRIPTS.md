@@ -22,14 +22,16 @@ end
 
 Any gate with `"opens_when": "giant.on"` now opens, and stays open in a saved game.
 
-There are two things to give a script to ([THINGS.md](THINGS.md) has their settings):
+There are three things to give a script to ([THINGS.md](THINGS.md) has their settings):
 
 - **`scripted/figure`**: a person, a statue, a creature. Without a `model` there's nothing to see, for a script that
   only watches something.
+- **`scripted/enemy`**: a creature that can be fought and beaten. [CREATURES.md](CREATURES.md) has what only it can do.
 - **`scripted/ground`**: something Link can stand on: a lift, a bridge, a wall that moves.
 
 `kit find owl` lists the original's models, animations, shapes and sounds with "owl" in their name. A model can also be one
-of your own, `own/<name>` ([MODELS.md](MODELS.md)), with `"scale": 1`.
+of your own, `own/<name>`: put together from solids ([MODELS.md](MODELS.md)), with `"scale": 1`, or a creature with bones out of a `.glb`
+([CREATURES.md](CREATURES.md)).
 
 ## When it runs
 
@@ -37,7 +39,7 @@ of your own, `own/<name>` ([MODELS.md](MODELS.md)), with `"scale": 1`.
 |---|---|
 | `on_start(me)` | Once, when the thing is there: as Link comes into the place, or its `when` begins to hold |
 | `on_talk(me)` | When Link talks to it. Without this function he can't |
-| `on_hit(me, by)` | When one of Link's weapons strikes it (figures only). `by` says what with: `"sword"`, `"arrow"`, `"fire"`, `"ice"`, `"light"`, `"hammer"`, `"bomb"`, `"hookshot"`, `"slingshot"`, `"boomerang"`, `"stick"`, `"nut"`, or `"something"`. An arrow through a flame is `"fire"` |
+| `on_hit(me, by)` | When one of Link's weapons strikes it (figures and enemies). `by` says what with: `"sword"`, `"arrow"`, `"fire"`, `"ice"`, `"light"`, `"hammer"`, `"bomb"`, `"hookshot"`, `"slingshot"`, `"boomerang"`, `"stick"`, `"nut"`, or `"something"`. An arrow through a flame is `"fire"` |
 
 Each can wait halfway while the others go on. One that hasn't ended isn't called again until it has.
 
@@ -59,16 +61,19 @@ A loop that goes on needs a `wait()` in it. One without is stopped after a momen
 | `me:ask("Well?", { "Yes", "No" })` | Says it with two or three answers; gives back which one, from 1 |
 | `me:give("bow")` | Gives Link an item, and waits until he has seen it |
 | `me:drop("blue_rupee")` | Drops something where it stands |
-| `me:play("gOwlPerchAnim")` | Moves so, over and over. An animation out of another file than its model's is written with the file |
+| `me:play("gOwlPerchAnim")` | Moves so, over and over. `me:play("walk", 2)` is twice as fast, 0 stands still in the middle of it. An animation out of another file than its model's is written with the file |
 | `me:play_once("gDampeDigAnim")` | Moves so once, and waits until that's done |
+| `me:begin("blow")` | Moves so once, and the script goes on meanwhile |
 | `me:sound("NA_SE_EN_OWL_FLUTTER")` | Makes a sound |
 | `me:pos()`, `me:home()` | Where it is, and where it was placed |
 | `me:facing()` | Which way it looks, in degrees as in `place.json` |
 | `me:put(there)`, `me:face(90)` | It's there, or looks that way, at once. `me:face(link:pos())` faces a point |
 | `me:walk_to(there, 60)` | Goes there, 60 units a second, turning that way, and waits until it's there. Gives back `false` if something is in the way for a second |
 | `me:go_to(there, 60)` | The same without turning: for lifts |
+| `me:step_to(there, 60, 180)` | Goes and turns that way for one update only, 60 units and 180 degrees a second, and gives back how far it still is. For following Link, with a `wait()` after it |
 | `me:turn_to(180, 90)` | Turns that way, 90 degrees a second, and waits until it has. A point will do too |
 | `me:near_link(100)`, `me:link_distance()` | Whether Link is nearer than that, and how far he is |
+| `me:sees_link()`, `me:seen()` | Whether no wall is between them, and whether any of it is in the picture. So it can move only while nobody looks |
 | `me:path()` | The points of its setting `path`, in order |
 | `me:show(false)`, `me:scale(0.02)` | Unseen (but still there); another size, or one for each way: `me:scale(vector.create(1, 0.5, 1))` |
 | `me:tilt(0, 10)` | Leans so many degrees forward, and to its right, until told otherwise |
@@ -144,4 +149,3 @@ end
 
 - Scripts for a place or a conversation, and for things that have a behaviour already.
 - Making new things, leading Link to another place, sharing pieces between scripts.
-- Hitting Link by touch, and health: what a fight needs.

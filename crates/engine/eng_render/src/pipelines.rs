@@ -212,6 +212,7 @@ impl Renderer {
             white: white_tex.create_view(&Default::default()),
             shader,
             globals_buf,
+            belt: wgpu::util::StagingBelt::new(device.clone(), 4 << 20),
             globals_bg,
             overlay_globals_buf,
             overlay_globals_bg,

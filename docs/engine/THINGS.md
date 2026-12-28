@@ -1108,6 +1108,48 @@ Its fact `count`: a number its script keeps.
 | `values` | names and values of your own | none | For the script, as me.values, so that one script can do for many things |
 | `remembered` | `true` or `false` | `true` | It stays so for good; no: only until Link leaves the place |
 
+## scripted/enemy
+
+- `scripted/enemy`: an enemy of your own: it does what its script says, and can be beaten
+
+Its fact `on`: whatever its script means by it.
+
+Its fact `count`: a number its script keeps.
+
+Its fact `beaten`: Link has beaten it.
+
+Its fact `taken`: Link has taken what it left behind, if that's there only once.
+
+| Setting | Takes | Left out | Means |
+|---|---|---|---|
+| `script` | a script | needed | What it does: a file in scripts |
+| `model` | a model of the original's | nothing to see | How it looks: the file and the name of any model of the original's, or own/ and the name of one of the world's |
+| `animation` | an animation of the original's | stands stiff | How it moves until its script says otherwise, if the model has bones |
+| `scale` | a number from 0.0001 to 100 | 0.01 | How big the model is drawn: 0.01 for most, 0.1 for some of the large ones |
+| `radius` | a number from 0 to 1000 | 20 | How wide its body is, which Link can't walk through; 0: it has none |
+| `height` | a number from 0 to 1000 | 60 | How high its body is |
+| `shadow` | a number from 0 to 500 | 20 | How big its round shadow is |
+| `stands` | `true` or `false` | `true` | It falls to the ground and stops at walls; no: it stays in the air wherever it's put |
+| `health` | a number from 1 to 250 | 4 | How much it takes: a cut of the Kokiri Sword takes 1, of the Master Sword 2 |
+| `hurts` | a number from 0 to 15 | 0.5 | How many hearts its attack costs Link, in quarters |
+| `touch` | a number from 0 to 15 | 0 | How many hearts only touching it costs Link, in quarters |
+| `steady` | `true` or `false` | `false` | Blows don't push it back |
+| `noticed_from` | a number from 70 to 1000 | 350 | How far off Navi notices it: 70, 100, 170, 280, 350, 700 or 1000, whichever is nearest |
+| `drops` | something to drop, a mixture, or `"nothing"` | something by chance | What it leaves behind (a key, a heart piece or a heart container only until Link has taken it) |
+| `path` | one of the place's paths | none | A path for the script, as me:path() |
+| `values` | names and values of your own | none | For the script, as me.values, so that one script can do for many things |
+| `remembered` | `true` or `false` | `false` | It stays beaten for good; no: it's back when Link comes again |
+
+## lights/lamp
+
+- `lights/lamp`: light on Link, people, enemies and things near it, such as a candle's; the room stays as it is. At most some 30 in a place
+
+| Setting | Takes | Left out | Means |
+|---|---|---|---|
+| `color` | a colour | `"#ffc882"` | Its colour; darker is weaker |
+| `reach` | a number from 1 to 3000 | 250 | How far it reaches, weaker towards the end |
+| `flickers` | `true` or `false` | `true` | As a flame does; no: it's steady |
+
 ## What a chest can hold
 
 `bombs_5`, `bombs_10`, `bombs_20`, `bombs_30`, `deku_nuts_5`, `deku_nuts_10`, `bombchus_5`, `bombchus_10`, `bombchus_20`, `deku_stick`, `deku_sticks_5`, `deku_sticks_10`, `arrows_5`, `arrows_10`, `arrows_30`, `deku_seeds_5`, `deku_seeds_30`, `magic_bean`, `bow`, `slingshot`, `boomerang`, `hookshot`, `longshot`, `lens_of_truth`, `hammer`, `fairy_ocarina`, `ocarina_of_time`, `fire_arrows`, `ice_arrows`, `light_arrows`, `dins_fire`, `farores_wind`, `nayrus_love`, `bottle`, `bottle_of_red_potion`, `bottle_of_green_potion`, `bottle_of_blue_potion`, `bottle_of_milk`, `bottle_with_letter`, `zeldas_letter`, `weird_egg`, `cucco`, `keaton_mask`, `skull_mask`, `spooky_mask`, `bunny_hood`, `goron_mask`, `zora_mask`, `gerudo_mask`, `mask_of_truth`, `pocket_egg`, `pocket_cucco`, `cojiro`, `odd_mushroom`, `odd_potion`, `poachers_saw`, `broken_gorons_sword`, `prescription`, `eyeball_frog`, `eye_drops`, `claim_check`, `kokiri_sword`, `giants_knife`, `biggorons_sword`, `deku_shield`, `hylian_shield`, `mirror_shield`, `goron_tunic`, `zora_tunic`, `iron_boots`, `hover_boots`, `quiver_40`, `quiver_50`, `bomb_bag_20`, `bomb_bag_30`, `bomb_bag_40`, `bullet_bag_40`, `bullet_bag_50`, `deku_sticks_up_to_20`, `deku_sticks_up_to_30`, `deku_nuts_up_to_30`, `deku_nuts_up_to_40`, `gorons_bracelet`, `silver_gauntlets`, `golden_gauntlets`, `silver_scale`, `golden_scale`, `adults_wallet`, `giants_wallet`, `stone_of_agony`, `gerudos_card`, `skull_token`, `heart_container`, `heart_piece`, `small_key`, `boss_key`, `dungeon_map`, `compass`, `small_magic_jar`, `large_magic_jar`, `recovery_heart`, `green_rupee`, `blue_rupee`, `red_rupee`, `purple_rupee`, `huge_rupee`, `ice_trap`

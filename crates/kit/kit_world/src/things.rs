@@ -71,7 +71,7 @@ pub struct Script {
 }
 
 /// The functions of a script's that the game calls.
-pub const SCRIPT_CALLS: [&str; 3] = ["on_start", "on_talk", "on_hit"];
+pub const SCRIPT_CALLS: [&str; 4] = ["on_start", "on_talk", "on_hit", "on_beaten"];
 
 impl Script {
     pub fn read(&self) -> Result<kit_script::Script, kit_script::Error> {

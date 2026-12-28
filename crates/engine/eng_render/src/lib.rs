@@ -39,6 +39,9 @@ use pipelines::PipelineKey;
 pub struct Renderer {
     pub(crate) shader: wgpu::ShaderModule,
     pub(crate) globals_buf: wgpu::Buffer,
+    /// What the models' corners go to the card through, used again from picture to picture: the queue
+    /// makes a new buffer for each write, which with a hundred models a picture took most of its time.
+    pub(crate) belt: wgpu::util::StagingBelt,
     pub(crate) globals_bg: wgpu::BindGroup,
     /// The overlay's globals (the orthographic interface projection).
     pub(crate) overlay_globals_buf: wgpu::Buffer,

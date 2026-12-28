@@ -53,6 +53,7 @@ fn project(things: &str) -> Project {
         conversations: Default::default(),
         scripts: Default::default(),
         models: Default::default(),
+        creatures: Default::default(),
     }
 }
 

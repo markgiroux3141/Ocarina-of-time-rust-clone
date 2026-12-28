@@ -21,6 +21,9 @@ pub const G_LIGHTING: u32 = 0x0002_0000;
 pub const G_TEXTURE_GEN: u32 = 0x0004_0000;
 pub const G_TEXTURE_GEN_LINEAR: u32 = 0x0008_0000;
 pub const G_SHADING_SMOOTH: u32 = 0x0020_0000;
+/// Not a mode of the original's (its commands carry 24 bits): the vertices of a lit list have a colour
+/// besides their normal, which the light is multiplied with.
+pub const G_PAINTED: u32 = 0x8000_0000;
 
 // Other mode L render-mode bits.
 pub const Z_CMP: u32 = 0x10;
