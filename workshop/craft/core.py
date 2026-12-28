@@ -32,8 +32,10 @@ def hollow(r, x0, x1, y0, y1, z0, z1, wall, floor, ceil, holes=(), hole_floor=No
             if b - a < .1 or d - c < .1: continue
             k = dict([('-x', (x0 - T_, c, a, x0, d, b)), ('x', (x1, c, a, x1 + T_, d, b)), ('-z', (a, c, z0 - T_, b, d, z0)), ('z', (a, c, z1, b, d, z1 + T_))])[side]; box(r, f'wall{side}{i}', wall, *k, part='wall')
 OCC = []        # what stands about that isn't a box, roughly: it throws shade and is never drawn
+_A = {}
 def near(lo, hi, pad, occ=True):
-    return [b['b'] for b in BOX if (b['b'][:3] < hi + pad).all() and (b['b'][3:] > lo - pad).all()] + ([b for b in OCC if (b[:3] < hi + pad).all() and (b[3:] > lo - pad).all()] if occ else [])
+    if _A.get('n') != len(BOX): _A.update(n=len(BOX), a=np.array([b['b'] for b in BOX], np.float32).reshape(-1, 6))
+    a = _A['a']; return [a[i] for i in np.nonzero((a[:, :3] < hi + pad).all(1) & (a[:, 3:] > lo - pad).all(1))[0]] + ([b for b in OCC if (b[:3] < hi + pad).all() and (b[3:] > lo - pad).all()] if occ else [])
 def hit(O, D, BX, far=5000.):
     t = np.full(len(O), far, np.float32); I = 1 / np.where(np.abs(D) < 1e-7, 1e-7, D)
     for b in BX:
@@ -72,8 +74,9 @@ def lamps_on(O, N, BX_, soft=4):
     for P, col, R, size in LAMP:
         if (np.maximum(np.maximum(lo - P, P - hi), 0) ** 2).sum() > (R * 3.4) ** 2: continue
         BX = near(np.minimum(lo, P), np.maximum(hi, P), 5)
-        for j in range(soft):
-            d = P + (r.normal(0, size, 3) if soft > 1 else 0) - O; d = d.astype(np.float32); l = np.linalg.norm(d, axis=1); q = d / np.maximum(l, 1e-3)[:, None]; nd = np.clip((q * N).sum(-1) * .85 + .15, 0, 1); L += (nd * (hit(O, q, BX) > l - size * 2.2) / (1 + (l / R) ** 2) * np.clip(1 - (l / (R * 3.4)) ** 2, 0, 1) / soft)[:, None] * col
+        soft_ = 14 if size > 50 and soft > 1 else soft      # a window rather than a flame
+        for j in range(soft_):
+            d = P + (r.normal(0, size, 3) if soft > 1 else 0) - O; d = d.astype(np.float32); l = np.linalg.norm(d, axis=1); q = d / np.maximum(l, 1e-3)[:, None]; nd = np.clip((q * N).sum(-1) * .85 + .15, 0, 1); L += (nd * (hit(O, q, BX) > l - size * 2.2) / (1 + (l / R) ** 2) * np.clip(1 - (l / (R * 3.4)) ** 2, 0, 1) / soft_)[:, None] * col
     return L
 def light_at(P, N, amb, n=20):
     """light at points of a thing that isn't a box"""

@@ -82,6 +82,8 @@ def flesh(t, q=None, k=None, wet=1.):
 DAMASK = ('#070202', '#1e0907', '#4a1a14', '#74342a', '#a05a48')
 MAT = dict(linen=linen, damask=lambda t, q, k: plaster(t, q, k, DAMASK), stone=stone, blackstone=lambda t, q, k: stone(t, q, k, BLACKSTONE, 40, 84, 0), slab=slab, flags=flags, tile=tiles, tilefloor=lambda t, q, k: tiles(t, q, k, ('#0c0e0a', '#33372c', '#666a56', '#94977c', '#bcbea4'), 26, .13), boards=boards, plaster=plaster, earth=earth, iron=iron, bone=bones, bonefloor=bonefloor, skulls=lambda t, q, k: bones(t, q, k, 17., 's'), flesh=flesh,
  black_=lambda t, q, k: (0 * np.stack([t.x] * 3, -1), 0 * t.x, 1 + 0 * t.x), stonebig=lambda t, q, k: stone(t, q, k, STONE, 34, 70, 0), wax=lambda t, q, k: (ramp(.6 + .06 * t.nz(6), '#2c2010', '#7c6844', '#c0ac7c', '#ece0b8'), 0 * t.x, 1 + 0 * t.x))
+SOFT = {'flesh', 'linen', 'earth', 'bone', 'skulls', 'bonefloor', 'wax'}      # these don't chip, wear bright at their edges or hold puddles
+WHOLE = {'iron', 'boards', 'plaster', 'damask'}      # these don't crack
 # ---- what's been done to them
 def segs(pts):
     return list(zip(pts, pts[1:]))
@@ -184,14 +186,14 @@ def paint_(k):
     q = measure(k); w, h = q['w'], q['h']; t = T(w, h, rng_of(k)); mood = ROOM[k[0]]; b = members()[k][0]; mat = b['mat']; X, Y, Z = q['X'], q['Y'], q['Z']; top = k[2] == 1 and k[3] == 1; under = k[2] == 1 and k[3] == -1; side = k[2] != 1
     c, hh, e = MAT[mat](t, q, k); q['e'] = e
     for n, s in dict(n1=(34, 34, 3), n2=(12, 12, 2.6), n3=(4, 4, 2.2), n4=(1.6, 1.6, 1.5), st=(2.2, 80, 2.4), st2=(7, 120, 3)).items(): q[n] = t.nz(min(s[0], w * 2), min(s[1], h * 2), p=s[2])
-    n1, n2, n3, n4 = q['n1'], q['n2'], q['n3'], q['n4']; hard = mat not in ('flesh', 'linen', 'earth', 'bone', 'skulls', 'bonefloor', 'wax'); r = np.random.default_rng(rng_of(k) + 1); corner, edge = np.exp(-q['dc'] / 20), np.exp(-q['dv'] / 5)
+    n1, n2, n3, n4 = q['n1'], q['n2'], q['n3'], q['n4']; hard = mat not in SOFT; r = np.random.default_rng(rng_of(k) + 1); corner, edge = np.exp(-q['dc'] / 20), np.exp(-q['dv'] / 5)
     way = np.exp(-(polydist(X, Z, mood['walk']) / 38) ** 2) if top and mood['walk'] else 0 * X; wet = np.zeros(X.shape)
     if mood['pool']: x0, x1, z0, z1 = mood['pool']; wet = np.exp(-np.hypot(np.maximum(np.maximum(x0 - X, X - x1), 0), np.maximum(np.maximum(z0 - Z, Z - z1), 0)) / 60) * np.exp(-np.maximum(Y - mood['water'], 0) / 60)
     if hard and mood['worn']:
         m = sm(.50, .74, edge + .20 * n2 + .13 * n3 + .15 * way) * mood['worn']; c = c * (1 - .4 * lib.gaussian_filter(np.clip(np.roll(m, (S + 1, S // 2), (0, 1)) - m, 0, 1), .5))[..., None]; c = mix(c, c * 1.6 + .035, m * .8)
         if top: c = mix(c, c * 1.25 + .02, sm(.4, .95, way + .1 * n2) * .7)
     area = w * h / DENS ** 2
-    if hard and mat not in ('iron', 'boards', 'plaster', 'damask'):
+    if hard and mat not in WHOLE:
         if 'gone_' in q: g = q['gone_']; c = c * (1 - .72 * g)[..., None]
         nc = r.poisson(area / 52000 * mood['crack']); 
         if nc and min(w, h) > 14: a = t.blur(crack(q, t, nc, r), .12); c = c * (1 + .3 * np.clip(np.roll(a, (S // 2 + 1, S // 2), (0, 1)) - a, 0, 1))[..., None]; c = c * (1 - .9 * np.clip(a * 1.3, 0, 1))[..., None]
@@ -215,4 +217,4 @@ def paint_(k):
         A = q['XYZ'[AX[k[2]][0]]]; hh = press_(*p, A, Y); hh = gaussian_filter(hh, S * .7); u = 1 / (S * DENS); gy, gx = np.gradient(hh, u); hs = np.clip(1 - .62 * gy - .22 * gx, .16, 1.55); cv = np.clip(1 + .16 * (hh - gaussian_filter(hh, 3.2 / u)), .30, 1.25); c = c * (1 + (hs * cv - 1) * sm(0, 1.2, np.abs(gx) + np.abs(gy) + hh))[..., None]
     ao = np.clip((q['ao'] - .22) / .6, 0, 1); nr = np.clip((q['near'] - .3) / .65, 0, 1); f = (.25 + .75 * ao) * (.42 + .58 * nr); c = c * np.stack([f, f ** 1.03, f ** .95], -1)
     tx = lib.box(np.clip(c, 0, 1.6), S); lum = tx @ np.array([.3, .59, .11]); tx = tx + .4 * (lum - lib.gaussian_filter(lum, .8))[..., None]
-    n = 1.0 if top else (.6 if under else .82); L = q['L'] + np.array(mood['amb']) * n * (.35 + .65 * q['aol'])[..., None] * 1.5; return k, expose(np.clip(tx, 0, 1) * L, mood), q['ext']
+    n = 1.0 if top else (.6 if under else .82); L = q['L'] + np.array(mood['amb']) * n * (.35 + .65 * q['aol'])[..., None] * 1.5; o = expose(np.clip(tx, 0, 1) * L, mood); return k, np.maximum(o, lib.box(q['glow'], S)) if 'glow' in q else o, q['ext']      # glow: what shines by itself
