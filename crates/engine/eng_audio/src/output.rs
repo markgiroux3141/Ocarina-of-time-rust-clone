@@ -35,10 +35,17 @@ use crate::data::AudioData;
 use crate::link::{AudioView, GameOp};
 use crate::thread::Ai;
 
+/// What the AI plays in one VI period (interleaved stereo), and when that period began by the
+/// thread's own count: evenly, though the thread wakes unevenly. If the thread stalled the count
+/// moves on, and there's a gap.
+pub type Played = (Instant, Vec<i16>);
+
 /// What the game sends the audio thread.
 enum Msg {
     /// A game frame's `GameOp`s.
     Ops(Vec<GameOp>),
+    /// Someone to give what's played from now on (`AudioOutput::listen`).
+    Listen(Sender<Played>),
     Stop,
 }
 
@@ -85,13 +92,15 @@ pub struct AudioOutput {
     thread: Option<std::thread::JoinHandle<()>>,
     /// The device's name and rate, for the HUD.
     pub description: String,
+    /// Stereo frames a second, as the AI plays them.
+    pub rate: f64,
 }
 
 impl AudioOutput {
     /// Opens the default output device and starts the audio thread on `data`.
     pub fn start(data: AudioData) -> Result<AudioOutput> {
         let (tx, rx) = channel();
-        let (ready_tx, ready_rx) = channel::<Result<String>>();
+        let (ready_tx, ready_rx) = channel::<Result<(String, f64)>>();
         let view: SharedView = Arc::new((Mutex::new(Published { view: AudioView::default(), applied: 0 }), Condvar::new()));
         let thread_view = view.clone();
         let thread = std::thread::Builder::new()
@@ -102,8 +111,8 @@ impl AudioOutput {
                 }
             })
             .context("starting the audio thread")?;
-        let description = ready_rx.recv().context("the audio thread stopped")??;
-        Ok(AudioOutput { tx, view, sent: AtomicU64::new(0), thread: Some(thread), description })
+        let (description, rate) = ready_rx.recv().context("the audio thread stopped")??;
+        Ok(AudioOutput { tx, view, sent: AtomicU64::new(0), thread: Some(thread), description, rate })
     }
 
     /// A game frame's `GameOp`s, applied before the next retrace.
@@ -112,6 +121,14 @@ impl AudioOutput {
             self.sent.fetch_add(1, Ordering::SeqCst);
             let _ = self.tx.send(Msg::Ops(ops));
         }
+    }
+
+    /// What's played from now on, as it is before the device's volume and rate, until the receiver
+    /// is dropped. One listener at a time: a new one takes the last one's place.
+    pub fn listen(&self) -> Receiver<Played> {
+        let (tx, rx) = channel();
+        let _ = self.tx.send(Msg::Listen(tx));
+        rx
     }
 
     /// Queues commands for the next retrace (`AudioThread_QueueCmd*`, then
@@ -154,7 +171,7 @@ impl Drop for AudioOutput {
     }
 }
 
-fn audio_thread(data: AudioData, rx: Receiver<Msg>, ready: &Sender<Result<String>>, view: SharedView) -> Result<()> {
+fn audio_thread(data: AudioData, rx: Receiver<Msg>, ready: &Sender<Result<(String, f64)>>, view: SharedView) -> Result<()> {
     let mut ctx = AudioContext::new(&data);
     drop(data);
     // What the game reads before the first retrace: AudioLoad_Init's spec 0.
@@ -183,12 +200,13 @@ fn audio_thread(data: AudioData, rx: Receiver<Msg>, ready: &Sender<Result<String
         other => anyhow::bail!("the output device's sample format {other} isn't supported"),
     };
     stream.play().context("starting the audio stream")?;
-    let _ = ready.send(Ok(description));
+    let _ = ready.send(Ok((description, ai_rate)));
 
     let start = Instant::now();
     let period = Duration::from_secs_f64(1.0 / refresh);
     let mut retraces: u64 = 0;
     let mut out = Vec::new();
+    let mut listener: Option<Sender<Played>> = None;
     loop {
         // Commands from the game, as its frames end.
         loop {
@@ -197,6 +215,7 @@ fn audio_thread(data: AudioData, rx: Receiver<Msg>, ready: &Sender<Result<String
                     ctx.apply(&ops);
                     applied += 1;
                 }
+                Ok(Msg::Listen(to)) => listener = Some(to),
                 Ok(Msg::Stop) | Err(std::sync::mpsc::TryRecvError::Disconnected) => return Ok(()),
                 Err(std::sync::mpsc::TryRecvError::Empty) => break,
             }
@@ -215,6 +234,11 @@ fn audio_thread(data: AudioData, rx: Receiver<Msg>, ready: &Sender<Result<String
             p.applied = applied;
         }
         view.1.notify_all();
+        if let Some(l) = &listener
+            && l.send((start + period.mul_f64(retraces as f64), out.clone())).is_err()
+        {
+            listener = None;
+        }
         {
             let mut s = shared.lock().unwrap();
             for f in out.chunks(2) {

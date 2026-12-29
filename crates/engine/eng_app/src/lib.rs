@@ -4,10 +4,14 @@
 //! - `ViewportTarget`: an offscreen `eng_render::Target` sized to the panel and shown as an
 //!   egui image (registered with egui's renderer once, then updated on resize).
 //! - `keyboard`: the default keyboard layout for the N64 pad (`eng_input::device::Keyboard`).
+//! - `show_tall`: a target of another shape than the panel, filling its height.
+//! - `record`: what the window shows and plays, into an .mp4 (docs/engine/RECORDING.md).
 //! - `save_png`: writes a readback, creating the folder.
 //!
 //! The fixed-step game loop with interpolated rendering lives with the game state for now
 //! (`oot_actors::world::World::advance`); it moves here when PlayState owns the frame.
+
+pub mod record;
 
 use std::path::Path;
 
@@ -83,6 +87,20 @@ impl ViewportTarget {
     pub fn target(&self) -> &Target {
         &self.inner.as_ref().expect("ViewportTarget::ensure first").0
     }
+}
+
+/// Shows the `size` picture `id` over all of what's left of `ui`, filling its height as the game's
+/// view does: a wider picture loses its sides, a narrower one has black beside it. Returns where
+/// it is.
+pub fn show_tall(ui: &mut egui::Ui, id: egui::TextureId, size: (u32, u32)) -> egui::Rect {
+    let (rect, _) = ui.allocate_exact_size(ui.available_size(), egui::Sense::hover());
+    let width = rect.height() * size.0 as f32 / size.1 as f32;
+    let seen = rect.width().min(width);
+    let half = seen / width.max(1.0) / 2.0;
+    let uv = egui::Rect::from_min_max(egui::pos2(0.5 - half, 0.0), egui::pos2(0.5 + half, 1.0));
+    ui.painter().rect_filled(rect, 0.0, egui::Color32::BLACK);
+    ui.painter().image(id, egui::Rect::from_center_size(rect.center(), egui::vec2(seen, rect.height())), uv, egui::Color32::WHITE);
+    rect
 }
 
 /// The keyboard as an N64 pad: WASD/arrows stick, Shift walk, Space A, E B, Q Z, R R, T L,

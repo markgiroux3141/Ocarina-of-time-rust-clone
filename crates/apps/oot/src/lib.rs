@@ -23,6 +23,7 @@ use std::time::Instant;
 use anyhow::{Context, Result};
 use eframe::egui;
 use eng_app::ViewportTarget;
+use eng_app::record::{Recorder, Sound};
 use eng_collision::bgcheck::CollisionContext;
 use eng_input::device::{PadConfig, Pads, merge};
 use eng_input::pad::PadState;
@@ -904,6 +905,7 @@ struct App {
     pads: Option<Pads>,
     pad_error: Option<String>,
     target: ViewportTarget,
+    recorder: Recorder,
     last: Instant,
     show_wire: bool,
     show_hud: bool,
@@ -964,6 +966,7 @@ impl App {
             pads,
             pad_error,
             target: ViewportTarget::default(),
+            recorder: Recorder::default(),
             last: Instant::now(),
             show_wire: false,
             // A game from the title screen starts as the game does, without the debug lines (F2).
@@ -1069,6 +1072,8 @@ impl eframe::App for App {
                 }
             }
         });
+        let place = self.world.scene.as_ref().map(|s| s.short_name().to_string()).unwrap_or_else(|| self.assets.place.clone());
+        self.recorder.keys(&ctx, &place);
         if ctx.input(|i| i.key_pressed(egui::Key::P)) {
             self.world.debug.placeholders = !self.world.debug.placeholders;
             self.assets.placeholders = self.world.debug.placeholders;
@@ -1166,7 +1171,10 @@ impl eframe::App for App {
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| {
             let avail = ui.available_size();
             let ppp = ui.ctx().pixels_per_point();
-            let (w, h) = (((avail.x * ppp) as u32).max(1), ((avail.y * ppp) as u32).max(1));
+            let window = (((avail.x * ppp) as u32).max(1), ((avail.y * ppp) as u32).max(1));
+            // Recorded, it's drawn at the video's size.
+            let video = self.recorder.size();
+            let (w, h) = video.unwrap_or(window);
             let id = self.target.ensure(&self.device, &self.render_state, w, h);
             let target = self.target.target();
             let depths = draw_frame(&mut self.renderer, &self.device, &self.queue, target, &mut self.assets, &mut self.scene, &self.world, &frame, self.show_wire);
@@ -1176,7 +1184,10 @@ impl eframe::App for App {
                 self.world.environment_graph_callback(&depths);
             }
             // The fills are in the frame (PlayState::draw_fills), under the HUD and messages.
-            let rect = ui.add(egui::Image::new((id, avail))).rect;
+            let audio = &self.audio;
+            self.recorder.frame(&self.device, &self.queue, target, || audio.as_ref().map(|a| Sound { rate: a.rate, pieces: a.listen() }));
+            let rect = if video.is_some() { eng_app::show_tall(ui, id, (w, h)) } else { ui.add(egui::Image::new((id, avail))).rect };
+            self.recorder.show(ui, rect);
 
             if self.show_hud && !self.world.is_file_select() {
                 let p = self.world.player();
@@ -1206,7 +1217,7 @@ impl eframe::App for App {
                      action {act:?} ({dec})  anim {anim} @{frame:.1}\n\
                      pos ({x:.1}, {y:.1}, {z:.1})  speed {spd:.2}  vy {vy:.2}  {ground}\n\
                      input: {dev}\n  stick ({sx:+}, {sy:+}) [{btns}]  raw buttons held {raw:?}\n{audio}\n\
-                     WASD/arrows stick, Shift walk, Space A, E B (sword), Q Z-target, J/L C-left/right, F1 collision, F3 camera, F4 foot IK, F5 reset, P placeholders, Tab age, Backspace respawn/void out",
+                     WASD/arrows stick, Shift walk, Space A, E B (sword), Q Z-target, J/L C-left/right, F1 collision, F3 camera, F4 foot IK, F5 reset, F8 record, P placeholders, Tab age, Backspace respawn/void out",
                     place = self.world.scene.as_ref().map(|s| s.short_name().to_string()).unwrap_or_else(|| self.assets.place.clone()),
                     cam = self.world.camera_kind,
                     age = if p.adult { "adult" } else { "child" },

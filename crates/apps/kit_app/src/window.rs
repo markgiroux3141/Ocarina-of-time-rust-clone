@@ -5,6 +5,7 @@ use std::time::Instant;
 use anyhow::Result;
 use eframe::egui;
 use eng_app::ViewportTarget;
+use eng_app::record::{Recorder, Sound};
 use eng_input::device::{PadConfig, Pads, merge};
 use eng_render::Renderer;
 use kit_play::PlayExt;
@@ -17,7 +18,7 @@ use crate::session::{Session, Start};
 const LOOK_EVERY: f32 = 0.5;
 
 const KEYS: &str = "WASD stick (Shift walks), Space A, E B, Q target, R shield, J K L I the C buttons, Enter pause\n\
-    F1 collision, F2 this, F5 start again, F9 the saved game, F6 copy where Link stands (for place.json), Tab child or adult, Backspace back to the entrance";
+    F1 collision, F2 this, F5 start again, F8 record a video (F8 again stops), F9 the saved game, F6 copy where Link stands (for place.json), Tab child or adult, Backspace back to the entrance";
 
 struct App {
     device: wgpu::Device,
@@ -28,6 +29,7 @@ struct App {
     session: Session,
     pads: Option<Pads>,
     target: ViewportTarget,
+    recorder: Recorder,
     /// Held: dropping it stops the sound.
     audio: Option<eng_audio::output::AudioOutput>,
     last: Instant,
@@ -45,7 +47,7 @@ impl App {
         let pads = Pads::new(PadConfig::find(&std::env::current_dir()?, "oot.toml")).map_err(|e| log::warn!("no pad: {e:#}")).ok();
         let audio = sound.then(|| pack.audio_data().and_then(eng_audio::output::AudioOutput::start)).and_then(|r| r.map_err(|e| log::warn!("no sound: {e:#}")).ok());
         let now = Instant::now();
-        Ok(App { device, queue, render_state, renderer, gfx, session, pads, target: ViewportTarget::default(), audio, last: now, looked: now, show_wire: false, show_info: false })
+        Ok(App { device, queue, render_state, renderer, gfx, session, pads, target: ViewportTarget::default(), recorder: Recorder::default(), audio, last: now, looked: now, show_wire: false, show_info: false })
     }
 
     fn keys(&mut self, ctx: &egui::Context) {
@@ -135,6 +137,7 @@ impl eframe::App for App {
         }
         self.session.play.poll(merge(self.pads.as_ref().and_then(|p| p.state()), &eng_app::keyboard(&ctx)));
         self.keys(&ctx);
+        self.recorder.keys(&ctx, &self.session.project.info.name);
         if self.looked.elapsed().as_secs_f32() >= LOOK_EVERY {
             self.looked = now;
             if self.session.keep_up() {
@@ -147,7 +150,10 @@ impl eframe::App for App {
         egui::CentralPanel::default().frame(egui::Frame::NONE).show(ui, |ui| {
             let avail = ui.available_size();
             let ppp = ui.ctx().pixels_per_point();
-            let (w, h) = (((avail.x * ppp) as u32).max(1), ((avail.y * ppp) as u32).max(1));
+            let window = (((avail.x * ppp) as u32).max(1), ((avail.y * ppp) as u32).max(1));
+            // Recorded, it's drawn at the video's size.
+            let video = self.recorder.size();
+            let (w, h) = video.unwrap_or(window);
             let id = self.target.ensure(&self.device, &self.render_state, w, h);
             let depths = draw_frame(&mut self.renderer, &self.device, &self.queue, self.target.target(), &mut self.gfx, &self.session.play, &frame, self.show_wire);
             // Environment_GraphCallback: the depths under the sun and the glowing lights, for the
@@ -155,7 +161,10 @@ impl eframe::App for App {
             if let Some(d) = depths {
                 self.session.play.environment_graph_callback(&d);
             }
-            let rect = ui.add(egui::Image::new((id, avail))).rect;
+            let audio = &self.audio;
+            self.recorder.frame(&self.device, &self.queue, self.target.target(), || audio.as_ref().map(|a| Sound { rate: a.rate, pieces: a.listen() }));
+            let rect = if video.is_some() { eng_app::show_tall(ui, id, (w, h)) } else { ui.add(egui::Image::new((id, avail))).rect };
+            self.recorder.show(ui, rect);
             let text = self.text();
             if !text.is_empty() {
                 let painter = ui.painter_at(rect);

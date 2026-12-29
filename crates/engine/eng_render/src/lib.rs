@@ -11,6 +11,7 @@
 //! - `lists`: drawing submitted OPA/XLU lists, with the mesh cache.
 //! - `portrait`: a picture rendered before the frame and drawn in it as a texture.
 //! - `probe`: some pixels of a frame's depth read back (`eng_gfx::DrawLists::depth_probes`).
+//! - `video`: a target's frames read back for a video encoder, without waiting for them.
 
 use std::collections::HashMap;
 
@@ -24,6 +25,7 @@ mod passes;
 mod pipelines;
 mod portrait;
 mod probe;
+pub mod video;
 mod vis_mono;
 mod view;
 
