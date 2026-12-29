@@ -18,6 +18,8 @@
 //! - A material with a second texture (`file2`, the ground under a dirt path) blends it in by the
 //!   vertices' weights (the object's `alpha`), two cycles as Kokiri's own ground:
 //!   (TEXEL1 - TEXEL0) x SHADE_ALPHA + TEXEL0, then x SHADE.
+//! - A material with `"scroll": [u, v]` flows: so many 256ths of its picture an update, right and
+//!   down. Up to eight different ones, on segments 8 to 15 as the original's scenes have theirs.
 //!
 //! - A place of several rooms has them all here, each object with its `room` (0 left out). Each
 //!   becomes a room of its own with only the textures it uses; their collision is one, as the
@@ -100,7 +102,12 @@ pub struct Model {
     /// what the place is like when it doesn't say.
     pub theme: Option<String>,
     pub plays: Dynamics,
+    /// How its flowing materials flow: 256ths of a picture an update, by segment from 8.
+    pub scrolls: Vec<[i32; 2]>,
 }
+
+/// How many ways of flowing a place's materials can have between them (segments 8 to 15).
+const MAX_SCROLLS: usize = 8;
 
 /// How a level plays (`level.json`'s `game`, the editor's Level settings), for what its place
 /// leaves out: the scene it starts from, and changes to that.
@@ -210,6 +217,8 @@ struct Mat {
     cull: CullMode,
     decal: bool,
     alpha: u8,
+    /// Which of the model's `scrolls` moves it.
+    scroll: Option<usize>,
 }
 
 impl Mat {
@@ -220,7 +229,9 @@ impl Mat {
     /// Puts it in `d`, with its pictures.
     fn list(&self, d: &mut DrawList) -> usize {
         let [a, b] = [0, 1].map(|k| self.images[k].as_ref().map(|i| d.intern_texture(i.hash, || i.clone())));
-        d.intern_material(material(a.unwrap_or(0), b, self.wrap[0], self.wrap[1], self.blend, self.cull, self.decal))
+        let mut m = material(a.unwrap_or(0), b, self.wrap[0], self.wrap[1], self.blend, self.cull, self.decal);
+        m.uv_dyn[0] = self.scroll.map(|i| eng_gfx::DynTile { segment: 8 + i as u8, tile: 0, uls: 0, ult: 0, width: 64, height: 64 });
+        d.intern_material(m)
     }
 }
 
@@ -293,6 +304,7 @@ pub fn read(dir: &Path) -> Result<Model> {
 
     // materials: textures, how they wrap and blend
     let mut mats: Vec<Mat> = vec![];
+    let mut scrolls: Vec<[i32; 2]> = vec![];
     let mut open_image = |key: &str, m: &Value| {
         let file = dir.join(m[key].as_str().unwrap_or(""));
         match image::open(&file) {
@@ -312,6 +324,13 @@ pub fn read(dir: &Path) -> Result<Model> {
             _ => (BlendMode::Opaque, 255),
         };
         let cull = if m["cull"].as_str() == Some("none") { CullMode::None } else { CullMode::Back };
+        let scroll = m["scroll"].as_array().map(|a| [0, 1].map(|k| a.get(k).and_then(Value::as_i64).unwrap_or(0) as i32));
+        let scroll = scroll.map(|s| {
+            scrolls.iter().position(|&t| t == s).unwrap_or_else(|| {
+                scrolls.push(s);
+                scrolls.len() - 1
+            })
+        });
         mats.push(Mat {
             images: [Some(picture(img)), img2.map(picture)],
             wrap: ["wrap_u", "wrap_v"].map(|k| wrap(m[k].as_str().unwrap_or(""))),
@@ -319,8 +338,10 @@ pub fn read(dir: &Path) -> Result<Model> {
             cull,
             decal: m["decal"].as_bool() == Some(true),
             alpha,
+            scroll,
         });
     }
+    ensure!(scrolls.len() <= MAX_SCROLLS, "{name}: {} different scrolls, and a place has at most {MAX_SCROLLS}", scrolls.len());
     let roles: Vec<String> = j["surfaces"].as_array().map(|a| a.iter().map(|s| s.as_str().unwrap_or("").to_string()).collect()).unwrap_or_default();
 
     // geometry, collision and ponds
@@ -512,7 +533,7 @@ pub fn read(dir: &Path) -> Result<Model> {
         [x, y, z] => Vec3::new(*x, *z, -*y),
         _ => Vec3::new(mid.x, y, mid.z),
     };
-    Ok(Model { name, rooms, collision, start: (spawn, -0x8000), triangles, notes, theme, plays })
+    Ok(Model { name, rooms, collision, start: (spawn, -0x8000), triangles, notes, theme, plays, scrolls })
 }
 
 /// Connected patches of water triangles (sharing corners): their (x, z) bounds and surface height.

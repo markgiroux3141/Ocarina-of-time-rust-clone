@@ -18,6 +18,7 @@ class Place:
     mirror_in = 'blackwater'
     shade = {}          # name: a light of its own for what's called so
     aside = None        # something slow to make beside the painting; extra gets it
+    make = None         # makes its shape all by itself, in place of rooms (underfield)
     extra = None        # (out, what aside made): what's drawn that isn't rooms or meshes
     def __init__(s, **k):
         for a in k: assert hasattr(Place, a), a

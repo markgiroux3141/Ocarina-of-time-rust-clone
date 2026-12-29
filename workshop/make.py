@@ -18,5 +18,5 @@ if __name__ == '__main__':
 sys.path[:0] = [os.path.join(SHOP, 'craft'), os.path.join(SHOP, os.environ['WORKSHOP_WORLD'])]
 import build, place      # the processes that help come through here too
 if __name__ == '__main__':
-    if not things: build.shape()
+    if not things: (build.PLACE.make or build.shape)()
     build.PLACE.write()

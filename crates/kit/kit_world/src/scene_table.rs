@@ -208,6 +208,27 @@ pub fn gfx_two_tex_scroll_prim_color(tile1: u32, x1: u32, y1: u32, width1: i32, 
     dl
 }
 
+/// What the draw config of a place with flowing materials of its own starts with. After it, how
+/// each of segments 8 to 15 scrolls: `3,-12;0,40`, in 256ths of the picture an update.
+pub const OWN_SCROLLS: &str = "own:";
+
+/// The draw config's name for a place's own `scrolls` (`place_model::Model::scrolls`).
+pub fn own_scrolls_name(scrolls: &[[i32; 2]]) -> String {
+    let each: Vec<String> = scrolls.iter().map(|[u, v]| format!("{u},{v}")).collect();
+    format!("{OWN_SCROLLS}{}", each.join(";"))
+}
+
+/// The segments' values for `own_scrolls_name`'s scrolls: a tile 64 wide has 256 quarter texels, so
+/// one repeat of the picture is 256 whatever its size is.
+fn own_scrolls(s: &str, frames: u32) -> [SegmentValues; 2] {
+    let mut v = SegmentValues::default();
+    for (i, one) in s.split(';').enumerate().take(8) {
+        let mut at = one.split(',').map(|n| (n.parse::<i64>().unwrap_or(0) * frames as i64).rem_euclid(256) as u16);
+        v.tiles[8 + i][0] = Some((at.next().unwrap_or(0), at.next().unwrap_or(0)));
+    }
+    [v.clone(), v]
+}
+
 /// `Scene_DrawConfigDefault`: `sDefaultDisplayList` into both buffers, no segments.
 fn draw_config_default(_st: &mut DrawConfigState, _b: &mut Buffers) {}
 
@@ -1136,10 +1157,30 @@ pub fn ported() -> impl Iterator<Item = &'static str> {
 /// or `None` if `sdc` isn't ported. `st.room_unk_74` carries the config's state to the next
 /// frame.
 pub fn segment_values(sdc: &str, st: &mut DrawConfigState) -> Option<[SegmentValues; 2]> {
+    if let Some(s) = sdc.strip_prefix(OWN_SCROLLS) {
+        return Some(own_scrolls(s, st.gameplay_frames));
+    }
     let f = PORTED.iter().find(|(n, _)| *n == sdc)?.1;
     st.distortion = None;
     st.segment_matrix = None;
     let mut b = Buffers::default();
     f(st, &mut b);
     Some(b.values())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_places_own_water_flows() {
+        let name = own_scrolls_name(&[[0, 40], [-3, 0]]);
+        assert_eq!(name, "own:0,40;-3,0");
+        let mut st = DrawConfigState { gameplay_frames: 7, ..Default::default() };
+        let [opa, xlu] = segment_values(&name, &mut st).unwrap();
+        assert_eq!(opa, xlu);
+        assert_eq!(xlu.tiles[8][0], Some((0, 280 - 256)));
+        assert_eq!(xlu.tiles[9][0], Some((256 - 21, 0)));
+        assert_eq!(xlu.tiles[10][0], None);
+    }
 }

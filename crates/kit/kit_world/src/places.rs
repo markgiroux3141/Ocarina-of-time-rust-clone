@@ -49,6 +49,16 @@ const WALKING_IN: i16 = 0x0FFF;
 /// `PLAYER_START_MODE_BLUE_WARP`: coming down out of the air.
 pub(crate) const BY_BLUE_WARP: i16 = 0x02FF;
 
+/// The draw config of a place: that of the original's it has the shape of, or its own model's, which
+/// makes its water flow.
+fn draw_config(of: Option<&str>, model: Option<&Model>) -> String {
+    match (of, model) {
+        (Some(o), _) => o.to_string(),
+        (None, Some(m)) if !m.scrolls.is_empty() => crate::scene_table::own_scrolls_name(&m.scrolls),
+        _ => "SDC_DEFAULT".to_string(),
+    }
+}
+
 /// The scene file a place goes by among the pack's records (`GamePack::scene` wants them to end so).
 fn file_of(place: &str) -> String {
     format!("place_{place}_scene")
@@ -395,6 +405,8 @@ impl World {
         match item {
             ITEM_SWORD_KOKIRI..=ITEM_SWORD_BIGGORON => s.equip_from_pause_menu(EQUIP_TYPE_SWORD, (item - ITEM_SWORD_KOKIRI) as u16 + 1),
             ITEM_SHIELD_DEKU..=ITEM_SHIELD_MIRROR => s.inventory_change_equipment(EQUIP_TYPE_SHIELD, (item - ITEM_SHIELD_DEKU) as u16 + 1),
+            ITEM_TUNIC_KOKIRI..=ITEM_TUNIC_ZORA => s.inventory_change_equipment(EQUIP_TYPE_TUNIC, (item - ITEM_TUNIC_KOKIRI) as u16 + 1),
+            ITEM_BOOTS_KOKIRI..=ITEM_BOOTS_HOVER => s.inventory_change_equipment(EQUIP_TYPE_BOOTS, (item - ITEM_BOOTS_KOKIRI) as u16 + 1),
             _ => {
                 // (a bag comes with what goes in it, and that's what a C button takes)
                 let item = if (ITEM_BOMB_BAG_20..=ITEM_BOMB_BAG_40).contains(&item) { ITEM_BOMB } else { item };
@@ -503,13 +515,13 @@ impl World {
             }
         }
         let paths: Vec<Walk> = place.paths.values().map(|p| Walk { points: p.iter().map(|q| q.map(|c| c.round() as i16)).collect() }).collect();
-        let draw_config = of.map_or("SDC_DEFAULT", |o| &o.draw_config);
+        let draw_config = draw_config(of.map(|o| o.draw_config.as_str()), model.as_ref());
         self.write(id, model.as_ref(), &Sources { shape: of, start, look, music }, &spawns, &paths, &objects, settings)?;
 
         let assets = Arc::get_mut(&mut self.assets).context("the tables are in use")?;
         let t = &mut assets.scenes;
         let scene_id = FIRST_PLACE + t.scenes.len() as u16;
-        t.scenes.push(SceneEntry { id: scene_id, file: file_of(id), enum_name: String::new(), draw_config: draw_config.into(), title_file: String::new() });
+        t.scenes.push(SceneEntry { id: scene_id, file: file_of(id), enum_name: String::new(), draw_config, title_file: String::new() });
         self.places.push(id.into());
         for (i, Start { name, .. }) in spawns.iter().enumerate() {
             let e = FIRST_ENTRANCE as usize + t.entrances.len();
@@ -579,7 +591,7 @@ impl World {
                 ..of.unwrap_or(s).clone()
             });
         }
-        let draw_config = shape.as_ref().map_or("SDC_DEFAULT", |o| &o.draw_config).to_string();
+        let draw_config = draw_config(shape.as_ref().map(|o| o.draw_config.as_str()), model);
         let scene = SceneData { name: name.clone(), id: FIRST_PLACE + self.assets.scenes.scenes.len() as u16, draw_config, layers };
         self.records.put(&keys::scene(&name), &scene)?;
         if let Some(o) = &shape {

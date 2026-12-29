@@ -73,6 +73,19 @@ the floor, what's above it, where feet go.
 them somewhere. [clay.py](craft/clay.py) is for what's soft: shapes that melt into each other. `gullet/bearers.py` and `gullet/diners.py` are made with it.
 What they wear is in [pics.py](craft/pics.py).
 
+### Land out of doors
+
+[land.py](craft/land.py) paints ground and rock, [rays.py](craft/rays.py) finds out what's in the sun ([ADR 0122](../docs/adr/0122-land-out-of-doors-and-flowing-water.md)). `underfield/` is made with
+them, by a function of its own (`Place(make=…)`) in place of rooms. **Here x is east and z south, as in the game;** nothing is mirrored.
+
+| Word | Does |
+|---|---|
+| `Sheet(points, light)` | A piece of ground or wall: for each texel its place, slope, sun and sky. `show(colour, height, wet)` gives the picture |
+| `lay`, `over(a, b, mask)`, `swatches` | Grass, moss, litter, dirt, sand, gravel, cobbles, … and one over another, by their heights, so grass stands up between stones |
+| `noise`, `cells`, `along`, `curve` | Chance and cracks in the world's own space; how far it is to a way or a brook |
+| `Light(solid, leaves, sun=…)` | The sun and the sky, and what stands in their way. `at(points, normals)` for the corners of a thing |
+| `Level(folder)` | Writes it. `mat(…, scroll=(0, 6))` makes a picture flow |
+
 ### Painting over a room from the editor
 
 [over.py](craft/over.py) takes a place the editor built and gives chosen rooms pictures of their own. The shape, what's bumped into, the doors and the things stay as
@@ -87,5 +100,11 @@ squares, a carpet, joists, planks, brick, wet flags, and dark water.
 - A running jump carries Link about 160. Platforms 200 apart and 110 wide work.
 - What Link can strike begins at a figure's own height. For something that hangs, put an invisible figure on the floor under it.
 - A model on a figure is drawn half a turn round; `model` and `solid_model` see to it.
+- Link only climbs what stands upright, to about one degree, whatever its surface. On rock that leans, put ivy or a ladder in front of it.
+- Rock that was carved and thinned has round edges, and off those Link slides instead of jumping. Lay planks or a slab with a sharp edge where he's to jump.
+- To catch hold of a platform he needs an upright side some 40 deep under its edge, not the thickness of a plank. Brushing a wall as he runs, he doesn't jump.
+- Paint from the triangles that are drawn, not from the finer shape they came from: points behind the drawn wall lie in its own shade, and come out as dark blotches.
+- In a script `me:get("on")` is 1 or 0, and 0 counts as true in Luau: write `me:get("on") == 1`.
+- `kit play … --pad` can shoot, talk and climb without a window, and a script's `print` says where Link is. That finds what a picture doesn't.
 - Ask of every room whether Link can be seen in it and what he can do there. The first try is always too dark, too bright or too full.
 - Try each jump and each door with `look.py` and buttons, and give every room a start of its own to test it from.
