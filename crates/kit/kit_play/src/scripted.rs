@@ -26,11 +26,12 @@ use kit_script::{Script, Value};
 use kit_world::actor::{
     ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_HOSTILE, ACTOR_FLAG_TALK, ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED, ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor, UPDBGCHECKINFO_FLAG_0, UPDBGCHECKINFO_FLAG_2,
 };
-use kit_world::actor_ctx::{ACTORCAT_BG, ACTORCAT_ENEMY, ACTORCAT_NPC, ActorImpl, PLAYER_STATE1_10, actor_set_player_knockback_small, audio_play_actor_sfx2};
+use kit_world::actor_ctx::{ACTORCAT_BG, ACTORCAT_ENEMY, ACTORCAT_NPC, ActorImpl, Handling, PLAYER_STATE1_10, actor_set_player_knockback_small, audio_play_actor_sfx2};
 use kit_world::camera::f_atan2f;
 use kit_world::collision_check::*;
 use kit_world::conversation::script_message;
 use kit_world::get_item::{actor_has_parent, offer_get_item_range};
+use kit_world::interface::{DO_ACTION_CHECK, DO_ACTION_CLIMB, DO_ACTION_DROP, DO_ACTION_ENTER, DO_ACTION_GRAB, DO_ACTION_OPEN, DO_ACTION_SPEAK, DO_ACTION_STOP};
 use kit_world::item_names;
 use kit_world::message::*;
 use kit_world::npc::{offer_talk_default, offer_talk_range, process_talk_request};
@@ -162,6 +163,18 @@ enum Model {
     },
 }
 
+/// What the A button can say beside it (`me:button`).
+const BUTTONS: [(&str, u16); 8] = [
+    ("speak", DO_ACTION_SPEAK),
+    ("open", DO_ACTION_OPEN),
+    ("check", DO_ACTION_CHECK),
+    ("grab", DO_ACTION_GRAB),
+    ("enter", DO_ACTION_ENTER),
+    ("climb", DO_ACTION_CLIMB),
+    ("drop", DO_ACTION_DROP),
+    ("stop", DO_ACTION_STOP),
+];
+
 /// Where what it's saying is.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub enum Speech {
@@ -201,6 +214,8 @@ pub struct Scripted {
     pub listening: bool,
     /// The talk is over, but he may not have noticed: he puts away what's in his hands first.
     leaving: bool,
+    /// What the A button says beside it; none: "Speak".
+    button: Option<u16>,
     gift: Gift,
     /// Its script's `on_start` has been called.
     begun: bool,
@@ -259,6 +274,7 @@ impl Scripted {
             answer: None,
             listening: false,
             leaving: false,
+            button: None,
             gift: Gift::None,
             begun: false,
             foe,
@@ -514,6 +530,12 @@ impl Scripted {
                 let at = if let None | Some(Value::Nothing) = a.get(1) { self.actor.world_pos } else { point(a.get(1))? };
                 let size = if let None | Some(Value::Nothing) = a.get(2) { 1.0 } else { number(a.get(2), "how big, 1 for as usual")? };
                 self.effect(play, name, at, size.clamp(0.05, 20.0) as f32)
+            }
+            "button" => {
+                let word = text(a.first(), "what the A button says, such as \"open\"")?;
+                let known = BUTTONS.iter().find(|b| b.0 == word).ok_or_else(|| unknown("word for the A button", word, BUTTONS.iter().map(|b| &b.0)))?;
+                self.button = Some(known.1);
+                Ok(Value::Nothing)
             }
             "link_on" => Ok(Value::YesNo(self.bg != BG_ACTOR_MAX && play.col.dyna.interact_flag(self.bg, DYNA_INTERACT_PLAYER_ON_TOP))),
             "drop" => {
@@ -795,6 +817,9 @@ fn unknown<'a>(what: &str, name: &str, names: impl Iterator<Item = &'a &'static 
 }
 
 impl ActorImpl for Scripted {
+    fn handling(&self) -> Handling {
+        Handling { offers: self.button, ..Default::default() }
+    }
     fn name(&self) -> &'static str {
         self.thing.kind.prefab.name
     }

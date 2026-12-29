@@ -1,0 +1,45 @@
+"""Houses for where it never rains."""
+from buildings.parts import *
+def mud(b, W, D, y0, y1, at=(0, 0), door=False, skin='adobe', round_=16., batter=.06, lip=10., **k):
+    """a block of mud brick with soft edges, W and D half its size. door: a hole in the middle of its front, 60 by 100. lip: how deep its roof lies behind its rim"""
+    n = 5.5; H = y1 - y0; X, Z = at
+    def r(a, v): c, s = np.abs(np.cos(a)), np.abs(np.sin(a)); return ((c / D) ** n + (s / W) ** n) ** (-1 / n) * (1 + batter * (v - .5))
+    top = lambda a, v: r(a, v) - round_ * .5 * np.clip(1 - v * H / round_, 0, 1) ** 2; q = np.arctan2(31, D) / (2 * np.pi); cor = np.arctan2(W, D) / (2 * np.pi); us = np.unique(np.round(np.concatenate([.5 + s * np.array([0, q, cor - .035, cor - .012, cor + .012, cor + .035, .25, .25 + (.25 - cor) * .5, .5 - cor - .0, .5]) for s in (-1, 1)] + [[0, 1, 1 - cor - .02, cor + .02 - .04 * 0]]), 5)); us = us[(us >= 0) & (us <= 1)]; dv = 1 - 100 / H if door else .5; vs = np.unique([0, 4 / H, 10 / H, 18 / H, (dv + .1) / 2, dv, (1 + dv) / 2, 1])
+    b.tube([(X, y1, Z), (X, y0, Z)], top, skin, us=us, vs=vs, skip=((.5 - q * .98, .5 + q * .98, dv, 1.),) if door else (), solid='wall', rough=lambda P: 2.2 * noise_(P, 46, 4), **k); R = lambda a: r(a, 0 * a) - round_ * .5
+    b.disc((X, y1 - lip, Z), (0, 1, 0), lambda a: R(a), skin, sides=28, solid='dirt', **k); b.tube([(X, y1 + .5, Z), (X, y1 - lip, Z)], lambda a, v: R(a) - 5 * v, skin, 28, inward=True, vs=(0, 1), solid='wall', **k); b.tube([(X, y1 + .5, Z), (X, y1 - .5, Z)], lambda a, v: R(a) + 1, skin, 28, vs=(0, 1), **k); return b
+def vigas(b, W, D, y, n=6, at=(0, 0), side=0, out=17, r=6):
+    """the ends of the roof's beams, sticking out"""
+    for x in np.linspace(-W + 18, W - 18, n): b.tube([(at[0] + x, y, at[1] + D + out + b.r.uniform(-4, 4)), (at[0] + x, y, at[1] + D - 8)], r * b.r.uniform(.85, 1.1), 'bark', 8, up=(0, 1, 0), caps=(1, 0), pal='pale', size=5.)
+    return b
+def awning(b, x0, x1, y0, y1, z0, z1, cols, posts=True, sag=9):
+    """striped cloth on two poles"""
+    f = lambda u, v: np.stack([x0 + (x1 - x0) * u, y0 + (y1 - y0) * v - sag * np.sin(np.pi * v) - (4 + 5 * v) * np.abs(np.sin(np.pi * u * 2)) , z0 + (z1 - z0) * v], -1); L = np.hypot(z1 - z0, y1 - y0); k = dict(cols=cols, wide=20., dirt=.5); b.patch(f, (x1 - x0, L), ('cloth', k), 10, 5, solid=None); b.patch(lambda u, v: f(1 - u, v), (x1 - x0, L), ('cloth', {**k, 'cols': cols[::-1]}), 10, 5); g = lambda u, v: f(u, np.ones_like(v)) - v[..., None] * vec(0, 1, 0) * (9 + 5 * np.abs(np.sin(u * np.pi * (x1 - x0) / 20)))[..., None]; b.patch(g, (x1 - x0, 13), ('cloth', k), 24, 1, two=False); b.patch(lambda u, v: g(1 - u, v), (x1 - x0, 13), ('cloth', k), 24, 1)
+    if posts: [b.beam((x, y1 + 5, z1 - 2), (x + b.r.uniform(-3, 3), 0, z1 + 2), 6, pal='bleached', solid='wall_nograb', n=3, bend=0) for x in (x0 + 5, x1 - 5)]
+    return b
+def adobe():
+    """mud brick, three boxes high; up the ladder there's a roof to sit on"""
+    b = Build(51); W, D, H = 138, 104, 150; mud(b, W, D, 0, H, door=True); vigas(b, W, D, H - 26, 7); X2, Z2 = -44, -30; mud(b, 78, 62, H - 14, H + 104, at=(X2, Z2)); vigas(b, 78, 62, H + 84, 4, at=(X2, Z2)); mud(b, 62, 74, 0, 96, at=(W + 44, -18)); vigas(b, 62, 74, 76, 3, at=(W + 44, -18)); blue = 'planks'
+    b.frame((0, 0, D)); framed(b, thick=10, out=5, deep=16, skin=('paint', dict(col='#2f7484')), lintel=7); b.frame(); b.doorway((0, 0, D + 2), step=6)
+    q = ('paint', dict(col='#2f7484')); window(b, (-88, 58, D + 1.5), 0, 30, 36, 'bleached', shutters=q); window(b, (88, 58, D + 1.5), 0, 30, 36, 'bleached', shutters=q); window(b, (X2, H + 28, Z2 + 63), 0, 28, 34, 'bleached', shutters=q); window(b, (W + 44, 34, 57), 0, 26, 30, 'bleached'); window(b, (-W - 1, 60, 10), -90, 28, 34, 'bleached')
+    awning(b, -52, 52, 124, 106, D + 3, D + 66, ('#94352a', '#d2bd94')); ladder(b, 112, D + 13, 0, H, 30, lean=7, pal='bleached'); b.flat((90, H + 1, D - 34), (44, 0, 0), (0, 0, 46), 'dirt_', draw=False, solid='dirt'); awning(b, 34, 122, H + 74, H + 62, -88, -14, ('#2f6474', '#cdb88c'), posts=False)
+    for x, z, y0 in ((37, -18, H + 62), (119, -18, H + 62), (37, -86, H + 74), (119, -86, H + 74)): b.beam((x, y0 + 4, z), (x, H - 12, z), 5, pal='bleached')
+    # rugs over the edge, water jars, a bench of mud, what's drying
+    for x, c in ((60, ('#8a2f28', '#d0a858', '#2f5a66')), (X2 + 30, ('#c08a3c', '#7a2c28'))): y, z = (H + 1, D - 7) if x == 60 else (H + 105, Z2 + 57); b.patch(lambda u, v, x=x, y=y, z=z: np.stack([x - 17 + 34 * u, y + 1.2 - np.maximum(v * 62 - 14, 0), z + np.minimum(v * 62, 14) + np.clip(v * 62 - 14, 0, 40) * .06 + 1], -1), (34, 62), ('cloth', dict(cols=c, wide=9., along='v', fold=.4)), 2, 6)
+    mud(b, 40, 13, 0, 22, at=(-90, D + 15), lip=0., round_=8); [pot(b, x, z, 0, s, ('#3a2010', '#7a4a2c', '#b07a4e', '#d4a472', '#eccaa0')) for x, z, s in ((-128, D + 26, 1.15), (-146, D + 6, .85), (84, D + 24, 1.), (64, D + 20, .7), (W + 90, 72, 1.2))]; pot(b, 14, -60, H - 10, .9); [b.tube([(x, H - 34, D + 13), (x, H - 62, D + 14)], [2, 5], ('cap', dict(spots=0)), 5) for x in (-70, -62, -54)]
+    lantern(b, (46, 100, D + 30), 3, .8, '#ffa040'); b.beam((X2 - 40, H + 160, Z2), (X2 - 40, H + 94, Z2), 4, pal='bleached'); b.patch(lambda u, v: np.stack([X2 - 40 + 46 * u, H + 158 - 22 * v * (1 - .7 * u) - 11 * u * .7 + 3 * np.sin(u * 7), Z2 + 7 * np.sin(u * 6)], -1), (46, 22), ('cloth', dict(cols=('#94352a',))), 8, 1, two=True); return b
+def tent():
+    """for people who won't be here next month"""
+    b = Build(53); n = 10; R = 172; H = 92; sc = lambda a, v: 1 + .045 * np.cos(n * a) * np.clip(v * 1.6, 0, 1); cols = ('#702a22', '#bfa678', '#702a22', '#bfa678', '#96682c', '#bfa678'); k = dict(wide=14., cols=cols, dirt=.55)
+    b.turned([(7, 262), (20, 232), (46, 190), (88, 146), (136, 112), (R + 12, H + 4)], ('cloth', {**k, 'wide': 16.}), 40, wob=sc, solid='wood', dens=1.); b.turned([(R + 12, H + 4), (R + 13, H - 6), (R + 12, H - 18)], ('cloth', dict(cols=('#b07a30', '#6e241e'), wide=17.)), 40, wob=lambda a, v: 1.045 + .006 * np.cos(40 * a)); b.turned([(R + 10, H - 18), (R - 6, H + 2), (120, 118)], ('cloth', dict(cols=('#6e241e',))), 40, wob=lambda a, v: 1.03 + 0 * a)
+    gap = np.arctan2(33, R) / (2 * np.pi); us = np.unique(np.concatenate([np.linspace(0, .5 - gap, 16), np.linspace(.5 + gap, 1, 16)])); b.tube([(0, H + 6, 0), (0, 0, 0)], lambda a, v: (R + 5 * v) * (1 + .02 * np.cos(n * a)), ('cloth', dict(cols=('#c8b084', '#b99c6c'), wide=34., dirt=.8)), us=us, vs=(0, .5, 1), skip=((.5 - gap, .5 + gap, -1, 2),), solid='wall_nograb')
+    # the way in: a porch of cloth on two poles, the flaps drawn aside
+    z0, z1 = R - 16, R + 74; f = lambda s: (lambda u, v: np.stack([s * (52 * v), 128 - 34 * v - 5 * np.sin(np.pi * v) - 6 * np.sin(np.pi * u), (z0 - 20) + (z1 - z0 + 20) * u], -1)); [b.patch((lambda u, v, s=s: f(s)(u if s < 0 else 1 - u, v)) , (110, 62), ('cloth', dict(cols=cols[:2], wide=18.)), 6, 4) for s in (-1, 1)]; [b.patch((lambda u, v, s=s: f(s)(1 - u if s < 0 else u, v)), (110, 62), ('cloth', dict(cols=('#6e241e',))), 6, 4) for s in (-1, 1)]
+    for s in (-1, 1): b.beam((s * 48, 104, z1 - 3), (s * 48, 0, z1 - 1), 6, pal='bleached', solid='wall_nograb'); b.patch(lambda u, v, s=s: np.stack([s * (33 + 15 * np.sin(np.pi * v * .5) * (1 - .0 * u) - 3 * np.sin(u * 12)), 104 * (1 - v), z0 + 12 + 26 * u * (1 - .55 * np.sin(np.pi * v)) + 2 * np.sin(u * 9)], -1), (30, 104), ('cloth', dict(cols=('#8c2f26', '#d6c096'), wide=8.)), 6, 5, two=True)
+    b.beam((0, 131, z1 + 3), (0, 122, z0 - 30), 5, pal='bleached'); b.doorway((0, 0, R + 1), open_=True, step=26, dark=('cloth', dict(cols=('#3a1512', '#2c100e'), wide=10.)))
+    b.flat((-34, 1.6, R + 4), (68, 0, 0), (0, 0, 120), ('cloth', dict(cols=('#7a2620', '#c89a48', '#2f5a66', '#c89a48', '#7a2620', '#d2bd94'), wide=11., along='v', fold=.1, dirt=.3)), solid='dirt', dens=1.5)
+    for i in range(n):        # ropes and pegs
+        a = 2 * np.pi * (i + .0) / n
+        if abs(a) < .3 or abs(a - 2 * np.pi) < .3: continue
+        d = vec(np.sin(a), 0, np.cos(a)); b.beam(d * (R + 18) + vec(0, H + 2, 0), d * (R + 84) + vec(0, 3, 0), 1.8, skin='rope', ends=(0, 0)); b.beam(d * (R + 82) + vec(0, 14, 0), d * (R + 88) + vec(0, -4, 0), 5, pal='bleached')
+    b.beam((0, 306, 0), (0, 240, 0), 5, pal='bleached'); b.tube([(0, 262, 0), (0, 252, 0)], [8, 11], ('cloth', dict(cols=('#b07a30',))), 8); b.patch(lambda u, v: np.stack([58 * u, 304 - 26 * v * (1 - u) - 12 * u + 4 * np.sin(u * 7), 8 * np.sin(u * 6)], -1), (58, 26), ('cloth', dict(cols=('#2f6474', '#d6c096'), wide=9., along='v')), 9, 1, two=True)
+    lantern(b, (38, 102, z1 - 8), 5, .9, '#ffa040'); [pot(b, x, z, 0, s, ('#3a2010', '#7a4a2c', '#b07a4e', '#d4a472', '#eccaa0')) for x, z, s in ((-74, R + 18, 1.3), (-98, R - 2, 1.), (-60, R + 40, .75))]; crate(b, 88, R + 6, 0, 28, 28); crate(b, 84, R + 4, 28, 18, 5); [b.tube([(x, 6.5, z), (x + 54, 6.5, z - 12)], 6.5, ('cloth', dict(cols=c, wide=7., along='v')), 8, up=(0, 1, 0), caps=(1, 1), cap=('cloth', dict(cols=c))) for x, z, c in ((112, R + 14, ('#8a2f28', '#d0a858')), (116, R - 2, ('#2f5a66', '#d2bd94')))]; return b

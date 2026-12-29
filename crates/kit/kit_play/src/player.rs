@@ -13447,6 +13447,7 @@ impl Player {
                 }
             } else if self.state2 & STATE2_18 == 0 {
                 let target_category = self.target_actor.and_then(|h| env.actors.actor(h)).map(|a| a.category);
+                let offered = env.handling(self.target_actor).offers;
                 let held = env.handling(self.held_actor);
                 if self.door_type != PLAYER_DOORTYPE_NONE && (self.state1 & STATE1_11 == 0 || held.carried_cry.is_some()) {
                     do_action = DO_ACTION_OPEN;
@@ -13473,12 +13474,12 @@ impl Player {
                     && self.action != Action::Dismount
                 {
                     if self.state2 & STATE2_1 != 0 && target_category.is_some() {
-                        do_action = if target_category == Some(ACTORCAT_NPC) { DO_ACTION_SPEAK } else { DO_ACTION_CHECK };
+                        do_action = offered.unwrap_or(if target_category == Some(ACTORCAT_NPC) { DO_ACTION_SPEAK } else { DO_ACTION_CHECK });
                     } else if !self.func_8002dd78() && self.state1 & STATE1_20 == 0 {
                         do_action = DO_ACTION_FASTER;
                     }
                 } else if self.state2 & STATE2_1 != 0 && target_category.is_some() {
-                    do_action = if target_category == Some(ACTORCAT_NPC) { DO_ACTION_SPEAK } else { DO_ACTION_CHECK };
+                    do_action = offered.unwrap_or(if target_category == Some(ACTORCAT_NPC) { DO_ACTION_SPEAK } else { DO_ACTION_CHECK });
                 } else if self.state1 & (STATE1_13 | STATE1_21) != 0 || (self.state1 & STATE1_23 != 0 && self.state2 & STATE2_22 != 0) {
                     do_action = DO_ACTION_DOWN;
                 } else if self.state2 & STATE2_16 != 0 {

@@ -338,6 +338,8 @@ pub struct Handling {
     pub carried_cry: Option<u16>,
     /// Always put down, never thrown, and he crouches as he does it (a Bombchu).
     pub always_put_down: bool,
+    /// What the A button says when he can turn to it, if not "Speak" or "Check" (`DO_ACTION_*`).
+    pub offers: Option<u16>,
 }
 
 pub trait ActorImpl: Any {

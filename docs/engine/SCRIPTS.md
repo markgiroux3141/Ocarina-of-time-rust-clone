@@ -77,10 +77,11 @@ A loop that goes on needs a `wait()` in it. One without is stopped after a momen
 | `me:path()` | The points of its setting `path`, in order |
 | `me:show(false)`, `me:scale(0.02)` | Unseen (but still there); another size, or one for each way: `me:scale(vector.create(1, 0.5, 1))` |
 | `me:tilt(0, 10)` | Leans so many degrees forward, and to its right, until told otherwise |
+| `me:button("open")` | What the A button says when Link stands before it, in place of "Speak": `"open"`, `"check"`, `"grab"`, `"enter"`, `"climb"`, `"drop"`, `"stop"` or `"speak"` |
 | `me:link_on()` | Whether Link stands on it (`scripted/ground`) |
 | `me:effect("dust")` | A puff of `"dust"`, a flame (`"fire"`) or a `"splash"`. Where and how large if you say: `me:effect("fire", me:pos(), 0.5)` |
 | `me:remove()` | It's gone, until Link comes into the place again |
-| `me:get("count")`, `me:set("count", 3)` | Its own two facts, `on` and `count`, which mean whatever the script wants |
+| `me:get("count")`, `me:set("count", 3)` | Its own two facts, `on` and `count`, which mean whatever the script wants. `on` comes back as 1 or 0, and 0 counts as true in Luau, so ask `me:get("on") == 1` |
 | `me.values` | What its setting `values` holds: with `"values": { "speed": 80 }`, `me.values.speed` is 80. So one script does for many things |
 
 ## Link and the world

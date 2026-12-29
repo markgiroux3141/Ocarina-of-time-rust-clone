@@ -41,7 +41,7 @@ local function methods(of, called, names, prefix)
 	end
 end
 
-methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "show", "scale", "tilt", "effect", "link_on", "drop", "remove", "get", "set", "path", "seen", "sees_link", "guard", "lie_low", "health", "heal" }, "")
+methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "show", "scale", "tilt", "button", "effect", "link_on", "drop", "remove", "get", "set", "path", "seen", "sees_link", "guard", "lie_low", "health", "heal" }, "")
 methods(link, "link", { "pos", "facing", "hurt" }, "link_")
 
 for _, name in { "get", "set", "is", "sound", "where", "shake", "watch" } do

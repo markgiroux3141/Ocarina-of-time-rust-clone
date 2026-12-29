@@ -338,3 +338,28 @@ fn scripts_can_all_the_page_says() {
         assert_eq!(s.play.troubles, Vec::<String>::new(), "{e}");
     }
 }
+
+/// A chest says "Open", and once it's open "Check"; whoever doesn't say says "Speak".
+#[test]
+fn the_button_says_what_he_can_do() {
+    use kit_world::interface::{DO_ACTION_CHECK, DO_ACTION_OPEN, DO_ACTION_SPEAK};
+    if no_pack() {
+        return;
+    }
+    let script = r#"
+        function on_start(me)
+            if me.values.word then me:button(me.values.word) end
+        end
+        function on_talk(me) me:button("check") end"#;
+    for (values, word) in [(json!({}), DO_ACTION_SPEAK), (json!({ "word": "open" }), DO_ACTION_OPEN)] {
+        let f = Folder::new(&format!("button_{word}"));
+        let things = json!([{ "id": "lid", "prefab": "scripted/figure", "at": [0, 0, -100], "settings": { "script": "lid", "model": DAMPE, "values": values } }]);
+        let mut s = play(&yard(&f, things, &[("lid", script)]));
+        put(&mut s, 0.0, -50.0);
+        wait(&mut s, 20);
+        assert_eq!(s.play.interface_ctx.unk_1f0, word);
+        press(&mut s, BTN_A);
+        wait(&mut s, 40);
+        assert_eq!((s.play.interface_ctx.unk_1f0, s.play.troubles.len()), (DO_ACTION_CHECK, 0));
+    }
+}

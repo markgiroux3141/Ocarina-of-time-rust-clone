@@ -1,0 +1,68 @@
+"""What one sits on."""
+from objects.kit import *
+W_ = dict(pal='oak')
+def chairframe(b, w=18, d=17, h=17, H=43, pal='oak', skin='timber', slats=3, seat=None):
+    k = dict(pal=pal); [b.leg(e * (w / 2 - 1.6), d / 2 - 1.6, h - 2, 1.7, **k) for e in (-1, 1)]; [b.beam((e * (w / 2 - 1.6), H, -d / 2 - 2), (e * (w / 2 - 1.6), h, -d / 2 + 1.4), 2.8, 2.8, (0, 0, 1), **k) or b.beam((e * (w / 2 - 1.6), h, -d / 2 + 1.4), (e * (w / 2 - 1.6), 0, -d / 2 - .6), 2.8, 2.8, (0, 0, 1), **k) for e in (-1, 1)]; b.bx(0, h - 2.2, 0, w, 2.2, d, seat or ('planks', dict(pal=pal, wide=6.)))
+    for i in range(slats): y = h + 6 + i * (H - h - 8) / max(slats - 1, 1) * .86; z = -d / 2 + 1.2 - 3.2 * (y - h) / (H - h); b.bx(0, y, z, w - 4, 4.2, 1.2, pal=pal)
+    [b.rod((e * (w / 2 - 1.8), 6, d / 2 - 2), (e * (w / 2 - 1.8), 6, -d / 2 + .4), .8, **k) for e in (-1, 1)]; b.rod((-w / 2 + 2, 8, d / 2 - 1.8), (w / 2 - 2, 8, d / 2 - 1.8), .8, **k); b.box(-w / 2, 0, -d / 2, w / 2, h, d / 2, 'wood'); b.box(-w / 2, h, -d / 2 - 3, w / 2, H, -d / 2 + 1); return b
+def chair(): b = Thing(1201); return chairframe(b)
+def strawchair():
+    """painted, with a woven seat"""
+    b = Thing(1202); chairframe(b, 18, 17, 17, 42, 'bleached', slats=2, seat=('wicker', dict(r=1.6, st=4.))); [b.ball(e * 7.4, 43, -10.6, 1.7, 'timber', pal='bleached', sides=8, n=6) for e in (-1, 1)]; b.puff(0, 16.6, .5, 15, 3, 14, ('cloth', dict(cols=('#48708c', '#d8d0b8'), wide=3.))); return b
+def highchair():
+    """for the head of the table"""
+    b = Thing(1203); w, d, h, H = 24, 21, 19, 66; k = dict(pal='dark'); [b.bx(e * (w / 2 - 1.6), 0, d / 2 - 1.6, 3.2, 30, 3.2, **k) for e in (-1, 1)]; [b.bx(e * (w / 2 - 1.6), 0, -d / 2 + 1.6, 3.4, H, 3.4, **k) for e in (-1, 1)]; b.bx(0, h - 4, 0, w - 2, 4, d - 1, ('carved', dict(pal='dark', what='knot', along='u'))); b.puff(0, h - 1, .4, w - 5, 4.4, d - 3, ('velvet', dict(col='#7a1c28')), 5); b.flat((-w / 2 + 3, H - 7, -d / 2 + 2.6), (w - 6, 0, 0), (0, h + 11 - H, 0), ('velvet', dict(col='#7a1c28')), polys=None); b.flat((w / 2 - 3, H - 7, -d / 2 + 1), (6 - w, 0, 0), (0, h + 9 - H, 0), 'planks', pal='dark'); b.bx(0, H - 8, -d / 2 + 1.8, w - 5, 9, 2.6, ('carved', dict(pal='dark', what='leaf', along='u', gild='gold')))
+    b.oval((0, H + 5, -d / 2 + 2.2), 13, 13, ('carved', dict(pal='dark', what='sun', gild='gold'))); b.oval((0, H + 5, -d / 2 + 1.2), 13, 13, 'timber', turn=180, **k); b.hoop((0, H + 5, -d / 2 + 1.7), 6.6, 1.1, 'timber', 'z', 6, 16, **k); [b.turned([(.3, H + 8), (1.8, H + 5), (1.1, H + 2.4), (2, H + 1.4), (2, H)], 'timber', 8, (e * (w / 2 - 1.6), -d / 2 + 1.6), **k) for e in (-1, 1)]; [b.bx(e * (w / 2 - 1.6), 30, .4, 4, 2.4, d + 2, **k) or b.ball(e * (w / 2 - 1.6), 31.6, d / 2 + 1, 2.4, 'timber', sides=9, n=6, **k) for e in (-1, 1)]; studs(b, [(x, y, -d / 2 + 2.8) for x in (-8.2, 8.2) for y in np.linspace(h + 5, H - 9, 9)], .6); b.box(-w / 2, 0, -d / 2, w / 2, h, d / 2, 'wood'); b.box(-w / 2, h, -d / 2, w / 2, H, -d / 2 + 4); return b
+def armchair():
+    """hard to get out of"""
+    b = Thing(1204); S = ('brocade', dict(cols=('#2c4a3c', '#5c7c58', '#c8b070'))); b.puff(0, 5, 1, 34, 14, 32, S, 5, 4); b.puff(0, 15, 4, 24, 7, 26, S, 5, 3.4); b.puff(0, 14, -13, 33, 34, 11, S, 4, 4, tip=-7); [b.puff(e * 17, 5, 2, 9, 23, 30, S, 4, 3.4) for e in (-1, 1)]; [b.leg(e * 13, f * 11, 6, 1.9, pal='dark') for e in (-1, 1) for f in (-1, 1)]; b.puff(5, 20, -4, 15, 13, 5, ('velvet', dict(col='#a86c2c')), 4, 2.6, rot=-12, tip=-16); b.box(-20, 0, -18, 20, 21, 18); b.box(-17, 0, -18, 17, 44, -8); return b
+def settee():
+    """for two, and whatever's down the back"""
+    b = Thing(1205); S = ('velvet', dict(col='#5c2034')); k = dict(pal='dark'); W = 74; b.puff(0, 12, 0, W - 6, 8, 26, S, 7, 3.4, 20); [b.puff(e * 16.5, 17, 2, 32, 6, 24, S, 5, 3) for e in (-1, 1)]; X = np.linspace(-1, 1, 15); f = lambda x: 40 + 7 * np.cos(x * np.pi) ** 2 * (np.abs(x) < .5) - 5 * np.abs(x) ** 3
+    b.patch(lambda u, v: np.stack([(u - .5) * (W - 8), (f(u * 2 - 1)) * (1 - v) + 16 * v, -12 - 3 * (1 - v) + 3.4 * np.sin(np.pi * v)], -1), (W, 28), S, 24, 5); b.patch(lambda u, v: np.stack([(.5 - u) * (W - 8), (f(1 - u * 2)) * (1 - v) + 10 * v, -15.4 - 2 * (1 - v)], -1), (W, 34), ('cloth', dict(cols=('#3a2a24',))), 24, 3); b.pipe([(x * (W / 2 - 3), f(x), -14.6) for x in X], 1.7, 'timber', 7, 1, **k); studs(b, [(x, y, -10.4 + (y - 28) * -.1) for x in (-24, -8, 8, 24) for y in (28, 35)], 1.2, S)
+    for e in (-1, 1): b.pipe([(e * (W / 2 - 3), 36, -14), (e * (W / 2), 30, -4), (e * (W / 2 + 1), 28.6, 8), (e * (W / 2 + 3), 24, 13), (e * (W / 2), 21, 11)], [1.7, 2, 2.4, 2, 1.2], 'timber', 7, **k); b.flat((e * (W / 2 - 1.5), 29, -12 if e < 0 else 9), (0, 0, 21 * -e), (0, -16, 0), S, two=True); b.pipe([(e * (W / 2 + .4), 27, 9), (e * (W / 2 - 1), 18, 10), (e * (W / 2 - 2), 11, 11)], 1.8, 'timber', 7, **k); [b.pipe([(e * (W / 2 - 4), 13, g * 10), (e * (W / 2 - 1), 8, g * 12), (e * (W / 2 - 3), 0, g * 12)], [2.2, 2, 1.2], 'timber', 7, **k) for g in (-1, 1)]
+    b.bx(0, 11, 12.6, W - 6, 4, 2, ('carved', dict(pal='dark', what='leaf', along='u', gild='gold'))); b.box(-W / 2, 0, -14, W / 2, 21, 14); b.box(-W / 2, 0, -17, W / 2, 40, -12); return b
+def rockingchair():
+    """it rocks by itself. Nobody's in it"""
+    b = Thing(1206); q = b.part('chair', (0, 0, 0), 'rock', far=6, time=2.6, way='front'); k = dict(pal='red'); chairframe(q, 20, 18, 17, 52, 'red', slats=0); [q.bx(x, 20, -10.4 + -.0, 1.4, 28, 1., pal='red') for x in (-5.4, -1.8, 1.8, 5.4)]; q.boxes = []; q.bx(0, 48, -11, 21, 6, 1.8, ('carved', dict(pal='red', what='leaf', along='u'))); [q.pipe([(e * 8.6, 4, -22), (e * 8.6, .6, -11), (e * 8.6, -.6, 0), (e * 8.6, .6, 10), (e * 8.6, 3.4, 18)], 1.5, 'timber', 6, 3, up=(1, 0, 0), **k) for e in (-1, 1)]; [(q.pipe([(e * 9, 30, -9), (e * 11, 29, 2), (e * 11, 28, 10)], 1.5, 'timber', 7, **k), q.rod((e * 10.6, 28, 7), (e * 8.6, 16, 7), 1., **k)) for e in (-1, 1)]; q.sheet(lambda x, z: 17.8 + .4 * np.cos(x), 16, 15, ('quilt', dict(size=5.)), 4, 4); b.box(-11, 0, -12, 11, 19, 11); return b
+def throne():
+    """gold, and cold to sit on"""
+    b = Thing(1207); G = ('metal', dict(pal='gold')); V = ('velvet', dict(col='#5c1024')); M = ('marble', {}); b.bx(0, 0, 4, 62, 4, 56, M); b.bx(0, 4, 0, 54, 4, 44, M); y = 8; w = 34; [b.bx(e * w / 2, y, 14 * f, 5, 18 if f > 0 else 70, 5, G) for e in (-1, 1) for f in (-1, 1)]; b.bx(0, y + 6, 0, w - 4, 10, 28, ('carved', dict(pal=METAL_['gold'], what='sun'))); b.puff(0, y + 13, 1, w - 6, 8, 27, V, 6, 3.4); b.flat((-w / 2 + 3, y + 70, -12), (w - 6, 0, 0), (0, -54, 0), V); b.flat((w / 2 - 3, y + 70, -16), (6 - w, 0, 0), (0, -64, 0), G); [b.puff(0, y + 26 + 13 * i, -13, w - 8, 12, 6, V, 4, 3, 14, 6) for i in range(3)]
+    b.bx(0, y + 66, -14, w + 7, 5, 6, G); a = np.linspace(0, np.pi, 9); b.pipe([(np.cos(t) * -19, y + 70 + np.sin(t) * 15, -14) for t in a], 2., G, 8, 1); b.oval((0, y + 78, -13.4), 14, 14, ('carved', dict(pal=METAL_['gold'], what='face'))); [b.pipe([(np.cos(t) * -19, y + 70 + np.sin(t) * 15, -14), (np.cos(t) * -26, y + 70 + np.sin(t) * 24, -14)], [1.8, .3], G, 6, 1) for t in a[1:-1]]
+    for e in (-1, 1): b.bx(e * w / 2, y + 26, 1, 6, 3.4, 32, G); b.ball(e * w / 2, y + 30, 16, 4.4, G); b.ball(e * w / 2, y + 30.4, 19.6, 1.6, ('glass', dict(col='#20a058', fill=1., glow=.4)), wear=0); b.ball(e * w / 2, y + 73, -14, 4, ('glass', dict(col='#c02030', fill=1., glow=.4)), wear=0); [b.ball(e * w / 2, y + 1.8, f * 14, 4.6, G, .8) for f in (-1, 1)]
+    b.box(-31, 0, -24, 31, 4, 32, 'stone'); b.box(-27, 4, -22, 27, 8, 22, 'stone'); b.box(-w / 2, 8, -14, w / 2, y + 19, 14); b.box(-20, 8, -17, 20, 90, -11); return b
+METAL_ = skins3.METAL
+def bench():
+    """long enough for three"""
+    b = Thing(1208); w = 70; b.bx(0, 14.4, 0, w, 2.8, 14, ('planks', dict(pal='oak', wide=7.)), solid=False); [b.bx(e * (w / 2 - 9), 0, 0, 3, 14.4, 12, ('planks', dict(pal='oak', wide=6.))) for e in (-1, 1)]; b.bx(0, 7, 0, w - 10, 4, 1.8); [b.bx(e * (w / 2 - 5), 7.6, 0, 2, 2.8, 3) for e in (-1, 1)]; b.box(-w / 2, 0, -7, w / 2, 17, 7, 'wood'); return b
+def stool3():
+    """for milking"""
+    b = Thing(1209, 3.); b.turned([(8.4, 14), (9, 13.2), (8.6, 11.8), (5, 11.4)], 'timber', 14, pal='pale', along='u'); b.disc((0, 14, 0), (0, 1, 0), 8.4, 'sawn', sides=14); [b.beam((np.sin(a) * 4.8, 12, np.cos(a) * 4.8), (np.sin(a) * 8.8, 0, np.cos(a) * 8.8), 2.4, pal='pale') for a in (.4, 2.5, 4.6)]; b.box(-7, 0, -7, 7, 14, 7, 'wood'); return b
+def barstool():
+    b = Thing(1210); h = 27; [b.leg(np.sin(a) * 6.4, np.cos(a) * 6.4, h - 3, 1.6, pal='dark') for a in (.785, 2.356, 3.927, 5.498)]; b.hoop((0, 8, 0), 7.4, .8, IRON, 'y', 5, 16); b.turned([(.3, h + 1.6), (6, h + 1.4), (9, h - .6), (8.8, h - 2.6), (6, h - 3)], ('leather', dict(col='#6c2a1c')), 16); studs(b, [], .5); b.box(-8, 0, -8, 8, h, 8, 'wood'); return b
+def pouffe():
+    """leather, stuffed with old letters"""
+    b = Thing(1211); C = ('#8c2f24', '#d8a040', '#2c5c60', '#d8a040'); b.turned([(.4, 14.4), (5, 14.8), (12.6, 13), (15.6, 7.6), (13, 1.4), (9, 0)], ('cloth', dict(cols=C, wide=6.)), 20, wob=lambda a, v: 1 + .025 * np.cos(a * 16)); b.ball(0, 14.6, 0, 1.6, BRASS, .6, 9, 5); b.box(-12, 0, -12, 12, 13, 12, 'wood'); return b
+def logseat():
+    """half a log, on two more"""
+    b = Thing(1212); w = 64; K = ('bark', dict(size=5.)); R = 9; b.patch(lambda u, v: np.stack([(v - .5) * w, 17 - R * np.sin(np.pi * u), -R * np.cos(np.pi * u)], -1), (R * 3.1, w), K, 10, 1); b.flat((-w / 2, 17, -R), (w, 0, 0), (0, 0, 2 * R), ('timber', dict(pal='pale', along='u')) ); [b.flat((e * w / 2, 17, R * e), (0, 0, -2 * R * e), (0, -R, 0), 'sawn', [[(R * (1 - np.cos(a)), R * np.sin(a)) for a in np.linspace(0, np.pi, 9)][::-1]]) for e in (-1, 1)]; [b.rod((e * 20, 6, -12), (e * 20, 6, 12), 6., 'bark', 10) for e in (-1, 1)]; tufts(b, [(-25, 0, 10), (25, 0, 10)], 5, (9, 8)); b.box(-w / 2, 0, -R, w / 2, 17, R, 'wood'); return b
+def capseat():
+    """toadstools, for sitting under other toadstools"""
+    b = Thing(1213)
+    for x, z, h, r, p in ((-9, 0, 17, 13, '#a42c20'), (17, 7, 12, 9, '#c8902c'), (15, -13, 8, 6, '#a42c20')): b.turned([(r * .30, h - 2), (r * .26, h * .5), (r * .40, 0)], 'stalk', 12, (x, z)); b.turned([(.3, h + 3), (r * .55, h + 2.2), (r * .9, h - .6), (r, h - 3.6), (r * .92, h - 4.4)], ('dots', dict(col=p)), 18, (x, z)); b.turned([(r * .95, h - 4.4), (r * .28, h - 2.6)], ('gills', dict(n=60)), 18, (x, z)); b.box(x - r * .7, 0, z - r * .7, x + r * .7, h + 2, z + r * .7, 'wood')
+    return b
+def shellchair():
+    b = Thing(1214); from buildings.designs.falls import fan
+    P5_ = ('#6c2c44', '#b0607c', '#e0a0a8', '#f8d8cc', '#fffaf0'); b.patch(lambda u, v: shell_(u, v), (60, 40), ('shell', dict(ribs=11, pal=P5_)), 33, 8, wear=.1); b.patch(lambda u, v: shell_(1 - u, v, 1.6), (60, 40), ('shell', dict(ribs=11, pal=P5_)), 33, 8, wear=.1); b.puff(0, 11, 1, 27, 6.4, 24, ('velvet', dict(col='#2c6c7c')), 2.4, 3.); b.turned([(9, 12), (6, 8), (6, 5), (12, 1), (12, 0)], ('coral', {}), 14); b.ball(0, 13, 14.4, 2.2, ('pearl', dict(glow=.3)), wear=0); b.box(-14, 0, -12, 14, 17, 13, 'wood'); b.box(-16, 0, -17, 16, 46, -10); return b
+def shell_(u, v, back=0.):
+    a = (u - .5) * 2.5; q = 1 - v; R = 34 * q ** .85 * (1 + .035 * np.cos(u * 11 * 6.283) * q) + 2; return np.stack([np.sin(a) * R * .74, 12 + np.cos(a) * R * 1.05 - 1.6 * (q < .1), -10 - 6.5 * np.sin(np.pi * q * .55) + 10 * (np.abs(a) / 1.25) ** 2 * q ** .7 + 2 * (1 - q) - back], -1)
+def bonechair():
+    """whoever it was had a good back"""
+    b = Thing(1215); B = ('bone', {}); D = ('bone', dict(pal=('#120e0a', '#3a3022', '#6c5c42', '#a08c68', '#ccba94'))); sp = [(0, 15, -8), (0, 28, -10), (0, 40, -13), (0, 52, -12), (0, 60, -8)]; b.pipe(sp, 1.6, D, 7, up=(1, 0, 0)); [b.ball(0, y, z, 2.7, B, .6, 8, 5) for y, z in ((16, -8), (21, -9), (26, -9.8), (31, -10.7), (36, -12), (41, -13.2), (46, -13), (51, -12.2), (56, -10.4))]
+    for i, (y, w) in enumerate(((27, 11), (33, 13), (39, 13.6), (45, 12), (50.5, 9.6))): [b.pipe([(0, y, -11), (e * w * .7, y + 1.6, -11), (e * w, y - 1, -5), (e * w * .7, y - 4, 1.5)], [1.4, 1.3, 1.1, .6], B, 6) for e in (-1, 1)]
+    skull(b, (0, 65, -7), .92, 0, True); b.sheet(lambda x, z: 16.6 - 1.6 * np.cos(x * .14) * np.cos(z * .14), 24, 22, ('hide', dict(s=2)), 8, 6, two=True); [b.pipe([(e * 11, 16, -9), (e * 12, 16, 0), (e * 11, 16, 10)], [2.2, 1.6, 2.2], B, 7) for e in (-1, 1)]; [(b.pipe([(e * 11, 16, f * 9.6), (e * 9.4, 9, f * 10.6), (e * 11, 1, f * 11)], [2.4, 1.5, 2.2], B, 7), b.ball(e * 11, 1.6, f * 11, 2.6, B, .8, 8, 6)) for e in (-1, 1) for f in (-1, 1)]
+    for e in (-1, 1): b.pipe([(e * 11, 16, 9), (e * 13, 24, 8), (e * 13, 27, 10)], [1.8, 1.4, 2], B, 7); b.pipe([(e * 10, 30, -9), (e * 13, 28.6, 0), (e * 13, 27.6, 10)], [1.4, 1.3, 1.6], B, 7); [b.pipe([(e * 13 + q, 27.6, 10), (e * 13 + q * 1.8, 28.4, 13.5), (e * 13 + q * 1.7, 25, 16)], [.9, .8, .4], B, 5) for q in (-2, -.7, .7, 2)]
+    b.box(-13, 0, -13, 13, 17, 11, 'wood'); b.box(-13, 0, -14, 13, 60, -9); return b
+def swing():
+    """between two posts; it moves when nobody's near"""
+    b = Thing(1216); k = dict(pal='old'); [b.beam((e * 34, 92, 0), (e * 42, -4, f * 20), 5, 5, (0, 0, 1), **k) for e in (-1, 1) for f in (-1, 1)]; b.beam((-44, 92, 0), (44, 92, 0), 6, 6, **k); [b.bx(e * 38.6, 40, 0, 3, 3, 22, **k) for e in (-1, 1)]; [b.box(e * 40 - 5, 0, -18, e * 40 + 5, 50, 18) for e in (-1, 1)]; q = b.part('seat', (0, 89, 0), 'rock', far=13, time=3.1, way='front'); [q.rod((e * 13, 2, 0), (e * 13, -71, 0), .8, 'rope', 5) for e in (-1, 1)]; [q.hoop((e * 13, 3, 0), 4, .8, 'rope', 'x', 5, 10) for e in (-1, 1)]; q.bx(0, -73, 0, 32, 2, 11, ('planks', dict(pal='old', wide=6.))); return b
