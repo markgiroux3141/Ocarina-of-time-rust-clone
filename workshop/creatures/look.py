@@ -1,2 +1,2 @@
 import sys; sys.path.insert(0, 'craft'); from roster import *
-if __name__ == '__main__': a = sys.argv[1:]; how = a.pop(0) if a and a[0] in ('one', 'two', 'three') else 'one'; out = os.path.join(OUT, '_look', 'roster.png'); ids = [i for i in all_() if i in a or all_()[i][0] in a]; look(ids, out, {'one': 5, 'two': 1, 'three': 2}[how], how, **(dict(W=230, H=210) if len(ids) and all(all_()[i][0] in BIG for i in ids) else {}))
+if __name__ == '__main__': a = sys.argv[1:]; how = a.pop(0) if a and a[0] in ('one', 'two', 'three') else 'one'; out = os.path.join(OUT, '_look', 'roster.png'); ids = [i for i in all_() if i in a or all_()[i][0] in a]; look(ids, out, {'one': 5, 'two': 1, 'three': 2}[how], how, **(dict(W=230, H=210) if len(ids) and all(is_boss(i) for i in ids) else {}))

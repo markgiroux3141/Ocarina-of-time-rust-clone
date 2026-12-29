@@ -4,14 +4,16 @@ HERE = os.path.dirname(os.path.abspath(__file__)); SHOP = os.path.dirname(HERE);
 from view import *
 from view import framed as view_framed
 from flesh import dframed
-FILES = ('first', 'townsfolk', 'travellers', 'other_folk', 'woods', 'elements', 'desert_and_dead', 'dungeons', 'bosses', 'below_people', 'below_creatures', 'below_bosses', 'below_worst')
-DEEP = {'below_people', 'below_creatures', 'below_bosses', 'below_worst'}      # these live in the dark
-BIG = {'bosses', 'below_bosses'}
+FILES = ('first', 'townsfolk', 'travellers', 'other_folk', 'woods', 'elements', 'desert_and_dead', 'dungeons', 'bosses', 'below_people', 'below_creatures', 'below_bosses', 'below_worst', 'underfield_folk', 'puppets', 'wilds', 'giants')
+DEEP = {'below_people', 'below_creatures', 'below_bosses', 'below_worst', 'works', 'giants'}      # these live in the dark
+BIG = {'bosses', 'below_bosses'}; LORDS = {'gormag', 'voxhumana', 'kiln', 'babel', 'gristmill', 'underking'}      # the bosses: a group of them, or one among others
+def is_boss(id_): return all_()[id_][0] in BIG or id_ in LORDS
+CALLED = {'underfield_folk': 'underfield', 'puppets': 'works'}      # a group that isn't called what its file is
 OUT = os.environ.get('CREATURES_OUT') or os.path.join(ROOT, 'out', 'workshop', 'creatures')
 _all = {}
 def all_():
     if not _all:
-        for f in FILES: _all.update({k: (f, *v) for k, v in importlib.import_module(f).F.items()})
+        for f in FILES: _all.update({k: (CALLED.get(f, f), *v) for k, v in importlib.import_module(f).F.items()})
     return _all
 def cell(a):
     id_, how, W, H, k = a

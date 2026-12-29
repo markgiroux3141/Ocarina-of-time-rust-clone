@@ -8,7 +8,7 @@ from flesh import NIGHT, DARK, slabs
 OUT = os.path.join(OUT, 'gallery')
 def clip(id_):
     try:
-        t0 = time.time(); g, about, make = all_()[id_]; b = make(); deep = g in DEEP; W, H = (240, 210) if g in BIG or id_ == 'voxhumana' else (160, 200); kw = dict(bg=NIGHT, L=DARK, floor=slabs) if deep else {}; A = b.anims; last = 'strike' if 'strike' in A else 'talk'
+        t0 = time.time(); g, about, make = all_()[id_]; b = make(); deep = g in DEEP; W, H = (240, 210) if is_boss(id_) else (160, 200); kw = dict(bg=NIGHT, L=DARK, floor=slabs) if deep else {}; A = b.anims; last = 'strike' if 'strike' in A else 'talk'
         Q = [b.move('idle', 0), b.move('walk', .25), b.move('walk', .75), b.move(last, .42), b.move(last, .56)]; B = [bounds(q) for q in Q]; lo0, hi0 = B[0]; cz = (lo0[2] + hi0[2]) / 2; ext = lambda B: (max(h[1] for l, h in B), max(np.hypot(np.maximum(abs(l[0]), abs(h[0])), 0) for l, h in B), max(max(abs(l[2] - cz), abs(h[2] - cz)) for l, h in B))
         h, x, z = ext(B); h0, x0, z0 = ext(B[:1]); r = max(x0, z0) * .92 + .22 * min(x0, z0); h = min(h, h0 * 1.3); d = max(h * 1.12, r * 2.0 * H / W) / (2 * np.tan(np.radians(15))) + z * .5
         def fr(parts, turn): return Image.fromarray((np.clip(draw(place(place(parts, (0, 0, -cz), 0), turn=turn), (0, h * .5 + d * .16, d), (0, h * .48, 0), W, H, 30, shadows=[(0, 0, max(x0, z0) * .8)], **kw), 0, 1) * 255).astype(np.uint8))

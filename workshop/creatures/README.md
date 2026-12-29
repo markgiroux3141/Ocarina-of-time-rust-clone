@@ -1,13 +1,13 @@
 # Creatures by code
 
-People, creatures and bosses the original never had: 153 of them, each with bones, painted pictures and movements, made out of numbers in
+People, creatures and bosses the original never had: 199 of them, each with bones, painted pictures and movements, made out of numbers in
 Python. None of it reads anything of the original's. The game reads them as [CREATURES.md](../../docs/engine/CREATURES.md) says, and any
 other program that knows `.glb` can open them, Blender for one.
 
-`scripts\run\menagerie.bat` (menu 224) is a walk past those that are kept, 43 so far. The people talk. The others look on until they're
+`scripts\run\menagerie.bat` (menu 224) is a walk past those that are kept, and the newest 40: 83 so far. The people talk. The others look on until they're
 struck; after that they're as they would be in a dungeon.
 
-All 153 can go into a world. The other 110 haven't been fought yet: until [sheet.py](craft/sheet.py) says more of one, an enemy among them has its kind's
+All 199 can go into a world. The other 116 haven't been fought yet: until [sheet.py](craft/sheet.py) says more of one, an enemy among them has its kind's
 usual health and ways, and a person says the line about them from the list. Past some 50 in one room the original's limit is reached, and
 the rest can't be struck or bumped into.
 
@@ -67,7 +67,9 @@ Every one needs `idle`, `walk`, and `strike` or `talk`. Of `strike`, the first 4
 |---|---|
 | [body.py](craft/body.py) | Bones, tubes, boxes, cards; y is up, it looks towards +z, its left is +x, an adult Link is 60 tall |
 | [flesh.py](craft/flesh.py) | Soft bodies that melt into each other, for the deformed ones |
+| [clay.py](craft/clay.py) | Bodies out of wet clay, matted hair, rust and brass. They move smoothly: its `snap` goes gently from pose to pose, where flesh.py's jolts. [puppets.py](designs/puppets.py) (17, the Works) and [wilds.py](designs/wilds.py) (12, one or two for each kind of country) and [giants.py](designs/giants.py) (11, the large ones, up to three times Link's height) are made with it |
 | [people.py](craft/people.py), [folk.py](craft/folk.py), [looks.py](craft/looks.py), [gear.py](craft/gear.py) | People: figures, faces, hair, clothes, what they carry |
+| [mugs.py](craft/mugs.py) | Faces with bones in them, for people who aren't pretty: modelled in clay and skinned with few triangles, a jaw that moves, scowls, warts, fists and pointing fingers. `person(..., mug=f)` puts one on; [underfield_folk.py](designs/underfield_folk.py) has six |
 | [beasts.py](craft/beasts.py) | Legs, wings, tails, shells |
 | [paint.py](craft/paint.py) | Their pictures |
 | [glb.py](craft/glb.py) | Writes the file |
@@ -78,5 +80,7 @@ python workshop/creatures/look.py three mawk     from two sides, in out/workshop
 python workshop/creatures/clips.py mawk          a moving picture of it
 python workshop/creatures/page.py                the page to pick from, out/workshop/creatures/gallery.html
 ```
+
+A boss that isn't in a file of bosses goes into `LORDS` in [roster.py](craft/roster.py).
 
 A name like `mawk` is also the model's in the world, so a world can't have a piece of its own called the same.

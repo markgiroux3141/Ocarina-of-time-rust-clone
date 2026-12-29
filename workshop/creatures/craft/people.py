@@ -1,7 +1,7 @@
 """person(): puts someone together out of folk.py's descriptions."""
 from folk import *
 def person(name, **kw):
-    assert not set(kw) - set(D) - {'lip', 'feet', 'work', 'capec', 'boot'}, set(kw) - set(D); o = {**D, **kw}; b = Body(name); b.crease = 72; b.o = o; g = lambda k: o[k]; kind, coat = o['wear'][:2]
+    assert not set(kw) - set(D) - {'lip', 'feet', 'work', 'capec', 'boot', 'mug'}, set(kw) - set(D); o = {**D, **kw}; b = Body(name); b.crease = 72; b.o = o; g = lambda k: o[k]; kind, coat = o['wear'][:2]
     leg, T, H, hw, hd, st, sw, hip = (g(k) for k in ('leg', 'torso', 'head', 'hw', 'hd', 'stoop', 'shw', 'hip')); ys = leg + T; zc = st * .9 + 1.0; chin = ys + 2.6 - st * .5; top = chin + H; yw = ys - T * .6; o.update(ys=ys, zc=zc, chinY=chin, top=top)
     for n, u, p in (('root', None, (0, 0, 0)), ('hips', 'root', (0, leg + 1, 0)), ('chest', 'hips', (0, yw, st * .1)), ('head', 'chest', (0, ys + 1.2 - st * .4, st * .7 + .4))): b.bone(n, u, p)
     sk = g('skin'); b.pic('face', paint_face(o), 'clamp'); tile(b, 'skin', sk, o['skintex'], 32 if o['skintex'] != 'skin' else 16, 32 if o['skintex'] != 'skin' else 16, seed=2); p = Pic(16, 16, seed=3, wrap=''); fill(p, np.clip(hexof(sk) * [1.02, .84, .78], 0, 1), 'skin'); p.mul(1 - .35 * p.y[..., None] / 16); b.pic('nose', p.done(), 'clamp')
@@ -32,7 +32,7 @@ def person(name, **kw):
     sty, sc = o['sleeve']; ak = T / 17.; sm = 'cloth' if not sc else has('sleeve', sc)
     if o['cuff']: has('cuff', o['cuff'])
     for q, s_ in (('L', 1), ('R', -1)):
-        how, prop, *pa = o[q]; S = V(sw * .86, ys - 1.7, sh(ys) * .75); E, W = dict(down=((3.4, -9.6, -.6), (4.4, -18, 3)), hold=((3.8, -9.2, -1), (2.8, -8.4, 9.4)), up=((6.6, -5.6, 2), (7.6, 4, 5)), hip=((8.4, -8.4, -2.5), (2.0, -13.4, 4)), front=((3, -9, 1), (2.4 - sw * .86, -10.4, 9.5 + be * .8)), out=((7, -3.6, .4), (14, -2, 3)), chin=((3.6, -8.6, 4.4), (-.5 * sw, -1.5, 10.5)), high=((5, 5.4, 1), (4.4, 14, 2.4)), back=((4.6, -9, -3), (-.4 * sw, -11.4, -6 - be * .1)))[how]
+        how, prop, *pa = o[q]; S = V(sw * .86, ys - 1.7, sh(ys) * .75); E, W = how if isinstance(how, tuple) else dict(down=((3.4, -9.6, -.6), (4.4, -18, 3)), hold=((3.8, -9.2, -1), (2.8, -8.4, 9.4)), up=((6.6, -5.6, 2), (7.6, 4, 5)), hip=((8.4, -8.4, -2.5), (2.0, -13.4, 4)), front=((3, -9, 1), (2.4 - sw * .86, -10.4, 9.5 + be * .8)), out=((7, -3.6, .4), (14, -2, 3)), chin=((3.6, -8.6, 4.4), (-.5 * sw, -1.5, 10.5)), high=((5, 5.4, 1), (4.4, 14, 2.4)), back=((4.6, -9, -3), (-.4 * sw, -11.4, -6 - be * .1)))[how]
         E, W = S + V(*E) * ak, S + V(*W) * ak; X = lambda p: V(p[0] * s_, p[1], p[2]); m = lambda t: E * (1 - t) + W * t; dd = (W - E) / np.linalg.norm(W - E); A, F, HA = 'arm' + q, 'fore' + q, 'hand' + q; b.bone(A, 'chest', X(S)); b.bone(F, A, X(E)); b.bone(HA, F, X(W)); r = g('arm') * lm; S0 = S + V(-sw * .30, .2, 0); up = (0, 1, .35) if abs(dd[1]) < .8 else (0, 0, 1)
         arm = lambda mt, pts, rr, bo, ti, n=6: b.tube([X(p) for p in pts], rr, bo, mt, n, up=up, uv=(1, 1.4), tint=ti)
         if sty in ('long', 'wide', 'puff'):
@@ -43,7 +43,7 @@ def person(name, **kw):
         if o['cuff'] and sty in ('short', 'none'): arm('cuff', [m(.62), m(.95)], [r * 1.25, r * 1.1], F, 1.)
         h = lambda t, dx=0, dy=0, dz=0: X(W + (dd * t + V(dx, dy, dz)) * lm); hu = up; b.tube([h(-.3), h(1.5), h(3.6), h(5.4), h(6.0) + dn(dd, 1.4), h(4.8) + dn(dd, 2.0)], [(1.2 * lm, 1.1 * lm), (2.0 * lm, 1.3 * lm), (2.1 * lm, 1.25 * lm), (1.9 * lm, 1.0 * lm), (1.7 * lm, .8 * lm), (1.4 * lm, .5 * lm)], HA, 'fingers', 6, up=hu, uv=(2, 1), caps=(None, 'fingers')); b.tube([h(1), h(2.4) + X(V(-1.5, 0, .7)) * lm, h(4.2) + X(V(-1.6, -.4, 1.2)) * lm], [.85 * lm, .8 * lm, .5 * lm], HA, 'fingers', 4, up=(0, 1, 0))
         if prop: import gear; gear.prop(b, prop, HA, h(3.6) + dn(dd, .8), s_, *pa)
-    head(b, o); import gear
+    o['mug'](b, o) if 'mug' in o else head(b, o); import gear
     if o['back']: gear.back(b, *(o['back'] if isinstance(o['back'], tuple) else (o['back'],)))
     for e in o['extra']: e = e if isinstance(e, tuple) else (e,); gear.extra(b, e[0], *e[1:])
     moves(b, o); return grown(b, o['s'])

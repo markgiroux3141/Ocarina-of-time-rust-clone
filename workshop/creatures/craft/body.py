@@ -8,7 +8,7 @@ def rot(rx=0, ry=0, rz=0):
     return np.array([[cz, -sz, 0], [sz, cz, 0], [0, 0, 1]]) @ np.array([[cy, 0, sy], [0, 1, 0], [-sy, 0, cy]]) @ np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])
 class Body:
     def __init__(s, name): s.name = name; s.bones = []; s.at = {}; s.up = {}; s.P, s.B, s.C, s.F, s.T, s.M, s.K = [], [], [], [], [], [], []; s.pics = {}; s.anims = {}; s.n = 0; s.crease = 62
-    def bone(s, name, parent, at): s.bones.append(name); s.up[name] = parent; s.at[name] = V(*at)
+    def bone(s, name, parent, at): assert name not in s.up, f'two bones called {name}'; s.bones.append(name); s.up[name] = parent; s.at[name] = V(*at)
     def pic(s, name, a, wrap='repeat', two=False, lit=True): s.pics[name] = dict(a=np.dstack([a, np.ones(a.shape[:2])]) if a.shape[2] == 3 else a, wrap=wrap, two=two, lit=lit)
     def corners(s, P, bone, tint=1.):
         P = np.atleast_2d(np.asarray(P, float)); i = s.n; s.n += len(P); s.P += list(P); s.B += [bone] * len(P) if isinstance(bone, str) else list(bone); t = np.asarray(tint, float); s.C += list(np.broadcast_to(t if t.ndim == 2 else np.broadcast_to(t, 3), (len(P), 3))); return np.arange(i, i + len(P))

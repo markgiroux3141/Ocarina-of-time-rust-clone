@@ -1,15 +1,18 @@
 """The page to pick from: everyone, moving (clips.py makes the pictures). python workshop/creatures/page.py"""
-import json, os
+import json, os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'craft'))
+from roster import all_
 OUT = os.environ.get('CREATURES_OUT') or os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'out', 'workshop', 'creatures')
 L = json.load(open(os.path.join(OUT, 'gallery', 'list.json'), encoding='utf8')); OTHER = {'gribbold', 'hollyhock'}
 among = lambda *g: lambda x: x['group'] in g
 G = [('people', 'People', lambda x: x['group'] in ('townsfolk', 'travellers') and x['id'] not in OTHER), ('folk', 'Other folk', lambda x: x['group'] == 'other_folk' or x['id'] in OTHER), ('woods', 'Woods and mountain', among('woods')), ('elements', 'Fire, water and ice', among('elements')), ('dead', 'Desert and the dead', among('desert_and_dead')), ('dungeon', 'Dungeons', among('dungeons')), ('bosses', 'Bosses', among('bosses'))]
-DEEP = [('below', 'The dungeon: people', among('below_people')), ('things', 'The dungeon: creatures', among('below_creatures')), ('lords', 'The dungeon: bosses', among('below_bosses')), ('worst', 'The dungeon: the newest', among('below_worst'))]; G = G + DEEP       # numbers go on where they were; on the page these come first
-D, n = [], 0
+DEEP = [('below', 'The dungeon: people', among('below_people')), ('things', 'The dungeon: creatures', among('below_creatures')), ('lords', 'The dungeon: bosses', among('below_bosses')), ('worst', 'The dungeon: the newest', among('below_worst'))]; VILLAGE = [('underfield', 'Underfield', among('underfield'))]; NEW = [('works', 'The Works', among('works')), ('wilds', 'Out of doors, one for each kind of country', among('wilds')), ('giants', 'The large ones', among('giants'))]; G = G + DEEP + VILLAGE + NEW       # numbers go on where they were; on the page these come first
+D, n = [], 0; HAVE = {x['id']: x for x in L}      # everyone has a number, also those there's no picture of yet
 for k, t, f in G:
-    for x in L:
-        if f(x): n += 1; D.append(dict(n=n, id=x['id'], name=x['name'], about=x['about'], h=x['height'], g=k))
-assert n == len(L); G = DEEP[::-1][:1] + DEEP[:-1] + G[:-len(DEEP)]
+    for i, (g, *_) in all_().items():
+        if g != 'first' and f(dict(id=i, group=g)):
+            n += 1; x = HAVE.get(i)
+            if x: D.append(dict(n=n, id=i, name=x['name'], about=x['about'], h=x['height'], g=k))
+assert len(D) == len(L); G = NEW[::-1][:1] + NEW[:-1] + VILLAGE + DEEP[::-1][:1] + DEEP[:-1] + G[:-len(DEEP + VILLAGE + NEW)]; G = [g for g in G if any(d['g'] == g[0] for d in D)]
 PAGE = r'''<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Creature gallery</title><style>
 :root{--ink:#ece6d8;--dim:#a9a696;--bg:#1d2124;--card:#282d30;--line:#3a4144;--gold:#e8b84a;--on:#2f2a1c}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Segoe UI",system-ui,sans-serif;padding-bottom:9rem}
@@ -27,7 +30,7 @@ article{background:var(--card);border:1px solid var(--line);border-radius:8px;ov
 footer{position:fixed;inset:auto 0 0 0;background:#14171a;border-top:1px solid var(--line);padding:.8rem clamp(1rem,4vw,3rem);display:flex;gap:1rem;align-items:center}footer textarea{flex:1;min-width:0;height:3.2rem;resize:vertical;background:#0004;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:.4rem .6rem;font:14px/1.4 Consolas,monospace}#copy:disabled{opacity:.45;cursor:default}#copy{background:var(--gold);border-color:var(--gold);color:#241c08;font-weight:600;white-space:nowrap}
 dialog{border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:0;max-width:94vw}dialog::backdrop{background:#000b}dialog img{display:block;image-rendering:pixelated;height:min(76vh,800px);max-width:92vw;object-fit:contain}dialog div{display:flex;gap:.6rem;align-items:center;padding:.7rem 1rem}dialog b{flex:1}
 .none{color:var(--dim);padding:2rem 0}@media(max-width:560px){footer{flex-direction:column;align-items:stretch}.grid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}}
-</style></head><body><header><h1>Creature gallery</h1><p>__COUNT__ designs, the newest first: nine more for the dungeon (#141 to #149), then the thirty you kept. Each one turns round once, then walks, then talks or attacks. Pick the ones you like, then copy the list at the bottom and paste it back to me. Your picks are remembered in this browser.</p></header><nav aria-label="Groups"></nav><main></main>
+</style></head><body><header><h1>Creature gallery</h1><p>__COUNT__ designs, the newest first. Each one turns round once, then walks, then talks or attacks. Pick the ones you like, then copy the list at the bottom and paste it back to me. Your picks are remembered in this browser.</p></header><nav aria-label="Groups"></nav><main></main>
 <footer><textarea id="out" readonly aria-label="Your picks"></textarea><button id="copy">Copy picks</button></footer><dialog><img alt=""><div><b></b><button id="prev">Previous</button><button id="next">Next</button><button id="dpick">Pick</button><button id="shut">Close</button></div></dialog>
 <script>
 const D=__DATA__,G=__GROUPS__,$=(s,e=document)=>e.querySelector(s),still=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -49,4 +52,4 @@ function open_(x){cur=list.indexOf(x);dlg();$('dialog').showModal()}const go=d=>
 $('#prev').onclick=()=>go(-1);$('#next').onclick=()=>go(1);$('#shut').onclick=()=>$('dialog').close();$('#dpick').onclick=()=>toggle(list[cur]);$('dialog').onkeydown=e=>{if(e.key==='ArrowRight')go(1);if(e.key==='ArrowLeft')go(-1)};$('dialog').onclick=e=>{if(e.target===$('dialog'))$('dialog').close()};
 $('#copy').onclick=async()=>{const t=$('#out');t.select();try{await navigator.clipboard.writeText(t.value)}catch(e){document.execCommand('copy')}$('#copy').textContent='Copied';setTimeout(text,1400)};build();
 </script></body></html>'''
-open(os.path.join(OUT, 'gallery.html'), 'w', encoding='utf8').write(PAGE.replace('__COUNT__', str(n)).replace('__DATA__', json.dumps(D, ensure_ascii=False).replace('</', '<\\/')).replace('__GROUPS__', json.dumps([g[:2] for g in G]))); print(n, 'on the page', {k: sum(d['g'] == k for d in D) for k, *_ in G})
+open(os.path.join(OUT, 'gallery.html'), 'w', encoding='utf8').write(PAGE.replace('__COUNT__', str(len(D))).replace('__DATA__', json.dumps(D, ensure_ascii=False).replace('</', '<\\/')).replace('__GROUPS__', json.dumps([g[:2] for g in G]))); print(len(D), 'on the page', {k: sum(d['g'] == k for d in D) for k, *_ in G})
