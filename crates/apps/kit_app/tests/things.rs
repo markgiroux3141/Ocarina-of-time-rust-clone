@@ -377,6 +377,39 @@ fn a_pot_holds_its_heart_piece_once() {
     }
 }
 
+/// A heart container for a boss of one's own: it comes once something has happened, gives a heart and fills them all, once.
+#[test]
+fn a_heart_container_is_taken_once() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("heart");
+    let start = yard(
+        &f,
+        json!([
+            { "id": "heart", "prefab": "bosses/heart_container", "at": [0, 0, 0], "when": "switch.on" },
+            { "id": "switch", "prefab": "switches/floor", "at": [300, 0, 250], "settings": { "camera": false } },
+        ]),
+    );
+    let mut s = play(&start);
+    let hearts = s.play.save.health_capacity;
+    s.play.save.health = 0x18;
+    assert_eq!(there(&s), ["yard.switch"]);
+    put(&mut s, 300.0, 250.0);
+    wait(&mut s, 80);
+    assert_eq!(there(&s), ["yard.heart", "yard.switch"]);
+    put(&mut s, 0.0, 100.0);
+    walk(&mut s, 20);
+    for _ in 0..10 {
+        wait(&mut s, 20);
+        press(&mut s, BTN_A);
+    }
+    assert_eq!((s.play.save.health_capacity, s.play.save.health, s.play.fact("yard.heart.taken")), (hearts + 0x10, hearts + 0x10, 1));
+    s.play.reload_scene(s.play.save.entrance_index);
+    wait(&mut s, 40);
+    assert_eq!(there(&s), ["yard.switch"]);
+}
+
 /// Dampé, who in the original is only ever in the graveyard, for a child, of an evening.
 #[test]
 fn dampe_digs_in_any_yard_at_noon() {

@@ -41,10 +41,10 @@ local function methods(of, called, names, prefix)
 	end
 end
 
-methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "show", "scale", "tilt", "button", "effect", "link_on", "drop", "remove", "get", "set", "path", "seen", "sees_link", "guard", "lie_low", "health", "heal" }, "")
-methods(link, "link", { "pos", "facing", "hurt" }, "link_")
+methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "hum", "show", "scale", "tilt", "fade", "button", "effect", "link_on", "drop", "remove", "get", "set", "path", "seen", "sees_link", "guard", "lie_low", "body", "health", "heal" }, "")
+methods(link, "link", { "pos", "facing", "shield", "hurt", "take" }, "link_")
 
-for _, name in { "get", "set", "is", "sound", "where", "shake", "watch" } do
+for _, name in { "get", "set", "is", "sound", "where", "shake", "watch", "dark", "music" } do
 	world[name] = function(...)
 		if ... == world then
 			error(`write world.{name}(...), with a dot`, 2)
@@ -119,6 +119,17 @@ function me:give(item)
 	repeat
 		yield(1)
 	until ask("given")
+end
+
+-- The place is left once the screen is dark: nothing after this runs.
+function link:go_to(way, fade)
+	colon(self, link, "link:go_to")
+	while not ask("link_go_to", way, fade) do
+		yield(1)
+	end
+	while true do
+		yield(1)
+	end
 end
 
 function me:turn_to(where, speed)

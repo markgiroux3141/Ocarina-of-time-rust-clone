@@ -10,8 +10,9 @@ use kit_project::{Catalogue, Condition, Prefab, REMEMBERED, Settings, Value};
 use crate::actor::{ACTOR_FLAG_INSIDE_CULLING_VOLUME, Actor};
 use crate::actor_ctx::{ACTORCAT_ENEMY, ActorHandle, ActorImpl};
 use crate::conversation::Talk;
+use crate::item::ItemTables;
 use crate::item_names;
-use crate::message_text::{self, BOX_LINES, TEXT_LEFT, TEXT_RIGHT};
+use crate::message_text::{self, BOX_LINES};
 use crate::play::PlayState;
 use crate::shop::{self, Good};
 use crate::spawn::{Init, Overlays, Profile, SpawnFailure};
@@ -90,10 +91,10 @@ impl Thing {
     pub fn way(&self, setting: &str) -> Option<u16> {
         self.ways.get(setting).copied()
     }
-    /// The `GetItemID` of what `setting` names.
-    pub fn given(&self, setting: &str) -> Option<i16> {
+    /// The `GetItemID` of what `setting` names, one of the original's or the project's own.
+    pub fn given(&self, setting: &str, items: &ItemTables) -> Option<i16> {
         match self.settings.0.get(setting) {
-            Some(Value::Item(i)) => item_names::given(i),
+            Some(Value::Item(i)) => items.given(i),
             _ => None,
         }
     }
@@ -304,23 +305,34 @@ pub fn message(words: &str) -> Result<Vec<u8>, message_text::EncodeError> {
     message_text::encode(&lay_out(words)?.iter().map(|b| b.join("\n")).collect::<Vec<_>>().join("{BOX_BREAK}"))
 }
 
-/// Words as the lines of each box.
+/// How wide a line of a project's own words gets. The original's reach the box's very edge now and then
+/// (`message_text::TEXT_RIGHT`), but each of them was broken by hand; broken like this they'd do so all the
+/// time. The text begins 31 from the box's left edge, and this leaves about as much on its right.
+const LINE: f32 = 196.0;
+
+/// Words as the lines of each box. What a given line has no room for begins the next one.
 pub(crate) fn lay_out(words: &str) -> Result<Vec<Vec<String>>, message_text::EncodeError> {
-    let fits = |line: &str| message_text::encode(line).map(|b| message_text::measure(&b, "MMMMMMMM").iter().all(|m| m.widest <= TEXT_RIGHT - TEXT_LEFT));
+    let fits = |line: &str| message_text::encode(line).map(|b| message_text::measure(&b, "MMMMMMMM").iter().all(|m| m.widest <= LINE));
     let mut boxes: Vec<Vec<String>> = Vec::new();
     let words = words.replace('\r', "");
     for part in words.split("\n\n").map(|p| p.trim_matches('\n')).filter(|p| !p.is_empty()) {
-        let mut lines: Vec<String> = Vec::new();
+        let (mut lines, mut line) = (Vec::new(), String::new());
         for given in part.split('\n') {
-            let mut line = String::new();
+            let mut over = false;
             for w in given.split(' ') {
                 let longer = if line.is_empty() { w.to_string() } else { format!("{line} {w}") };
                 if line.is_empty() || fits(&longer)? {
                     line = longer;
                 } else {
                     lines.push(std::mem::replace(&mut line, w.to_string()));
+                    over = true;
                 }
             }
+            if !over {
+                lines.push(std::mem::take(&mut line));
+            }
+        }
+        if !line.is_empty() {
             lines.push(line);
         }
         boxes.extend(lines.chunks(BOX_LINES).map(<[String]>::to_vec));
@@ -344,5 +356,9 @@ mod tests {
         assert_eq!(t.replace("{BOX_BREAK}", " ").replace('\n', " ").trim(), long.trim());
         assert_eq!(message_text::layout_warnings(&message(&long).unwrap(), "Link"), Vec::<String>::new());
         assert!(message("{NONSENSE}").is_err());
+        // No line comes near the box's edge, and what a line given has no room for begins the next.
+        let wide = |b: &[u8]| message_text::measure(b, "Link").iter().map(|m| m.widest).fold(0.0, f32::max);
+        assert!(wide(&message(&long).unwrap()) <= LINE);
+        assert_eq!(text("The pendulum was thrown over the sea\nby a child.\nA tall one."), "The pendulum was thrown over the\nsea by a child.\nA tall one.");
     }
 }

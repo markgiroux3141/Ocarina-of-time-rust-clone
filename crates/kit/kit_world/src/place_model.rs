@@ -25,8 +25,8 @@
 //!   becomes a room of its own with only the textures it uses; their collision is one, as the
 //!   original's scenes have it, and their ponds are only there for whoever is in that room.
 //!
-//! The collision header indexes vertices in 13 bits, so a level's collision may have at most
-//! 8192 vertices; bigger levels are refused with a hint (build at a lower detail).
+//! The game's collision has at most 8192 vertices (13 bits); a place of one's own may have 65536
+//! (`eng_collision::collision`), and as many triangles. More are refused.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::Path;
@@ -85,8 +85,8 @@ pub const ROLES: [(&str, u32, u32); 18] = [
     ("void", 0x3000_0000, 0x0000_0FC8),
 ];
 
-/// The collision header's vertex indices are 13 bits.
-pub const MAX_COLLISION_VERTICES: usize = 1 << 13;
+/// And as many triangles: a triangle's number is 16 bits.
+pub const MAX_COLLISION_VERTICES: usize = 1 << 16;
 
 /// A place's shape.
 pub struct Model {
@@ -188,6 +188,19 @@ pub(crate) fn material(texture: usize, texture2: Option<usize>, wrap_s: WrapMode
         // the scene's fog, without taking over the vertex alpha
         fog_blend: true,
     }
+}
+
+/// The segment a see-through model's prim colour comes from: its alpha is how much of it there is.
+pub const FADE_SEGMENT: usize = 7;
+
+/// See-through materials that can be faded: their alpha times the prim colour's as well, in a second cycle.
+pub(crate) fn fades(mut d: DrawList) -> DrawList {
+    for m in &mut d.materials {
+        // PRIMITIVE is 3 as the alpha's c
+        m.combiner = Combiner::decode(combiner::encode([1, 15, 4, 7, 1, 7, 4, 7], [15, 15, 31, 0, 0, 7, 3, 7]));
+        (m.two_cycle, m.prim_dyn) = (true, Some(FADE_SEGMENT as u8));
+    }
+    d
 }
 
 /// A picture as a mesh has it.
@@ -464,10 +477,11 @@ pub fn read(dir: &Path) -> Result<Model> {
             }
         }
     }
-    if collision.vertices.len() > MAX_COLLISION_VERTICES {
+    if collision.vertices.len().max(collision.polys.len()) > MAX_COLLISION_VERTICES {
         bail!(
-            "{name}: its collision has {} vertices, and the game indexes at most {MAX_COLLISION_VERTICES}: build it at a lower detail (Level settings: Medium or Low)",
-            collision.vertices.len()
+            "{name}: its collision has {} vertices and {} triangles, and a place has at most {MAX_COLLISION_VERTICES} of each: build it at a lower detail (Level settings: Medium or Low)",
+            collision.vertices.len(),
+            collision.polys.len()
         );
     }
     for v in [lo, hi] {
@@ -580,7 +594,7 @@ fn floor_at(h: &CollisionHeader, x: f32, z: f32) -> Option<f32> {
         if p.normal[1] <= 0x3FFF {
             continue;
         }
-        let [a, b, c] = [0, 1, 2].map(|k| h.vertex((p.vtx[k] & 0x1FFF) as usize));
+        let [a, b, c] = [0, 1, 2].map(|k| h.vertex((p.vtx[k] & eng_collision::collision::VTX_INDEX_MASK) as usize));
         let d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
         if d.abs() < 1e-6 {
             continue;

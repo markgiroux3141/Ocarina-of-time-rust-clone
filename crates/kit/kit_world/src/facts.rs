@@ -67,7 +67,7 @@ impl Asked for PlayState {
         self.save.day_time
     }
     fn has(&self, item: &str) -> bool {
-        crate::item_names::has(&self.save, item)
+        self.has_own_item(item) || crate::item_names::has(&self.save, item)
     }
     fn wears(&self, mask: &str) -> bool {
         if crate::item_names::wears(&self.save, mask) {

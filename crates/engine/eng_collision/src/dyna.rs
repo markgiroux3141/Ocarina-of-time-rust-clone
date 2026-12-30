@@ -471,10 +471,10 @@ impl Dyna {
             a.sphere_radius = (r2.sqrt() * 1.1) as i16;
             for k in 0..np {
                 let mut p = h.polys[k];
-                let vs = *vtx_start as u16;
-                p.vtx[0] = ((p.vtx[0] & VTX_INDEX_MASK) + vs) | (p.vtx[0] & 0xE000);
-                p.vtx[1] = ((p.vtx[1] & VTX_INDEX_MASK) + vs) | (p.vtx[1] & 0xE000);
-                p.vtx[2] = vs.wrapping_add(p.vtx[2]);
+                let vs = *vtx_start as u32;
+                p.vtx[0] = ((p.vtx[0] & VTX_INDEX_MASK) + vs) | (p.vtx[0] & !VTX_INDEX_MASK);
+                p.vtx[1] = ((p.vtx[1] & VTX_INDEX_MASK) + vs) | (p.vtx[1] & !VTX_INDEX_MASK);
+                p.vtx[2] = vs + p.vtx[2];
                 let (va, vb, vc) = (self.verts[p.a()], self.verts[p.b()], self.verts[p.c()]);
                 // Math3D_SurfaceNorm.
                 let mut n = (vb - va).cross(vc - va);

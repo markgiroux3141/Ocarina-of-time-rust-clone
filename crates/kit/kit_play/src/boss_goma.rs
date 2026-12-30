@@ -1005,7 +1005,7 @@ impl BossGoma {
         if enemy::leave_instead(play, &self.thing, pos) || play.thing_fact(&self.thing, loot::TAKEN.name) {
             return;
         }
-        let heart = self.thing.member(&item_b_heart::KIND, self.actor.room);
+        let heart = self.thing.member(&item_b_heart::KINDS[0], self.actor.room);
         if let Err(e) = play.spawn_thing(&heart, pos, [0; 3]) {
             log::warn!("Boss_Goma: the heart container not spawned: {e:?}");
         }

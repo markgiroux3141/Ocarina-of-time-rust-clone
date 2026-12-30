@@ -402,7 +402,7 @@ fn draw_page_sections(g: &mut KaleidoGfx, vertices: &[Vtx], textures: &[&'static
 
 /// A quad's four vertices' positions: x0 for 0 and 2, x1 for 1 and 3, y0 for 0 and 1, y1 for 2
 /// and 3.
-fn set_quad_ob(v: &mut [Vtx], x0: i16, x1: i16, y0: i16, y1: i16) {
+pub(super) fn set_quad_ob(v: &mut [Vtx], x0: i16, x1: i16, y0: i16, y1: i16) {
     v[0].ob[0] = x0;
     v[2].ob[0] = x0;
     v[1].ob[0] = x1;
@@ -414,7 +414,7 @@ fn set_quad_ob(v: &mut [Vtx], x0: i16, x1: i16, y0: i16, y1: i16) {
 }
 
 /// A quad's z (0), texture coordinates (0 to `s`, `t` texels) and colour.
-fn set_quad_tc_cn(v: &mut [Vtx], s: i16, t: i16, cn: [u8; 4]) {
+pub(super) fn set_quad_tc_cn(v: &mut [Vtx], s: i16, t: i16, cn: [u8; 4]) {
     for k in 0..4 {
         v[k].ob[2] = 0;
         v[k].cn = cn;

@@ -13,7 +13,7 @@ use eng_math::is_zero;
 use glam::Vec3;
 
 pub use crate::dyna::BGCHECK_SCENE;
-use crate::collision::{CollisionHeader, CollisionPoly};
+use crate::collision::{CollisionHeader, CollisionPoly, VTX_FLAGS_SHIFT};
 use crate::dyna::{Dyna, line_vs_sph};
 
 pub const BGCHECK_Y_MIN: f32 = -32000.0;
@@ -97,7 +97,7 @@ pub struct SpecialWaterBox {
 
 /// `COLPOLY_VTX_CHECK_FLAGS_ANY`.
 fn xp_test(poly: &CollisionPoly, flags: u16) -> bool {
-    poly.vtx[0] & ((flags & 7) << 13) != 0
+    poly.vtx[0] & ((flags as u32 & 7) << VTX_FLAGS_SHIFT) != 0
 }
 
 fn normal(p: &CollisionPoly) -> Vec3 {

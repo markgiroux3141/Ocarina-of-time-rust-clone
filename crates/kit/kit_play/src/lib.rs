@@ -115,6 +115,7 @@ pub mod oceff_wipe4;
 pub mod player;
 pub mod reach;
 pub mod scripted;
+pub mod storm;
 
 use dummy_target::DummyTarget;
 use player::Player;
@@ -203,7 +204,7 @@ pub fn overlays() -> Overlays {
 
 /// What can be placed in a place, in the order the editor lists it.
 pub fn kinds() -> impl Iterator<Item = &'static ThingKind> {
-    let all: [&[ThingKind]; 52] = [
+    let all: [&[ThingKind]; 54] = [
         &obj_switch::KINDS,
         &gate::KINDS,
         &en_box::KINDS,
@@ -253,9 +254,11 @@ pub fn kinds() -> impl Iterator<Item = &'static ThingKind> {
         &en_okuta::KINDS,
         &en_zf::KINDS,
         &boss_goma::KINDS,
+        &item_b_heart::KINDS,
         &en_karebaba::KINDS,
         &scripted::KINDS,
         &lamp::KINDS,
+        &storm::KINDS,
     ];
     all.into_iter().flatten()
 }

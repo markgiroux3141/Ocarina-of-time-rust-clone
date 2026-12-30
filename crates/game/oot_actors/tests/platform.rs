@@ -38,7 +38,7 @@ fn the_collision_is_a_1000_unit_box() {
     let Some(h) = header() else { return };
     assert_eq!((h.vertices.len(), h.polys.len()), (8, 12));
     assert_eq!((h.min_bounds, h.max_bounds), ([-500, -400, -500], [500, 0, 500]));
-    assert!(h.polys.iter().all(|p| p.vtx[0] & 0x2000 != 0));
+    assert!(h.polys.iter().all(|p| p.vtx[0] >> eng_collision::collision::VTX_FLAGS_SHIFT & 1 != 0));
 }
 
 #[test]

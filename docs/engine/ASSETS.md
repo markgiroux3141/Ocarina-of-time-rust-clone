@@ -47,8 +47,8 @@ and the way back. Two kinds: a *door* that opens, as in Kakariko, or an *open do
 `mill_cottage_inside` and `smith_cottage_inside`, made from the same recipe unless one is asked for. What's said, opened or
 taken in one is therefore not so in the other.
 
-**What it costs.** A place holds at most 8,192 points one can bump into. The buildings take 360 to 1,440 each (a castle whose roofs can't be bumped into, 430), a tree 10 to 100,
-the ground about 2,000. Some five or six houses with their trees fit in one place; a town would be several places, or need the limit raised.
+**What it costs.** A place holds at most 65,536 points one can bump into (8,192 until 2026-12-29, [ADR 0124](../adr/0124-larger-places-storms-and-events-shown.md)). The buildings take 360 to 1,440 each (a castle whose roofs can't be bumped into, 430), a tree 10 to 100,
+the ground about 2,000. A whole town fits in one place now.
 The light is painted in, so such a place stays at one time of day.
 
 ## Where it is

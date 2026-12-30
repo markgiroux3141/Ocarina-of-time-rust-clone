@@ -1053,6 +1053,12 @@ Its fact `awake`: she knows Link is there, this time: a gate behind him can shut
 | `light_as_it_shuts` | a number from 0 to 30 | none | The light from when she's first met until she looks at him: 3 with the light of deku_tree_boss (left out: the light stays as it is) |
 | `remembered` | `true` or `false` | `true` | She stays beaten for good; no: she's back when Link comes again |
 
+## bosses/heart_container
+
+- `bosses/heart_container`: the heart container a boss leaves. `bosses/gohma` leaves one of her own: this is one for a boss of yours, "when" it's beaten
+
+Its fact `taken`: Link has taken what it left behind, if that's there only once.
+
 ## enemies/withered_deku_baba
 
 - `enemies/withered_deku_baba`: a withered Deku Baba: it springs up when Link comes near, and leaves a Deku Stick
@@ -1149,6 +1155,19 @@ Its fact `taken`: Link has taken what it left behind, if that's there only once.
 | `color` | a colour | `"#ffc882"` | Its colour; darker is weaker |
 | `reach` | a number from 1 to 3000 | 250 | How far it reaches, weaker towards the end |
 | `flickers` | `true` or `false` | `true` | As a flame does; no: it's steady |
+
+## air/storm
+
+- `air/storm`: a storm over what's round it: colour drains from the picture as Link comes nearer, the sky turns, and it rains
+
+| Setting | Takes | Left out | Means |
+|---|---|---|---|
+| `reach` | a number from 0 to 30000 | 1000 | How near he has to be for all of it |
+| `fades` | a number from 1 to 30000 | 1500 | How much further off it begins |
+| `rain` | a number from 0 to 100 | 30 | How many drops: the original has 25 at Lake Hylia. 0: none |
+| `thunder` | `true` or `false` | `true` | With lightning |
+| `greys` | a number from 0 to 1 | 0.6 | How much of the colour goes: 1 is all |
+| `tint` | a colour | `"#96a5be"` | What it goes to: darker is darker |
 
 ## What a chest can hold
 

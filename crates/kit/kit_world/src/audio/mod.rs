@@ -70,6 +70,8 @@ pub const NA_BGM_HORSE_GOAL: u16 = 0x41;
 pub const NA_BGM_INGO: u16 = 0x42;
 /// `NA_BGM_FIRE_BOSS` (`sequence_table.h`'s `Sequence_107`): King Dodongo's and Volvagia's fight.
 pub const NA_BGM_FIRE_BOSS: u16 = 0x6B;
+/// `NA_BGM_MINI_BOSS` (`Sequence_56`).
+pub const NA_BGM_MINI_BOSS: u16 = 0x38;
 pub const NA_BGM_FILE_SELECT: u16 = 0x57;
 /// `NA_BGM_OPENING_GANON` (`Sequence_35`): Ganondorf's theme, Phantom Ganon's intro too.
 pub const NA_BGM_OPENING_GANON: u16 = 0x23;
@@ -342,6 +344,8 @@ pub struct GameAudio {
     pub saria_bgm_ptr: Option<bgm::SariaPos>,
     pub d_80130650: f32,
     pub seq_mode_input: u8,
+    /// A script's music plays (`PlayState::play_music`): an enemy near doesn't bring in its own over it.
+    pub music_held: bool,
     pub enter_ganons_tower_timer: u8,
     pub d_8016b7a8: f32,
     pub d_8016b7b0: f32,
@@ -422,6 +426,7 @@ impl GameAudio {
             saria_bgm_ptr: None,
             d_80130650: 2000.0,
             seq_mode_input: 0,
+            music_held: false,
             enter_ganons_tower_timer: 0,
             d_8016b7a8: 0.0,
             d_8016b7b0: 0.0,

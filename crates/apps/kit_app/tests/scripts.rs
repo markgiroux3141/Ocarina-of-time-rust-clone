@@ -10,6 +10,8 @@ use kit_app::session::{Session, Start};
 use kit_play::PlayExt;
 use kit_play::scripted::{Scripted, Speech};
 use kit_project::{Facing, Project, Spawn};
+use kit_world::audio::offline::OfflineAudio;
+use kit_world::audio::{NA_BGM_BOSS, NA_BGM_DISABLED, NA_BGM_ENEMY, SEQ_PLAYER_BGM_MAIN, SEQ_PLAYER_BGM_SUB};
 use kit_world::collision_check::AC_HIT;
 use kit_world::message::{TEXT_STATE_CHOICE, TEXT_STATE_EVENT, TEXT_STATE_NONE};
 use kit_world::play::scripted_input;
@@ -312,7 +314,8 @@ fn scripts_can_all_the_page_says() {
             me:scale(v(0.02, 0.01, 0.02)) me:tilt(10, -20) me:effect("dust") me:effect("fire", me:pos(), 0.5) me:effect("splash")
             assert(not me:link_on() and not pcall(me.effect, me, "dusk"))
             assert(world.where("it") == me:pos() and world.where("me") == me:pos() and not pcall(world.where, "at"))
-            world.shake(5, 0.2) world.watch(v(0, 200, 300), me:pos(), 0.5)
+            world.shake(5, 0.2) world.watch(v(0, 200, 300), me:pos(), 0.5) world.dark(0.7) assert(not pcall(world.dark))
+            world.music("boss") assert(not pcall(world.music, "bosss")) world.music("none") world.music()
             wait(1.5) link:hurt(0.5) wait(1)
             world.set("awake", true)
             me:remove()
@@ -339,7 +342,64 @@ fn scripts_can_all_the_page_says() {
     }
 }
 
+/// A boss's music, which an enemy's doesn't come over, and then the place's own again.
+#[test]
+fn a_script_picks_the_music() {
+    if no_pack() {
+        return;
+    }
+    let script = "function on_start(me) wait(4) world.music(\"boss\") wait(3) world.music(\"none\") wait(2) world.music() end";
+    let f = Folder::new("music");
+    let things = json!([{ "id": "it", "prefab": "scripted/enemy", "at": [0, 0, 0], "settings": { "script": "all", "model": DAMPE } }]);
+    let mut s = play(&yard(&f, things, &[("all", script)]));
+    let data = s.play.assets.as_ref().unwrap().pack.audio_data().unwrap();
+    s.play.audio_side = Some(Box::new(OfflineAudio::new(&data, false)));
+    let plays = |s: &Session| {
+        let side = s.play.audio_side.as_ref().unwrap().as_any().downcast_ref::<OfflineAudio>().unwrap();
+        [SEQ_PLAYER_BGM_MAIN, SEQ_PLAYER_BGM_SUB].map(|p| side.playing(p as usize).map_or(NA_BGM_DISABLED, |id| id as u16))
+    };
+    let (none, own) = (NA_BGM_DISABLED, s.play.sequence_ctx.seq_id as u16);
+    wait(&mut s, 30);
+    assert_eq!(plays(&s), [own, NA_BGM_ENEMY], "it's near");
+    wait(&mut s, 60);
+    assert_eq!(plays(&s), [NA_BGM_BOSS, none]);
+    wait(&mut s, 60);
+    assert_eq!(plays(&s), [none, none]);
+    wait(&mut s, 40);
+    assert_eq!(plays(&s), [own, NA_BGM_ENEMY]);
+    assert!(s.play.troubles.is_empty(), "{:?}", s.play.troubles);
+}
+
 /// A chest says "Open", and once it's open "Check"; whoever doesn't say says "Speak".
+/// What comes off his shield goes the way it faces: with him, and further when he leans it.
+#[test]
+fn his_shield_is_leant() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("shield");
+    let script = "function on_start(me) while true do me:set(\"count\", math.floor((link:shield() - link:facing() + 540) % 360)) wait() end end";
+    let things = json!([{ "id": "asks", "prefab": "scripted/figure", "at": [0, 0, -100], "settings": { "script": "asks" } }]);
+    let start = yard(&f, things, &[("asks", script)]);
+    let file = start.folder.join("project.json");
+    let mut p: Value = serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
+    p["start"]["link"] = json!("child");
+    p["start"]["has"] = json!(["kokiri_sword", "deku_shield"]);
+    std::fs::write(&file, p.to_string()).unwrap();
+    let mut s = play(&start);
+    let mut held = |x: i8| {
+        for _ in 0..40 {
+            let pad = PadState { button: eng_input::pad::BTN_R, stick_x: x, ..Default::default() };
+            s.play.tick_with(scripted_input(pad, pad));
+        }
+        s.play.fact("yard.asks.count") - 180
+    };
+    let (straight, left, right) = (held(0), held(-60), held(60));
+    eprintln!("straight {straight}, left {left}, right {right}");
+    assert!(straight.abs() < 30, "{straight}");
+    assert!(left < straight - 10 && right > straight + 10, "{left} {straight} {right}");
+}
+
 #[test]
 fn the_button_says_what_he_can_do() {
     use kit_world::interface::{DO_ACTION_CHECK, DO_ACTION_OPEN, DO_ACTION_SPEAK};

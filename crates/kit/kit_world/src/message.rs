@@ -195,6 +195,7 @@ pub const TEXTBOX_TYPE_NONE_BOTTOM: u8 = 4;
 pub const TEXTBOX_TYPE_NONE_NO_SHADOW: u8 = 5;
 pub const TEXTBOX_POS_TOP: u8 = 1;
 pub const TEXTBOX_POS_MIDDLE: u8 = 2;
+pub const TEXTBOX_POS_BOTTOM: u8 = 3;
 
 // TEXTBOX_ENDTYPE_* (z64.h).
 pub const TEXTBOX_ENDTYPE_DEFAULT: u8 = 0x00;
@@ -470,6 +471,8 @@ pub struct MsgFrame<'a> {
     /// `R_SCENE_CAM_TYPE`, `play->sceneId`.
     pub scene_cam_type: u8,
     pub scene_id: u16,
+    /// Link browses shelves in a place that wasn't made for it (`PlayState::browse_shelves`).
+    pub shelves: bool,
     /// `Actor_GetScreenPos`'s y of Player and of `talkActor` (when there is one).
     pub player_screen_y: i16,
     pub talk_actor_screen_y: Option<i16>,
@@ -1780,7 +1783,10 @@ impl MessageContext {
                 }
                 let v = (self.text_box_type as usize).min(5);
                 let r = &mut self.regs;
-                if self.text_box_pos == 0 {
+                if f.shelves && self.text_box_type != TEXTBOX_TYPE_NONE_BOTTOM {
+                    // Under the lower shelf, which the box's own lowest place would touch.
+                    r.textbox_y_target = LOWER_Y[v] + 6;
+                } else if self.text_box_pos == 0 {
                     let limit = if f.scene_cam_type != SCENE_CAM_TYPE_DEFAULT || f.scene_id == SCENE_CASTLE_COURTYARD_GUARDS_DAY {
                         r.xreg_92
                     } else if matches!(f.scene_id, SCENE_MARKET_DAY | SCENE_MARKET_NIGHT | SCENE_MARKET_RUINS) {

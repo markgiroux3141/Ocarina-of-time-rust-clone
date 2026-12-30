@@ -570,6 +570,7 @@ pub fn preview(table: &MessageTable, text_id: u16, name: &str, max_boxes: usize)
                 iface: &mut iface,
                 scene_cam_type: 0,
                 scene_id: 0,
+                shelves: false,
                 player_screen_y: 0,
                 talk_actor_screen_y: None,
                 cs_idle: true,

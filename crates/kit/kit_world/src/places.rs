@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::Path;
 use std::sync::Arc;
 
-use anyhow::{Context, Result, bail};
+use anyhow::{Context, Result, bail, ensure};
 use eng_asset::MemSource;
 use glam::Vec3;
 use kit_project::conversation::original_text;
@@ -17,6 +17,8 @@ use kit_project::{Age, Asset, Board, CLEARED, CREATURE, Catalogue, DEFAULT_SPAWN
 
 use crate::audio::{NA_BGM_NO_MUSIC, NATURE_ID_NONE};
 use crate::creature;
+use crate::facts::Facts;
+use crate::item::GetItemEntry;
 use crate::conversation::{TALKED, Talk, line_message, talk_of};
 use crate::object_ctx::{OBJECT_GAMEPLAY_KEEP, OBJECT_LINK_BOY, OBJECT_LINK_CHILD};
 use crate::pack::{GamePack, keys};
@@ -25,8 +27,9 @@ use crate::play_scene::{EXIT_NOWHERE, GameAssets};
 use crate::save::SaveContext;
 use crate::scene::{ActorEntry, EntranceInfo, LayerData, Path as Walk, RoomData, SceneData, SceneEntry, SceneTable, SoundSettings, SkyboxSettings, Spawn};
 use crate::skybox::{SKYBOX_CUTSCENE_MAP, SKYBOX_NONE, SKYBOX_NORMAL_SKY, SKYBOX_OVERCAST_SUNSET, SKYBOX_UNSET_1D};
-use crate::message::{TEXTBOX_TYPE_BLACK, TEXTBOX_TYPE_WOODEN};
+use crate::message::{TEXTBOX_POS_BOTTOM, TEXTBOX_TYPE_BLACK, TEXTBOX_TYPE_BLUE, TEXTBOX_TYPE_WOODEN};
 use crate::message_text::{FIRST_NEW_TEXT_ID, SceneTexts, TextOverride};
+use crate::own_items::{FIRST_ITEM_TEXT_ID, HeldUp, ICON, ITEM_OWN, MOST, OwnItem};
 use crate::shop::{self, Good, SOLD};
 use crate::spawn::Overlays;
 use crate::things::{Script, Thing, message};
@@ -64,6 +67,21 @@ fn file_of(place: &str) -> String {
     format!("place_{place}_scene")
 }
 
+/// How a model of the project's own is drawn, where it isn't simply solid and still.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct OwnLook {
+    pub solid: bool,
+    /// It has parts one sees through: the mesh `see_through` names.
+    pub through: bool,
+    /// `scene_table::own_scrolls_name` of what flows in it.
+    pub scrolls: String,
+}
+
+/// The name of the see-through parts of the project's model `name`.
+pub fn see_through(name: &str) -> String {
+    format!("{name}~through")
+}
+
 /// A project ready to play.
 pub struct World {
     pub assets: Arc<GameAssets>,
@@ -98,6 +116,7 @@ impl World {
                 Err(e) => w.problems.push(Problem { file, what: format!("{e:#}") }),
             }
         }
+        w.add_items(project)?;
         for (id, place) in &project.places {
             if let Err(e) = w.add(project, id, place, &original) {
                 let file = if place.original.is_some() { format!("places/{id}/place.json") } else { format!("places/{id}/{}/level.json", place.model) };
@@ -107,9 +126,14 @@ impl World {
                 }
             }
         }
+        let whole = w.entrances.iter().map(|((p, s), e)| (format!("{p}.{s}"), *e));
+        let first = project.places.iter().filter_map(|(id, p)| Some((id.clone(), w.entrance(id, p.first_spawn())?)));
+        let ways = whole.chain(first).collect();
+        Arc::get_mut(&mut w.assets).context("the tables are in use")?.ways = ways;
         for name in &project.info.start.has {
-            if w.starting_item(name).is_none() {
-                w.problems.push(Problem { file: "project.json".into(), what: format!("start: has: there's no item \"{name}\"{}", nearest(name, crate::item_names::names()[0].iter().map(|n| n.to_string()).collect::<Vec<_>>().iter())) });
+            if w.starting_item(name).is_none() && !project.info.items.contains_key(name) {
+                let all: Vec<String> = crate::item_names::names()[0].iter().map(|n| n.to_string()).chain(project.info.items.keys().cloned()).collect();
+                w.problems.push(Problem { file: "project.json".into(), what: format!("start: has: there's no item \"{name}\"{}", nearest(name, all.iter())) });
             }
         }
         let kinds = w.assets.overlays.catalogue();
@@ -132,15 +156,27 @@ impl World {
     }
 
     /// One of the project's own models, among the original's as `own/<name>`: what's drawn, and its shape.
-    fn add_model(&self, project: &Project, name: &str) -> Result<()> {
+    fn add_model(&mut self, project: &Project, name: &str) -> Result<()> {
         let folder = project.own_model_folder(name);
         // (`check` has said it if it isn't there)
         if !folder.join("level.json").is_file() {
             return Ok(());
         }
         let m = place_model::read(&folder)?;
-        let drawn = m.rooms.into_iter().flat_map(|r| r.entries).find_map(|e| e.opa.or(e.xlu)).context("there's nothing to see in it")?;
-        self.records.put(&keys::mesh(OWN, name), &drawn)?;
+        let (opa, xlu) = m.rooms.into_iter().flat_map(|r| r.entries).map(|e| (e.opa, e.xlu)).next().unwrap_or_default();
+        // What one sees through goes into the other list, and can be faded.
+        let through = xlu.map(place_model::fades);
+        let look = OwnLook { solid: opa.is_some(), through: through.is_some(), scrolls: crate::scene_table::own_scrolls_name(&m.scrolls) };
+        ensure!(look.solid || look.through, "there's nothing to see in it");
+        if let Some(t) = &through {
+            self.records.put(&keys::mesh(OWN, &see_through(name)), t)?;
+        }
+        if let Some(d) = opa.or(through) {
+            self.records.put(&keys::mesh(OWN, name), &d)?;
+        }
+        if look.through || !m.scrolls.is_empty() {
+            Arc::get_mut(&mut self.assets).context("the tables are in use")?.own_looks.insert(name.into(), look);
+        }
         if !m.collision.polys.is_empty() {
             self.records.put(&keys::collision(OWN, name), &m.collision)?;
         }
@@ -157,6 +193,44 @@ impl World {
             self.records.put(&keys::anim(OWN, &format!("{name}_{m}")), frames)?;
         }
         Ok(c.notes)
+    }
+
+    /// The items of the project's own, once its models are there: their rows after the original's, and
+    /// their words among the texts every place has.
+    fn add_items(&mut self, project: &Project) -> Result<()> {
+        let mut wrong = |id: &str, what: String| self.problems.push(Problem { file: "project.json".into(), what: format!("the item \"{id}\": {what}") });
+        if let Some((id, _)) = project.info.items.iter().nth(MOST) {
+            wrong(id, format!("there can be no more than {MOST} items"));
+        }
+        let (mut own, mut texts) = (Vec::new(), Vec::new());
+        for (i, (id, item)) in project.info.items.iter().take(MOST).enumerate() {
+            let bytes = message(&item.words()).unwrap_or_else(|e| {
+                wrong(id, format!("says: {}", e.what));
+                Vec::new()
+            });
+            let text = FIRST_ITEM_TEXT_ID + i as u16;
+            texts.push(TextOverride { text_id: text, type_pos: TEXTBOX_TYPE_BLUE << 4 | TEXTBOX_POS_BOTTOM, bytes });
+            // (`check` has said it if the picture isn't there)
+            let icon = item.icon.as_ref().map(|n| project.picture(n)).filter(|p| p.is_file()).and_then(|p| match image::open(&p) {
+                Ok(img) => {
+                    let img = img.resize_exact(ICON, ICON, image::imageops::FilterType::Triangle).to_rgba8();
+                    Some(eng_gfx::DrawImage { width: ICON, height: ICON, rgba: img.into_raw().into() })
+                }
+                Err(e) => {
+                    wrong(id, format!("its icon: {e}"));
+                    None
+                }
+            });
+            let entry = GetItemEntry { item_id: ITEM_OWN, gi: 1, ..Default::default() };
+            let model = item.model_name().and_then(|m| HeldUp::new(&self.assets.pack, m, item.scale));
+            own.push(OwnItem { name: id.clone(), entry, text, model, icon });
+        }
+        let assets = Arc::get_mut(&mut self.assets).context("the tables are in use")?;
+        if !texts.is_empty() {
+            assets.messages = Arc::new(assets.messages.layered(&texts));
+        }
+        assets.items.own = own;
+        Ok(())
     }
 
     /// Where the numbers in the ground of `place` lead.
@@ -378,7 +452,7 @@ impl World {
                 }
             }
         }
-        Some(talk_of(c, &ids, when, kinds.prefab(&thing.prefab)?.acts))
+        Some(talk_of(c, &ids, when, kinds.prefab(&thing.prefab)?.acts, &self.assets.items))
     }
 
     /// The entrance to `place` at `spawn`.
@@ -430,6 +504,12 @@ impl World {
         self.assets.items.get_item(crate::item_names::given(name)?).map(|g| g.item_id)
     }
 
+    /// What the story remembers as a new game starts: the items of the project's own that Link has.
+    pub fn new_facts(&self, start: &NewGame) -> Facts {
+        let own = start.has.iter().filter(|n| self.assets.items.is_own_name(n));
+        Facts::saved(own.map(|n| (crate::own_items::fact(n), 1)).collect())
+    }
+
     /// The save a new game starts with.
     pub fn new_game(&self, start: &NewGame) -> Result<SaveContext> {
         let e = self.entrance(&start.place, &start.spawn).with_context(|| format!("a new game can't start at \"{}\" in \"{}\"", start.spawn, start.place))?;
@@ -443,7 +523,7 @@ impl World {
             let hearts = start.hearts.clamp(1, 20) as i16 * 0x10;
             (s.health_capacity, s.health) = (hearts, hearts);
         }
-        for name in &start.has {
+        for name in start.has.iter().filter(|n| !self.assets.items.is_own_name(n)) {
             self.start_with(&mut s, name)?;
         }
         // File 2, as the file select made it (`Sram_InitSave`).
@@ -585,6 +665,8 @@ impl World {
                 transition_actors: vec![],
                 paths: paths.to_vec(),
                 sound,
+                // (Navi's reminders tell the original's story, "the Great Deku Tree is waiting": only its own places have them)
+                c_up_elf_msg_num: of.map_or(0, |o| o.c_up_elf_msg_num),
                 cutscene: None,
                 rooms: (0..rooms).map(|r| keys::room(&name, 0, r)).collect(),
                 notes: vec![],

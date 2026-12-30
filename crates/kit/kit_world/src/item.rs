@@ -363,11 +363,17 @@ pub struct DrawItemEntry {
 pub struct ItemTables {
     pub get_items: Vec<GetItemEntry>,
     pub draw_items: Vec<DrawItemEntry>,
+    /// The project's own, which aren't in the asset pack.
+    #[serde(skip)]
+    pub own: Vec<crate::own_items::OwnItem>,
 }
 
 impl ItemTables {
-    /// `sGetItemTable[getItemId - 1]`.
+    /// `sGetItemTable[getItemId - 1]`, or the row of one of the project's own.
     pub fn get_item(&self, get_item_id: i16) -> Option<&GetItemEntry> {
+        if crate::own_items::is_own(get_item_id) {
+            return self.own_item(get_item_id).map(|i| &i.entry);
+        }
         usize::try_from(get_item_id - 1).ok().and_then(|i| self.get_items.get(i))
     }
 }

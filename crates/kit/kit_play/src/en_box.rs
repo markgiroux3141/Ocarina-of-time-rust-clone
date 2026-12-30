@@ -204,7 +204,7 @@ impl EnBox {
             alpha: 0,
             ice_smoke_timer: 0,
             sub_cam_id: 0,
-            get_item_id: thing.given("holds").unwrap_or(0),
+            get_item_id: play.assets.as_ref().and_then(|a| thing.given("holds", &a.items)).unwrap_or(0),
             thing,
         };
         b.actor.gravity = -5.5;

@@ -572,6 +572,9 @@ impl GameAudio {
     /// `Audio_SetSequenceMode`: the enemy music on the sub bgm player, or the field music's
     /// moving and still variants (the main player's IO port 2). Player calls it every frame.
     pub fn set_sequence_mode(&mut self, mut seq_mode: u8) {
+        if self.music_held && seq_mode == SEQ_MODE_ENEMY {
+            seq_mode = SEQ_MODE_DEFAULT;
+        }
         self.seq_mode_input = seq_mode;
         if self.prev_main_bgm_seq_id == NA_BGM_DISABLED {
             if self.audio_cutscene_flag != 0 {

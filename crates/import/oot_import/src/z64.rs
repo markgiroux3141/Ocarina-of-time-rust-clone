@@ -7,7 +7,7 @@
 use anyhow::{Context, Result, bail};
 use eng_anim::anim::{JointTable, LINK_ANIM_FRAME_BYTES, LINK_ANIM_JOINTS, LinkAnimation, StandardAnimation};
 use eng_anim::skeleton::{Limb, LimbType, Skeleton};
-use eng_collision::collision::{BgCamInfo, CollisionHeader, CollisionPoly, SurfaceType, WaterBox};
+use eng_collision::collision::{BgCamInfo, CollisionHeader, CollisionPoly, SurfaceType, WaterBox, from_game, game_word};
 
 fn be16(b: &[u8], o: usize) -> i16 {
     i16::from_be_bytes([b[o], b[o + 1]])
@@ -261,7 +261,7 @@ impl CollisionCodec for CollisionHeader {
                 let o = po + i * 16;
                 CollisionPoly {
                     ty: beu16(file, o),
-                    vtx: [beu16(file, o + 2), beu16(file, o + 4), beu16(file, o + 6)],
+                    vtx: from_game([beu16(file, o + 2), beu16(file, o + 4), beu16(file, o + 6)]),
                     normal: [beu16(file, o + 8) as i16, beu16(file, o + 10) as i16, beu16(file, o + 12) as i16],
                     dist: beu16(file, o + 14) as i16,
                 }
@@ -324,7 +324,7 @@ impl CollisionCodec for CollisionHeader {
         let poly_off = out.len();
         for p in &self.polys {
             out.extend_from_slice(&p.ty.to_be_bytes());
-            for v in p.vtx {
+            for v in [game_word(p.vtx[0]), game_word(p.vtx[1]), p.vtx[2] as u16] {
                 out.extend_from_slice(&v.to_be_bytes());
             }
             for n in p.normal {

@@ -8,6 +8,7 @@
 
 use crate::actor::Actor;
 use crate::item::{GI_MAX, GI_NONE};
+use crate::own_items::is_own;
 use crate::play::PlayState;
 
 // `PLAYER_STATE1_*` that stop Player taking items (`Actor_OfferGetItem`).
@@ -42,7 +43,7 @@ pub fn offer_get_item_range(play: &mut PlayState, actor: &Actor, get_item_id: i1
     }
     let (target, _) = pi.talk_target();
     let held_or_target = pi.holds_actor() || target == Some(me);
-    if !((held_or_target && get_item_id > GI_NONE && get_item_id < GI_MAX) || s1 & (STATE1_11 | STATE1_29) == 0) {
+    if !((held_or_target && get_item_id > GI_NONE && (get_item_id < GI_MAX || is_own(get_item_id))) || s1 & (STATE1_11 | STATE1_29) == 0) {
         return false;
     }
     if actor.xz_dist_to_player < xz_range && actor.y_dist_to_player.abs() < y_range {

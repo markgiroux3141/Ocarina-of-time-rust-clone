@@ -126,8 +126,8 @@ What the original does by scene number becomes a setting of the place: its sky, 
 may enter, which water flows, what Farore's Wind does.
 
 These limits of the original go: 16-bit settings, a room's 19 loaded objects, 124 saved scenes, and ids handed
-out by hand. The port's collision format allows 8,192 corners a level, which big custom levels can hit; that one
-is lifted when a level needs it.
+out by hand. The original's collision allows 8,192 corners a level; a place of one's own may have
+65,536 ([ADR 0124](../adr/0124-larger-places-storms-and-events-shown.md)).
 
 ### People and conversations
 

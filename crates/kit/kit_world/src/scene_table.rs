@@ -221,12 +221,22 @@ pub fn own_scrolls_name(scrolls: &[[i32; 2]]) -> String {
 /// The segments' values for `own_scrolls_name`'s scrolls: a tile 64 wide has 256 quarter texels, so
 /// one repeat of the picture is 256 whatever its size is.
 fn own_scrolls(s: &str, frames: u32) -> [SegmentValues; 2] {
+    let v = own_scroll_values(s, frames);
+    [v.clone(), v]
+}
+
+/// The same for one of the project's models: `name` is `own_scrolls_name`'s.
+pub fn own_scroll_values(name: &str, frames: u32) -> SegmentValues {
+    let s = name.strip_prefix(OWN_SCROLLS).unwrap_or(name);
     let mut v = SegmentValues::default();
+    if s.is_empty() {
+        return v;
+    }
     for (i, one) in s.split(';').enumerate().take(8) {
         let mut at = one.split(',').map(|n| (n.parse::<i64>().unwrap_or(0) * frames as i64).rem_euclid(256) as u16);
         v.tiles[8 + i][0] = Some((at.next().unwrap_or(0), at.next().unwrap_or(0)));
     }
-    [v.clone(), v]
+    v
 }
 
 /// `Scene_DrawConfigDefault`: `sDefaultDisplayList` into both buffers, no segments.

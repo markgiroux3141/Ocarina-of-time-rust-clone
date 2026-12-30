@@ -25,7 +25,29 @@ pub struct SceneSequences {
     pub nature_ambience_id: u8,
 }
 
+/// What a script can have played (`world.music`), by name.
+pub const MUSIC: [(&str, u16); 5] = [("boss", NA_BGM_BOSS), ("fire_boss", NA_BGM_FIRE_BOSS), ("mini_boss", NA_BGM_MINI_BOSS), ("boss_clear", NA_BGM_BOSS_CLEAR), ("none", NA_BGM_NO_MUSIC)];
+
 impl PlayState {
+    /// A script's music instead of the place's, which it has again with `None` or as it's next entered.
+    pub fn play_music(&mut self, seq_id: Option<u16>) {
+        // What the save says is playing: nothing, so that the place's own starts again.
+        self.save.seq_id = NA_BGM_DISABLED as u8;
+        self.save.nature_ambience_id = NATURE_ID_DISABLED;
+        match seq_id {
+            None => {
+                self.environment_play_scene_sequence();
+                self.save.seq_id = self.sequence_ctx.seq_id;
+                self.save.nature_ambience_id = self.sequence_ctx.nature_ambience_id;
+                return;
+            }
+            Some(NA_BGM_NO_MUSIC) => self.audio.audio_stop_sequence(SEQ_PLAYER_BGM_MAIN, 20),
+            Some(s) => self.audio.queue_seq_cmd(bgm::start_seq(SEQ_PLAYER_BGM_MAIN, 0, s)),
+        }
+        self.time_seq_state = TIMESEQ_DISABLED;
+        self.audio.music_held = true;
+    }
+
     /// `Scene_CommandSoundSettings`: the scene's music, and the spec change if nothing plays
     /// (`gSaveContext.seqId` disabled: the last scene's music faded out, or the game just
     /// started).
@@ -51,6 +73,7 @@ impl PlayState {
     /// of day, unless what plays already is it.
     pub fn environment_play_scene_sequence(&mut self) {
         self.time_seq_state = TIMESEQ_DISABLED;
+        self.audio.music_held = false;
         let (seq_id, nature) = (self.sequence_ctx.seq_id, self.sequence_ctx.nature_ambience_id);
         let day_time = self.save.day_time as i32;
 

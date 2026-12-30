@@ -70,6 +70,8 @@ pub struct GameAssets {
     /// The project's places and their entrances (`crate::places`), and the original's objects and
     /// room skyboxes.
     pub scenes: SceneTable,
+    /// The project's own models that flow or are seen through, by name (`crate::places`).
+    pub own_looks: std::collections::BTreeMap<String, crate::places::OwnLook>,
     /// Which buttons work in each place (`sRestrictionFlags`' three bytes), by its id.
     pub hud_restrictions: std::collections::HashMap<u16, [u8; 3]>,
     pub actors: ActorTable,
@@ -78,6 +80,8 @@ pub struct GameAssets {
     pub overlays: Overlays,
     /// Each place's things, by its id (`crate::places`).
     pub things: std::collections::HashMap<u16, Vec<Arc<crate::things::Thing>>>,
+    /// The entrance to each spawn of each place by its name, `cave.mouth`, and `cave` for its first.
+    pub ways: std::collections::BTreeMap<String, u16>,
     /// Where the numbers in each place's ground lead, by its id: `PlayState::exit_list`.
     pub exits: std::collections::HashMap<u16, Vec<u16>>,
     /// The fact of each place and room that something asks whether it's been cleared.
@@ -117,6 +121,7 @@ pub struct GameAssets {
 impl GameAssets {
     pub fn load(pack: GamePack, overlays: Overlays) -> Result<GameAssets> {
         Ok(GameAssets {
+            own_looks: Default::default(),
             scenes: SceneTable { scenes: vec![], entrances: vec![], ..pack.scene_table()? },
             hud_restrictions: Default::default(),
             actors: pack.actor_table()?,
@@ -137,6 +142,7 @@ impl GameAssets {
             overlays,
             things: Default::default(),
             exits: Default::default(),
+            ways: Default::default(),
             cleared: Default::default(),
             facts: Default::default(),
             pack,
@@ -405,7 +411,29 @@ impl PlayIo {
     }
 }
 
+/// How fast Link comes in where he walks in, sent there by a script: as if he had come running.
+const SENT_IN: f32 = 5.5;
+
 impl PlayState {
+    /// Takes Link to the entrance `to`, with the same fade as a way out he walks into, or a white one.
+    /// He's held where he stands meanwhile. False if it can't be yet: another change of place is
+    /// under way, or he's down.
+    pub fn send_link(&mut self, to: u16, white: bool) -> bool {
+        if self.transition.trigger != TRANS_TRIGGER_OFF || self.transition.mode != TRANS_MODE_OFF || self.save.health <= 0 {
+            return false;
+        }
+        self.transition.next_entrance_index = to;
+        self.transition.ty = if white { TRANS_TYPE_FADE_WHITE } else { TRANS_TYPE_FADE_BLACK };
+        if white {
+            self.save.next_transition_type = TRANS_TYPE_FADE_WHITE;
+        }
+        self.save.retain_weather_mode = true;
+        self.save.entrance_speed = SENT_IN;
+        self.transition.trigger = TRANS_TRIGGER_START;
+        self.player_set_cs_action(self.player, 8);
+        true
+    }
+
     /// Lends out the fields an actor's update may write (`PlayIo`).
     pub fn take_io(&mut self) -> PlayIo {
         PlayIo {
@@ -1278,7 +1306,7 @@ impl PlayState {
     fn env_fills(&self) -> Option<[u8; 4]> {
         let m = self.mreg_fill;
         let mreg = (m[0] != 0).then(|| [m[1] as u8, m[2] as u8, m[3] as u8, m[4] as u8]).filter(|f| f[3] > 0);
-        let env = self.transition.screen_fill.filter(|f| f[3] > 0);
+        let env = self.lids().or(self.transition.screen_fill).filter(|f| f[3] > 0);
         match (mreg, env) {
             (Some(b), Some(t)) => Some(compose_fill(b, t)),
             (b, t) => t.or(b),

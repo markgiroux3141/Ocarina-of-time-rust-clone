@@ -867,6 +867,7 @@ dependencies = [
 name = "eng_collision"
 version = "0.1.0"
 dependencies = [
+ "bincode",
  "eng_math",
  "glam",
  "log",

@@ -22,9 +22,9 @@ use kit_world::things::{Thing, ThingKind};
 use crate::helpers::{ACTOR_DOOR_WARP1, ACTOR_ITEM_B_HEART};
 use crate::loot::TAKEN;
 
-/// A boss's: a member of her thing's.
-pub static KIND: ThingKind = ThingKind {
-    prefab: Prefab { name: "bosses/heart_container", about: "the heart container a boss leaves", settings: &[], facts: &[TAKEN], acts: &[] },
+/// One of its own, or a boss's: a member of her thing's.
+pub static KINDS: [ThingKind; 1] = [ThingKind {
+    prefab: Prefab { name: "bosses/heart_container", about: "the heart container a boss leaves. `bosses/gohma` leaves one of her own: this is one for a boss of yours, \"when\" it's beaten", settings: &[], facts: &[TAKEN], acts: &[] },
     id: ACTOR_ITEM_B_HEART,
     category: ACTORCAT_MISC,
     flags: 0,
@@ -32,7 +32,7 @@ pub static KIND: ThingKind = ThingKind {
     needs: &[],
     look: 0,
     init: ItemBHeart::init,
-};
+}];
 
 /// `GID_HEART_CONTAINER` (`item.h`): its get-item draw, `GetItem_DrawXlu01`'s
 /// `gGiHeartBorderDL` and `gGiHeartContainerDL`, the lists `ItemBHeart_Draw` draws.

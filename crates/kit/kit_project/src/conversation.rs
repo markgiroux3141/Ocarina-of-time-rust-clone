@@ -55,6 +55,9 @@ pub struct Line {
     pub sets: BTreeMap<String, i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gives: Option<String>,
+    /// An item of the project's own that Link hands over. If he hasn't got it, nothing's taken.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub takes: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub does: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -97,6 +100,9 @@ pub struct Choice {
     pub sets: BTreeMap<String, i32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub gives: Option<String>,
+    /// An item of the project's own that Link hands over. If he hasn't got it, nothing's taken.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub takes: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub does: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -112,6 +118,8 @@ fn none(n: &u16) -> bool {
 pub struct After<'a> {
     /// The story's facts it changes.
     pub sets: &'a BTreeMap<String, i32>,
+    /// What's taken from Link.
+    pub takes: Option<&'a str>,
     /// What Link is given.
     pub gives: Option<&'a str>,
     /// What the person does, by the name their prefab has for it.
@@ -122,13 +130,13 @@ pub struct After<'a> {
 
 impl Line {
     pub fn after(&self) -> After<'_> {
-        After { sets: &self.sets, gives: self.gives.as_deref(), does: self.does.as_deref(), then: self.then.as_deref() }
+        After { sets: &self.sets, takes: self.takes.as_deref(), gives: self.gives.as_deref(), does: self.does.as_deref(), then: self.then.as_deref() }
     }
 }
 
 impl Choice {
     pub fn after(&self) -> After<'_> {
-        After { sets: &self.sets, gives: self.gives.as_deref(), does: self.does.as_deref(), then: self.then.as_deref() }
+        After { sets: &self.sets, takes: self.takes.as_deref(), gives: self.gives.as_deref(), does: self.does.as_deref(), then: self.then.as_deref() }
     }
 }
 
@@ -164,7 +172,7 @@ impl Conversation {
             if l.gestures.iter().any(|g| g.at == 0) {
                 say("its boxes are counted from 1".into());
             }
-            if !l.choices.is_empty() && (l.then.is_some() || l.does.is_some() || l.gives.is_some() || !l.sets.is_empty()) {
+            if !l.choices.is_empty() && (l.then.is_some() || l.does.is_some() || l.gives.is_some() || l.takes.is_some() || !l.sets.is_empty()) {
                 say("what comes of it is for its choices to say".into());
             }
             for c in l.choices.iter().filter(|c| c.says.is_empty() && original_text(&l.says).is_none()) {
@@ -173,9 +181,10 @@ impl Conversation {
             let line = |name: &Option<String>| name.as_ref().filter(|n| !ids.contains(n)).map(|n| format!("there's no line \"{n}\"{}", nearest(n, ids.iter())));
             for a in std::iter::once(l.after()).chain(l.choices.iter().map(Choice::after)) {
                 a.sets.keys().filter_map(|f| self.unknown_fact(project, f)).for_each(&mut say);
-                if let Some(g) = a.gives.filter(|g| !kinds.items.contains(g)) {
-                    say(crate::things::unknown("item", g, &kinds.items));
+                if let Some(g) = a.gives.filter(|g| !kinds.items.contains(g) && !project.info.items.contains_key(*g)) {
+                    say(project.unknown_item(g, &kinds.items));
                 }
+                a.takes.and_then(|t| project.cant_take(kinds, t)).into_iter().for_each(&mut say);
             }
             std::iter::once(&l.then).chain(l.choices.iter().flat_map(|c| [&c.then, &c.too_poor])).filter_map(line).for_each(&mut say);
         }

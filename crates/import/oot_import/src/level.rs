@@ -28,7 +28,7 @@
 //! 8192 vertices; bigger levels are refused with a hint (build at a lower detail).
 
 use anyhow::{Context, Result, bail, ensure};
-use eng_collision::collision::{CollisionBuilder, CollisionHeader};
+use eng_collision::collision::{CollisionBuilder, CollisionHeader, VTX_INDEX_MASK};
 use eng_gfx::combiner::{self, Combiner};
 use eng_gfx::texture::{DecodedImage, WrapMode};
 use eng_gfx::{Batch, BlendMode, CullMode, DrawList, Material, NO_BONE, TextureImage, TextureSlot, Vertex};
@@ -552,7 +552,7 @@ fn floor_at(h: &CollisionHeader, x: f32, z: f32) -> Option<f32> {
         if p.normal[1] <= 0x3FFF {
             continue;
         }
-        let [a, b, c] = [0, 1, 2].map(|k| h.vertex((p.vtx[k] & 0x1FFF) as usize));
+        let [a, b, c] = [0, 1, 2].map(|k| h.vertex((p.vtx[k] & VTX_INDEX_MASK) as usize));
         let d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
         if d.abs() < 1e-6 {
             continue;
@@ -920,7 +920,7 @@ mod tests {
         assert!(x.batches.iter().any(|b| x.materials[b.material].decal));
         assert_eq!(l.collision.polys.len(), 4);
         // the kit's collision-only crawlspace wall is WALL_TYPE 5
-        let crawl = l.collision.polys.iter().find(|p| p.normal[1] > 0 && l.collision.vertex(p.vtx[0] as usize & 0x1FFF).y > 50.0).unwrap();
+        let crawl = l.collision.polys.iter().find(|p| p.normal[1] > 0 && l.collision.vertex(p.a()).y > 50.0).unwrap();
         assert_eq!(l.collision.surface_types[crawl.ty as usize].data, [0x00A0_0000, 0x0000_0FCA]);
         let wb = &l.collision.water_boxes[0];
         assert_eq!((wb.x_min, wb.z_min, wb.x_length, wb.z_length, wb.y_surface), (0, -100, 200, 100, -20));

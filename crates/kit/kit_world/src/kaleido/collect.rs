@@ -7,7 +7,7 @@
 
 use super::equipment::enlarge;
 use super::gfx::{Cc, KTex};
-use super::scope::{QUEST_HEART_PIECE, QUEST_KOKIRI_EMERALD, QUEST_QUAD_SKULL_TOKENS_DIGIT1_SHADOW, QUEST_SKULL_TOKEN, QUEST_SONG_MINUET, approach, move_cursor_to_special_pos, set_cursor_pos};
+use super::scope::{QUEST_HEART_PIECE, QUEST_KOKIRI_EMERALD, QUEST_QUAD_SKULL_TOKENS_DIGIT1_SHADOW, QUEST_SKULL_TOKEN, QUEST_SONG_MINUET, approach, move_cursor_to_special_pos, set_cursor_pos, set_quad_ob, set_quad_tc_cn};
 use super::*;
 use crate::audio::ocarina::{OCARINA_INSTRUMENT_DEFAULT, OCARINA_INSTRUMENT_OFF};
 use crate::audio::sfx::NA_SE_SY_CURSOR;
@@ -372,6 +372,7 @@ impl PlayState {
         if self.pause_ctx.state == PAUSE_STATE_MAIN {
             self.kaleido_draw_song_notes(cursor);
         }
+        self.kaleido_draw_own_items();
 
         // The Gold Skulltulas' count: the shadow, then the digits from the first that isn't 0.
         if self.save.check_quest_item(QUEST_SKULL_TOKEN as u32) {
@@ -394,6 +395,37 @@ impl PlayState {
                         shown = true;
                     }
                 }
+            }
+        }
+    }
+
+    /// The items of the project's own that Link carries, those with an icon: a row over the staff,
+    /// closer together the more there are. They make way for a song's notes.
+    fn kaleido_draw_own_items(&mut self) {
+        const SIZE: i16 = 20;
+        const LEFT: i16 = -108;
+        const RIGHT: i16 = -2;
+        const TOP: i16 = -47;
+        let ms = self.pause_ctx.main_state;
+        let song = ms == PAUSE_MAIN_STATE_IDLE_CURSOR_ON_SONG || (PAUSE_MAIN_STATE_SONG_PLAYBACK..=PAUSE_MAIN_STATE_SONG_PROMPT_DONE).contains(&ms);
+        if song && self.pause_ctx.state == PAUSE_STATE_MAIN {
+            return;
+        }
+        let icons: Vec<eng_gfx::DrawImage> = self.own_items().filter_map(|i| i.icon.clone()).collect();
+        let step = (RIGHT - LEFT - SIZE) as f32 / (icons.len() as f32 - 1.0).max(1.0);
+        let p = &mut self.pause_ctx;
+        p.gfx.combine(Cc::ModulateIaPrim);
+        p.gfx.prim_color(255, 255, 255, p.alpha as i16);
+        for (i, icon) in icons.into_iter().enumerate() {
+            let x = LEFT + (i as f32 * step.min(SIZE as f32 + 2.0)) as i16;
+            let mut v = [Vtx::default(); 4];
+            set_quad_ob(&mut v, x, x + SIZE, TOP, TOP - SIZE);
+            set_quad_tc_cn(&mut v, crate::own_items::ICON as i16, crate::own_items::ICON as i16, [255, 255, 255, p.alpha as u8]);
+            p.gfx.vertex(&v, 4, 0);
+            // Any of the original's icons, with these texels in place of its own.
+            p.gfx.quad(KTex::ItemIcon(0), 0);
+            if let Some(q) = p.gfx.quads.last_mut() {
+                q.image = Some(icon);
             }
         }
     }

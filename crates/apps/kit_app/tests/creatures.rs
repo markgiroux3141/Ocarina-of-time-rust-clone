@@ -11,7 +11,7 @@ use kit_play::PlayExt;
 use kit_play::scripted::Scripted;
 use kit_project::{Facing, Project, Spawn};
 use kit_world::collision_check::{AC_HIT, AC_HARD, AT_BOUNCED, AT_HIT};
-use kit_world::play::scripted_input;
+use kit_world::play::{DrawOut, ViewInfo, scripted_input};
 use serde_json::{Value, json};
 
 /// A post 60 high of two bones, whose upper one leans over by so many degrees in each movement.
@@ -221,6 +221,26 @@ fn an_enemy_guards_and_lies_low() {
     assert!(!noticed(&mut s));
 }
 
+/// What hangs has its body below its spot, and is looked at by its lower end.
+#[test]
+fn a_body_hangs() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("hangs");
+    let script = "function on_start(me) wait(1) me:body(-110, -10) end";
+    let mut s = play(&yard(&f, enemy(json!({ "height": 60, "steady": true })), script, &[("idle", 1.0, 0.0)]));
+    let is = |s: &mut Session| {
+        let it = foe(s).unwrap();
+        let d = &it.body.as_ref().unwrap().dim;
+        (d.y_shift, d.height, it.actor.focus_pos.y.round() as i32)
+    };
+    let mut before = play(&yard(&Folder::new("stands"), enemy(json!({ "height": 60, "steady": true })), "function on_start(me) end", &[("idle", 1.0, 0.0)]));
+    assert_eq!(is(&mut before), (0, 60, 60));
+    wait(&mut s, 10);
+    assert_eq!((is(&mut s), s.play.troubles.len()), ((-110, 100, -110), 0));
+}
+
 /// What its blow does is told to its script: Link is hit, too far off, or behind his shield.
 #[test]
 fn a_blow_hits_misses_or_is_blocked() {
@@ -324,4 +344,55 @@ fn a_bad_file_is_said() {
     assert_eq!(said(&start), "");
     std::fs::write(models.join("post.glb"), b"not a model").unwrap();
     assert!(said(&start).contains("models/post.glb"), "{}", said(&start));
+}
+
+/// A model of one's own whose material flows and is seen through: a script fades it, and it's drawn no more once it's gone.
+#[test]
+fn water_of_its_own_flows_and_fades() {
+    use kit_world::actor_ctx::ActorImpl;
+    use kit_world::place_model::FADE_SEGMENT;
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("water");
+    let script = r#"
+        function on_start(me)
+            wait_until(function() return me:near_link(150) end)
+            me:fade(0.5)
+            wait_until(function() return not me:near_link(200) end)
+            me:fade(0)
+        end"#;
+    let things = json!([{ "id": "it", "prefab": "scripted/figure", "at": [0, 0, 0], "settings": { "script": "it", "model": "own/water" } }]);
+    let start = yard(&f, things, script, &[]);
+    let dir = start.folder.join("models/water");
+    export(&dir, 10.0);
+    let mut level: Value = serde_json::from_slice(&std::fs::read(dir.join("level.json")).unwrap()).unwrap();
+    let m = level["materials"][0].as_object_mut().unwrap();
+    m.extend([("alpha".into(), json!("blend")), ("opacity".into(), json!(0.8)), ("scroll".into(), json!([3, -2]))]);
+    std::fs::write(dir.join("level.json"), level.to_string()).unwrap();
+    std::fs::write(start.folder.join("models/water.json"), json!({ "parts": [{ "box": [4, 4, 4], "material": "kokiri:wall" }] }).to_string()).unwrap();
+    let mut s = play(&start);
+    // How much of it there is and how far it has flowed, in the list of what's seen through.
+    let seen = |s: &mut Session| {
+        let state = foe(s).unwrap().render_state();
+        let h = s.play.actors.all().into_iter().find(|&h| s.play.actors.downcast::<Scripted>(h).is_some()).unwrap();
+        let mut out = DrawOut::default();
+        s.play.actors.downcast::<Scripted>(h).unwrap().draw(&state, &s.play, &ViewInfo::new(Vec3::ZERO, glam::Mat4::IDENTITY), &mut out);
+        assert!(out.opa.is_empty(), "nothing of it is solid");
+        out.xlu.first().map(|d| {
+            let v = d.params.segments.as_ref().unwrap();
+            (v.prim[FADE_SEGMENT].unwrap()[3], v.tiles[8][0].unwrap())
+        })
+    };
+    let (all, at) = seen(&mut s).expect("it's drawn");
+    assert_eq!(all, 255);
+    wait(&mut s, 5);
+    let (_, then) = seen(&mut s).unwrap();
+    assert_eq!(((then.0 + 256 - at.0) % 256, (then.1 + 256 - at.1) % 256), (15, 246), "five updates of 3 and -2");
+    s.play.place_player(Vec3::new(0.0, 0.0, 120.0), i16::MIN);
+    wait(&mut s, 4);
+    assert_eq!(seen(&mut s).unwrap().0, 128);
+    s.play.place_player(Vec3::new(0.0, 0.0, 600.0), i16::MIN);
+    wait(&mut s, 4);
+    assert_eq!(seen(&mut s), None);
 }

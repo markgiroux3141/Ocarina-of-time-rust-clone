@@ -324,13 +324,16 @@ impl PlayState {
     /// A shot that no table of the original's has: from `eye` towards `at` for `timer` updates, Link held meanwhile
     /// as the original's own hold him, and everything else going on. Whether there was a camera free.
     pub fn watch(&mut self, eye: Vec3, at: Vec3, timer: i16) -> bool {
-        let sub = self.onepoint_cutscene_init(WATCH, timer, None, CAM_ID_NONE);
+        // One shot after another: the same camera, so that nothing else shows in between.
+        let same = self.camera(self.active_cam_id).is_some_and(|c| c.cs_id == WATCH);
+        let sub = if same { self.active_cam_id } else { self.onepoint_cutscene_init(WATCH, timer, None, CAM_ID_NONE) };
         if sub == CAM_ID_NONE {
             return false;
         }
         self.camera_change_setting(sub, CAM_SET_FREE2);
         self.camera_set_at_eye(sub, at, eye);
         if let Some(c) = self.camera_mut(sub) {
+            c.timer = timer;
             c.roll = 0;
             c.fov = 60.0;
         }

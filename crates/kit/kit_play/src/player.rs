@@ -41,6 +41,7 @@ use kit_world::transition::{TRANS_TRIGGER_OFF, TRANS_TRIGGER_START, TRANS_TYPE_F
 use std::cell::RefCell;
 use kit_world::play::{DrawOut, PlayState, RenderState, ViewInfo};
 use kit_world::data::{AgeProperties, AnimId, GameData, Regs};
+use kit_world::own_items::is_own;
 use kit_world::player_lib::Blinker;
 use kit_world::skelanime::{ANIMMODE_LOOP, ANIMMODE_ONCE, SkelAnime};
 use kit_world::surface::{SurfaceType, WALL_FLAG_0, WALL_FLAG_1, WALL_FLAG_2, WALL_FLAG_3, WALL_FLAG_CRAWLSPACE_1, WALL_FLAG_CRAWLSPACE_2, WALL_FLAG_6};
@@ -200,6 +201,8 @@ pub enum PlayRequest {
     /// `Item_Give(play, item)`, in its place among the requests (after `Message_StartTextbox`,
     /// whose heart piece text counts the pieces before this one).
     ItemGive(u8),
+    /// The same for an item of the project's own (its `GetItemID`).
+    OwnItemGive(i16),
     /// `Interface_SetNaviCall(play, naviCallState)`.
     NaviCall(u16),
     /// `func_8084DFF4`'s sound for item `get_item_id`, after its `Item_Give` (a heart piece's
@@ -12861,7 +12864,7 @@ impl Player {
             return false;
         }
         if self.get_item_id > GI_NONE {
-            if self.get_item_id < GI_MAX {
+            if self.get_item_id < GI_MAX || is_own(self.get_item_id) {
                 let Some(gi) = env.items.get_item(self.get_item_id).copied() else { return false };
                 if Some(ih) != env.me {
                     self.play_requests.push(PlayRequest::SetParent(ih));
@@ -13305,10 +13308,11 @@ impl Player {
         }
     }
 
-    /// `func_808332F4`: the item appears over Link's head (`unk_862`, its draw id plus one).
+    /// `func_808332F4`: the item appears over Link's head (`unk_862`, its draw id plus one; for one of
+    /// the project's own its `GetItemID`, which no draw id reaches).
     fn func_808332F4(&mut self, env: &Env) {
         if let Some(gi) = env.items.get_item(self.get_item_id) {
-            self.unk_862 = (gi.gi as i16).abs();
+            self.unk_862 = if is_own(self.get_item_id) { self.get_item_id } else { (gi.gi as i16).abs() };
         }
     }
 
@@ -13339,8 +13343,9 @@ impl Player {
         if self.action_var1 == 0 {
             let Some(gi) = env.items.get_item(self.get_item_id).copied() else { return true };
             self.action_var1 = 1;
-            self.play_requests.push(PlayRequest::StartTextbox { text_id: gi.text_id as u16, actor: env.me });
-            self.play_requests.push(PlayRequest::ItemGive(gi.item_id));
+            let own = env.items.own_item(self.get_item_id);
+            self.play_requests.push(PlayRequest::StartTextbox { text_id: own.map_or(gi.text_id as u16, |i| i.text), actor: env.me });
+            self.play_requests.push(if own.is_some() { PlayRequest::OwnItemGive(self.get_item_id) } else { PlayRequest::ItemGive(gi.item_id) });
             self.play_requests.push(PlayRequest::GetItemFanfare(self.get_item_id));
         } else if env.msg_state == kit_world::message::TEXT_STATE_CLOSING {
             if self.get_item_id == GI_SILVER_GAUNTLETS {
@@ -14950,7 +14955,13 @@ impl ActorImpl for Player {
             let v = &st.values;
             let r = Vec3::new(v[rs::GET_ITEM_POS], v[rs::GET_ITEM_POS + 1], v[rs::GET_ITEM_POS + 2]);
             let t = Vec3::new(r.x + 3.3 * sin_s(yaw), r.y + height, r.z + 3.3 * cos_s(yaw));
-            let m = Mat4::from_translation(t) * Mat4::from_rotation_y(eng_math::binang_to_rad(st.angles[rs::GET_ITEM_SPIN])) * Mat4::from_scale(Vec3::splat(0.2));
+            let spin = eng_math::binang_to_rad(st.angles[rs::GET_ITEM_SPIN]);
+            if is_own(unk_862) {
+                let held = a.items.own_item(unk_862).and_then(|i| i.model.as_ref());
+                out.opa.extend(held.map(|h| h.draw(Vec3 { y: r.y, ..t }, spin)));
+                return;
+            }
+            let m = Mat4::from_translation(t) * Mat4::from_rotation_y(spin) * Mat4::from_scale(Vec3::splat(0.2));
             kit_world::draw::get_item_draw(&a.items, unk_862.abs() - 1, m, play.gameplay_frames, view, out);
         }
     }
@@ -15311,6 +15322,7 @@ fn apply_play_request(play: &mut PlayState, me: Option<ActorHandle>, r: PlayRequ
         PlayRequest::ItemGive(item) => {
             kit_world::item::item_give(&mut play.save, Some(&mut play.audio), item);
         }
+        PlayRequest::OwnItemGive(item) => play.give_own_item(item),
         PlayRequest::NaviCall(state) => {
             let cs_idle = play.cs_ctx.state == kit_world::cutscene::CS_STATE_IDLE;
             play.interface_ctx.set_navi_call(state, cs_idle, &mut play.audio);
@@ -15491,5 +15503,5 @@ fn func_8083816C(floor_type: u32) -> bool {
 }
 
 /// No item tables (play without the pack).
-static NO_ITEMS: kit_world::item::ItemTables = kit_world::item::ItemTables { get_items: Vec::new(), draw_items: Vec::new() };
+static NO_ITEMS: kit_world::item::ItemTables = kit_world::item::ItemTables { get_items: Vec::new(), draw_items: Vec::new(), own: Vec::new() };
 

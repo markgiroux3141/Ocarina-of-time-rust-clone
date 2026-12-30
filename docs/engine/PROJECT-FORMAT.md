@@ -21,7 +21,7 @@ my_world/
     yard_tour.json           what someone says
   scripts/
     giant.luau               what something does that no setting says
-  textures/                  pictures of your own, or how to draw them
+  textures/                  pictures of your own, or how to draw them; items' icons
   models/
     pan.json                 a model of your own, from simple solids (MODELS.md)
     pan/                     what's made of it, as a place's model/
@@ -50,7 +50,7 @@ kit play out/worlds/my_world
 | `kit place FOLDER ID --level EXPORT` | Adds a place, or gives one its level again after you've changed it |
 | `kit place FOLDER ID --original graveyard` | Adds one of the original's places as it is, with what the kit already has of it ([below](#the-originals-places)) |
 | `kit check FOLDER` | Says what's wrong, by file, with the nearest name when one is misspelled |
-| `kit play FOLDER` | Plays it. `--place`, `--spawn`, `--at x,y,z,facing`, `--child`, `--adult`, `--time 18:30` and `--all-items` start it another way without changing the files. `--continue` carries on with the saved game |
+| `kit play FOLDER` | Plays it. `--place`, `--spawn`, `--at x,y,z,facing`, `--child`, `--adult`, `--time 18:30` and `--all-items` start it another way without changing the files; `--spawn` alone also finds one in another place. `--continue` carries on with the saved game |
 | `kit things` | Says what there is to place, with its settings. `kit things doors` says only the doors |
 | `kit looks FOLDER` | Draws the pictures the editor shows of things into a folder; the editor runs it by itself |
 | `kit find NAME` | The original's models, animations, shapes and sounds with that in their name, for [scripts](SCRIPTS.md) |
@@ -82,9 +82,10 @@ The program lays its files out like the examples here. A file that says the same
 | `start.link` | `child` or `adult` | `child` |
 | `start.time` | The time of day | `10:00` |
 | `start.hearts` | How many hearts he has | 3 |
-| `start.has` | What he has already: `["master_sword", "hylian_shield", "bow"]`, by the names things `give`. He wears what can be worn; the first three that go on a C button are on one | nothing |
+| `start.has` | What he has already: `["master_sword", "hylian_shield", "bow"]`, by the names things `give`, your own items too. He wears what can be worn; the first three that go on a C button are on one | nothing |
 | `start.all_items` | Every item, upgrade and song, for trying things out. Not keys, maps and compasses: a locked door stays locked | no |
 | `facts` | What the story remembers ([below](#facts)) | none |
+| `items` | [Items of your own](#items-of-your-own) | none |
 
 ## place.json
 
@@ -124,6 +125,8 @@ The program lays its files out like the examples here. A file that says the same
 - **`like` settles everything it covers.** With it, the settings made for the level in the builder (its theme, its
   music) aren't looked at. Without it they hold, except where `place.json` says otherwise. The painted walls of the original's
   houses and shops don't come with it: a place of your own is drawn as you built it.
+- **Navi keeps quiet** in a place with a model of its own: her reminders ("the Great Deku Tree is waiting") belong to the original's
+  story, and come only with `original`. What she says in yours is up to `spots/navi_calls`.
 - **`at`** is x east, y up, z south, in the game's units. An adult Link is about 60 tall.
 - **`facing`** is as on a map, in degrees: 0 north, 90 east, 180 south, 270 west.
 - **`walks_in`**: Link comes in walking the way he looks, as through a door or along a road, rather than standing.
@@ -175,7 +178,7 @@ The program lays its files out like the examples here. A file that says the same
 - **Someone to talk to** has a conversation in `talks`, and a `pose`. A `when` each lets the same person stand here by day and there
   by night, as two things.
 - **What no setting says** is a script's: [SCRIPTS.md](SCRIPTS.md).
-- **Words** (`says`): `\n` starts a new line, and an empty line starts a new box.
+- **Words** (`says`): `\n` starts a new line, and an empty line starts a new box. You needn't break lines yourself: a line too long for the box goes on in the next.
 
 ### Shops
 
@@ -286,7 +289,8 @@ said when a `then` names it.
 | `choices` | Two or three answers, each with its own `says` and what comes of it |
 | `costs`, `too_poor` | Of an answer: the Rupees it takes, and the line said to a Link who hasn't as many |
 | `sets` | Story facts it changes, as `{ "friends": 1 }` |
-| `gives` | An item Link gets |
+| `takes` | One of [your own items](#items-of-your-own) that Link hands over. If he hasn't got it nothing is taken, so ask first: `"when": "has clock_key"` |
+| `gives` | An item Link gets, the original's or your own |
 | `does` | What the person does then, one of what [THINGS.md](THINGS.md) says they can be told to |
 | `then` | The line that's said next. Without one the talk is over |
 | `aside` | Only by the way: hearing it doesn't count as having talked |
@@ -295,9 +299,51 @@ said when a `then` names it.
 
 - **`me`** is whoever is speaking: `me.talked`, `me.found`. So two people can share a conversation and each remember
   their own.
-- **What comes of a line happens in this order:** `sets`, then `does` or `gives`, then `then`.
+- **What comes of a line happens in this order:** `sets`, then `takes`, then `does` or `gives`, then `then`.
 - **One of the original's texts** with choices in it has them already: `choices` then only says what comes of each, and leaves
   out `says`.
+
+## Items of your own
+
+A key to a clock, a pie, a letter: what Link is given, carries and hands over. They're listed in `project.json`:
+
+```json
+"items": {
+  "clock_key": {
+    "name": "the clock's key",
+    "model": "own/clock_key",
+    "says": "You got the clock's key!\nIt's as long as your arm.",
+    "icon": "clock_key"
+  }
+}
+```
+
+| Name | Means | Left out |
+|---|---|---|
+| `name` | What it's called | needed |
+| `model` | What Link holds up: a model of your own, `own/<name>`, from solids or out of a `.glb` (at rest) | needed |
+| `scale` | How large he holds it. 1 is as large as the original's things are, whatever size the model is | 1 |
+| `says` | The words as he gets it, written as in a conversation | "You got the clock's key!", with its `name` |
+| `icon` | Its picture on the pause screen: `textures/clock_key.png`, by its name. It's shown 32 by 32 texels | it isn't shown there |
+
+- **He gets it** as he gets the original's things: he turns round, holds it up, and the jingle plays. It comes from a line's `gives`, a
+  chest's `holds`, or a script's `me:give("clock_key")`.
+- **He has it** when `has clock_key` holds, in any condition. He has one or none: a second makes no difference.
+- **It's taken** by a line's `takes` or by a script's `link:take("clock_key")`.
+- **It's saved** with the game, and goes with him from place to place.
+- **The pause screen** shows a row of them at the bottom of Quest Status, over the staff.
+- **Its name** can't be one the original's items have.
+- A `pickups/one` can't be one, and a shop can't sell one. For something of your own that lies about, take a `scripted/figure`
+  with the model, a radius and `me:give`.
+
+```json
+{ "lines": [
+  { "when": "has clock_key", "says": "Is that the key?", "choices": [
+      { "says": "Here", "takes": "clock_key", "sets": { "mended": 1 }, "gives": "pie" },
+      { "says": "No" } ] },
+  { "says": "No key, no clock." }
+] }
+```
 
 ## Conditions
 
@@ -310,7 +356,7 @@ One small language says when something holds: a thing's `when`, a gate's `opens_
 | `child`, `adult` | Link is |
 | `day`, `night` | It is |
 | `time from 18:00 to 21:00` | From the first time up to the second, over midnight if the second is earlier |
-| `has hookshot` | Link has it, by the names in [THINGS.md](THINGS.md) |
+| `has hookshot` | Link has it, by the names in [THINGS.md](THINGS.md) or your own items' |
 | `wears bunny_hood` | Link has that mask on, or that sword, shield, tunic or boots |
 
 They join with `not`, `and`, `or` and brackets: `child and not (guard.paid or has gerudos_card)`. `and` binds tighter than

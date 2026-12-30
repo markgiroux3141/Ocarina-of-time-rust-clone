@@ -73,6 +73,12 @@ fn read(start: &Start) -> Result<Project> {
         new.place = place.clone();
     }
     if let Some(s) = &start.spawn {
+        // Where a new game starts has none called that: the place that does.
+        if start.place.is_none() && !p.places.get(&new.place).is_some_and(|q| q.has_spawn(s))
+            && let Some((of, _)) = p.places.iter().find(|(_, q)| q.has_spawn(s))
+        {
+            new.place = of.clone();
+        }
         new.spawn = s.clone();
     }
     let model = p.model_folder(&p.info.start.place);
@@ -255,7 +261,7 @@ fn nearest_floor(play: &PlayState, pos: Vec3) -> Option<f32> {
 }
 
 fn new_game(project: &Project, world: &World) -> Result<PlayState> {
-    enter(world, world.new_game(&project.info.start)?, Facts::default())
+    enter(world, world.new_game(&project.info.start)?, world.new_facts(&project.info.start))
 }
 
 pub(crate) fn enter(world: &World, save: kit_world::save::SaveContext, facts: Facts) -> Result<PlayState> {

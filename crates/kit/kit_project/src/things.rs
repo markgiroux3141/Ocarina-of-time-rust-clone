@@ -285,7 +285,8 @@ pub enum Value {
     /// Which of its choices.
     Choice(usize),
     When(Condition),
-    Item(&'static str),
+    /// One of the original's, or of the project's own.
+    Item(String),
     Drop(&'static str),
     /// Without a name, nothing.
     Loot(Option<&'static str>),
@@ -402,7 +403,7 @@ impl Project {
             Err(e) => wrong = Some(e),
         });
         c.asks(&mut |of| match of {
-            Condition::Has(i) if !kinds.has.contains(&i.as_str()) => wrong = Some(unknown("item", i, &kinds.has)),
+            Condition::Has(i) if !kinds.has.contains(&i.as_str()) && !self.info.items.contains_key(i) => wrong = Some(self.unknown_item(i, &kinds.has)),
             Condition::Wears(i) if !kinds.wears.contains(&i.as_str()) => wrong = Some(unknown("something to wear", i, &kinds.wears)),
             _ => {}
         });
@@ -463,7 +464,10 @@ impl Project {
                 let c = s.parse::<Condition>().map_err(|e| format!("\"{s}\": {e}"))?;
                 Value::When(self.condition(kinds, place, c)?)
             }
-            Kind::Item => named("item", text("an item")?, &kinds.items).map(Value::Item)?,
+            Kind::Item => match text("an item")? {
+                s if kinds.items.contains(&s) || self.info.items.contains_key(s) => Value::Item(s.into()),
+                s => return Err(self.unknown_item(s, &kinds.items)),
+            },
             Kind::Drop => named("thing to drop", text("something to drop")?, &kinds.drops).map(Value::Drop)?,
             Kind::Loot => match text("something to drop, or nothing")? {
                 "nothing" => Value::Loot(None),
@@ -496,13 +500,8 @@ impl Project {
             }
             Kind::Way => {
                 let s = text("a place, or place.spawn")?;
-                let (to, spawn) = s.split_once('.').map_or((s, None), |(p, s)| (p, Some(s)));
-                let p = self.places.get(to).ok_or_else(|| format!("there's no place \"{to}\"{}", nearest(to, self.places.keys())))?;
-                let spawn = spawn.unwrap_or_else(|| p.first_spawn());
-                if !p.has_spawn(spawn) {
-                    return Err(format!("\"{to}\" has no spawn \"{spawn}\"{}", nearest(spawn, p.spawns.keys())));
-                }
-                Value::Way { place: to.into(), spawn: spawn.into() }
+                let (place, spawn) = self.way(s)?;
+                Value::Way { place, spawn }
             }
             Kind::Size(_) => match serde_json::from_value::<[f32; 3]>(v.clone()) {
                 Ok(s) if s.iter().all(|&n| n > 0.0) => Value::Size(s),
@@ -535,6 +534,8 @@ impl Project {
         for f in self.info.facts.keys().filter(|f| !is_id(f) || WORDS.contains(&f.as_str())) {
             out.push(Problem { file: "project.json".into(), what: format!("\"{f}\" can't be a fact's name: use small letters, digits and _, and none of the words of conditions") });
         }
+        out.extend(self.check_scripts(kinds));
+        self.check_items(kinds, &mut |what| out.push(Problem { file: "project.json".into(), what }));
         for (id, c) in &self.conversations {
             c.check(self, kinds, &mut |what| out.push(Problem { file: format!("conversations/{id}.json"), what }));
         }

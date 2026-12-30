@@ -9,6 +9,7 @@
 //!   conversations/tour.json  what somebody says
 //!   scripts/giant.luau       what something does that no setting says
 //!   models/beam.json         a model of the world's own; what's made of it is in models/beam/
+//!   textures/key.png         the picture of an item of its own, for the pause screen
 //! ```
 //!
 //! A project names the original's assets (`"like": "spot04"`) and never contains them. This crate
@@ -24,13 +25,16 @@ use serde::{Deserialize, Serialize};
 pub mod condition;
 pub mod conversation;
 pub mod goods;
+pub mod items;
 mod layout;
 pub mod names;
+mod scripts;
 mod things;
 mod values;
 pub use condition::{Asked, Condition};
 pub use conversation::Conversation;
 pub use goods::{Good, HIGHEST_PRICE, SHELF_SPOTS};
+pub use items::OwnItem;
 pub use names::{FactUse, Named, Spot};
 pub use things::{Act, Asset, Board, Catalogue, Color, Fact, FactInfo, Kind, Lasts, Prefab, REMEMBERED, Setting, Settings, Thing, Value, room_name, room_of};
 pub use things::CLEARED;
@@ -58,6 +62,9 @@ pub struct Info {
     /// What the story remembers that no thing does: `met_zelda`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub facts: BTreeMap<String, FactInfo>,
+    /// Items of its own, beside the original's: `clock_key`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub items: BTreeMap<String, OwnItem>,
 }
 
 /// How a new game starts.
@@ -74,7 +81,7 @@ pub struct NewGame {
     /// How many hearts he has.
     #[serde(default = "default_hearts", skip_serializing_if = "is_default_hearts")]
     pub hearts: u8,
-    /// What he has already, by the names `gives` has (`bow`, `hylian_shield`), and `master_sword`. He wears what can be
+    /// What he has already, by the names `gives` has (`bow`, `hylian_shield`, items of the project's own), and `master_sword`. He wears what can be
     /// worn, and the first three that can be are on the C buttons.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub has: Vec<String>,
@@ -381,7 +388,7 @@ impl Project {
     /// written.
     pub fn create_empty(folder: &Path, name: &str, start: &str) -> Project {
         let start = NewGame { place: start.into(), spawn: default_spawn(), link: Age::default(), time: TimeOfDay::default(), hearts: default_hearts(), has: vec![], all_items: false };
-        let info = Info { format: FORMAT, name: name.into(), start, facts: BTreeMap::new() };
+        let info = Info { format: FORMAT, name: name.into(), start, facts: BTreeMap::new(), items: BTreeMap::new() };
         Project { folder: folder.to_path_buf(), info, places: BTreeMap::new(), conversations: BTreeMap::new(), scripts: BTreeMap::new(), models: BTreeSet::new(), creatures: BTreeSet::new() }
     }
 

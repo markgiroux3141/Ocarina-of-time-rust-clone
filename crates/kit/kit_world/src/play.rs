@@ -95,6 +95,9 @@ pub const PLAYER_STATE1_21: u32 = 1 << 21;
 /// `PLAYER_STATE1_27`: in water (swimming).
 pub const PLAYER_STATE1_27: u32 = 1 << 27;
 
+/// How long Link takes to shut his eyes, and to open them again (`shut_eyes`), in updates.
+const LIDS: i16 = 7;
+
 // `PlayerEnvHazard` (`player.h`).
 pub const PLAYER_ENV_HAZARD_NONE: u8 = 0;
 pub const PLAYER_ENV_HAZARD_HOTROOM: u8 = 1;
@@ -415,6 +418,8 @@ pub struct PlayState {
     /// in the colour 65 to 67 and the alpha 68, which `Play_Draw` draws after the actors under
     /// `envCtx.fillScreen`'s. King Dodongo's fire breath sets it.
     pub mreg_fill: [i16; 5],
+    /// Link has his eyes shut (`shut_eyes`): for how many updates by now, and for how many in all.
+    pub(crate) eyes_shut: Option<(i16, i16)>,
     /// `sfxSources` (`z_sfx_source.c`).
     pub sfx_sources: [crate::sfx_source::SfxSource; crate::sfx_source::NUM_SFX_SOURCES],
     /// How many scene changes led here (the renderer reloads its meshes when it changes).
@@ -614,6 +619,7 @@ impl PlayState {
             shelves: None,
             bg_cover_alpha: 0,
             mreg_fill: [0; 5],
+            eyes_shut: None,
             sfx_sources: Default::default(),
             scene_changes: 0,
             rand: Rand::default(),
@@ -937,6 +943,7 @@ impl PlayState {
             self.rumble.update_enabled = true;
             // An enemy's finishing blow (Enemy_StartFinishingBlow)
             // stops the frame for four frames, flashing the screen on the odd ones.
+            self.eyes_shut = self.eyes_shut.map(|(t, all)| (t + 1, all)).filter(|(t, all)| t < all);
             let flash = self.actors.freeze_flash_timer;
             if flash != 0 {
                 self.actors.freeze_flash_timer -= 1;
@@ -1588,6 +1595,7 @@ impl PlayState {
             iface: &mut self.interface_ctx,
             scene_cam_type,
             scene_id: self.scene_id,
+            shelves: self.before_shelves.is_some(),
             player_screen_y,
             talk_actor_screen_y,
             cs_idle: self.cs_ctx.state == crate::cutscene::CS_STATE_IDLE,
@@ -1703,6 +1711,18 @@ impl PlayState {
         } else {
             self.viewpoint = VIEWPOINT_PIVOT;
         }
+    }
+
+    /// Everything goes dark for `updates`, a third of a second of them at either end for the lids, and all
+    /// goes on meanwhile. For what a script wants to change unseen.
+    pub fn shut_eyes(&mut self, updates: i16) {
+        self.eyes_shut = Some((0, updates.max(2 * LIDS)));
+    }
+
+    /// How dark it is for that.
+    pub(crate) fn lids(&self) -> Option<[u8; 4]> {
+        let (t, all) = self.eyes_shut?;
+        Some([0, 0, 0, (t.min(all - t).clamp(0, LIDS) * 255 / LIDS) as u8])
     }
 
     pub fn leave_shelves(&mut self) {

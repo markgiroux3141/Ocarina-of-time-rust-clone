@@ -10,3 +10,6 @@ eng_math.workspace = true
 log.workspace = true
 glam.workspace = true
 serde.workspace = true
+
+[dev-dependencies]
+bincode.workspace = true

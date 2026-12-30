@@ -33,6 +33,28 @@ fn stand(s: &mut Session, updates: usize) {
 }
 
 #[test]
+fn a_spawn_of_another_place_is_found() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("spawn");
+    let start = yard(&f);
+    let of = |name: &str| start.folder.join("places").join(name).join("place.json");
+    std::fs::create_dir_all(start.folder.join("places/cave")).unwrap();
+    std::fs::write(of("yard"), r#"{ "spawns": { "start": { "at": [0, 0, 0] }, "gate": { "at": [10, 0, 0] } } }"#).unwrap();
+    std::fs::write(of("cave"), r#"{ "spawns": { "start": { "at": [0, 0, 0] }, "ledge": { "at": [40, 0, 0] } } }"#).unwrap();
+    let at = |place: Option<&str>, spawn: &str| {
+        let p = load(&Start { place: place.map(Into::into), spawn: Some(spawn.into()), ..start.clone() }).unwrap().0;
+        (p.info.start.place, p.info.start.spawn)
+    };
+    assert_eq!(at(None, "ledge"), ("cave".into(), "ledge".into()));
+    // Where a new game starts comes first, and a place that's named stays.
+    assert_eq!(at(None, "start"), ("yard".into(), "start".into()));
+    assert_eq!(at(None, "gate"), ("yard".into(), "gate".into()));
+    assert_eq!(at(Some("yard"), "ledge"), ("yard".into(), "ledge".into()));
+}
+
+#[test]
 fn a_project_is_played_and_kept_up_with() {
     if no_pack() {
         return;
@@ -148,6 +170,12 @@ fn a_place_is_like_one_of_the_originals() {
     };
     let (yard, same, cooler) = (of("yard"), of("same"), of("cooler"));
     assert!(yard.0 && yard == same);
+    // Navi doesn't tell the original's story in a place of one's own, here one like Kokiri Forest.
+    p.add_place("woods", &f.0.join("level")).unwrap();
+    p.places.get_mut("woods").unwrap().like = Some("kokiri_forest".into());
+    p.write().unwrap();
+    let mut woods = Session::new(Start { place: Some("woods".into()), ..start.clone() }).unwrap();
+    assert_eq!((woods.play.c_up_elf_msgs, woods.play.elf_message_get_c_up_text()), (None, 0));
     assert!(!cooler.0 && cooler.1 == yard.1 && cooler.2 != yard.2);
 }
 

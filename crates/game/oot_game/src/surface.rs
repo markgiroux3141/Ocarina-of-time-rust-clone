@@ -6,6 +6,7 @@
 //! Word 1: sfx type 0..3, floor effect 4..5, conveyor speed 18..20, bit 27.
 
 use eng_collision::bgcheck::{CollisionContext, PolyId};
+use eng_collision::collision::VTX_FLAGS_SHIFT;
 
 /// `D_80119D90`: wall type → wall flags.
 pub const WALL_FLAGS: [u32; 8] = [0, 1, 1 | 2, 1 | 4, 8, 16, 32, 64];
@@ -105,7 +106,7 @@ impl SurfaceType for CollisionContext {
         self.surface_word(id, 1) >> 21 & 0x3F
     }
     fn is_floor_conveyor(&self, id: PolyId) -> bool {
-        self.poly(id).vtx[1] & (1 << 13) != 0
+        self.poly(id).vtx[1] & (1 << VTX_FLAGS_SHIFT) != 0
     }
     fn flag27(&self, id: PolyId) -> bool {
         self.surface_word(id, 1) & 0x0800_0000 != 0
@@ -117,6 +118,6 @@ impl SurfaceType for CollisionContext {
         self.surface_word(id, 0) >> 31 & 1 != 0
     }
     fn is_ignored_by_projectiles(&self, id: PolyId) -> bool {
-        self.poly(id).vtx[0] & ((COLPOLY_IGNORE_PROJECTILES & 7) << 13) != 0
+        self.poly(id).vtx[0] & ((COLPOLY_IGNORE_PROJECTILES as u32 & 7) << VTX_FLAGS_SHIFT) != 0
     }
 }

@@ -13,8 +13,7 @@ use kit_project::conversation::{After as Said, Choice, Conversation, Line, origi
 use crate::actor::{ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED, Actor};
 use crate::actor_ctx::PLAYER_STATE1_10;
 use crate::get_item::{actor_has_parent, offer_get_item_range};
-use crate::item::rupees_change_by;
-use crate::item_names;
+use crate::item::{ItemTables, rupees_change_by};
 use crate::message::*;
 use crate::message_text::{BOX_LINES, EncodeError};
 use crate::npc::{offer_talk_range, talk_update};
@@ -54,11 +53,25 @@ pub struct TalkChoice {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct After {
     pub sets: Vec<(String, i32)>,
+    /// The project's own item that Link hands over.
+    pub takes: Option<String>,
     /// The `GetItemID`.
     pub gives: Option<i16>,
     pub does: Option<&'static str>,
     /// The lines that can be said next: the first whose `when` holds is.
     pub then: Vec<usize>,
+}
+
+impl After {
+    /// What comes before anything's given or done: the facts, and what Link hands over.
+    fn first(&self, play: &mut PlayState) {
+        for (f, v) in &self.sets {
+            play.set_fact(f, *v);
+        }
+        if let Some(i) = &self.takes {
+            play.take_own_item(i);
+        }
+    }
 }
 
 /// The words of line `i` as the message box wants them, or what's wrong with them. `ids` are the
@@ -88,7 +101,7 @@ pub fn line_message(c: &Conversation, i: usize, ids: &[u16]) -> Result<Option<Ve
         boxes.push(last);
     } else {
         let next = l.then.as_deref().and_then(|t| c.called(t).next());
-        let plain = l.sets.is_empty() && l.gives.is_none() && l.does.is_none();
+        let plain = l.sets.is_empty() && l.takes.is_none() && l.gives.is_none() && l.does.is_none();
         match next {
             Some(n) if plain && c.lines[n].when.is_none() && !c.lines[n].once => end = format!("{{TEXTID:0x{:04X}}}", ids[n]),
             None if plain => {}
@@ -112,12 +125,13 @@ pub fn script_message(words: &str, answers: &[String]) -> Result<Vec<u8>, String
 }
 
 /// `c` as `kinds`' person says it: its lines' text ids and its conditions, by line.
-pub fn talk_of(c: &Conversation, ids: &[u16], when: Vec<Option<Condition>>, acts: &[kit_project::Act]) -> Talk {
+pub fn talk_of(c: &Conversation, ids: &[u16], when: Vec<Option<Condition>>, acts: &[kit_project::Act], items: &ItemTables) -> Talk {
     let called = |n: Option<&str>| n.map(|n| c.called(n).collect()).unwrap_or_default();
     let act = |d: &str| acts.iter().find(|x| x.name == d).map(|x| x.name);
     let after = |a: Said| After {
         sets: a.sets.iter().map(|(f, v)| (f.clone(), *v)).collect(),
-        gives: a.gives.and_then(item_names::given),
+        takes: a.takes.map(str::to_string),
+        gives: a.gives.and_then(|i| items.given(i)),
         does: a.does.and_then(act),
         then: called(a.then),
     };
@@ -271,21 +285,20 @@ impl Talking {
         let Some(talk) = self.talk.clone() else { return false };
         self.count_boxes(play, &talk);
         let line = &talk.lines[self.line];
-        let (sets, then) = match play.message_state() {
+        let nothing = After::default();
+        let (after, then) = match play.message_state() {
             TEXT_STATE_CHOICE if play.message_should_advance() => match line.choices.get(play.msg_ctx.choice_index as usize) {
-                Some(c) if play.save.rupees < c.costs => (&[][..], &c.too_poor),
+                Some(c) if play.save.rupees < c.costs => (&nothing, &c.too_poor),
                 Some(c) => {
                     rupees_change_by(&mut play.save, -c.costs);
-                    (&c.after.sets[..], &c.after.then)
+                    (&c.after, &c.after.then)
                 }
-                None => (&[][..], &line.after.then),
+                None => (&nothing, &line.after.then),
             },
-            TEXT_STATE_EVENT | TEXT_STATE_DONE | TEXT_STATE_DONE_HAS_NEXT if play.message_should_advance() => (&line.after.sets[..], &line.after.then),
+            TEXT_STATE_EVENT | TEXT_STATE_DONE | TEXT_STATE_DONE_HAS_NEXT if play.message_should_advance() => (&line.after, &line.after.then),
             _ => return true,
         };
-        for (f, v) in sets {
-            play.set_fact(f, *v);
-        }
+        after.first(play);
         self.talked(play, thing);
         match self.first(play, thing, then.iter().copied()) {
             Some(l) => {
@@ -402,9 +415,7 @@ impl Talking {
     fn closes(&mut self, play: &mut PlayState, thing: &Thing, talk: &Talk) -> State {
         self.catch_up(play, thing, talk);
         let a = &talk.lines[self.line].after;
-        for (f, v) in &a.sets {
-            play.set_fact(f, *v);
-        }
+        a.first(play);
         let over = self.over(play, thing);
         if let Some(d) = a.does {
             (self.act, self.held) = (Some(d), false);
@@ -429,9 +440,7 @@ impl Talking {
         if costs != 0 {
             rupees_change_by(&mut play.save, -costs);
         }
-        for (f, v) in &a.sets {
-            play.set_fact(f, *v);
-        }
+        a.first(play);
         if let Some(d) = a.does {
             self.talked(play, thing);
             (self.act, self.held) = (Some(d), true);

@@ -381,7 +381,7 @@ impl App {
 fn choices(l: &mut Line, n: usize) {
     if n == 0 {
         if let Some(c) = l.choices.first().cloned() {
-            (l.sets, l.gives, l.does, l.then) = (c.sets, c.gives, c.does, c.then);
+            (l.sets, l.takes, l.gives, l.does, l.then) = (c.sets, c.takes, c.gives, c.does, c.then);
         }
         l.choices.clear();
         return;
@@ -394,7 +394,7 @@ fn choices(l: &mut Line, n: usize) {
     l.choices.truncate(n);
     if first {
         let c = &mut l.choices[0];
-        (c.sets, c.gives, c.does, c.then) = (std::mem::take(&mut l.sets), l.gives.take(), l.does.take(), l.then.take());
+        (c.sets, c.takes, c.gives, c.does, c.then) = (std::mem::take(&mut l.sets), l.takes.take(), l.gives.take(), l.does.take(), l.then.take());
     }
 }
 
@@ -433,10 +433,10 @@ mod tests {
 
     #[test]
     fn what_comes_of_a_line_goes_to_its_first_answer_and_back() {
-        let mut l = Line { gives: Some("bow".into()), then: Some("x".into()), ..Default::default() };
+        let mut l = Line { takes: Some("pie".into()), gives: Some("bow".into()), then: Some("x".into()), ..Default::default() };
         let was = l.clone();
         choices(&mut l, 2);
-        assert_eq!((l.choices.len(), l.gives.as_deref(), l.choices[0].gives.as_deref()), (2, None, Some("bow")));
+        assert_eq!((l.choices.len(), l.gives.as_deref(), l.choices[0].gives.as_deref(), l.choices[0].takes.as_deref()), (2, None, Some("bow"), Some("pie")));
         choices(&mut l, 0);
         assert_eq!(l, was);
     }

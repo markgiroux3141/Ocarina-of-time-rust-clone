@@ -13,8 +13,8 @@ fn everything_that_can_be_seen_has_a_picture() {
     let f = Folder::new("looks");
     let looks = kit_app::looks::make(&f.0, None, |_, _| {}).unwrap();
     // Dark doorways that show only near Link, spots, sounds, light, soil that's drawn by the ground it's in,
-    // and what draws what its settings name.
-    let unseen = ["passages/", "spots/", "sounds/", "exits/box", "ground/", "scripted/", "lights/"];
+    // what draws what its settings name, and a storm, which is only weather.
+    let unseen = ["passages/", "spots/", "sounds/", "exits/box", "ground/", "scripted/", "lights/", "air/storm"];
     let nothing: Vec<String> = looks.made.iter().filter(|m| !unseen.iter().any(|u| m.key.prefab.starts_with(u))).filter_map(|m| Some(format!("{}: {}", m.key.prefab, m.nothing.as_ref()?))).collect();
     assert_eq!(nothing, [""; 0]);
 }

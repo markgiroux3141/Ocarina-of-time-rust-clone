@@ -19,7 +19,7 @@ use std::sync::Arc;
 use eng_anim::skeleton::Skeleton;
 use eng_collision::dyna::{BG_ACTOR_MAX, DYNA_INTERACT_PLAYER_ON_TOP, DYNA_TRANSFORM_POS};
 use eng_collision::math3d::Cylinder16;
-use eng_gfx::{DrawCmd, MeshKey};
+use eng_gfx::{DrawCmd, DrawParams, MeshKey};
 use glam::Vec3;
 use kit_project::{Asset, Condition, Facing, Fact, Kind, OWN, Prefab, REMEMBERED, Setting, Value as Set, nearest};
 use kit_script::{Script, Value};
@@ -36,7 +36,10 @@ use kit_world::item_names;
 use kit_world::message::*;
 use kit_world::npc::{offer_talk_default, offer_talk_range, process_talk_request};
 use kit_world::pack::keys;
+use kit_world::place_model::FADE_SEGMENT;
 use kit_world::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
+use kit_world::places::see_through;
+use kit_world::scene_table::own_scroll_values;
 use kit_world::skelanime_std::{ANIMMODE_LOOP, ANIMMODE_ONCE, Anim, SkelAnimeStd};
 use kit_world::things::{Thing, ThingKind};
 
@@ -153,6 +156,12 @@ const HEART: f32 = 16.0;
 enum Model {
     None,
     Still(MeshKey),
+    /// The project's own, with parts that flow or are seen through.
+    Own {
+        solid: Option<MeshKey>,
+        through: Option<MeshKey>,
+        scrolls: String,
+    },
     /// `file` and `name`, for its animations.
     Jointed {
         mesh: MeshKey,
@@ -202,6 +211,10 @@ pub struct Scripted {
     pub script: Option<Script>,
     model: Model,
     shown: bool,
+    /// How much of its see-through parts there is, 255 for all.
+    seen_through: u8,
+    /// How big its shadow is while it's shown: what isn't to be seen has none.
+    shadow: f32,
     /// Whether an animation played once has ended.
     played: bool,
     pub body: Option<ColliderCylinder>,
@@ -261,11 +274,14 @@ impl Scripted {
             Model::None
         });
         let stands = figure && s.yes("stands");
+        let shadow = actor.shape_shadow_scale;
         Box::new(Scripted {
             actor,
             script,
             model,
             shown: true,
+            seen_through: 255,
+            shadow,
             played: false,
             body,
             bg,
@@ -494,11 +510,14 @@ impl Scripted {
                 Ok(Value::Nothing)
             }
             "played" => Ok(Value::YesNo(self.played)),
-            "sound" | "world_sound" => {
+            // `hum`: one the original asks for every update it's to be heard, and that otherwise goes on by itself for minutes.
+            "sound" | "hum" | "world_sound" => {
                 let name = text(a.first(), "a sound's name, such as NA_SE_EV_DIG_UP")?;
                 let tables = play.assets.as_ref().map(|a| a.audio.clone()).ok_or("no assets")?;
                 let id = tables.sfx_id(name).ok_or_else(|| format!("there's no sound \"{name}\"{}", nearest(name, tables.sfx_names())))?;
-                if asked == "sound" {
+                if asked == "hum" {
+                    audio_play_actor_sfx2(play, id & !kit_world::audio::sfx::SFX_FLAG)
+                } else if asked == "sound" {
                     audio_play_actor_sfx2(play, id)
                 } else {
                     play.audio.play_sfx_centered(id)
@@ -507,6 +526,7 @@ impl Scripted {
             }
             "show" => {
                 self.shown = matches!(a.first(), None | Some(Value::YesNo(true)));
+                self.actor.shape_shadow_scale = if self.shown { self.shadow } else { 0.0 };
                 Ok(Value::Nothing)
             }
             "scale" => {
@@ -523,6 +543,11 @@ impl Scripted {
                     v => number(v, "how far it leans, in degrees").map(|d| (d * (65536.0 / 360.0)).round() as i64 as i16),
                 };
                 (self.actor.shape_rot.x, self.actor.shape_rot.z) = (angle(a.first())?, angle(a.get(1))?);
+                Ok(Value::Nothing)
+            }
+            // What of it one sees through, from 0 to 1.
+            "fade" => {
+                self.seen_through = (number(a.first(), "how much of it there is, from 0 to 1")?.clamp(0.0, 1.0) * 255.0).round() as u8;
                 Ok(Value::Nothing)
             }
             "effect" => {
@@ -575,7 +600,8 @@ impl Scripted {
             "said" => Ok(self.answer.take().map_or(Value::Nothing, |n| Value::Number(n as f64))),
             "give" => {
                 let name = text(a.first(), "an item")?;
-                let item = item_names::given(name).ok_or_else(|| unknown("item", name, item_names::names()[0].iter()))?;
+                let items = play.assets.as_ref().map(|a| &a.items);
+                let item = items.and_then(|i| i.given(name)).ok_or_else(|| unknown("item", name, all_items(play, 0).iter()))?;
                 if self.listening {
                     // His hands are free once he's done listening.
                     if self.speech != Speech::Said {
@@ -627,8 +653,67 @@ impl Scripted {
                 play.watch(from, at, (number(a.get(2), "for how many seconds")? * 20.0).clamp(1.0, 1200.0) as i16);
                 Ok(Value::Nothing)
             }
+            "world_dark" => {
+                play.shut_eyes((number(a.first(), "for how many seconds")? * 20.0).clamp(1.0, 1200.0) as i16);
+                Ok(Value::Nothing)
+            }
+            "world_music" => {
+                use kit_world::audio::scene::MUSIC;
+                let music = match a.first() {
+                    None | Some(Value::Nothing) => None,
+                    _ => {
+                        let name = text(a.first(), "what music")?;
+                        let names: Vec<&str> = MUSIC.iter().map(|m| m.0).collect();
+                        Some(MUSIC.iter().find(|m| m.0 == name).ok_or_else(|| unknown("music", name, names.iter()))?.1)
+                    }
+                };
+                play.play_music(music);
+                Ok(Value::Nothing)
+            }
             "link_pos" => vector(player_pos(play)),
             "link_facing" => Ok(Value::Number(play.player_view().map_or(0.0, |p| Facing::from_game_angle(p.shape_yaw).0 as f64))),
+            // As the nut that comes off it reads it (`EnNutsball_Projectile`): `shieldMf`'s yaw, from the last draw, turned about.
+            "link_shield" => {
+                let yaw = play.player.and_then(|h| play.actors.get(h)).and_then(|p| p.as_player()).map(|p| p.shield_mf().to_yxz_rot_s(false)[1].wrapping_add(-0x8000i16));
+                Ok(Value::Number(yaw.map_or(0.0, |y| Facing::from_game_angle(y).0 as f64)))
+            }
+            // As out of an `exits/box`. Not yet, while he listens or comes in.
+            "link_go_to" => {
+                let s = text(a.first(), "a place, or place.spawn")?;
+                let ways = play.assets.as_ref().map(|a| &a.ways).ok_or("no assets")?;
+                let Some(&way) = ways.get(s) else {
+                    let place = s.split('.').next().unwrap_or_default();
+                    let of = |spawns: bool| ways.keys().filter(move |w| w.contains('.') == spawns);
+                    return Err(match ways.contains_key(place) {
+                        true => format!("\"{place}\" has no such spawn as \"{s}\"{}", nearest(s, of(true).filter(|w| w.split('.').next() == Some(place)))),
+                        false => format!("there's no place \"{place}\"{}", nearest(place, of(false))),
+                    });
+                };
+                let white = match a.get(1) {
+                    None | Some(Value::Nothing) => false,
+                    Some(Value::Text(t)) if t == "white" || t == "black" => t == "white",
+                    _ => return Err("the fade is \"black\" or \"white\"".into()),
+                };
+                if self.listening {
+                    if self.speech != Speech::Said {
+                        self.close(play);
+                    }
+                    return Ok(Value::YesNo(false));
+                }
+                Ok(Value::YesNo(!self.leaving && self.gift == Gift::None && play.send_link(way, white)))
+            }
+            // One of the project's own that he hands over.
+            "link_take" => {
+                let name = text(a.first(), "an item")?;
+                let own: Vec<&str> = play.assets.iter().flat_map(|a| &a.items.own).map(|i| i.name.as_str()).collect();
+                if !own.contains(&name) {
+                    return Err(match all_items(play, 0).contains(&name) {
+                        true => format!("it can't take \"{name}\": only items of the project's own can be taken"),
+                        false => unknown("item", name, own.iter()),
+                    });
+                }
+                Ok(Value::YesNo(play.take_own_item(name)))
+            }
             "link_hurt" => {
                 let hearts = number(a.first(), "how many hearts")?;
                 let yaw = self.actor.yaw_towards_player;
@@ -659,11 +744,22 @@ impl Scripted {
                     Err(e) => wrong = Some(e),
                 });
                 c.asks(&mut |of| match of {
-                    Condition::Has(i) if !item_names::names()[1].contains(&i.as_str()) => wrong = Some(unknown("item", i, item_names::names()[1].iter())),
+                    Condition::Has(i) if !all_items(play, 1).contains(&i.as_str()) => wrong = Some(unknown("item", i, all_items(play, 1).iter())),
                     Condition::Wears(m) if !item_names::wearable().contains(&m.as_str()) => wrong = Some(unknown("something to wear", m, item_names::wearable().iter())),
                     _ => {}
                 });
                 wrong.map_or_else(|| Ok(Value::YesNo(play.holds(Some(&c)))), Err)
+            }
+            // Where its body begins and ends, from its spot: what hangs has it below.
+            "body" => {
+                let (low, high) = (number(a.first(), "where its body begins")? as i16, number(a.get(1), "where it ends")? as i16);
+                if high <= low {
+                    return Err(format!("its body begins at {low} and ends at {high}: the second must be higher"));
+                }
+                let b = self.body.as_mut().ok_or("it has no body: its radius is 0")?;
+                (b.dim.y_shift, b.dim.height) = (low, high - low);
+                (self.actor.col_chk_info.cyl_y_shift, self.actor.col_chk_info.cyl_height) = (low, high - low);
+                Ok(Value::Nothing)
             }
             "strike" | "landed" | "guard" | "lie_low" | "health" | "heal" => self.foe_answer(asked, a),
             _ => Err(format!("there's no {asked}")),
@@ -777,6 +873,10 @@ fn model(play: &PlayState, thing: &Thing) -> Result<Model, String> {
     let assets = play.assets.as_ref().ok_or("no assets")?;
     let mesh = MeshKey::named(keys::mesh(file, name));
     if !assets.pack.assets.contains(&keys::skeleton(file, name)) {
+        if let Some(look) = assets.own_looks.get(name).filter(|_| file == OWN) {
+            let through = look.through.then(|| MeshKey::named(keys::mesh(OWN, &see_through(name))));
+            return Ok(Model::Own { solid: look.solid.then_some(mesh), through, scrolls: look.scrolls.clone() });
+        }
         return Ok(Model::Still(mesh));
     }
     let wrong = |e| format!("{e:#}");
@@ -811,7 +911,13 @@ fn point(v: Option<&Value>) -> Result<Vec3, String> {
     }
 }
 
-fn unknown<'a>(what: &str, name: &str, names: impl Iterator<Item = &'a &'static str>) -> String {
+/// The names of items: the original's that can be given (0) or asked after (1), and the project's own.
+fn all_items(play: &PlayState, of: usize) -> Vec<&str> {
+    let own = play.assets.iter().flat_map(|a| &a.items.own).map(|i| i.name.as_str());
+    item_names::names()[of].iter().copied().chain(own).collect()
+}
+
+fn unknown<'a>(what: &str, name: &str, names: impl Iterator<Item = &'a &'a str>) -> String {
     let all: Vec<String> = names.map(|n| n.to_string()).collect();
     format!("there's no {what} \"{name}\"{}", nearest(name, all.iter()))
 }
@@ -865,7 +971,9 @@ impl ActorImpl for Scripted {
             let (radius, height) = (self.actor.col_chk_info.cyl_radius as f32, self.actor.col_chk_info.cyl_height as f32);
             self.actor.update_bg_check_info(&play.col, height / 2.0, radius.max(1.0), 0.0, UPDBGCHECKINFO_FLAG_0 | UPDBGCHECKINFO_FLAG_2);
         }
-        self.actor.set_focus(self.actor.col_chk_info.cyl_height as f32);
+        // The end that's further from its spot: its head, whether it stands or hangs.
+        let (low, tall) = (self.actor.col_chk_info.cyl_y_shift as f32, self.actor.col_chk_info.cyl_height as f32);
+        self.actor.set_focus(if -low > low + tall { low } else { low + tall });
         if let Some(b) = &mut self.body {
             b.update(&self.actor);
             if self.foe.as_ref().is_none_or(|f| f.touches()) {
@@ -882,10 +990,10 @@ impl ActorImpl for Scripted {
         if let Model::Jointed { skel, .. } = &self.model {
             rs.joints = Some(eng_anim::anim::JointTable { rot: skel.joint_table.clone(), face: 0 });
         }
-        rs.switches = vec![self.shown as u32];
+        rs.switches = vec![self.shown as u32, self.seen_through as u32];
         rs
     }
-    fn draw(&self, rs: &RenderState, _play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
+    fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
         if rs.switches.first() != Some(&1) {
             return;
         }
@@ -893,6 +1001,14 @@ impl ActorImpl for Scripted {
         match &self.model {
             Model::None => {}
             Model::Still(mesh) => out.opa.push(DrawCmd::new(mesh.clone(), at)),
+            Model::Own { solid, through, scrolls } => {
+                let mut v = own_scroll_values(scrolls, play.gameplay_frames);
+                let a = rs.switches.get(1).map_or(255, |&a| a as u8);
+                v.prim[FADE_SEGMENT] = Some([255, 255, 255, a]);
+                let cmd = |mesh: &MeshKey| DrawCmd { params: DrawParams { segments: Some(v.clone()), ..Default::default() }, ..DrawCmd::new(mesh.clone(), at) };
+                out.opa.extend(solid.iter().map(cmd));
+                out.xlu.extend(through.iter().filter(|_| a > 0).map(cmd));
+            }
             Model::Jointed { mesh, skeleton, .. } => {
                 let Some(joints) = &rs.joints else { return };
                 out.opa.push(DrawCmd { mesh: mesh.clone(), transform: at, bones: skeleton.pose(joints), params: Default::default() });
