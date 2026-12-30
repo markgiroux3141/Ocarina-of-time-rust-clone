@@ -14,6 +14,7 @@ It needs Python 3.12 or later with [requirements.txt](requirements.txt) (`pip in
 | `craft/` | What every world can use: materials, the room painter, meshes, soft bodies, writing it all for the game |
 | `example/` | One cell in thirty lines: a room, a bench, a candle, a pot, a hook that sways. The one to copy from |
 | `gullet/` | The Gullet, four places, with statues, machines and chases |
+| `underfield/` | A village deep in a hole in a plain, with hollows, arches, caves and a pond, out of doors ([README](underfield/README.md)) |
 | `creatures/` | People, creatures and bosses with bones and movements, to put into any world ([README](creatures/README.md)) |
 | `menagerie/` | Where those that are kept can be seen, talked to and fought |
 | `weighhouse/` | What writes `worlds/weighhouse` (an editor world), its painted furniture, and its plan with a checker |
@@ -85,6 +86,16 @@ them, by a function of its own (`Place(make=…)`) in place of rooms. **Here x i
 | `noise`, `cells`, `along`, `curve` | Chance and cracks in the world's own space; how far it is to a way or a brook |
 | `Light(solid, leaves, sun=…)` | The sun and the sky, and what stands in their way. `at(points, normals)` for the corners of a thing |
 | `Level(folder)` | Writes it. `mat(…, scroll=(0, 6))` makes a picture flow |
+
+Hollows, arches, caves and ledges in one go: say how deep in the rock any point lies, and [carve.py](craft/carve.py) makes the rock from that
+([ADR 0123](../docs/adr/0123-rock-carved-from-a-rule.md)). `underfield/shape.py` is the example.
+
+| Word | Does |
+|---|---|
+| `put`, `cut`, `path`, `burrow`, `cavern` | More rock, less rock, a ledge along a line, a tunnel along a line, a round cave |
+| `mesh(rule, low, high, step)`, `pieces`, `thin(points, corners, n)` | The rock's surface, without floating crumbs, in about `n` triangles |
+| `rim`, `force` | Its open edge, and a net over the land round it that keeps to that edge |
+| `Charts(points, corners, dens)` in [charts.py](craft/charts.py) | Cuts any such surface into nearly flat pieces and gives each its room in some large pictures. `piece(i, light)` is a `Sheet` of one of them |
 
 ### Painting over a room from the editor
 

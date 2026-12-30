@@ -32,7 +32,9 @@ class Site:
             if gone: continue
             if d['open']: s.things.append(dict(id=q + '_way', prefab='exits/box', at=P(d['exit']), facing=f, settings=dict(to=goes, size=[d['size'][0], d['size'][1], 30])))
             else: s.things.append(dict(id=q + '_door', prefab=prefab, at=P(d['at']), facing=f, settings=dict(leads_to=goes)))
+        called = {}      # two of a kind in one room are two things: the second globe is globe2
         for m in b.movers:
+            i = next(i for i in (m['id'], *(f"{m['id']}{k}" for k in range(2, 99))) if f'{name}_{i}' not in s.movers); called[m['id']] = i; m = dict(m, id=i, values={k: '~' + called.get(v[1:], v[1:]) if isinstance(v, str) and v[:1] == '~' else v for k, v in m['values'].items()})
             o = M @ m['at'] + at; n = f"{name}_{m['id']}"; s.movers[n] = (o, turn, m); s.add(m['build'], M, o, at, weather, 'model:' + n)
         for t in b.things: s.things.append({**t, 'id': f"{name}_{t['id']}", 'at': (M @ np.array(t['at'], float) + at).round(2).tolist(), 'facing': (t.get('facing', 0) - turn) % 360})
         return s

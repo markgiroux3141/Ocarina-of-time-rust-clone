@@ -7,6 +7,7 @@ def stair(b, w, n, high, deep, z, x=0., skin=('ashlar', dict(pal='cream', row=40
     b.frame((x, 0, 0)); steps(b, w, n, high, deep, z, *[skin[0]], **skin[1])
     if cheeks:
         for s in (-1, 1): b.beam((s * (w / 2 + 9), n * high + 10, z), (s * (w / 2 + 9), 12, z + n * deep + 6), 16, 22, (0, 1, 0), skin, end=skin, solid='wall_nograb', dens=.9); b.turned([(1, 46), (9, 42), (12, 34), (8, 26), (12, 22)], 'marble', 10, (s * (w / 2 + 9), z + n * deep + 4), pal=skin[1].get('pal', 'cream')); b.beam((s * (w / 2 + 9), 22, z + n * deep + 4), (s * (w / 2 + 9), 0, z + n * deep + 4), 24, 24, (0, 0, 1), skin, end=skin, solid='wall_nograb')
+        for s in (-1, 1): x_, top_, foot_ = s * (w / 2 + 16.5), n * high + 8, 10; q = [(x_, foot_, z + n * deep), (x_, top_, z), (x_, -6, z), (x_, -6, z + n * deep)]; b.four(*[vec(*p) for p in (q if s > 0 else [q[1], q[0], q[3], q[2]])], skin, solid='wall_nograb')       # and under them it's walled up
     return b.frame()
 def pennant(b, x, y, z, col='#8c2222', l=44): b.beam((x, y + 40, z), (x, y, z), 2.4, skin='iron', ends=(0, 0)); return b.patch(lambda u, v: np.stack([x + l * u, y + 38 - 16 * (v * (1 - u) + .5 * u) - 5 * u + 3 * np.sin(5 * u), z + 6 * np.sin(6 * u)], -1), (l, 16), ('cloth', dict(cols=(col, '#d8b050'), wide=8., along='v', fold=.4)), 5, 1, two=True, wear=0)
 def castle():
