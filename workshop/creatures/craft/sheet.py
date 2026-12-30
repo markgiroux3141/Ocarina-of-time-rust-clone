@@ -143,6 +143,13 @@ TALK.update(
     parade=('We buried nine today and won twice.\n\nHave a cake. They are made of slate.', 'Red is for the living. The black cape is in case.'),
     overburden=('You came up my stairs with a sword.\n\nSo did they. Look closely. I wear them.', 'Everything that is on top gets dug away in the end.\n\nNot today.'))
 VOICE.update({i: 'GOLON_CRY' for i in ('dunt', 'haul', 'lode', 'halfmend', 'quarry', 'lamellar', 'parade')}, cairn='GOLON_WAKE_UP', clinker='GOLON_GOOD_BIG', pebble='GOLON_GOOD_BIG', hobnail='GOLON_EYE_BIG', scarp='DODO_K_BREATH', ram='GOLON_WAKE_UP', portcullis='GOLON_EYE_BIG', gateplate='GOLON_EYE_BIG', overburden='DODO_K_CRY')
+# the Tor who stayed in Spall (designs/spall_folk.py)
+TALK.update(
+    vug=('Stand to one side. No. The other side.\n\nThat side falls down.', 'It broke me open, the hill. I looked in, and I thought: well. Look at that.\n\nYou do not know what you have in you until something falls on it.', 'You hit it where it is dark. The light is behind.'),
+    druse=('Sh. It has an edge. Everything has an edge.\n\nThere.', 'I do not dig. Digging is for people with no patience.\n\nI ask it, and then I ask it again a bit to the left.', 'It gets on you, the damp. Then it grows.\n\nI used to brush it off. Now I think it suits me.'),
+    tumble=('Hm hm hm.\n\nOh! You are a soft one. Mind your toes, I have only the two speeds.', 'I was a hundred years in the brook. Round and round. You stop minding what shape you are.\n\nThat is why I got the basket.', 'Hm hm hm.'),
+    burin=('Do not lean on him. That ear took me forty years.\n\nThat is not the ear. That is where the ear is going to be.', 'He has been dead nine hundred years, the king. So he can not complain.\n\nBut I look at that cheek, and I think he would have.', 'Stone does not make mistakes. You make them, and it keeps them for you.'))
+VOICE.update(vug='GOLON_CRY', druse='GOLON_GOOD_BIG', tumble='GOLON_CRY', burin='GOLON_WAKE_UP')
 # the Shoal, people of the river (designs/shoals.py). Those who fight can be friends as well
 RIVER = snd(voice='NA_SE_EV_WATER_BUBBLE', strikes='NA_SE_IT_SWORD_SWING_HARD', hurt='DAIOCTA_DAMAGE', dies='NA_SE_EV_DIVE_INTO_WATER_L', steps='NA_SE_PL_WALK_WATER0')
 E.update(

@@ -221,7 +221,7 @@ def growth(o, L):
     # the ledges: rough grass along the lip, ferns against the wall
     for n, L_ in WAY.items():
         if n in ('ramp', 'sill'): continue
-        m = max(6, int(np.hypot(*np.diff(L_[:, :2], axis=0).T).sum() / 9)); k = g.uniform(.02, .98, m); w = float(L_[:, 3].mean()); e = np.where(g.uniform(0, 1, m) < .55, -1, 1) * (w - g.uniform(5, 26, m)); Q = np.array([on(n, a, b) for a, b in zip(k, e)]); h = height(Q[:, 0], Q[:, 2], Q[:, 1] + 50); ok = np.abs(h - Q[:, 1]) < 24; Q[:, 1] = h; ok &= np.min([np.hypot(Q[:, 0] - p[0], Q[:, 2] - p[2]) + 3 * np.abs(Q[:, 1] - p[1]) for p in crowded()], 0) > 62; Q = Q[ok]
+        m = max(6, int(np.hypot(*np.diff(L_[:, :2], axis=0).T).sum() / 9)); k = g.uniform(.02, .98, m); w = float(L_[:, 3].mean()); e = np.where(g.uniform(0, 1, m) < .55, -1, 1) * (w - g.uniform(5, 26, m)); Q = np.array([on(n, a, b) for a, b in zip(k, e)]); h = height(Q[:, 0], Q[:, 2], Q[:, 1] + 50); ok = np.abs(h - Q[:, 1]) < 24; Q[:, 1] = h; ok &= np.min([np.hypot(Q[:, 0] - p[0], Q[:, 2] - p[2]) + 3 * np.abs(Q[:, 1] - p[1]) for p in crowded()], 0) > 62; q_ = (Q - GATE) @ GATE_R; ok &= (np.abs(q_[:, 0]) > 74) | (q_[:, 2] > 176) | (n != 'stop'); Q = Q[ok]
         if not len(Q): continue
         c = lit(Q); f = c.mean(1) < .78; hot = n in ('stop', 'foot', 'brow') or Q[0, 1] > 1000; k = ~f; card('grass', 'tall' if hot else 'tuft', Q[k], g.uniform(24, 38, k.sum()), g.uniform(14, 24, k.sum()), c[k]); card('ferns' if not hot else 'grass', 'fern' if not hot else 'tall', Q[f], g.uniform(34, 56, f.sum()), g.uniform(20, 36, f.sum()), c[f] * 1.1)
     # and what hangs over every edge

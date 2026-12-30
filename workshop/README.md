@@ -18,6 +18,7 @@ It needs Python 3.12 or later with [requirements.txt](requirements.txt) (`pip in
 | `field/` | The field above Underfield: three outlines, of which `steps` was chosen, with Ringstead in it ([README](field/README.md)) |
 | `concepts/` | One scene of each area the field could lead to, for pictures to choose from ([README](concepts/README.md)) |
 | `ringstead/` | The castle town in the field: a worn-out village and keep in the rain, a moat, a drawbridge, six insides, and the catacombs with the Piper and the fairy ocarina ([README](ringstead/README.md)) |
+| `spall/` | The village of the stone people in the wall of Underfield's quarry: houses that were left standing when everything round them was cut away, a forge, a hoist somebody walks in, and an amethyst mine ([PLAN](spall/PLAN.md)) |
 | `creatures/` | People, creatures and bosses with bones and movements, to put into any world ([README](creatures/README.md)) |
 | `races/` | A page of pictures for a whole people, to choose from ([README](races/README.md)) |
 | `shoal/` | A hall with the 17 people of the river out of `creatures`, to walk round and talk to |

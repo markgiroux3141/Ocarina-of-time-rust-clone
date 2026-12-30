@@ -5,7 +5,7 @@ os.environ.setdefault('NUMBA_NUM_THREADS', '4')         # some pictures at a tim
 from paint import *
 from charts import Charts
 import paint
-PLACES = ('hollow', 'scale_cave', 'boots_cave', 'insides', 'whorl')
+PLACES = ('hollow', 'scale_cave', 'boots_cave', 'insides', 'whorl', 'spall')
 if PART == 'hollow' or not PART: import props; from terrain import *
 def dense(V, F, y_of):
     """how high the net lies there; past its edge, how high the ground would"""
@@ -52,10 +52,10 @@ def shape():
         m = V[F].mean(1); w = np.full(len(F), 'ground', 'U12'); w[along(m[:, 0], m[:, 2], ROADS) < 0] = 'dirt'; w[sandy(m[:, 0], m[:, 2]) > .5] = 'sand'; n = np.cross(V[F[:, 1]] - V[F[:, 0]], V[F[:, 2]] - V[F[:, 0]]); n = n[:, 1] / np.linalg.norm(n, axis=1); w[(n < .8) & (np.hypot(m[:, 0], m[:, 2]) > OUT - 1000)] = 'wall_nograb'; return w
     for V_, F_ in ((g[1][0], g[1][1]), (V, F[high])):
         w = over_ground(V_, F_); [o.add('plain', V_, F_[w == k], P_(V_), 1., 'plain', k) for k in sorted(set(w))]
-    k = footing(V, c.F, c.fn)
+    k = footing(V, c.F, c.fn); q = (V[c.F].mean(1) - GATE) @ GATE_R; k[(np.abs(q[:, 0]) < 200) & (q[:, 2] < -8) & (q[:, 2] > -80) & (q[:, 1] > -30) & (q[:, 1] < 352)] = 'none'          # the niche's own back lies behind the stone people's front, and across the way in
     for i in range(len(pages)):
-        for s in sorted(set(k)): m = (c.page == i) & (k == s); o.add('hollows', V, c.F[m], c.uv[m], 1., f'rock{i}', s)
-    swatches(KEEP); props.build(o, light(), im); q = np.linspace(0, 2 * np.pi, 33); e = np.stack([np.sin(q), 0 * q, np.cos(q)], 1) * (OUT - 330); V_ = np.concatenate([e + [0, UP - 200, 0], e + [0, UP + 1400, 0]]); o.add('edge', V_, [t for i in range(32) for t in ((i, i + 34, i + 1), (i, i + 33, i + 34))], solid='wall_nograb')
+        for s in sorted(set(k) - {'none'}): m = (c.page == i) & (k == s); o.add('hollows', V, c.F[m], c.uv[m], 1., f'rock{i}', s)
+    swatches(KEEP); props.build(o, light(), im); import gate; gate.build(o); q = np.linspace(0, 2 * np.pi, 33); e = np.stack([np.sin(q), 0 * q, np.cos(q)], 1) * (OUT - 330); V_ = np.concatenate([e + [0, UP - 200, 0], e + [0, UP + 1400, 0]]); o.add('edge', V_, [t for i in range(32) for t in ((i, i + 34, i + 1), (i, i + 33, i + 34))], solid='wall_nograb')
     o.save(PART, START, scene='spot00', theme='kokiri'); print('solid points', len(o.points), 'triangles', sum(len(x) for q in o.objs.values() if q.get('render', True) for x in q['tris']), round(time.time() - t0), 's')
 def footing(V, F, n):
     """what each triangle sounds like and whether Link can take hold of its edge"""
@@ -90,6 +90,6 @@ def small_write():
     col, seed, back, says = KIND[PART]; os.makedirs(os.path.join(WORLD, 'places', PART), exist_ok=True); T = [dict(id='out', prefab='exits/box', at=[-20, -20, 540], settings=dict(to='hollow.' + back, size=[220, 200, 120])), dict(id='door', prefab='spots/to_read', at=[0, 40, -318], settings=dict(says=says)), dict(id='drip', prefab='sounds/here', at=[0, 60, 0], settings=dict(what='dripping'))]
     for i, (x, z, r) in enumerate(((-190, -210, 420), (200, -150, 420), (60, 180, 320))): T.append(dict(id=f'light{i}', prefab='lights/lamp', at=[x, 90, z], settings=dict(color='#%02x%02x%02x' % tuple(int(min(1, c * 1.2) * 255) for c in col), reach=r)))
     json.dump(dict(like='kokiri_forest', music='none', time_passes=False, spawns=dict(start=dict(at=[0, 6, 330], facing=0)), things=T), open(os.path.join(WORLD, 'places', PART, 'place.json'), 'w'), indent=1)
-if PART == 'whorl': import dungeon; build.PLACE = Place(write=dungeon.write, make=lambda: None)
+if PART in ('whorl', 'spall'): import dungeon; build.PLACE = Place(write=lambda: dungeon.write(PART), make=lambda: None)
 elif PART == 'insides': import insides; build.PLACE = Place(write=insides.write, start=(0, 4, 0), make=insides.shape)
 else: build.PLACE = Place(write=write, start=START, make=shape) if PART == 'hollow' else Place(write=small_write, start=(0, 4, 330), make=small_shape)

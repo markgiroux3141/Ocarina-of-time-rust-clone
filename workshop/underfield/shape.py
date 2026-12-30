@@ -76,6 +76,10 @@ SHELL = (345., -3130., 150., 200.)         # the chamber before the Whorl's door
 DEN, NOOK = (1035., 1450., 190., 230.), (-1725., 975., 135., 190.)       # where the sword is; behind the beach
 # under the deep pond: what takes the silver scale, and below it what takes the iron boots
 SCALE = [(-2400, -330, WATER - 238, 92, 96), (-2400, -640, WATER - 238, 86, 92)]; BOOTS = [(-2560, 90, WATER - 628, 92, 170), (-2960, 90, WATER - 628, 84, 160)]
+# the stone people's door (workshop/spall/gate.py), in a niche behind the ledge where the drawbridge comes down
+GATE_AT = 71.; GATE = spot('quarry', GATE_AT, 0., 152.) + [0, 179., 0]; GATE_OUT = -at(GATE_AT, 1.)
+GATE_R = np.stack([np.cross([0, 1., 0], GATE_OUT), [0, 1., 0], GATE_OUT], 1)
+def gate_at(x, y, z): return GATE + GATE_R @ np.array([x, y, z], float)
 # ---------------------------------------------------------------- the ground at the bottom
 BROOK = curve([(0, -2700, 70), (45, -2430, 48), (-45, -2150, 42), (-20, -1800, 44), (-75, -1450, 46), (-60, -1150, 46), (40, -900, 42), (10, -650, 44), (-100, -430, 44), (-215, -250, 56), (-360, -95, 82), (-560, 40, 54), (-800, 95, 48), (-1100, 105, 50), (-1450, 105, 54), (-1700, 110, 62), (-1960, 110, 100)])
 POND, POND_R = (-2385., 95.), 490.
@@ -180,6 +184,7 @@ def solid(P):
     for n_, l in CAVES.items(): s = carve.burrow(s, P, l, rough=12, seed=58)
     for l in (SCALE, BOOTS): s = carve.burrow(s, P, l, rough=6, seed=59)
     s = carve.burrow(s, P, [(WHORL[0] + k, WHORL[2], 6. - 4 * (k > 0), w_, h_) for k, w_, h_ in ((-20, 100, 188), (8, 102, 192), (34, 122, 214), (250, 122, 214))])          # behind the round stone: gear.round_way lines it
+    q = (P - GATE) @ GATE_R; s = np.minimum(s, -np.minimum.reduce([188 - np.abs(q[:, 0]), q[:, 1] - 2, 345 - q[:, 1], q[:, 2] + 30, 150 - q[:, 2]]))
     for n_, l in WAY.items(): s = carve.path(s, P, l, soft=0.)
     for l in TWIST.values(): s = carve.path(s, P, l, room=150, under=22, steep=1.5)
     return s

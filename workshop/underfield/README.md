@@ -5,7 +5,7 @@ hollows, two caves and a chimney. A new game starts in Link's bed, in the old tr
 
 ```
 python workshop/make.py underfield              makes all of it, some five minutes the first time
-python workshop/make.py underfield hollow       only the village and the plain; scale_cave and boots_cave are the two under the pond, insides the houses, whorl the dungeon
+python workshop/make.py underfield hollow       only the village and the plain; scale_cave and boots_cave are the two under the pond, insides the houses, whorl the dungeon, spall the stone people's village
 scripts\run\world.bat underfield                plays it
 scripts\run\world.bat underfield --spawn ridge  starts elsewhere
 ```
@@ -62,6 +62,7 @@ In order. Each start is just before what's described.
 | `tree`, `home` | Fungi round the old tree up to Link's own door, and a walk with a rail all the way round it | Nothing |
 | `quarry`, `draw` | A ramp up the quarry's wall. A rope holds a bridge up | **Sword**: cut the rope, the bridge falls |
 | `pillars` | Three broken pillars to jump along | Nothing |
+| `spall` | The ledge where the drawbridge comes down, and in the wall behind it the carved door of [Spall](../spall/PLAN.md), the village of the stone people who cut this quarry a thousand years ago. `from_spall`: out of that door again | Nothing |
 | `ivy` | A wall of ivy | Nothing |
 | `boulder` | A cave mouth full of rubble. A boulder lies above it on a wooden prop with a red rag | **Slingshot**: the prop goes, the boulder smashes the rubble |
 | `hall` | Pillars across a pit in the dark | Nothing; one can climb back out |
@@ -116,7 +117,8 @@ Not explained yet, on purpose: the stone door behind the falls, those two below,
 | `movers.py`, `scripts/` | What moves, and where the picture is taken from when it does |
 | `folk.py` | Who lives there, what they say, what bars the way, the starts |
 | `place.py` | Puts it together. The two small caves are made here too |
-| `dungeon.py` | Copies the Whorl in as the place `whorl`: `python workshop/make.py underfield whorl` makes it and joins it on, `whorl things` only what's placed in it. After any change in `workshop/whorl` |
+| `dungeon.py` | Copies the Whorl in as the place `whorl`, and Spall as `spall`: `python workshop/make.py underfield whorl` makes it and joins it on, `whorl things` only what's placed in it. After any change in `workshop/whorl` or `workshop/spall` |
+| `gate.py` | Puts Spall's front (`workshop/spall/gate.py`) into the niche that `shape.py` cuts for it (`GATE`) |
 
 `LOOSE=1` takes the ground's and the rock's pictures as they were last painted, for changing houses, props, people or scripts in a minute and a half; the ground's
 shadows then don't follow. Not after `shape.py` has changed: the pictures wouldn't fit. `python workshop/make.py underfield hollow things` writes only the people, scripts and what moves; `insides things` does the same for the errand's part in the houses, in seconds. `ONLY="manor manor_awake"` before `insides` paints only those two. `DRAFT=1` paints everything small, in under a minute, for trying shapes and scripts. `QUICK=1` is between that and the full size.

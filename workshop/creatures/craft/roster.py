@@ -4,11 +4,11 @@ HERE = os.path.dirname(os.path.abspath(__file__)); SHOP = os.path.dirname(HERE);
 from view import *
 from view import framed as view_framed
 from flesh import dframed
-FILES = ('first', 'townsfolk', 'travellers', 'other_folk', 'woods', 'elements', 'desert_and_dead', 'dungeons', 'bosses', 'below_people', 'below_creatures', 'below_bosses', 'below_worst', 'underfield_folk', 'ringstead_folk', 'puppets', 'wilds', 'giants', 'tors', 'shoals')
+FILES = ('first', 'townsfolk', 'travellers', 'other_folk', 'woods', 'elements', 'desert_and_dead', 'dungeons', 'bosses', 'below_people', 'below_creatures', 'below_bosses', 'below_worst', 'underfield_folk', 'ringstead_folk', 'puppets', 'wilds', 'giants', 'tors', 'shoals', 'spall_folk')
 DEEP = {'below_people', 'below_creatures', 'below_bosses', 'below_worst', 'works', 'giants'}      # these live in the dark
 BIG = {'bosses', 'below_bosses'}; LORDS = {'gormag', 'voxhumana', 'kiln', 'babel', 'gristmill', 'underking', 'overburden', 'undertow'}      # the bosses: a group of them, or one among others
 def is_boss(id_): return all_()[id_][0] in BIG or id_ in LORDS
-CALLED = {'underfield_folk': 'underfield', 'ringstead_folk': 'ringstead', 'puppets': 'works', 'tors': 'tor', 'shoals': 'shoal'}      # a group that isn't called what its file is
+CALLED = {'underfield_folk': 'underfield', 'ringstead_folk': 'ringstead', 'puppets': 'works', 'tors': 'tor', 'shoals': 'shoal', 'spall_folk': 'tor'}      # a group that isn't called what its file is
 OUT = os.environ.get('CREATURES_OUT') or os.path.join(ROOT, 'out', 'workshop', 'creatures')
 _all = {}
 def all_():
