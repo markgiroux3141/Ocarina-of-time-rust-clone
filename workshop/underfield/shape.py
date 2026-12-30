@@ -84,6 +84,7 @@ def gate_at(x, y, z): return GATE + GATE_R @ np.array([x, y, z], float)
 BROOK = curve([(0, -2700, 70), (45, -2430, 48), (-45, -2150, 42), (-20, -1800, 44), (-75, -1450, 46), (-60, -1150, 46), (40, -900, 42), (10, -650, 44), (-100, -430, 44), (-215, -250, 56), (-360, -95, 82), (-560, 40, 54), (-800, 95, 48), (-1100, 105, 50), (-1450, 105, 54), (-1700, 110, 62), (-1960, 110, 100)])
 POND, POND_R = (-2385., 95.), 490.
 POOL = (0., -2750.)
+WAY_OUT = (165., -2580.)         # beside the hoist the pool has a bank one can walk up: whoever falls in behind it gets out there
 def pond_d(x, z): a = np.arctan2(z - POND[1], x - POND[0]); return np.hypot(x - POND[0], z - POND[1]) - (POND_R + 26 * np.sin(2 * a + .6) + 16 * np.sin(3 * a + 2) + 8 * np.sin(5 * a))
 def pool_d(x, z): return np.hypot((x - POOL[0]) / 1.35, z - POOL[1]) - 180
 def water_d(x, z):
@@ -137,7 +138,7 @@ def floor_y(x, z):
     y = 13 + 15 * noise(P, 520, 3, 1) + 4 * noise(P, 110, 2, 2); y = y + 62 * sm(240, 0, d) ** 1.6 * (1 + .5 * noise(P, 150, 2, 3)) * (1 - .7 * sm(200, 90, arch_d(x, z) * 0 + np.where(arch_d(x, z) > 0, 90, 300))); w = along(x, z, WAYS); y = y - 5 * sm(14, -20, w)
     for a, b, h, r0, r1 in FLAT: y = y + (h - y) * sm(r1, r0, np.hypot(x - a, z - b))
     for a, b, r in [*HOUSES.values(), MILL]: y = y + (12 - y) * sm(r * 1.9, r * 1.05, np.hypot(x - a, z - b))
-    y = y + 34 * sm(330, 60, np.hypot(x - TREE[0], z - TREE[1])); y = np.maximum(y, 2.) + hill_y(x, z); pd = pond_d(x, z); gentle = beach(x, z); bank = 26 + 80 * gentle; y = np.where(wd < bank, np.minimum(y, WATER + 1 + (y - WATER - 1) * sm(0, 1, wd / bank)), y)
+    y = y + 34 * sm(330, 60, np.hypot(x - TREE[0], z - TREE[1])); y = np.maximum(y, 2.) + hill_y(x, z); pd = pond_d(x, z); gentle = beach(x, z); bank = 26 + 80 * gentle + 90 * sm(120, 40, np.hypot(x - WAY_OUT[0], z - WAY_OUT[1])); y = np.where(wd < bank, np.minimum(y, WATER + 1 + (y - WATER - 1) * sm(0, 1, wd / bank)), y)
     e = -pd; steep = 40 * sm(0, 26, e) + 300 * sm(6, 74, e) + 300 * sm(POND_R - 292, POND_R - 252, e) + 8 * noise(P, 90, 2, 6); shoal = 34 + 330 * sm(60, 330, e) + 276 * sm(POND_R - 292, POND_R - 252, e); deep = steep + (shoal - steep) * gentle; deep = np.where(pd < 0, np.clip(deep, 0, 630), np.where(pool_d(x, z) < 45, 34 + 70 * sm(0, -120, pool_d(x, z)), 27)); return np.where(wd < 0, WATER + 1 - deep * np.where(pd < 0, 1, sm(0, -30, wd)), y)
 def beach(x, z):
     """where the pond has a shore to walk down, not an edge: its south east"""

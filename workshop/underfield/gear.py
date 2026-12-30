@@ -3,7 +3,7 @@ Points are the world's. What one walks on or bumps into is props.py's: here is o
 from buildings.parts import *
 from buildings.form import unit
 from buildings.skins import STONE
-from land import noise
+from land import noise, sm
 from buildings.designs.forest import small_toadstool
 import zlib
 GEAR = {}               # name: (Build, where it begins)
@@ -69,9 +69,12 @@ def footway(name, P, w, h=36., posts=4):
 def plank(name, c, d, t, r0, r1):
     """one thick board over nothing, stones on its end"""
     b = gear(name, c); [b.beam(c + d * r0 + t * e - [0, 4, 0], c + d * (r1 + b.r.uniform(-3, 3)) + t * e - [0, 4, 0], 23, 7, (0, 1, 0), pal='pale', n=4, bend=0) for e in (-12, 12)]; [b.beam(c + d * r - t * 23 - [0, 10, 0], c + d * r + t * 23 - [0, 10, 0], 6, 5, pal='dark') for r in (r0 + 60, (r0 + r1) / 2 + 20, r1 - 12)]; b.beam(c + d * (r0 - 20) - [0, 13, 0], c + d * (r0 + 112) - [0, 13, 0], 12, 11, pal='dark'); [b.turned([(1, 24 * s), (14 * s, 20 * s), (19 * s, 9 * s), (17 * s, -4)], ('rock', dict(pal='grey')), 9, tuple((c + d * r + t * e)[[0, 2]]), rough=lambda P: 3 * noise(P, 22, 2, 4)) if 0 else rock(b, c + d * r + t * e, 17 * s) for r, e, s in ((r0 + 14, -9, 1.), (r0 + 8, 13, .8), (r0 + 34, 6, .7))]; return b
+def closed(f, r):
+    """that unevenness, less and less towards the middle: otherwise it pushes the crown of a round stone open, and one looks in"""
+    return lambda P: f(P) * sm(0, r * .5, np.hypot(P[..., 0], P[..., 2]))
 def rock(b, p, r, flat=.7, pal='grey', layers=.3, seed=None, solid=None):
     """one stone, bedded in what it lies on"""
-    p = vec(*p); z = b.r.uniform(0, 99) if seed is None else seed; f = lambda Q: r * .34 * noise(Q + z, r * 1.2, 2, 7) + r * .10 * np.abs(noise(Q + z, r * .4, 2, 8)); M, o = b.M, b.at; b.frame(b.w(p)); b.turned([(np.sin(a) * r, r * flat * (.45 + .75 * np.cos(a))) for a in np.linspace(.06, 2.5, 7)], ('rock', dict(pal=pal, layers=layers)), 10, rough=f, solid=solid); return b.frame(o, 0, M)
+    p = vec(*p); z = b.r.uniform(0, 99) if seed is None else seed; f = lambda Q: r * .34 * noise(Q + z, r * 1.2, 2, 7) + r * .10 * np.abs(noise(Q + z, r * .4, 2, 8)); M, o = b.M, b.at; b.frame(b.w(p)); b.turned([(0, r * flat * 1.2)] + [(np.sin(a) * r, r * flat * (.45 + .75 * np.cos(a))) for a in np.linspace(.06, 2.5, 7)], ('rock', dict(pal=pal, layers=layers)), 10, rough=closed(f, r), solid=solid); return b.frame(o, 0, M)
 # ---------------------------------------------------------------- the old people's stone
 OLDP = 'warm'
 def pillar(b, x, z, top, r, y0, broken=0., pal=OLDP):

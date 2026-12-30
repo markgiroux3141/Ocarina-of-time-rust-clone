@@ -4,7 +4,7 @@ from shape import *
 from land import noise
 from rays import Rays
 import gear, props
-from gear import boards, post, rope, rock, vec, unit, UP_
+from gear import boards, closed, post, rope, rock, vec, unit, UP_
 from buildings.parts import *
 from buildings.form import Build
 from props import spots_, hangs, basis, deck_solid
@@ -77,7 +77,7 @@ def rubble():
     return b
 def great_stone(R=48.):
     """the stone in its net. Its rope is made fast 66 over its middle"""
-    b = Build(829); f = lambda P: 9 * noise(P, 52, 2, 18) + 3 * np.abs(noise(P, 20, 2, 19)); b.turned([(np.sin(a) * R, np.cos(a) * R * .98) for a in np.linspace(.04, 3.10, 12)], ('rock', dict(pal='grey', layers=.4)), 18, rough=f); q = lambda a, h, r=R + 5: vec(np.sin(h) * np.cos(a) * r, np.cos(h) * r, np.sin(h) * np.sin(a) * r)
+    b = Build(829); f = lambda P: 9 * noise(P, 52, 2, 18) + 3 * np.abs(noise(P, 20, 2, 19)); b.turned([(np.sin(a) * R, np.cos(a) * R * .98) for a in np.linspace(0, np.pi, 12)], ('rock', dict(pal='grey', layers=.4)), 18, rough=closed(f, R)); q = lambda a, h, r=R + 5: vec(np.sin(h) * np.cos(a) * r, np.cos(h) * r, np.sin(h) * np.sin(a) * r)
     for i in range(8): a = i * np.pi / 4; b.tube([(0, 66, 0), q(a, .32, R + 7), *[q(a + .10 * np.sin(h * 5), h) for h in np.linspace(.6, 2.7, 8)], (0, -R - 6, 0)], 2.3, 'rope', 6, up=(np.cos(a), .2, np.sin(a)), dens=.8)
     for h in (.72, 1.25, 1.8, 2.3): b.tube([q(a, h + .06 * np.sin(4 * a), R + 7) for a in np.linspace(0, 6.2832, 21)], 2.3, 'rope', 6, up=(0, 1, 0), dens=.8)
     b.turned([(2, 78), (8, 74), (9, 66), (6, 58), (2, 54)], 'rope', 9); return b
@@ -93,8 +93,8 @@ def models():
     put('drawbridge', drawbridge(l), s['draw'], hard(props.box_(-46, -9, -l, 46, 0, 0, 'old'), 'planks')); p = w['draw_post']; e = s['tip'] - p; b = Build(821); knot(b, 40, way=-d); rope(b, (0, 62, 0) + unit(e * [1, 0, 1]) * 11, e, 5., 2.6, 9); put('draw_rope', b, s['draw_rope'])
     b = Build(822); knot(b, 40, way=-d); frayed(b, [(0, 58, 0) + unit(e * [1, 0, 1]) * 11, unit(e * [1, 0, 1]) * 22 + [0, 50, 0], unit(e * [1, 0, 1]) * 27 + [0, 26, 0]]); put('draw_knot', b, s['draw_rope']); b = Build(823); frayed(b, [(40 - 13 * np.sin(k * 7) * k, 4., -l + 14 + k * l * .62) for k in np.linspace(0, 1, 15)], 2.6); put('draw_loose', b, s['draw'])
     b = Build(824); [b.beam((x * 28, -2, 26), (x * 3, 54, -6), 10, 10, (1, 0, 0), pal='pale', n=2) for x in (-1, 1)]; b.beam((-22, 16, 17), (22, 16, 17), 7, 8, pal='old'); b.beam((-16, 56, -8), (16, 56, -8), 9, 12, pal='old'); [b.tube([(np.sin(a) * 10, 44 + i * 4 + a * .5, -1 + np.cos(a) * 9) for a in np.linspace(0, 6.283, 11)], 2.4, 'rope', 6, up=(0, 1, 0)) for i in range(3)]; rag(b, (0, 46, 9), (0, 0, 1), 19, 30); rag(b, (-6, 46, -10), (0, 0, -1), 16, 26); put('wedge', b, s['wedge'])
-    r = w['r']; f = lambda P: 11 * noise(P, 60, 2, 8) + 4 * np.abs(noise(P, 22, 2, 9)); b = Build(825); b.turned([(np.sin(a) * r, np.cos(a) * r) for a in np.linspace(.04, 3.10, 12)], ('rock', dict(pal='grey', layers=.4)), 18, rough=f); put('boulder', b, s['boulder']); put('rubble', rubble(), s['rubble'], hard(props.box_(-112, -10, -58, 118, 220, 58, 'stone') + props.box_(60, -10, -44, 200, 220, 90, 'stone') + props.box_(-130, -10, 40, 130, 220, 140, 'stone'), 'wall_nograb'))
-    for i, (r_, x, y, z) in enumerate(CHUNKS): b = Build(840 + i); f = lambda P, r_=r_, i=i: r_ * .30 * noise(P + 9. * i, r_ * 1.2, 2, 7) + r_ * .1 * np.abs(noise(P + 9. * i, r_ * .4, 2, 8)); b.turned([(np.sin(a) * r_, np.cos(a) * r_ * .85) for a in np.linspace(.05, 3.09, 9)], ('rock', dict(pal='grey', layers=.3)), 11, rough=f); put(f'chunk{i}', b, (s['rubble'][0] + vec(x, y, z), 0.))
+    r = w['r']; f = lambda P: 11 * noise(P, 60, 2, 8) + 4 * np.abs(noise(P, 22, 2, 9)); b = Build(825); b.turned([(np.sin(a) * r, np.cos(a) * r) for a in np.linspace(0, np.pi, 12)], ('rock', dict(pal='grey', layers=.4)), 18, rough=closed(f, r)); put('boulder', b, s['boulder']); put('rubble', rubble(), s['rubble'], hard(props.box_(-112, -10, -58, 118, 220, 58, 'stone') + props.box_(60, -10, -44, 200, 220, 90, 'stone') + props.box_(-130, -10, 40, 130, 220, 140, 'stone'), 'wall_nograb'))
+    for i, (r_, x, y, z) in enumerate(CHUNKS): b = Build(840 + i); f = lambda P, r_=r_, i=i: r_ * .30 * noise(P + 9. * i, r_ * 1.2, 2, 7) + r_ * .1 * np.abs(noise(P + 9. * i, r_ * .4, 2, 8)); b.turned([(np.sin(a) * r_, np.cos(a) * r_ * .85) for a in np.linspace(0, np.pi, 9)], ('rock', dict(pal='grey', layers=.3)), 11, rough=closed(f, r_)); put(f'chunk{i}', b, (s['rubble'][0] + vec(x, y, z), 0.))
     a, c = w['span']; D = float(np.hypot(*(c - a)[[0, 2]])); k = 23; u = np.linspace(0, 1, k); y = (c[1] - a[1]) * u - 4 * 74 * u * (1 - u); P = lambda x, dy=0.: np.stack([0 * u + x, y + dy, -D * u], 1); b = Build(826); boards(b, P(-32), P(32), 17., 5., 'old', gap=4., ragged=4., loose=0.)
     for x in (-33, 33): b.tube(P(x, 34), 2.6, 'rope', 6, up=(0, 1, 0), dens=.7); b.tube(P(x, -4), 2.6, 'rope', 6, up=(0, 1, 0), dens=.7); [b.tube([P(x, 34)[i], P(x, -4)[i]], 1.5, 'rope', 5) for i in range(k)]
     A, B = deck_solid(P(-32), P(32)); put('long_bridge', b, s['span'], [(A, B, 'planks')]); q_ = span_(); e, t = q_['e'], q_['t']; put('bridge_bit', bit(q_['long'] / BITS), (a, 0.))

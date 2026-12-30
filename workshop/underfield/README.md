@@ -126,6 +126,9 @@ shadows then don't follow. Not after `shape.py` has changed: the pictures wouldn
 **The water** is in two layers (`props.waters`). The place's own is as it will be at last, but for the falls, which are thin. Over it lie things that change: `falls_full`, which widens and comes in, and `murk_pond`, `murk_west`, `murk_east`, `murk_north`, which fade.
 Their pictures flow in the game (`own_water`; [ADR 0126](../../docs/adr/0126-own-models-that-flow-and-fade.md)).
 
+**No water without a way out.** The banks rise too steeply to walk up (`floor_y` in `shape.py`), so whatever closes off a corner of the water closes Link in. Behind the hoist under the falls the bank is gentle for that reason (`WAY_OUT`),
+and only the hoist's frames and its drum are solid: one can swim under the drum. Round stones go through `gear.closed`, which keeps their crowns from being pushed open.
+
 Nothing may hang over the ground. `houses.settled` sees to it for small things: what lies (a boat, a bale, pumpkins; `LIES`) is laid along the slope, the rest is let down until its foot touches. A house's `sill` is a little over the ground
 before its door, to keep the grass off its floors, and `rooted` takes its walls down into it; the manor goes as low as the lowest ground under its porch and stair, since its black foot is deep enough for the rest.
 

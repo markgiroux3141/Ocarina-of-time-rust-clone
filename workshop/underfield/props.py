@@ -80,7 +80,8 @@ def standing():
     for i, (n, p, y, w_h) in enumerate(TIMBER): c, d, t = timber(n, p, y, w_h); gear.stand(f'stand{i}', c, d, t, w_h); blk(put_at(box_(-w_h / 2, -56, -70, w_h / 2, 0, 60, 'old'), c, d), 'wood')
     for e in EDGES: edge(add, *e)
     l = lift_(); edge(add, (l['p'] - l['d'] * 12 - [0, 2.5, 0], l['d'])); gear.lift_crane(l, DRUM); blk(put_at(box_(-12, -10, -12, 12, 158, 12, 'old'), l['foot'], l['d']), 'wall_nograb'); gear.fall_hoist(WHEEL, DRUM, lambda x, z: float(height(x, z, 60)))
-    for x0, x1, h, k in ((WHEEL[0] - 20, WHEEL[0] + 20, 80, 62), (WHEEL[0] - 44, WHEEL[0] - 36, 92, 30), (WHEEL[0] + 34, DRUM[0] + 42, 102, 16)): blk(box_(x0, -90, WHEEL[2] - k, x1, h, WHEEL[2] + k, 'old'), 'wall_nograb')
+    for x0, x1, h, k in ((WHEEL[0] - 20, WHEEL[0] + 20, 80, 62), (WHEEL[0] - 44, WHEEL[0] - 36, 92, 30), (WHEEL[0] + 31, WHEEL[0] + 45, 102, 16), (DRUM[0] + 31, DRUM[0] + 45, 102, 16)): blk(box_(x0, -90, WHEEL[2] - k, x1, h, WHEEL[2] + k, 'old'), 'wall_nograb')
+    blk(box_(WHEEL[0] + 45, 58, WHEEL[2] - 16, DRUM[0] + 31, 102, WHEEL[2] + 16, 'old'), 'wall_nograb')          # the drum hangs over the water: one can swim under it
     x, z, y, r = PILLARS[-1]; a = np.array([x, 0, z]); b = stand('foot', .22); d, _ = basis(b - a); k = next(k for k in range(60, 300, 4) if float(height(*(a + d * k)[[0, 2]], 420)) > b[1] - 9); c = a + d * (k - 14); c[1] = b[1]; edge(add, (c, -d))         # from the last pillar up to the ivy
     for i, (x, z, y, r) in enumerate(STUMPS): gear.pillar(g(f'stump{i}', (x, 545, z)), x, z, y, r, 545.); round_(*drum(x, z, r * 1.06, y, 545, 10), y)
     # the quarry: what the old ones left
