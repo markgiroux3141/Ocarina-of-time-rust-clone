@@ -366,6 +366,12 @@ pub struct ItemTables {
     /// The project's own, which aren't in the asset pack.
     #[serde(skip)]
     pub own: Vec<crate::own_items::OwnItem>,
+    /// The project's words for some of the original's, by `GetItemID`: the ids of their texts.
+    #[serde(skip)]
+    pub words: Vec<(i16, u16)>,
+    /// Names on the pause screen in place of the original's, by `ITEM_*`: those of the project's songs.
+    #[serde(skip)]
+    pub titles: Vec<(u16, eng_gfx::DrawImage)>,
 }
 
 impl ItemTables {

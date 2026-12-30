@@ -119,6 +119,9 @@ fn lerp16(x: i16, y: i16, scale: f32) -> i16 {
     (((y as f32 - x as f32) * scale) as i16).wrapping_add(x)
 }
 
+/// The furthest the console's scenes are drawn. A place of ours may see further (`Place::sees`), and then its light says so.
+pub const FAR: i16 = 12800;
+
 /// What `Environment_Update` leaves in `LightContext` and the environment's two lights.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct EnvLights {
@@ -188,7 +191,7 @@ pub fn update(tables: &EnvTables, list: &[EnvLightSettings], st: &EnvState) -> E
         light2_color: s.light2_color,
         fog_color: s.fog_color,
         fog_near: fog_near.min(996),
-        fog_far: fog_far.min(12800),
+        fog_far,
     }
 }
 
@@ -749,7 +752,7 @@ impl EnvCtx {
             light2_color: [0, 1, 2].map(|j| adj(ls.light2_color[j], self.adj_light1_color[j])),
             fog_color: [0, 1, 2].map(|j| adj(ls.fog_color[j], self.adj_fog_color[j])),
             fog_near: if near <= 996 { near as i16 } else { 996 },
-            fog_far: if far <= 12800 { far as i16 } else { 12800 },
+            fog_far: far.min(ls.fog_far.max(FAR) as i32) as i16,
         }
     }
 }

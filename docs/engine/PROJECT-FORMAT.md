@@ -86,6 +86,8 @@ The program lays its files out like the examples here. A file that says the same
 | `start.all_items` | Every item, upgrade and song, for trying things out. Not keys, maps and compasses: a locked door stays locked | no |
 | `facts` | What the story remembers ([below](#facts)) | none |
 | `items` | [Items of your own](#items-of-your-own) | none |
+| `words` | What's said as Link gets one of the original's items, in place of its own words: `{ "fairy_ocarina": "You took it out of\nhis hands!" }` | the original's |
+| `songs` | [Songs of your own](#songs-of-your-own) | the original's |
 
 ## place.json
 
@@ -115,6 +117,8 @@ The program lays its files out like the examples here. A file that says the same
 | `hot` | Too hot to stay in without the red tunic | as `like` |
 | `sky` | The sky is drawn | as `like` |
 | `time_passes` | Time passes here | as `like` |
+| `sees` | How far one sees, up to 32000, for wide country: beyond it nothing is drawn, and the haze begins a fifth of the way there | 12800, with the haze of `like` |
+| `haze` | The colour what's far off fades into, at every hour: `"#93a9c4"` | as `like` |
 | `spawns` | Where Link can start, by name | one, `start`, where the builder put it |
 | `paths` | Ways to walk, by name: points in order, `"round": [[0, 0, 0], [200, 0, 0], [200, 0, 300]]` | none |
 | `things` | What's placed here ([below](#things)) | nothing |
@@ -344,6 +348,30 @@ A key to a clock, a pie, a letter: what Link is given, carries and hands over. T
   { "says": "No key, no clock." }
 ] }
 ```
+
+## Songs of your own
+
+A song of your own takes the place of one of the original's: its notes, its name in the text box and on the pause screen.
+
+```json
+"songs": {
+  "lullaby": {
+    "name": "the King's Lullaby",
+    "notes": [["left", 0.6], ["right", 0.3], ["down", 0.9], ["left", 0.6], ["right", 0.3], ["down", 0.9], ["a", 1.4]],
+    "title": "kings_lullaby"
+  }
+}
+```
+
+| Name | Means | Left out |
+|---|---|---|
+| `notes` | Each note's button (`a`, `down`, `right`, `left`, `up`) and how many seconds it lasts, from 0.05 to 10; `rest` is silence. Four to eight notes to play | needed |
+| `name` | What it's called in "You played ..." | needed |
+| `title` | Its name on the pause screen: `textures/kings_lullaby.png`, 128 by 16, white letters on nothing | the original's name |
+
+- **Link has it** when the original's own condition holds: `has zeldas_lullaby`.
+- **He learns it** by a script's `me:teach("lullaby", 95)`, and **what it does** is up to `on_song` ([SCRIPTS.md](SCRIPTS.md)).
+- **What the original does with that song** it still does, where there's something of the original's that listens for it.
 
 ## Conditions
 

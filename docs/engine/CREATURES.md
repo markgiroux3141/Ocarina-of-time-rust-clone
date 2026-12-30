@@ -53,6 +53,7 @@ is none, its movement `die` plays, if it has one. It burns away and leaves what 
 | `on_hit(me, by, cost)` | Runs when Link strikes it. `cost` is what it lost: 0 if it was guarding, or if that weapon does nothing to it |
 | `on_beaten(me)` | Runs once it has lost the last of its health. It's gone when that ends |
 | `me:strike(60, 40, 0.3, 1.5, "knock")` | Its blow: reaches 60 before it, 40 wide, for 0.3 seconds; costs one and a half hearts, and knocks Link down. Waits, and gives back `"hit"`, `"blocked"` (Link's shield) or `"missed"`. All but the first can be left out: 40, 0.2, its setting `hurts`, nothing besides. The last is `"knock"`, `"fire"`, `"ice"` or `"shock"` |
+| `me:strike(46, 42, 0.4, 1, "knock", function() me:step_to(there, 160, 0) end)` | The same with something to do in every update until it's known how it ended, so that it can throw itself at Link. The blow goes along with it |
 | `me:guard(true)` | Weapons bounce off it, until `me:guard(false)` |
 | `me:lie_low(true)` | Nobody notices it and nothing touches it: buried, asleep, up on the ceiling. Until `me:lie_low(false)` |
 | `me:health()`, `me:heal(2)` | What it has left, and that much more |

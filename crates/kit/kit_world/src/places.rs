@@ -13,10 +13,11 @@ use anyhow::{Context, Result, bail, ensure};
 use eng_asset::MemSource;
 use glam::Vec3;
 use kit_project::conversation::original_text;
-use kit_project::{Age, Asset, Board, CLEARED, CREATURE, Catalogue, DEFAULT_SPAWN, Kind, NewGame, OWN, OWN_MODELS, Place, Problem, Project, SCRIPT, Value, nearest, room_of};
+use kit_project::{Age, Asset, Board, CLEARED, CREATURE, Catalogue, Color, DEFAULT_SPAWN, Kind, NewGame, OWN, OWN_MODELS, Place, Problem, Project, SCRIPT, Value, nearest, room_of};
 
 use crate::audio::{NA_BGM_NO_MUSIC, NATURE_ID_NONE};
 use crate::creature;
+use crate::env::FAR;
 use crate::facts::Facts;
 use crate::item::GetItemEntry;
 use crate::conversation::{TALKED, Talk, line_message, talk_of};
@@ -25,7 +26,7 @@ use crate::pack::{GamePack, keys};
 use crate::place_model::{self, CLOCK_SPEED, Model, ROOM_ENV_HOT};
 use crate::play_scene::{EXIT_NOWHERE, GameAssets};
 use crate::save::SaveContext;
-use crate::scene::{ActorEntry, EntranceInfo, LayerData, Path as Walk, RoomData, SceneData, SceneEntry, SceneTable, SoundSettings, SkyboxSettings, Spawn};
+use crate::scene::{ActorEntry, EntranceInfo, EnvLightSettings, LayerData, Path as Walk, RoomData, SceneData, SceneEntry, SceneTable, SoundSettings, SkyboxSettings, Spawn};
 use crate::skybox::{SKYBOX_CUTSCENE_MAP, SKYBOX_NONE, SKYBOX_NORMAL_SKY, SKYBOX_OVERCAST_SUNSET, SKYBOX_UNSET_1D};
 use crate::message::{TEXTBOX_POS_BOTTOM, TEXTBOX_TYPE_BLACK, TEXTBOX_TYPE_BLUE, TEXTBOX_TYPE_WOODEN};
 use crate::message_text::{FIRST_NEW_TEXT_ID, SceneTexts, TextOverride};
@@ -117,6 +118,7 @@ impl World {
             }
         }
         w.add_items(project)?;
+        crate::own_songs::put(&mut w.assets, project, &mut w.problems)?;
         for (id, place) in &project.places {
             if let Err(e) = w.add(project, id, place, &original) {
                 let file = if place.original.is_some() { format!("places/{id}/place.json") } else { format!("places/{id}/{}/level.json", place.model) };
@@ -225,11 +227,24 @@ impl World {
             let model = item.model_name().and_then(|m| HeldUp::new(&self.assets.pack, m, item.scale));
             own.push(OwnItem { name: id.clone(), entry, text, model, icon });
         }
+        // the project's words for the original's items come after them
+        let mut words = Vec::new();
+        for (id, says) in &project.info.words {
+            let Some(gi) = crate::item_names::given(id) else { continue }; // (`check` has said it)
+            let bytes = message(says).unwrap_or_else(|e| {
+                self.problems.push(Problem { file: "project.json".into(), what: format!("the words for \"{id}\": {}", e.what) });
+                Vec::new()
+            });
+            let text = FIRST_ITEM_TEXT_ID + (own.len() + words.len()) as u16;
+            texts.push(TextOverride { text_id: text, type_pos: TEXTBOX_TYPE_BLUE << 4 | TEXTBOX_POS_BOTTOM, bytes });
+            words.push((gi, text));
+        }
         let assets = Arc::get_mut(&mut self.assets).context("the tables are in use")?;
         if !texts.is_empty() {
             assets.messages = Arc::new(assets.messages.layered(&texts));
         }
         assets.items.own = own;
+        assets.items.words = words;
         Ok(())
     }
 
@@ -580,7 +595,7 @@ impl World {
             }
         }
 
-        let settings = Settings { hot: place.hot.or(plays.hot), sky: place.sky.or(plays.sky), time_passes: place.time_passes.or(plays.clock) };
+        let settings = Settings { hot: place.hot.or(plays.hot), sky: place.sky.or(plays.sky), time_passes: place.time_passes.or(plays.clock), sees: place.sees, haze: place.haze };
         let mut objects = Vec::new();
         for t in &place.things {
             let Some(k) = self.assets.overlays.kind(&t.prefab) else { continue };
@@ -657,7 +672,11 @@ impl World {
                 header_offset: 0,
                 collision: of.map_or(&collision, |o| &o.collision).clone(),
                 spawns: entries.clone(),
-                light_settings: k.light_settings.clone(),
+                light_settings: k
+                    .light_settings
+                    .iter()
+                    .map(|l| EnvLightSettings { fog_far: settings.sees.map_or(l.fog_far.min(FAR), |s| s.max(FAR)), fog_color: settings.haze.map_or(l.fog_color, |c| c.0), ..*l })
+                    .collect(),
                 // (a house's or a shop's painted walls are of its own shape: a place with another goes without)
                 skybox: if of.is_none() && !is_sky(k.skybox.skybox_id) { SkyboxSettings { skybox_id: SKYBOX_NONE, ..k.skybox } } else { k.skybox },
                 entrances: spawns.iter().enumerate().map(|(i, s)| Spawn { spawn: i as u8, room: if (s.room as usize) < rooms { s.room } else { 0 } }).collect(),
@@ -766,6 +785,8 @@ struct Settings {
     hot: Option<bool>,
     sky: Option<bool>,
     time_passes: Option<bool>,
+    sees: Option<i16>,
+    haze: Option<Color>,
 }
 
 /// A place of the original by its scene file (`spot04`) or its name (`kokiri_forest`).

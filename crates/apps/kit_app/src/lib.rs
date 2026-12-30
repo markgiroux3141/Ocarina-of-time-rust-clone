@@ -13,7 +13,7 @@ pub mod window;
 use std::path::Path;
 
 use anyhow::Result;
-use eng_input::pad::PadState;
+use eng_input::pad::{BTN_CDOWN, BTN_CLEFT, BTN_CRIGHT, PadState};
 use glam::Vec3;
 use kit_world::play::scripted_input;
 
@@ -24,6 +24,11 @@ use session::{Session, Start};
 pub fn picture(start: Start, pad: &[PadState], view: Option<(Vec3, Vec3)>, to: &Path) -> Result<()> {
     const SIZE: (u32, u32) = (960, 720);
     let mut s = Session::new(start)?;
+    // The ocarina is played by the audio's updates.
+    if pad.iter().any(|p| p.button & (BTN_CLEFT | BTN_CDOWN | BTN_CRIGHT) != 0) {
+        let data = s.world.assets.pack.audio_data()?;
+        s.play.audio_side = Some(Box::new(kit_world::audio::offline::OfflineAudio::new(&data, false)));
+    }
     let mut prev = PadState::default();
     for (k, &cur) in pad.iter().enumerate() {
         if let Some((eye, at)) = view.filter(|_| k + 2 == pad.len().max(2)) {

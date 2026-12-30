@@ -113,6 +113,9 @@ pub enum SfxF32 {
     OcarinaVolume,
     OcarinaPlaybackBend,
     OcarinaPlaybackVolume,
+    /// Not in the C: the ocarina of somebody else in the place (`other_plays`).
+    OtherOcarinaBend,
+    OtherOcarinaVolume,
 }
 
 /// Where a sound effect's reverb is: the `s8*` the C passes.
@@ -325,6 +328,8 @@ impl GameAudio {
             SfxF32::OcarinaVolume => self.ocarina.relative_volume,
             SfxF32::OcarinaPlaybackBend => self.ocarina.relative_note_playback_bend,
             SfxF32::OcarinaPlaybackVolume => self.ocarina.relative_note_playback_volume,
+            SfxF32::OtherOcarinaBend => self.ocarina.other_bend,
+            SfxF32::OtherOcarinaVolume => self.ocarina.other_volume,
         }
     }
 

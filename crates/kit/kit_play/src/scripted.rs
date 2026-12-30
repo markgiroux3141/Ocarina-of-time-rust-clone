@@ -21,10 +21,11 @@ use eng_collision::dyna::{BG_ACTOR_MAX, DYNA_INTERACT_PLAYER_ON_TOP, DYNA_TRANSF
 use eng_collision::math3d::Cylinder16;
 use eng_gfx::{DrawCmd, DrawParams, MeshKey};
 use glam::Vec3;
+use kit_project::songs::{NOTES, SONGS};
 use kit_project::{Asset, Condition, Facing, Fact, Kind, OWN, Prefab, REMEMBERED, Setting, Value as Set, nearest};
 use kit_script::{Script, Value};
 use kit_world::actor::{
-    ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_HOSTILE, ACTOR_FLAG_TALK, ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED, ACTOR_FLAG_UPDATE_CULLING_DISABLED, Actor, UPDBGCHECKINFO_FLAG_0, UPDBGCHECKINFO_FLAG_2,
+    ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_HOSTILE, ACTOR_FLAG_TALK, ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED, ACTOR_FLAG_UPDATE_CULLING_DISABLED, ACTOR_FLAG_UPDATE_DURING_OCARINA, Actor, UPDBGCHECKINFO_FLAG_0, UPDBGCHECKINFO_FLAG_2,
 };
 use kit_world::actor_ctx::{ACTORCAT_BG, ACTORCAT_ENEMY, ACTORCAT_NPC, ActorImpl, Handling, PLAYER_STATE1_10, actor_set_player_knockback_small, audio_play_actor_sfx2};
 use kit_world::camera::f_atan2f;
@@ -46,6 +47,7 @@ use kit_world::things::{Thing, ThingKind};
 use crate::en_item00::item_drop_collectible;
 use crate::enemy;
 use crate::helpers::{NOTICED_FROM, player_pos, set_bg_actor};
+use crate::player::{STATE2_23, STATE2_24, STATE2_25};
 use foe::Foe;
 
 /// No actor of the original's.
@@ -197,6 +199,25 @@ pub enum Speech {
     Read,
 }
 
+/// How far Link is with a song it teaches him (`me:teach`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum Lesson {
+    #[default]
+    None,
+    /// It's played for him.
+    Shown,
+    /// He plays it himself.
+    Tried,
+}
+
+/// A note it holds: which, from how far it's heard, and how much higher than Link's.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Note {
+    button: u8,
+    heard: f32,
+    bend: f32,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Gift {
     None,
@@ -230,6 +251,10 @@ pub struct Scripted {
     /// What the A button says beside it; none: "Speak".
     button: Option<u16>,
     gift: Gift,
+    lesson: Lesson,
+    note: Option<Note>,
+    /// How many songs Link had played when it last listened.
+    songs_heard: u32,
     /// Its script's `on_start` has been called.
     begun: bool,
     /// What makes it an enemy, if it is one.
@@ -292,6 +317,9 @@ impl Scripted {
             leaving: false,
             button: None,
             gift: Gift::None,
+            lesson: Lesson::None,
+            note: None,
+            songs_heard: play.msg_ctx.songs_played,
             begun: false,
             foe,
             thing,
@@ -499,8 +527,10 @@ impl Scripted {
                 let fast = if let None | Some(Value::Nothing) = a.get(1) { 1.0 } else { number(a.get(1), "how fast, 1 for as it was made")?.clamp(0.0, 10.0) as f32 };
                 self.played = false;
                 if asked == "play_once" {
+                    // Into it from how it stands, but for one that takes up where the last one ended: `raise`, then `blow`.
+                    let on = skel.mode == ANIMMODE_ONCE && skel.cur_frame >= skel.end_frame - 1.5;
                     // One that never ended would be waited for in vain.
-                    skel.change(anim, fast.max(0.05), 0.0, last, ANIMMODE_ONCE, 0.0);
+                    skel.change(anim, fast.max(0.05), 0.0, last, ANIMMODE_ONCE, if on { 0.0 } else { -3.0 });
                 } else if !skel.is(&anim.name) || skel.mode != ANIMMODE_LOOP {
                     // Into it from how it stands.
                     skel.change(anim, fast, 0.0, last, ANIMMODE_LOOP, -4.0);
@@ -523,6 +553,26 @@ impl Scripted {
                     play.audio.play_sfx_centered(id)
                 }
                 Ok(Value::Nothing)
+            }
+            "note" => {
+                self.note = match a.first() {
+                    None | Some(Value::Nothing) => None,
+                    v => {
+                        let name = text(v, "a note: \"a\", \"down\", \"right\", \"left\" or \"up\"")?;
+                        let button = NOTES.iter().position(|n| *n == name).ok_or_else(|| unknown("note", name, NOTES.iter()))? as u8;
+                        let or = |v: Option<&Value>, what: &str, d: f64| if let None | Some(Value::Nothing) = v { Ok(d) } else { number(v, what) };
+                        let (heard, bend) = (or(a.get(1), "from how far it's heard", 1000.0)?, or(a.get(2), "how much higher than Link's it is, 1 for the same", 1.0)?);
+                        Some(Note { button, heard: heard.max(1.0) as f32, bend: bend.clamp(0.25, 4.0) as f32 })
+                    }
+                };
+                let loud = self.loud(play);
+                play.audio.other_plays(self.note.map(|n| n.button), loud, self.note.map_or(1.0, |n| n.bend));
+                Ok(Value::Nothing)
+            }
+            "teach" => {
+                let song = song_number(text(a.first(), "a song's name")?)?;
+                let near = if let None | Some(Value::Nothing) = a.get(1) { 80.0 } else { number(a.get(1), "how near he has to be")? };
+                Ok(Value::YesNo(self.teach(play, song, near as f32)))
             }
             "show" => {
                 self.shown = matches!(a.first(), None | Some(Value::YesNo(true)));
@@ -766,6 +816,52 @@ impl Scripted {
         }
     }
 
+    /// How loud its note is where Link is.
+    fn loud(&self, play: &PlayState) -> f32 {
+        self.note.map_or(0.0, |n| (1.0 - self.actor.world_pos.distance(player_pos(play)) / n.heard).clamp(0.0, 1.0).powf(1.5))
+    }
+
+    /// As the original's who teach a song (`EnMa1`): Link takes his ocarina out beside it, hears the song,
+    /// and plays it after it. `true` once he has.
+    fn teach(&mut self, play: &mut PlayState, song: u8, near: f32) -> bool {
+        // Everybody else stands still while he has it out.
+        self.actor.flags |= ACTOR_FLAG_UPDATE_DURING_OCARINA;
+        let me = play.cur_actor;
+        let distance = self.actor.world_pos.distance(player_pos(play));
+        let Some(p) = play.player.and_then(|h| play.actors.get_mut(h)).and_then(|p| p.as_player_mut()) else { return false };
+        match self.lesson {
+            Lesson::None if p.state_flags2() & STATE2_24 != 0 && distance < near * 1.5 => {
+                p.change_state_flags2(STATE2_25, 0);
+                p.set_unk_6a8(me);
+                play.message_start_ocarina(OCARINA_ACTION_TEACH_MINUET + song as u16);
+                self.lesson = Lesson::Shown;
+            }
+            Lesson::None if distance < near => p.change_state_flags2(STATE2_23, 0),
+            Lesson::None => {}
+            Lesson::Shown => {
+                p.change_state_flags2(STATE2_23, 0);
+                if play.msg_ctx.msg_mode == MSGMODE_SONG_DEMONSTRATION_DONE {
+                    play.message_start_ocarina(OCARINA_ACTION_PLAYBACK_MINUET + song as u16);
+                    self.lesson = Lesson::Tried;
+                }
+            }
+            Lesson::Tried if play.msg_ctx.ocarina_mode >= OCARINA_MODE_03 => {
+                let learned = play.msg_ctx.ocarina_mode == OCARINA_MODE_03;
+                play.msg_ctx.ocarina_mode = OCARINA_MODE_04;
+                self.lesson = Lesson::None;
+                return learned;
+            }
+            Lesson::Tried => p.change_state_flags2(STATE2_23, 0),
+        }
+        false
+    }
+
+    /// The song Link has just played to its end, if he has.
+    fn heard(&mut self, play: &PlayState) -> Option<&'static str> {
+        let n = play.msg_ctx.songs_played;
+        (std::mem::replace(&mut self.songs_heard, n) != n).then(|| SONGS.get(play.msg_ctx.last_played_song as usize).copied()).flatten()
+    }
+
     fn effect(&mut self, play: &mut PlayState, name: &str, at: Vec3, size: f32) -> Result<Value, String> {
         let up = Vec3::new(0.0, 0.3, 0.0);
         match name {
@@ -820,7 +916,10 @@ impl Scripted {
     }
 
     fn run(&mut self, play: &mut PlayState) {
-        let struck = self.struck(play);
+        let (struck, heard) = (self.struck(play), self.heard(play));
+        if self.note.is_some() {
+            play.audio.ocarina.other_volume = self.loud(play);
+        }
         let beaten = self.foe.as_ref().is_some_and(|f| f.fall != foe::Fall::Stands);
         let Some(mut script) = self.script.take() else { return };
         let mut r = Ok(());
@@ -830,6 +929,9 @@ impl Scripted {
         if let Some(told) = struck.filter(|_| !beaten) {
             r = r.and(script.start_with("on_hit", told).map(drop));
         }
+        if let Some(song) = heard.filter(|_| !beaten) {
+            r = r.and(script.start_with("on_song", vec![Value::Text(song.into())]).map(drop));
+        }
         // `answer` is this thing's own, so the script is out of it meanwhile.
         let r = r.and_then(|()| script.update(&mut |asked, args| self.answer(play, asked, args)));
         match r {
@@ -838,6 +940,11 @@ impl Scripted {
             Err(e) => trouble(play, self.thing.script.as_ref().map_or("", |s| &s.file), &e),
         }
     }
+}
+
+/// The song a script calls so.
+fn song_number(name: &str) -> Result<u8, String> {
+    kit_world::own_songs::number(name).ok_or_else(|| unknown("song", name, SONGS.iter()))
 }
 
 /// What Link struck it with, as a script reads it.
@@ -942,6 +1049,9 @@ impl ActorImpl for Scripted {
         self
     }
     fn destroy(&mut self, play: &mut PlayState) {
+        if self.note.is_some() {
+            play.audio.other_plays(None, 0.0, 1.0);
+        }
         if self.bg != BG_ACTOR_MAX {
             play.col.dyna.delete_bg_actor(self.bg);
         }

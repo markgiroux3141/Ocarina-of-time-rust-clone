@@ -2528,6 +2528,10 @@ impl Player {
                     env.io.borrow_mut().save.r_exited_scene_riding_horse = true;
                 }
             }
+            // Up a ladder or a vine the animation moves him, and an exits/box takes him all the same.
+            if self.state1 & (STATE1_0 | STATE1_23) == 0 && self.state1 & STATE1_21 != 0 && env.way_out.is_some() {
+                self.handle_exits_and_voids(env, None, env.way_out);
+            }
             self.s.conveyor_speed = 0;
             self.pushed_speed = 0.0;
         }
@@ -10468,7 +10472,8 @@ impl Player {
             } || (func_8083816C(self.s.floor_type) && self.floor_property == FLOOR_PROPERTY_12));
         if exiting {
             let sp34 = self.unk_A84 as i32 - self.actor.world_pos.y as i32;
-            if self.state1 & (STATE1_23 | STATE1_27 | STATE1_29) == 0 && !self.grounded() && sp34 < 100 && self.s.floor_dist > 100.0 {
+            // An exit in the ground is only taken from near it. A box holds him or it doesn't: up a ladder, too.
+            if way.is_none() && self.state1 & (STATE1_23 | STATE1_27 | STATE1_29) == 0 && !self.grounded() && sp34 < 100 && self.s.floor_dist > 100.0 {
                 return false;
             }
             if exit_index == 0 && way.is_none() {
@@ -10514,7 +10519,7 @@ impl Player {
                 io.transition.trigger = TRANS_TRIGGER_START;
             }
             let temp = poly.map(|p| col.floor_type(p)).unwrap_or(0);
-            if self.state1 & (STATE1_23 | STATE1_29) == 0
+            if self.state1 & (STATE1_21 | STATE1_23 | STATE1_29) == 0
                 && self.state2 & STATE2_18 == 0
                 && !self.func_808332B8()
                 && temp != FLOOR_TYPE_10
@@ -13344,7 +13349,8 @@ impl Player {
             let Some(gi) = env.items.get_item(self.get_item_id).copied() else { return true };
             self.action_var1 = 1;
             let own = env.items.own_item(self.get_item_id);
-            self.play_requests.push(PlayRequest::StartTextbox { text_id: own.map_or(gi.text_id as u16, |i| i.text), actor: env.me });
+            let text_id = own.map(|i| i.text).or_else(|| env.items.words.iter().find(|w| w.0 == self.get_item_id).map(|w| w.1)).unwrap_or(gi.text_id as u16);
+            self.play_requests.push(PlayRequest::StartTextbox { text_id, actor: env.me });
             self.play_requests.push(if own.is_some() { PlayRequest::OwnItemGive(self.get_item_id) } else { PlayRequest::ItemGive(gi.item_id) });
             self.play_requests.push(PlayRequest::GetItemFanfare(self.get_item_id));
         } else if env.msg_state == kit_world::message::TEXT_STATE_CLOSING {
@@ -15503,5 +15509,5 @@ fn func_8083816C(floor_type: u32) -> bool {
 }
 
 /// No item tables (play without the pack).
-static NO_ITEMS: kit_world::item::ItemTables = kit_world::item::ItemTables { get_items: Vec::new(), draw_items: Vec::new(), own: Vec::new() };
+static NO_ITEMS: kit_world::item::ItemTables = kit_world::item::ItemTables { get_items: Vec::new(), draw_items: Vec::new(), own: Vec::new(), words: Vec::new(), titles: Vec::new() };
 

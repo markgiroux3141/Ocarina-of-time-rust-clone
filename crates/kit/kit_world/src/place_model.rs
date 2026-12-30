@@ -45,7 +45,7 @@ use crate::scene::{EntryMesh, RoomData, ShapeKind};
 /// with the bg camera index cleared: custom levels have no bg cameras). Word 1's low nibble is
 /// the footstep sound (SURFACE_SFX_TYPE: 0 dirt, 2 stone, 8 grass, 9 bridge, 10 wood); bit 17
 /// lets the hookshot hold.
-pub const ROLES: [(&str, u32, u32); 18] = [
+pub const ROLES: [(&str, u32, u32); 19] = [
     // spot04 surface 10: grass footsteps
     ("ground", 0x0000_0000, 0x0000_0FC8),
     // ledges Link may grab
@@ -72,6 +72,9 @@ pub const ROLES: [(&str, u32, u32); 18] = [
     // 26 and 25: Link's ladder (WALL_TYPE 2) and its top (3)
     ("ladder", 0x0040_0000, 0x0002_0FCA),
     ("ladder_top", 0x0060_0000, 0x0000_0FCA),
+    // ground round a hole one is meant to go down: floor property 9, so that Link neither jumps
+    // across it nor catches hold of its edge, however fast he comes
+    ("brink", 0x2400_0000, 0x0000_0FC8),
     // 32: the crawlspace's mouths (WALL_TYPE 5)
     ("crawl", 0x00A0_0000, 0x0000_0FCA),
     // 44: the crawlspace's floor (its bg camera, the crawlspace's line, comes from `#k`)

@@ -377,3 +377,53 @@ fn mistakes_with_items_are_named() {
     }
     assert!(said.iter().any(|s| s.contains("when: ") && s.contains("did you mean \"clock_key\"?")), "{said:#?}");
 }
+
+/// One of the original's items with the project's words, and beside it one with its own.
+#[test]
+fn an_item_of_the_originals_has_words_of_the_projects() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("own_words");
+    let gives = "function on_start(me)\n\tme:give(\"fairy_ocarina\")\n\tme:give(\"clock_key\")\nend";
+    let start = world(&f, json!([{ "id": "stone", "prefab": "scripted/figure", "at": [0, 0, 250], "settings": { "script": "stone" } }]), json!({}), &[("stone", gives)]);
+    let mut p = Project::read(&start.folder).unwrap();
+    p.info.words.insert("fairy_ocarina".into(), "It's still warm.".into());
+    p.write().unwrap();
+    let mut s = play(&start);
+    let mut said = Vec::new();
+    for _ in 0..600 {
+        let w = words(&s);
+        if !w.is_empty() && said.last() != Some(&w) {
+            said.push(w);
+        }
+        if words(&s).is_empty() { wait(&mut s, 1) } else { press(&mut s, BTN_A) }
+    }
+    assert!(said.iter().any(|w| w == "It's still warm."), "{said:?}");
+    assert!(said.iter().any(|w| w.starts_with("You got the clock's key!")), "{said:?}");
+    assert!(s.play.has("fairy_ocarina") && s.play.has("clock_key"));
+
+    p.info.words.insert("fairy_ocarena".into(), "What?".into());
+    let wrong: Vec<String> = p.check_things(&kit_play::overlays().catalogue()).into_iter().map(|p| p.what).collect();
+    assert!(wrong.iter().any(|w| w.contains("fairy_ocarena")), "{wrong:?}");
+}
+
+/// A box takes him in the air, too: he needn't come down first.
+#[test]
+fn a_way_out_takes_link_as_he_falls() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("way_in_the_air");
+    let way = json!({ "id": "way", "prefab": "exits/box", "at": [0, 300, 0], "settings": { "to": "cave.mouth", "size": [100, 60, 100] } });
+    let mut s = play(&world(&f, json!([way]), json!({}), &[]));
+    s.play.place_player(Vec3::new(0.0, 420.0, 0.0), 0);
+    for _ in 0..12 {
+        wait(&mut s, 1);
+        if s.play.transition.trigger != 0 {
+            break;
+        }
+    }
+    let y = s.play.player().actor.world_pos.y;
+    assert!(s.play.transition.trigger != 0 && y > 200.0, "he's at {y}");
+}

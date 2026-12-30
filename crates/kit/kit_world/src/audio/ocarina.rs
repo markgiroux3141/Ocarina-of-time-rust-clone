@@ -255,6 +255,11 @@ pub struct Ocarina {
     pub scarecrow_after_credits_state: u8,
     pub scarecrow_after_credits_instrument_id: u8,
     pub scarecrow_after_credits_timer: u16,
+    /// Not in the C: which of the songs are the project's own (`AudioGameTables::own_songs`); how loud the
+    /// ocarina of somebody else in the place is, and how much higher than Link's (`other_plays`).
+    pub own_songs: u16,
+    pub other_volume: f32,
+    pub other_bend: f32,
     /// Not in the C: the pad `PadMgr_RequestPadData` would give at this `Audio_Update`.
     pub pad: OcarinaPad,
 }
@@ -350,6 +355,9 @@ impl Ocarina {
             scarecrow_after_credits_state: 0,
             scarecrow_after_credits_instrument_id: OCARINA_INSTRUMENT_DEFAULT,
             scarecrow_after_credits_timer: 1200,
+            own_songs: t.own_songs,
+            other_volume: 0.0,
+            other_bend: 1.0,
             pad: OcarinaPad::default(),
         }
     }
@@ -1337,6 +1345,24 @@ impl GameAudio {
             }
             _ => {}
         }
+    }
+
+    /// Not in the C: somebody else in the place holds a note, `button` from the lowest, or stops (none),
+    /// as loud as he's near. There's one ocarina to hear: Link's is louder.
+    pub fn other_plays(&mut self, button: Option<u8>, volume: f32, bend: f32) {
+        if self.ocarina.instrument_id as u8 != OCARINA_INSTRUMENT_OFF {
+            return;
+        }
+        self.ocarina.other_volume = volume;
+        self.ocarina.other_bend = bend;
+        let Some(b) = button.filter(|_| volume > 0.0) else {
+            self.stop_sfx_by_id(NA_SE_OC_OCARINA);
+            return;
+        };
+        let pitch = self.ocarina.button_to_pitch(b);
+        self.audiocmd_channel_set_io_ocarina(7, OCARINA_INSTRUMENT_DEFAULT as i8 - 1);
+        self.audiocmd_channel_set_io_ocarina(5, pitch as i8);
+        self.play_sfx_general(NA_SE_OC_OCARINA, SfxPos::Default, 4, SfxF32::OtherOcarinaBend, SfxF32::OtherOcarinaVolume, SfxS8::Zero);
     }
 
     /// `AudioOcarina_ResetStaffs`.

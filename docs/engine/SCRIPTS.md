@@ -40,6 +40,7 @@ of your own, `own/<name>`: put together from solids ([MODELS.md](MODELS.md)), wi
 | `on_start(me)` | Once, when the thing is there: as Link comes into the place, or its `when` begins to hold |
 | `on_talk(me)` | When Link talks to it. Without this function he can't |
 | `on_hit(me, by)` | When one of Link's weapons strikes it (figures and enemies). `by` says what with: `"sword"`, `"arrow"`, `"fire"`, `"ice"`, `"light"`, `"hammer"`, `"bomb"`, `"hookshot"`, `"slingshot"`, `"boomerang"`, `"stick"`, `"nut"`, or `"something"`. An arrow through a flame is `"fire"` |
+| `on_song(me, song)` | When Link has played a song through, wherever he is in the place, and also when he has just learnt it: `"lullaby"`, `"time"`, `"storms"` and so on, by the names in [PROJECT-FORMAT.md](PROJECT-FORMAT.md#songs-of-your-own) |
 
 Each can wait halfway while the others go on. One that hasn't ended isn't called again until it has.
 
@@ -60,13 +61,15 @@ A loop that goes on needs a `wait()` in it. One without is stopped after a momen
 | `me:say("Hello.\nLink!")` | Says it, and waits until Link has read it. Words are as in a conversation: an empty line starts a new box |
 | `me:ask("Well?", { "Yes", "No" })` | Says it with two or three answers; gives back which one, from 1 |
 | `me:give("bow")` | Gives Link an item, the original's or [your own](PROJECT-FORMAT.md#items-of-your-own), and waits until he has seen it |
+| `me:teach("lullaby", 95)` | Once Link takes out an ocarina within 95 of it, he's shown the song and plays it back. Waits until he knows it |
 | `me:drop("blue_rupee")` | Drops something where it stands |
 | `me:play("gOwlPerchAnim")` | Moves so, over and over. `me:play("walk", 2)` is twice as fast, 0 stands still in the middle of it. An animation out of another file than its model's is written with the file |
 | `me:play_once("gDampeDigAnim")` | Moves so once, and waits until that's done |
-| `me:begin("blow")` | Moves so once, and the script goes on meanwhile |
+| `me:begin("blow")` | Moves so once, and the script goes on meanwhile. It goes over into it from how it stands, within three updates; only one begun as another has just ended follows on at once |
 | `me:sound("NA_SE_EN_OWL_FLUTTER")` | Makes a sound |
 | `me:body(-110, 0)` | Where its body begins and ends, counted up from its spot, for what doesn't stand on it: this one hangs. Without it, from 0 to its setting `height` |
 | `me:hum("NA_SE_EV_BRIDGE_OPEN")` | Makes a sound that goes on, for this update only: call it every update for as long as it's to be heard. The original has some that never end by themselves (a bridge being let down, a block being pushed, rock sliding); with `me:sound` they'd go on for minutes |
+| `me:note("left", 260, 0.97)` | Holds a note of the ocarina, named by its button (`a down right left up`): heard as far as 260 off, bent to 0.97 of its pitch. It sounds until the next one. `me:note()` stops |
 | `me:pos()`, `me:home()` | Where it is, and where it was placed |
 | `me:facing()` | Which way it looks, in degrees as in `place.json` |
 | `me:put(there)`, `me:face(90)` | It's there, or looks that way, at once. `me:face(link:pos())` faces a point |

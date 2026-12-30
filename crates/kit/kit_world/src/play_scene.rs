@@ -30,7 +30,6 @@
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
-use eng_collision::bgcheck::CollisionContext;
 use eng_gfx::SegmentValues;
 use glam::Vec3;
 
@@ -247,7 +246,7 @@ impl SceneState {
     pub fn load(pack: &GamePack, env_tables: &EnvTables, name: &str, layer: usize, child: bool, night: bool, day_time: u16) -> Result<SceneState> {
         let data = pack.scene(name)?;
         let (stored, ld) = data.layer(layer);
-        let rooms = ld.rooms.iter().map(|k| pack.room(k).map(Arc::new)).collect::<Result<Vec<_>>>()?;
+        let rooms = ld.rooms.iter().map(|k| pack.room_entered(k)).collect::<Result<Vec<_>>>()?;
         let (day, sky, _speed) = env::scene_times(day_time, rooms.first().and_then(|r| r.time));
         let lights = env::update(
             env_tables,
@@ -527,7 +526,7 @@ impl PlayState {
         // Play_SpawnScene → Play_InitScene → Scene_ExecuteCommands.
         let scene = SceneState::load(&assets.pack, &assets.env, &scene_file, save.scene_layer, !save.adult, save.night_flag, save.day_time)?;
         let ld = scene.layer_data().clone();
-        let mut col = CollisionContext::new(assets.pack.collision(&ld.collision)?);
+        let mut col = assets.pack.ground_entered(&ld.collision)?;
         col.dyna.unlimited = true;
         let mut play = PlayState::new(data, rules, col, (Vec3::ZERO, 0), save.adult);
         // Rand_Seed((u32)osGetTime()), before anything of the scene draws a number.
@@ -755,10 +754,12 @@ impl PlayState {
             save.minigame_state = 3;
         }
         let (data, rules) = (self.data.clone(), self.rules.clone());
+        let since = std::time::Instant::now();
         let next = match state {
             NextGameState::FileSelect => Ok(PlayState::file_select_init(assets, data, rules, save, std::mem::take(&mut self.sram), audio)),
             NextGameState::Play | NextGameState::TitleSetup => PlayState::play_init_knowing(assets, data, rules, save, audio, self.env_statics.weather_mode, self.facts.clone()),
         };
+        log::info!("{state:?} ready in {:.0?}", since.elapsed());
         match next {
             Ok(mut next) => {
                 // Until the new state's first frame runs, the screen keeps the fade-out this

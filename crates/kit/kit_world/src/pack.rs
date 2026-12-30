@@ -10,12 +10,15 @@
 //! `mesh/<file>/<symbol>`, `skel/…`, `anim/…`, `col/…`, plus `table/…` for game tables,
 //! `scene/<scene file>`, `room/<scene file>/<layer>/<room>` and `player/<age>/…` for Link.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 
 use anyhow::{Context, Result, bail};
 use eng_anim::anim::{LinkAnimation, StandardAnimation};
 use eng_anim::skeleton::Skeleton;
 use eng_asset::{Assets, PackHeader};
+use eng_collision::bgcheck::CollisionContext;
 use eng_collision::collision::CollisionHeader;
 use eng_gfx::DrawList;
 
@@ -422,6 +425,15 @@ pub fn is_current(path: &Path, rom_sha1: Option<&str>) -> bool {
 /// The game's view of an asset pack.
 pub struct GamePack {
     pub assets: Assets,
+    /// The places entered so far: a large one takes seconds to make ready, and Link goes in and out of
+    /// its houses.
+    entered: Mutex<Entered>,
+}
+
+#[derive(Default)]
+struct Entered {
+    rooms: HashMap<String, Arc<RoomData>>,
+    ground: HashMap<String, CollisionContext>,
 }
 
 impl GamePack {
@@ -438,7 +450,7 @@ impl GamePack {
                 h.importer_version
             );
         }
-        Ok(GamePack { assets })
+        Ok(GamePack { assets, entered: Default::default() })
     }
 
     /// Opens `default_pack_path()`.
@@ -539,6 +551,30 @@ impl GamePack {
 
     pub fn room(&self, key: &str) -> Result<RoomData> {
         self.assets.get(key)
+    }
+
+    /// `room`, kept for the next time.
+    pub fn room_entered(&self, key: &str) -> Result<Arc<RoomData>> {
+        if let Some(r) = self.entered().rooms.get(key) {
+            return Ok(r.clone());
+        }
+        let r = Arc::new(self.room(key)?);
+        self.entered().rooms.insert(key.into(), r.clone());
+        Ok(r)
+    }
+
+    /// A place's collision ready to stand on, kept for the next time.
+    pub fn ground_entered(&self, key: &str) -> Result<CollisionContext> {
+        if let Some(c) = self.entered().ground.get(key) {
+            return Ok(c.clone());
+        }
+        let c = CollisionContext::new(self.collision(key)?);
+        self.entered().ground.insert(key.into(), c.clone());
+        Ok(c)
+    }
+
+    fn entered(&self) -> std::sync::MutexGuard<'_, Entered> {
+        self.entered.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     pub fn collision(&self, key: &str) -> Result<CollisionHeader> {

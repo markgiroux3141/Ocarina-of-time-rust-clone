@@ -530,6 +530,9 @@ pub struct MessageContext {
     /// `lastPlayedSong` (`OCARINA_SONG_*`): the playing staff's state while the ocarina is
     /// played (0xFE, 0xFF, or the song).
     pub last_played_song: u16,
+    /// Not in the C: how many songs Link has played to their end, for whoever in the place hears them
+    /// (`last_played_song` is the last).
+    pub songs_played: u32,
     pub textbox_background_idx: u16,
     pub textbox_background_fore_color_idx: u8,
     pub textbox_background_back_color_idx: u8,
@@ -808,6 +811,7 @@ impl MessageContext {
             text_delay: 0,
             ocarina_mode: 0,
             last_played_song: 0,
+            songs_played: 0,
             ocarina_action: 0,
             textbox_background_idx: 0,
             textbox_background_fore_color_idx: 0,
@@ -2473,7 +2477,9 @@ impl MessageContext {
                 f.audio.audio_ocarina_set_instrument(OCARINA_INSTRUMENT_DEFAULT);
                 f.audio.audio_ocarina_set_instrument(OCARINA_INSTRUMENT_DEFAULT);
                 f.audio.audio_ocarina_set_playback_song((self.last_played_song as i8).wrapping_add(1), 1);
-                if self.last_played_song != OCARINA_SONG_SCARECROW_SPAWN as u16 {
+                // (Not in the C: nor has one of the project's own a fanfare.)
+                let own = f.audio.ocarina.own_songs.checked_shr(self.last_played_song as u32).unwrap_or(0) & 1 != 0;
+                if self.last_played_song != OCARINA_SONG_SCARECROW_SPAWN as u16 && !own {
                     if let Some(&seq) = OCARINA_SONG_FANFARES.get(self.last_played_song as usize) {
                         f.audio.play_fanfare(seq);
                     }
@@ -2498,6 +2504,9 @@ impl MessageContext {
                         OCARINA_INSTRUMENT_HARP
                     } else if action == OCARINA_ACTION_TEACH_EPONA {
                         OCARINA_INSTRUMENT_MALON
+                    } else if f.audio.ocarina.own_songs & 1 << (action - OCARINA_ACTION_TEACH_MINUET) != 0 {
+                        // (Not in the C.)
+                        OCARINA_INSTRUMENT_DEFAULT
                     } else if action == OCARINA_ACTION_TEACH_LULLABY {
                         OCARINA_INSTRUMENT_WHISTLE
                     } else if action == OCARINA_ACTION_TEACH_STORMS {
@@ -2553,6 +2562,7 @@ impl MessageContext {
                         }
                     } else {
                         self.close_textbox(f.audio);
+                        self.songs_played = self.songs_played.wrapping_add(1);
                         if song == OCARINA_SONG_EPONAS as u16 {
                             self.r_eponas_song_played = true;
                         }

@@ -41,7 +41,7 @@ local function methods(of, called, names, prefix)
 	end
 end
 
-methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "hum", "show", "scale", "tilt", "fade", "button", "effect", "link_on", "drop", "remove", "get", "set", "path", "seen", "sees_link", "guard", "lie_low", "body", "health", "heal" }, "")
+methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "hum", "show", "scale", "tilt", "fade", "note", "button", "effect", "link_on", "drop", "remove", "get", "set", "path", "seen", "sees_link", "guard", "lie_low", "body", "health", "heal" }, "")
 methods(link, "link", { "pos", "facing", "shield", "hurt", "take" }, "link_")
 
 for _, name in { "get", "set", "is", "sound", "where", "shake", "watch", "dark", "music" } do
@@ -98,11 +98,14 @@ function me:ask(words, answers)
 	return say(words, answers or {})
 end
 
--- Gives back "hit", "blocked" or "missed", once that's known.
-function me:strike(reach, wide, seconds, hearts, how)
+-- Gives back "hit", "blocked" or "missed", once that's known. `each` is run in every update until then: to go on moving.
+function me:strike(reach, wide, seconds, hearts, how, each)
 	colon(self, me, "me:strike")
 	ask("strike", reach, wide, seconds, hearts, how)
 	while true do
+		if each then
+			each()
+		end
 		yield(1)
 		local landed = ask("landed")
 		if landed then
@@ -119,6 +122,14 @@ function me:give(item)
 	repeat
 		yield(1)
 	until ask("given")
+end
+
+-- Beside it Link can take out his ocarina and be shown a song; waits until he knows it.
+function me:teach(song, near)
+	colon(self, me, "me:teach")
+	while not ask("teach", song, near) do
+		yield(1)
+	end
 end
 
 -- The place is left once the screen is dark: nothing after this runs.

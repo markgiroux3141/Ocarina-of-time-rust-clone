@@ -34,14 +34,23 @@ pub fn lighting(play: &PlayState, s: &SceneState) -> Lighting {
     let d = |v: [i8; 3]| Vec3::new(v[0] as f32, v[1] as f32, v[2] as f32);
     // Play_SetFog: Gfx_SetFog2(fogColor, 0, fogNear, 1000); a zero factor is no fog.
     let (fm, fo) = if play.cam_room().image { (0, 0) } else { env::fog_factor(l.fog_near as i32, 1000) };
+    let (multiplier, offset) = if l.fog_far > env::FAR { far_haze(l.fog_far as f32) } else { (fm as f32, fo as f32) };
     Lighting {
         dir: d(l.light1_dir),
         color: c(l.light1_color),
         dir2: d(l.light2_dir),
         color2: c(l.light2_color),
         ambient: c(l.ambient),
-        fog: Some(Fog { color: c(l.fog_color), multiplier: fm as f32, offset: fo as f32, near: Z_NEAR, far: fog_far(s) }),
+        fog: Some(Fog { color: c(l.fog_color), multiplier, offset, near: Z_NEAR, far: fog_far(s) }),
     }
+}
+
+/// The haze of a place that sees further than the console: from a fifth of the way on, half of it by
+/// a third. `fog_factor`'s whole steps are too coarse for that.
+fn far_haze(far: f32) -> (f32, f32) {
+    let depth = |z: f32| far * (z - Z_NEAR) / (z * (far - Z_NEAR)) * 1000.0;
+    let near = depth(far / 5.0);
+    (128_000.0 / (1000.0 - near), (500.0 - near) * 256.0 / (1000.0 - near))
 }
 
 /// `lightCtx.fogFar`, which `Play_Draw` also uses as the far plane.

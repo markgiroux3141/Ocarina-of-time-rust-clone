@@ -1455,6 +1455,11 @@ impl PlayState {
             // nameSegment: the point's name on the world map, else the item's.
             let world_map = p.page_index == PAUSE_MAP && !p.statics.in_dungeon_scene;
             p.gfx.quad(if world_map { KTex::PointName(p.named_item) } else { KTex::ItemName(p.named_item) }, 0);
+            // A song of the project's own has a name of its own.
+            let own = self.assets.iter().flat_map(|a| &a.items.titles).find(|t| !world_map && t.0 == p.named_item);
+            if let (Some((_, title)), Some(q)) = (own, p.gfx.quads.last_mut()) {
+                q.image = Some(title.clone());
+            }
             // (DEBUG_FEATURES: YREG(7)'s Gold Skulltula flags.)
             let gs_area = super::world_map::POINT_GS_AREAS[p.cursor_point[PAUSE_WORLD_MAP as usize].clamp(0, 11) as usize];
             if world_map && self.save.get_gs_flags(gs_area as i32) == AREA_GS_FLAGS[gs_area] as u32 {

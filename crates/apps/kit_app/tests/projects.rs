@@ -179,6 +179,43 @@ fn a_place_is_like_one_of_the_originals() {
     assert!(!cooler.0 && cooler.1 == yard.1 && cooler.2 != yard.2);
 }
 
+/// Wide country is seen from further than the console could draw, in a haze of its own; everywhere else it's as it was.
+#[test]
+fn a_place_sees_as_far_as_it_says() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("sees");
+    let start = yard(&f);
+    let mut p = Project::read(&start.folder).unwrap();
+    for id in ["near", "wide"] {
+        p.add_place(id, &f.0.join("level")).unwrap();
+        p.places.get_mut(id).unwrap().like = Some("hyrule_field".into());
+    }
+    let wide = p.places.get_mut("wide").unwrap();
+    (wide.sees, wide.haze) = (Some(32000), Some("#93a9c4".parse().unwrap()));
+    p.write().unwrap();
+    assert_eq!(Project::read(&start.folder).unwrap().places["wide"], p.places["wide"]);
+    let of = |place: &str| {
+        let mut s = Session::new(Start { place: Some(place.into()), ..start.clone() }).unwrap();
+        for _ in 0..5 {
+            s.play.tick_with(kit_world::play::scripted_input(Default::default(), Default::default()));
+        }
+        let l = kit_app::rooms::lighting(&s.play, s.play.scene.as_ref().unwrap());
+        let fog = l.fog.unwrap();
+        // how much of it is haze, that far off
+        let haze = |z: f32| {
+            let ndc = (fog.far + fog.near) / (fog.far - fog.near) - 2.0 * fog.near * fog.far / ((fog.far - fog.near) * z);
+            ((ndc * fog.multiplier + fog.offset) / 256.0).clamp(0.0, 1.0)
+        };
+        (fog.far, fog.color, haze(6000.0), haze(12000.0))
+    };
+    let (near, wide) = (of("near"), of("wide"));
+    assert_eq!((near.0, wide.0), (12800.0, 32000.0));
+    assert!(near.2 > 0.6 && wide.2 == 0.0 && (wide.3 - 0.583).abs() < 0.01, "{near:?} {wide:?}");
+    assert!((wide.1 * 255.0 - glam::Vec3::new(147.0, 169.0, 196.0)).length() < 1.0 && near.1 != wide.1);
+}
+
 /// The same level at the same time, by the port's client and by the kit's, is the same picture.
 #[test]
 fn both_draw_the_same_picture() {

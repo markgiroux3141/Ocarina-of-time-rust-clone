@@ -98,6 +98,7 @@ pub struct BgActorSource {
 }
 
 /// `BgActor` (plus the owner's `DynaPolyActor.transformFlags`, and the slot's `bgActorFlags`).
+#[derive(Clone)]
 pub struct BgActor {
     /// `dyna->bgActorFlags[bgId]`'s `BGACTOR_IN_USE` and `BGACTOR_1` (collision disabling is
     /// kept in `collision_disabled` and `ceiling_disabled`).
@@ -134,7 +135,7 @@ pub struct BgActor {
 }
 
 /// `DynaCollisionContext`.
-#[derive(Default)]
+#[derive(Default, Clone)]
 pub struct Dyna {
     pub actors: Vec<BgActor>,
     pub polys: Vec<CollisionPoly>,

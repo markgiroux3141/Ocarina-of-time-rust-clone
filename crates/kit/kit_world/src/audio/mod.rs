@@ -205,6 +205,10 @@ pub struct AudioGameTables {
     pub pitch_to_button_map: Vec<u8>,
     /// `sFrogsSongNotes` (`general.c`): the frogs' song game's 14 buttons (`gFrogsSongPtr`).
     pub frogs_song_notes: Vec<u8>,
+    /// Not in the C: which of the songs are the project's own, a bit each. They have no fanfare: they're
+    /// heard as they're played back.
+    #[serde(skip)]
+    pub own_songs: u16,
 }
 
 impl AudioGameTables {

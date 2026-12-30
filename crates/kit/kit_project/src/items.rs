@@ -80,6 +80,9 @@ impl Project {
 
     /// What's wrong with the items of its own.
     pub(crate) fn check_items(&self, kinds: &Catalogue, say: &mut dyn FnMut(String)) {
+        for name in self.info.words.keys().filter(|n| !kinds.items.contains(&n.as_str())) {
+            say(format!("words: {}", unknown("item of the original's", name, &kinds.items)));
+        }
         for (id, item) in &self.info.items {
             let mut say = |what: String| say(format!("the item \"{id}\": {what}"));
             if !is_id(id) || WORDS.contains(&id.as_str()) {

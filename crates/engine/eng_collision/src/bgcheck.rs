@@ -68,6 +68,7 @@ impl PolyId {
     }
 }
 
+#[derive(Clone)]
 pub struct CollisionContext {
     pub header: CollisionHeader,
     floor: Vec<u16>,

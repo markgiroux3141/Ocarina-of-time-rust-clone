@@ -56,6 +56,7 @@ pub mod npc;
 pub mod object_ctx;
 pub mod onepoint;
 pub mod own_items;
+pub mod own_songs;
 pub mod pack;
 pub mod path;
 pub mod place_model;

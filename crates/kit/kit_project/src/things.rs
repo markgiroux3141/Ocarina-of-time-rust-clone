@@ -172,6 +172,19 @@ impl std::fmt::Display for Color {
     }
 }
 
+impl serde::Serialize for Color {
+    fn serialize<S: serde::Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.collect_str(self)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Color {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Color, D::Error> {
+        let s = String::deserialize(d)?;
+        s.parse().map_err(|()| serde::de::Error::custom(format!("\"{s}\" isn't a colour like \"#c08040\"")))
+    }
+}
+
 /// What of the original's a setting names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Asset {
@@ -536,6 +549,7 @@ impl Project {
         }
         out.extend(self.check_scripts(kinds));
         self.check_items(kinds, &mut |what| out.push(Problem { file: "project.json".into(), what }));
+        self.check_songs(&mut |what| out.push(Problem { file: "project.json".into(), what }));
         for (id, c) in &self.conversations {
             c.check(self, kinds, &mut |what| out.push(Problem { file: format!("conversations/{id}.json"), what }));
         }

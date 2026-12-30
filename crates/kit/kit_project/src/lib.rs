@@ -29,12 +29,13 @@ pub mod items;
 mod layout;
 pub mod names;
 mod scripts;
+pub mod songs;
 mod things;
 mod values;
 pub use condition::{Asked, Condition};
 pub use conversation::Conversation;
 pub use goods::{Good, HIGHEST_PRICE, SHELF_SPOTS};
-pub use items::OwnItem;
+pub use items::{OwnItem, PICTURES};
 pub use names::{FactUse, Named, Spot};
 pub use things::{Act, Asset, Board, Catalogue, Color, Fact, FactInfo, Kind, Lasts, Prefab, REMEMBERED, Setting, Settings, Thing, Value, room_name, room_of};
 pub use things::CLEARED;
@@ -65,6 +66,12 @@ pub struct Info {
     /// Items of its own, beside the original's: `clock_key`.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub items: BTreeMap<String, OwnItem>,
+    /// Songs of its own, by the original's whose places they take: `lullaby`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub songs: BTreeMap<String, songs::OwnSong>,
+    /// What's said as Link gets one of the original's items, in place of its own words: `fairy_ocarina`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub words: BTreeMap<String, String>,
 }
 
 /// How a new game starts.
@@ -126,6 +133,12 @@ pub struct Place {
     /// Time passes here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub time_passes: Option<bool>,
+    /// How far one sees here, when that's further than the original's 12,800 units.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sees: Option<i16>,
+    /// The colour what's far off fades into, in place of that of the light.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub haze: Option<Color>,
     /// Where Link can start, by name. Without any there's `start`, the model's own.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub spawns: BTreeMap<String, Spawn>,
@@ -388,7 +401,7 @@ impl Project {
     /// written.
     pub fn create_empty(folder: &Path, name: &str, start: &str) -> Project {
         let start = NewGame { place: start.into(), spawn: default_spawn(), link: Age::default(), time: TimeOfDay::default(), hearts: default_hearts(), has: vec![], all_items: false };
-        let info = Info { format: FORMAT, name: name.into(), start, facts: BTreeMap::new(), items: BTreeMap::new() };
+        let info = Info { format: FORMAT, name: name.into(), start, facts: BTreeMap::new(), items: BTreeMap::new(), songs: BTreeMap::new(), words: BTreeMap::new() };
         Project { folder: folder.to_path_buf(), info, places: BTreeMap::new(), conversations: BTreeMap::new(), scripts: BTreeMap::new(), models: BTreeSet::new(), creatures: BTreeSet::new() }
     }
 

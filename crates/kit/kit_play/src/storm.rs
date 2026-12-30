@@ -88,7 +88,8 @@ impl Storm {
 
     /// `WeatherTag_CheckEnableWeatherEffect`'s and `_CheckRestoreWeather`'s tests, and the change they ask
     /// for: the sky between clear (0) and cloudy (1), the lights between the day's (0) and the storm's (2).
-    fn turn_sky(play: &mut PlayState, on: bool) -> bool {
+    /// `over`: in how many updates.
+    fn turn_sky(play: &mut PlayState, on: bool, over: u16) -> bool {
         let timed = play.env_ctx.light_mode == LIGHT_MODE_TIME;
         if timed && play.env_statics.skybox_is_changing || play.env_ctx.storm_request != STORM_REQUEST_NONE || timed && play.env_ctx.change_light_enabled {
             return false;
@@ -98,12 +99,12 @@ impl Storm {
         let e = &mut play.env_ctx;
         e.change_skybox_state = CHANGE_SKYBOX_REQUESTED;
         (e.skybox_config, e.change_skybox_next_config) = sky;
-        e.change_skybox_timer = CHANGE;
+        e.change_skybox_timer = over;
         e.change_light_enabled = true;
         (e.light_config, e.change_light_next_config) = light;
         play.env_statics.light_config_after_underwater = light.1 as u8;
-        e.change_duration = CHANGE;
-        e.change_light_timer = CHANGE;
+        e.change_duration = over;
+        e.change_light_timer = over;
         true
     }
 }
@@ -131,6 +132,8 @@ impl ActorImpl for Storm {
         let Some(at) = play.player.and_then(|h| play.actors.actor(h)).map(|a| a.world_pos) else { return };
         let off = at - self.actor.world_pos;
         let wanted = wanted((off.x * off.x + off.z * off.z).sqrt(), self.reach, self.fades);
+        // Whoever comes in at a door in the middle of it finds it as it is.
+        let over = if self.strength.is_none() { 1 } else { CHANGE };
         let before = self.strength.unwrap_or(wanted);
         let s = before + (wanted - before).clamp(-FOLLOWS, FOLLOWS);
         self.strength = Some(s);
@@ -138,13 +141,13 @@ impl ActorImpl for Storm {
             let [r, g, b] = self.tint;
             play.vis_mono_color = [r, g, b, (self.greys * s * 255.0) as u8];
         }
-        if !self.on && s > TURNS && Self::turn_sky(play, true) {
+        if !self.on && s > TURNS && Self::turn_sky(play, true, over) {
             self.on = true;
             play.environment_play_storm_nature_ambience();
             if self.thunder {
                 play.env_ctx.lightning_state = LIGHTNING_ON;
             }
-        } else if self.on && s < TURNS_BACK && Self::turn_sky(play, false) {
+        } else if self.on && s < TURNS_BACK && Self::turn_sky(play, false, over) {
             self.on = false;
             play.environment_stop_storm_nature_ambience();
             if self.thunder {
