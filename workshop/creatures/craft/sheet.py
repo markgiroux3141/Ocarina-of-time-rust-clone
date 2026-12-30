@@ -112,6 +112,68 @@ TALK.update(
     paddock=('Speak up. No, closer. Closer than that.\n\nI knew your grandfather. He is round the back. Say good evening to him.', 'I never forget a face.\n\nI have nowhere to put them down.'),
     littletom=('Hullo. I am being quiet.\n\nThis is Button. Button is quiet too. Button used to be louder.', 'Mother is coming back when I am small again.\n\nI am holding my knees in. Is it working?'))
 VOICE.update(gauze='PO_LAUGH', retort='TWINROBA_YOUNG_LAUGH', pobble='BIRI_BUBLE', nails='REDEAD_AIM', wager='STALKID_WALK', vellum='TWINROBA_LAUGH', scoria='GOLON_CRY', burr='NUTS_FAINT', brine='LIKE_UNARI', wick='PO_KANTERA', paddock='NA_SE_EV_FROG_CRY_0', littletom='OCTAROCK_BUBLE')
+# the Tor, people of stone (designs/tors.py). Those who fight can be friends as well: they have something to say, too
+STONE = snd(voice='GOLON_WAKE_UP', strikes='NA_SE_EV_STONE_BOUND', hurt='DODO_K_DAMAGE', dies='NA_SE_EV_ROCK_BROKEN', steps='AMOS_WALK')
+E.update(
+    hobnail=dict(health=9, hurts=1, steady=True, values=dict(speed=40, guards=True, how='knock', shakes=3, rest=2, turns=100, **STONE)),      # behind his door until he has struck
+    scarp=dict(health=10, hurts=1.5, steady=True, values=dict(speed=66, haste=1.5, lunge=40, how='fire', shakes=4, rest=2.2, sees=520, **{**STONE, **snd(voice='DODO_K_OTAKEBI')})),
+    halfmend=dict(health=8, hurts=1, steady=True, values=dict(speed=50, how='knock', shakes=2, rest=1.7, **{**STONE, **snd(strikes='IRONNACK_HIT_GND', steps='IRONNACK_WALK')})),
+    ram=dict(health=12, hurts=1.5, steady=True, values=dict(speed=74, lunge=170, turns=60, how='knock', shakes=5, rest=2.8, sees=560, **{**STONE, **snd(strikes='NA_SE_EV_WALL_BROKEN')})),      # it can't turn as it charges: step aside
+    portcullis=dict(health=14, hurts=2, steady=True, values=dict(speed=28, guards=True, how='knock', shakes=4, rest=2.6, turns=80, **{**STONE, **snd(strikes='IRONNACK_HIT_GND', steps='IRONNACK_WALK')})),
+    quarry=dict(health=6, hurts=1, values=dict(speed=52, rest=1.6, **STONE)),
+    lamellar=dict(health=8, hurts=1, steady=True, values=dict(speed=44, how='knock', shakes=2, rest=1.8, **STONE)),
+    gateplate=dict(health=10, hurts=1.5, steady=True, values=dict(speed=34, guards=True, rest=2.2, turns=90, **{**STONE, **snd(strikes='IRONNACK_SWING_AXE', steps='IRONNACK_WALK')})),
+    parade=dict(health=9, hurts=1, steady=True, values=dict(speed=40, how='knock', rest=1.8, **{**STONE, **snd(steps='IRONNACK_WALK')})),
+    overburden=dict(health=38, hurts=2, values=dict(speed=32, wave='fire', runs='NA_SE_EV_STONE_ROLLING', rest=2.4, **{**GREAT, **snd(voice='DODO_K_OTAKEBI', strikes='NA_SE_EV_WALL_BROKEN', hurt='DODO_K_DAMAGE', dies='DODO_K_DEAD')})))
+TALK.update(
+    dunt=('Hold this. No, not with your hands.\n\nSoft people. How do you ever get anything done?', 'Lost the arm at the Long Gate. It was only an arm, then.\n\nNow it is the best anvil in the hold.', 'When I am cross, I hit it twice.'),
+    clinker=('Mind the door, it swings.\n\nHave you eaten? I have. I am always eating.', 'My mother lit me, and hers lit her. It is all the one fire.\n\nIt has never been out. Do not breathe on it.', 'If you find any coal, I will not ask whose it was.'),
+    haul=('Up is heavy. Down is quick.\n\nI like up.', 'They tell me it is a road. It was a hill when I began.', 'Is there somebody sitting on top?\n\nThere mostly is.'),
+    cairn=('...', '... Good morning.\n\nIt was morning, when you spoke.', 'There was a bird in the tree. I was going to tell it something.\n\nThat was its grandmother.'),
+    lode=('Do not tell me your name. It is written under the hill, in a vein of tin.\n\nIt is spelled wrong.', 'I hear water where there is none. I hear hammers where nobody has dug yet.\n\nI hear you, in a while, shouting.', 'You have a long way to go down.\n\nThat was not about the stairs.'),
+    pebble=('Are you a grown-up? You are very small.\n\nI am nine. I ate a horseshoe.', 'On Thursday I get my hammer. This one is only for now.\n\nIt is for hitting Wednesday.', 'Do you want to see me fall off something?'),
+    hobnail=('This is the line. You are on the wrong side of it.\n\nNow you are on the right side. See how easy?', 'It was a good town. It was a very good door.', 'I do not get tired. I get moss.'),
+    scarp=('Stand back a bit. Your hat is smoking.', 'They let me out for battles, and on my birthday.\n\nIt is not my birthday.'),
+    halfmend=('The arm is new. The leg is new. The temper is the old one.', 'When we break, the smith fills the crack with brass.\n\nSo count the brass before you pick a fight.', 'One more good war and I will be a gate.'),
+    ram=('WHAT?', 'YOU WILL HAVE TO SPEAK UP.\n\nDOORS.'),
+    portcullis=('Shut.', 'I open for the king, for coal, and for funerals.\n\nWhich are you?', 'Still shut.'),
+    quarry=('I have a pot lid, a pick and a strap. That is one of everything.', 'You start with the small stones. Then one day you hit one, and it says ow.\n\nThen you apologise.'),
+    lamellar=('Two hundred little plates, and I laced them all myself.\n\nOne of them is upside down. I am not saying which.', 'If I fall over, do not stand below.'),
+    gateplate=('It goes on hot. You get used to it.\n\nNo. You do not. But it goes on hot.', 'There is an itch, on my left shoulder. I have had it since the spring my father died.'),
+    parade=('We buried nine today and won twice.\n\nHave a cake. They are made of slate.', 'Red is for the living. The black cape is in case.'),
+    overburden=('You came up my stairs with a sword.\n\nSo did they. Look closely. I wear them.', 'Everything that is on top gets dug away in the end.\n\nNot today.'))
+VOICE.update({i: 'GOLON_CRY' for i in ('dunt', 'haul', 'lode', 'halfmend', 'quarry', 'lamellar', 'parade')}, cairn='GOLON_WAKE_UP', clinker='GOLON_GOOD_BIG', pebble='GOLON_GOOD_BIG', hobnail='GOLON_EYE_BIG', scarp='DODO_K_BREATH', ram='GOLON_WAKE_UP', portcullis='GOLON_EYE_BIG', gateplate='GOLON_EYE_BIG', overburden='DODO_K_CRY')
+# the Shoal, people of the river (designs/shoals.py). Those who fight can be friends as well
+RIVER = snd(voice='NA_SE_EV_WATER_BUBBLE', strikes='NA_SE_IT_SWORD_SWING_HARD', hurt='DAIOCTA_DAMAGE', dies='NA_SE_EV_DIVE_INTO_WATER_L', steps='NA_SE_PL_WALK_WATER0')
+E.update(
+    sterling=dict(health=8, hurts=1, values=dict(speed=64, haste=1.5, lunge=30, rest=1.5, sees=520, **RIVER)),      # the fastest swimmer in the river, as he'll tell you
+    gar=dict(health=6, hurts=1, values=dict(speed=62, wakes=120, lunge=30, rest=1.5, **RIVER)),      # perfectly still, until he isn't
+    mantle=dict(health=7, hurts=1, values=dict(speed=64, lunge=36, reach=62, rest=1.4, sees=520, **{**RIVER, **snd(strikes='NA_SE_EV_GANON_MANTLE')})),
+    thermidor=dict(health=12, hurts=1.5, steady=True, values=dict(speed=36, guards=True, how='knock', shakes=3, rest=2.3, turns=90, **{**RIVER, **snd(voice='IRONNACK_WAKEUP', strikes='SHELL_MOUTH', steps='IRONNACK_WALK')})),      # his shell is in the way until the claw has come down
+    mallet=dict(health=11, hurts=1.5, steady=True, values=dict(speed=48, how='knock', shakes=4, rest=2.2, turns=110, **{**RIVER, **snd(voice='DAIOCTA_VOICE', strikes='IRONNACK_HIT_GND')})),
+    filament=dict(health=6, hurts=1, values=dict(speed=60, how='shock', rest=1.7, **{**RIVER, **snd(voice='BIRI_FLY', strikes='BIRI_SPARK', hurt='BARI_DAMAGE', dies='BARI_DEAD', steps='BIRI_BUBLE')})),
+    lamplighter=dict(health=9, hurts=1.5, steady=True, values=dict(speed=38, haste=1.8, rest=1.9, sees=480, **{**RIVER, **snd(voice='MOFER_BUBLE_DEMO', strikes='LIKE_EAT', hurt='LIKE_DAMAGE', dies='LIKE_DEAD', pleased='LIKE_DRINK')})),
+    undertow=dict(health=36, hurts=2, values=dict(speed=34, wave='splash', runs='NA_SE_EV_BOMB_DROP_WATER', rest=2.3, **{**GREAT, **snd(voice='MOFER_LASTVOICE', strikes='DAIOCTA_SPLASH', hurt='DAIOCTA_DAMAGE', dies='DAIOCTA_DEAD')})))
+TALK.update(
+    meridian=('You may look. Everybody does.\n\nMind the hem. The hem is me.', 'It took sixty years to grow. It took one careless page boy to tread on.\n\nHe is a frog now. That is unrelated.'),
+    sterling=('Did you see me swim just now?\n\nNo. That is how fast it was.', 'I have a cup for it. Hold it, if you like. Not by the handle.'),
+    nacre=('Did I sing just now? You are crying, so I suppose I did.', 'It is a song about a door. Or a boy.\n\nNobody can ever tell me.'),
+    sounding=('Eleven fathoms and a hand. It was eleven fathoms yesterday.\n\nIt is always a hand.', 'I told her mother. I told her mother\'s mother.\n\nThey both said: thank you, Sounding.'),
+    minnow=('Kneel. No, properly.\n\nThis is my crab. He is the army.', 'When I am queen there will be no bedtime, and he will be a duke.'),
+    oarlock=('Across is five. Back is ten.\n\nEverybody wants to come back.', 'If the pole is too short, I get out and push. Do not look over the side. I pull faces.'),
+    dredge=('Lost something? I have very likely got it.\n\nI have very likely sold it.', 'A whole piano. It was still in tune.\n\nI keep the teeth. Do not ask which teeth.'),
+    bloat=('Everything has a price on it, dear, and that is the price.', 'You were going to say a lower number.\n\nI can feel it. Look at me. I am getting bigger already.'),
+    quaver=('Good... morning. I am on my way... to a wedding.', 'They will wait.\n\nThey have... children by now, I hear.'),
+    balm=('Where does it hurt? Hm. I would just take that off and grow another.\n\nYou cannot? How do you manage?', 'This finger is from Tuesday. This one is still thinking about it.'),
+    gar=('...', '... You saw me move. Tell no one.', 'Is it still Thursday?'),
+    mantle=('It is not a cloak. Kindly do not hang your hat on it.', 'If I open it, look up.\n\nThat is all the warning I give. It is more than the last one had.'),
+    thermidor=('Halt! Admire! Proceed!', 'Once a year I take it off. I go behind a rock.\n\nThere is a bell. When the bell rings, you look the other way.'),
+    mallet=('Heavy? No. It is only an anchor.\n\nThe ship was heavy.', 'I see you with this eye, and the door with that one.\n\nSo do not try the door.'),
+    filament=('I would shake your hand, but then I would have to carry you to Sister Balm.', 'When I am pleased, the whole hall gets lighter.\n\nThis is me being pleased.'),
+    lamplighter=('Do not be afraid. You are not drowning.\n\nI would know.', 'I only hold the light. Where they go is up to them.\n\nThey all go towards the light.'),
+    undertow=('I went down to see how deep it was.\n\nIt saw me, too.', 'Tell my sister it is hers again when it is dry.'))
+VOICE.update({i: 'NA_SE_EV_WATER_BUBBLE' for i in ('sterling', 'oarlock', 'gar', 'mantle', 'mallet')}, meridian='TWINROBA_YOUNG_LAUGH', nacre='PO_LAUGH', sounding='LIKE_UNARI', minnow='BIRI_BUBLE', dredge='OCTAROCK_BUBLE', bloat='NA_SE_VO_KZ_MOVE', quaver='NA_SE_EV_WATERDROP', balm='BIRI_BUBLE', thermidor='IRONNACK_WAKEUP', filament='BIRI_FLY', lamplighter='MOFER_BUBLE_DEMO', undertow='MOFER_LASTVOICE')
+OUCH = dict(tor='DODO_K_DAMAGE', shoal='DAIOCTA_DAMAGE')      # what a friend among them says when he's struck
 WALKS = {'nanny', 'bram', 'ada', 'warden', 'usher'}      # who can be given a path to go up and down
 def ends(b, name, t, lo=1, hi=99):
     P = np.concatenate([p['P'][np.unique(p['F'])] for p in b.move(name, t)]); return np.percentile(P, lo, 0), np.percentile(P, hi, 0)
@@ -126,15 +188,15 @@ def measure(b):
     if 'strike' in b.anims:
         q = [ends(b, 'strike', t) for t in (.46, .52, .58, .64)]; o['reach'] = float(max(h[2] for _, h in q)); o['raise'] = b.anims['strike'][0] / 20 * RAISE
     return o
-def thing(id_, b):
-    """the thing for a place.json"""
+def thing(id_, b, friend=False):
+    """the thing for a place.json. friend: somebody who fights, but only talks here"""
     m = measure(b); r = lambda v: round(float(v), 1); big = is_boss(id_); body = float(np.clip(np.sqrt(m['wide'] * m['deep']) * (.34 if big else .4), 20 if 'strike' in b.anims else 14, 110)); s = dict(model='own/' + id_, scale=.01, radius=r(body), height=r(np.clip(m['height'], 24, 260)), shadow=r(np.clip(body * 1.1, 12, 90)))
-    if 'strike' in b.anims:
+    if 'strike' in b.anims and not friend:
         e = E.get(id_) or dict(health=5, hurts=.5, values={}); reach = max(m['reach'], body + 22); v = dict(pace=round(m['pace']), reach=round(reach), wide=round(float(np.clip(m['wide'] * .8, 44, 220))), **{'raise': round(m['raise'], 2)}); v.update(e['values']); k = 'boss' if big else 'hunt'
         if not m['pace']: v.update(stays=True, pace=None)
         if big: v.update(high=round(m['height']), health=e['health'], hurts=e['hurts']); s.update(steady=True)
         elif m['height'] > 130: v.update(size=1.6)
         s.update(script=k, health=e['health'], hurts=e['hurts'], **({'steady': True} if e.get('steady') else {})); s.update({'noticed_from': 700} if big or v.get('shy') else {}); fab = 'scripted/enemy'
-    else: v = dict(says=list(TALK.get(id_) or (all_()[id_][1],)), watches=160, pace=round(m['pace'])); v.update({'voice': VOICE[id_] if VOICE[id_].startswith('NA_') else S + VOICE[id_]} if id_ in VOICE else {}); s['script'] = 'tell'; fab = 'scripted/figure'
+    else: v = dict(says=list(TALK.get(id_) or (all_()[id_][1],)), watches=160, pace=round(m['pace'])); v.update({'voice': VOICE[id_] if VOICE[id_].startswith('NA_') else S + VOICE[id_]} if id_ in VOICE else {}); v.update({'hurt': S + OUCH[all_()[id_][0]]} if all_()[id_][0] in OUCH else {}); s['script'] = 'tell'; fab = 'scripted/figure'
     s['values'] = {a: x for a, x in v.items() if x is not None}
     return dict(id=id_, prefab=fab, at=[0, 0, 0], facing=0, settings=s)

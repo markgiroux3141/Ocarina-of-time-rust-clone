@@ -19,6 +19,8 @@ It needs Python 3.12 or later with [requirements.txt](requirements.txt) (`pip in
 | `concepts/` | One scene of each area the field could lead to, for pictures to choose from ([README](concepts/README.md)) |
 | `ringstead/` | The castle town in the field: a worn-out village and keep in the rain, a moat, a drawbridge, six insides, and the catacombs with the Piper and the fairy ocarina ([README](ringstead/README.md)) |
 | `creatures/` | People, creatures and bosses with bones and movements, to put into any world ([README](creatures/README.md)) |
+| `races/` | A page of pictures for a whole people, to choose from ([README](races/README.md)) |
+| `shoal/` | A hall with the 17 people of the river out of `creatures`, to walk round and talk to |
 | `menagerie/` | Where those that are kept can be seen, talked to and fought |
 | `weighhouse/` | What writes `worlds/weighhouse` (an editor world), its painted furniture, and its plan with a checker |
 | `textures/` | A hundred small repeating textures, for things or for the editor. `python workshop/textures/write.py` puts them in `out/workshop/textures` |

@@ -19,7 +19,7 @@ my_world/
   with any other enemy.
 
 [THINGS.md](THINGS.md#scriptedenemy) has all their settings, [SCRIPTS.md](SCRIPTS.md) what a script can do.
-[workshop/creatures](../../workshop/creatures/README.md) has 199 to take, with their scripts.
+[workshop/creatures](../../workshop/creatures/README.md) has 252 to take, with their scripts.
 
 ## The file
 
