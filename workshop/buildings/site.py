@@ -137,4 +137,5 @@ class Site:
         """the place, whole: its shape, its doors and what else there is"""
         d = os.path.join(world, 'places', s.name); os.makedirs(d, exist_ok=True); st = spawn or next(iter(s.spawns.values())); s.shape(os.path.join(d, 'model'), st['at']); T = list(things) + s.things
         if lights: T += [dict(id=f'lamp_{i}', prefab='lights/lamp', at=p.round(1).tolist(), settings=dict(color='#%02x%02x%02x' % tuple(int(np.clip(x, 0, 1) * 255) for x in col / max(col.max(), 1)), reach=int(r * 2.6))) for i, (p, col, r, t) in enumerate(s.lamps) if t]
+        if like == 'links_house' and any('enemy' in str(t.get('prefab')) for t in T): print(f'  {d}: enemies here, and in a place like links_house sword and slingshot are put away')
         json.dump(dict(like=like, spawns={'start': st, **s.spawns}, things=T, **k), open(os.path.join(d, 'place.json'), 'w'), indent=1)

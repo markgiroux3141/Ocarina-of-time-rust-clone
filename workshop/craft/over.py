@@ -133,4 +133,4 @@ def write(out, code=()):
         if o.get('room', 0) not in LEVEL['rooms'] or not o.get('render', True) or o['name'] == 'water': new.append(o); continue
         s = np.array(o['surface']); I = np.nonzero(s >= 0)[0]
         if len(I): T3 = np.array(o['tris']).reshape(-1, 3)[I]; new.append({**{a: b for a, b in o.items() if a != 'alpha'}, 'render': False, 'tris': T3.ravel().tolist(), 'uvs': np.array(o['uvs']).reshape(-1, 6)[I].ravel().tolist(), 'material': np.array(o['material'])[I].tolist(), 'surface': s[I].tolist()})
-    d['objects'] = new + list(O.values()); json.dump(d, open(os.path.join(out, 'level.json'), 'w')); print(sum(len(o['tris']) // 3 for o in O.values()), 'triangles,', len(REST), 'of them only lit;', sum(p[0].shape[0] * p[0].shape[1] for p in P.values()), 'texels;', round(time.time() - t, 1), 's')
+    d['objects'] = new + list(O.values()); import flicker; flicker.mend(d); json.dump(d, open(os.path.join(out, 'level.json'), 'w')); print(sum(len(o['tris']) // 3 for o in O.values()), 'triangles,', len(REST), 'of them only lit;', sum(p[0].shape[0] * p[0].shape[1] for p in P.values()), 'texels;', round(time.time() - t, 1), 's')

@@ -15,6 +15,9 @@ It needs Python 3.12 or later with [requirements.txt](requirements.txt) (`pip in
 | `example/` | One cell in thirty lines: a room, a bench, a candle, a pot, a hook that sways. The one to copy from |
 | `gullet/` | The Gullet, four places, with statues, machines and chases |
 | `underfield/` | A village deep in a hole in a plain, with hollows, arches, caves and a pond, out of doors ([README](underfield/README.md)) |
+| `field/` | The field above Underfield: three outlines, of which `steps` was chosen, with Ringstead in it ([README](field/README.md)) |
+| `concepts/` | One scene of each area the field could lead to, for pictures to choose from ([README](concepts/README.md)) |
+| `ringstead/` | The castle town in the field: a worn-out village and keep in the rain, a moat, a drawbridge, six insides, and the catacombs with the Piper and the fairy ocarina ([README](ringstead/README.md)) |
 | `creatures/` | People, creatures and bosses with bones and movements, to put into any world ([README](creatures/README.md)) |
 | `menagerie/` | Where those that are kept can be seen, talked to and fought |
 | `weighhouse/` | What writes `worlds/weighhouse` (an editor world), its painted furniture, and its plan with a checker |
@@ -76,6 +79,10 @@ What they wear is in [pics.py](craft/pics.py).
 
 ### Land out of doors
 
+**Faces in the same place flicker.** When two faces share a plane, which one is in front changes as one walks. [flicker.py](craft/flicker.py) finds them (`python workshop/craft/flicker.py WORLD`: whose they are, where,
+how large) and mends them (`--fix`): the one in front, or the smaller, keeps the spot, and the covered part of the other goes one unit back. Whatever saves a place through `craft/` is mended by itself, so a world
+only needs it by hand if it was made before 2026-12-29. A large area in the list is a mistake in the shape, not a detail: look at it before mending (Ringstead's moat had its bed exactly at the water's height).
+
 [land.py](craft/land.py) paints ground and rock, [rays.py](craft/rays.py) finds out what's in the sun ([ADR 0122](../docs/adr/0122-land-out-of-doors-and-flowing-water.md)). `underfield/` is made with
 them, by a function of its own (`Place(make=…)`) in place of rooms. **Here x is east and z south, as in the game;** nothing is mirrored.
 
@@ -113,6 +120,8 @@ squares, a carpet, joists, planks, brick, wet flags, and dark water.
 - A model on a figure is drawn half a turn round; `model` and `solid_model` see to it.
 - Link only climbs what stands upright, to about one degree, whatever its surface. On rock that leans, put ivy or a ladder in front of it.
 - Rock that was carved and thinned has round edges, and off those Link slides instead of jumping. Lay planks or a slab with a sharp edge where he's to jump.
+- Over a hole he's meant to go down, running, he jumps across. Give the ground round it the surface `brink`: he drops in.
+- The game makes one box of each patch of water that hangs together, down to the bottom of the world. A moat all round a town also fills every hole in the town: lay it in several patches that don't touch.
 - To catch hold of a platform he needs an upright side some 40 deep under its edge, not the thickness of a plank. Brushing a wall as he runs, he doesn't jump.
 - Paint from the triangles that are drawn, not from the finer shape they came from: points behind the drawn wall lie in its own shade, and come out as dark blotches.
 - In a script `me:get("on")` is 1 or 0, and 0 counts as true in Luau: write `me:get("on") == 1`.

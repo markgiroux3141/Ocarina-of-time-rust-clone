@@ -10,7 +10,7 @@ if __name__ == '__main__':
     os.environ['WORKSHOP_WORLD'] = a[0]
     if len(a) == 1:
         import re
-        for p in eval(re.search(r'^PLACES = (.*)$', open(os.path.join(SHOP, a[0], 'place.py'), encoding='utf8').read(), re.M)[1]):
+        for p in eval(re.search(r'^PLACES = (\([^()]*\)|.*$)', open(os.path.join(SHOP, a[0], 'place.py'), encoding='utf8').read(), re.M)[1]):
             print(f'-- {p}', flush=True); r = subprocess.run([sys.executable, __file__, a[0], p] + ['things'] * things)
             if r.returncode: sys.exit(r.returncode)
         sys.exit()

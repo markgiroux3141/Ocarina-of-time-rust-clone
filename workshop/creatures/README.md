@@ -69,7 +69,7 @@ Every one needs `idle`, `walk`, and `strike` or `talk`. Of `strike`, the first 4
 | [flesh.py](craft/flesh.py) | Soft bodies that melt into each other, for the deformed ones |
 | [clay.py](craft/clay.py) | Bodies out of wet clay, matted hair, rust and brass. They move smoothly: its `snap` goes gently from pose to pose, where flesh.py's jolts. [puppets.py](designs/puppets.py) (17, the Works) and [wilds.py](designs/wilds.py) (12, one or two for each kind of country) and [giants.py](designs/giants.py) (11, the large ones, up to three times Link's height) are made with it |
 | [people.py](craft/people.py), [folk.py](craft/folk.py), [looks.py](craft/looks.py), [gear.py](craft/gear.py) | People: figures, faces, hair, clothes, what they carry |
-| [mugs.py](craft/mugs.py) | Faces with bones in them, for people who aren't pretty: modelled in clay and skinned with few triangles, a jaw that moves, scowls, warts, fists and pointing fingers. `person(..., mug=f)` puts one on; [underfield_folk.py](designs/underfield_folk.py) has six |
+| [mugs.py](craft/mugs.py) | Faces with bones in them, for people who aren't pretty: modelled in clay and skinned with few triangles, a jaw that moves, scowls, warts, fists and pointing fingers. `person(..., mug=f)` puts one on; [underfield_folk.py](designs/underfield_folk.py) has ten, and [ringstead_folk.py](designs/ringstead_folk.py) fifteen worn-out ones, all out of one `face` with some thirty measures |
 | [beasts.py](craft/beasts.py) | Legs, wings, tails, shells |
 | [paint.py](craft/paint.py) | Their pictures |
 | [glb.py](craft/glb.py) | Writes the file |

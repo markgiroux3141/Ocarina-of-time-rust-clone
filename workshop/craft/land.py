@@ -221,4 +221,6 @@ class Level:
             q = {a: b for a, b in o.items() if a != 'n'}
             for a in ('verts', 'colors', 'tris', 'uvs', 'material', 'surface'): q[a] = np.concatenate(o[a]).ravel().tolist()
             on = np.concatenate(o['surface']) >= 0; V = np.concatenate(o['verts']); [s.points.add(tuple(p)) for p in V[np.unique(np.concatenate(o['tris'])[on])].round().astype(int)] if on.any() else 0; objs.append(q)
-        json.dump(dict(name=name, axes='x east, y north, z up', cameras=[], materials=s.mats, objects=objs, surfaces=s.surf, start=[start[0], -start[2], start[1]], problems=[], rim=list(rim), **k), open(os.path.join(s.path, 'level.json'), 'w')); return s
+        import flicker
+        d = dict(name=name, axes='x east, y north, z up', cameras=[], materials=s.mats, objects=objs, surfaces=s.surf, start=[start[0], -start[2], start[1]], problems=[], rim=list(rim), **k); n = flicker.mend(d); n and print(f'  {name or os.path.basename(s.path)}: {n} faces lay in one place with others, and give way now', flush=True)
+        json.dump(d, open(os.path.join(s.path, 'level.json'), 'w')); return s

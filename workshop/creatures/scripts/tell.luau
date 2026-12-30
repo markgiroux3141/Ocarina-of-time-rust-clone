@@ -1,6 +1,7 @@
 -- Someone who has something to say: a list of talks, one each time he's spoken to; the last again and again.
+-- `once`: a condition; from when it's so on he says what's in `later`, from its beginning.
 local v = me.values
-local said, talking = 0, false
+local said, talking, changed = 0, false, false
 
 function on_start(me)
 	local facing = me:facing()
@@ -40,8 +41,12 @@ function on_talk(me)
 	end
 	me:turn_to(link:pos(), 220)
 	me:play("talk")
-	said = math.min(said + 1, #v.says)
-	me:say(v.says[said])
+	if v.once and not changed and world.is(v.once) then
+		changed, said = true, 0
+	end
+	local says = changed and v.later or v.says
+	said = math.min(said + 1, #says)
+	me:say(says[said])
 	me:play("idle")
 	talking = false
 end
