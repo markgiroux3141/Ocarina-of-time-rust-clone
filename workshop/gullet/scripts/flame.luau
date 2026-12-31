@@ -1,16 +1,15 @@
--- a candle's flame: it leans, shrinks and now and then nearly goes out
+-- a candle's flame: it burns by itself; now and then a draught nearly puts it out
 function on_start(me)
-	local size, low = me.values.size, 0
+	local size = me.values.size
+	me:scale(size)
 	while true do
-		if me:link_distance() < 900 then
-			if math.random() < 0.01 then low = 12 end
-			local k = size * (low > 0 and 0.45 or 1)
-			low -= 1
-			me:scale(vector.create(k * (0.85 + math.random() * 0.3), k * (0.8 + math.random() * 0.45), k * (0.85 + math.random() * 0.3)))
-			me:tilt(math.random(-7, 7), math.random(-7, 7))
-			wait(0.1)
-		else
-			wait(1)
+		wait(0.5)
+		if me:link_distance() < 900 and math.random() < 0.05 then
+			for i = 1, 24 do
+				me:scale(size * (1 - 0.55 * math.sin(math.pi * i / 24)))
+				wait(0.05)
+			end
+			me:scale(size)
 		end
 	end
 end

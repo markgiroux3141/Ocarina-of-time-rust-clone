@@ -15,10 +15,11 @@ It needs Python 3.12 or later with [requirements.txt](requirements.txt) (`pip in
 | `example/` | One cell in thirty lines: a room, a bench, a candle, a pot, a hook that sways. The one to copy from |
 | `gullet/` | The Gullet, four places, with statues, machines and chases |
 | `underfield/` | A village deep in a hole in a plain, with hollows, arches, caves and a pond, out of doors ([README](underfield/README.md)) |
-| `field/` | The field above Underfield: three outlines, of which `steps` was chosen, with Ringstead in it ([README](field/README.md)) |
+| `field/` | The field above Underfield: three outlines, of which `steps` was chosen, with Ringstead and the way to the Tor in it ([README](field/README.md)) |
 | `concepts/` | One scene of each area the field could lead to, for pictures to choose from ([README](concepts/README.md)) |
 | `ringstead/` | The castle town in the field: a worn-out village and keep in the rain, a moat, a drawbridge, six insides, and the catacombs with the Piper and the fairy ocarina ([README](ringstead/README.md)) |
 | `spall/` | The village of the stone people in the wall of Underfield's quarry: houses that were left standing when everything round them was cut away, a forge, a hoist somebody walks in, and an amethyst mine ([PLAN](spall/PLAN.md)) |
+| `hold/` | The mountain city of the Tor: its shaft, with rings of houses, forges and scaffolding round a pit of fire, eight insides, and Gorons on chains. The road up through wood, rock and snow and the carved face one goes in at and the five halls inside the column, with their shops, are painted too, and so are the mines under it ([BACKLOG](hold/BACKLOG.md)) |
 | `creatures/` | People, creatures and bosses with bones and movements, to put into any world ([README](creatures/README.md)) |
 | `races/` | A page of pictures for a whole people, to choose from ([README](races/README.md)) |
 | `shoal/` | A hall with the 17 people of the river out of `creatures`, to walk round and talk to |
@@ -85,6 +86,13 @@ What they wear is in [pics.py](craft/pics.py).
 **Faces in the same place flicker.** When two faces share a plane, which one is in front changes as one walks. [flicker.py](craft/flicker.py) finds them (`python workshop/craft/flicker.py WORLD`: whose they are, where,
 how large) and mends them (`--fix`): the one in front, or the smaller, keeps the spot, and the covered part of the other goes one unit back. Whatever saves a place through `craft/` is mended by itself, so a world
 only needs it by hand if it was made before 2026-12-29. A large area in the list is a mistake in the shape, not a detail: look at it before mending (Ringstead's moat had its bed exactly at the water's height).
+
+**Things stand on the ground, and walkers have room.** [stands.py](craft/stands.py) (`python workshop/craft/stands.py WORLD PLACE...`) lists feet in the air, which happens easily on a slope, and people whose path is
+narrower than they look: their `radius` is smaller than their model, so they walk through posts or get stuck. A path is a loop: from its last point they go straight back to its first. Some of the feet it lists hang on purpose
+(a lantern, a pine's branches), so look at each; the walkers must all have room.
+
+**Every new place is timed before it's handed over.** `python workshop/craft/speed.py WORLD [PLACE]`, with nothing else running, says how long a picture takes there and what takes it. TOO SLOW has to be
+mended; HEAVY means that a machine half as fast wouldn't keep up. People cost the most by far, though those far off are drawn lighter ([ADR 0131](../docs/adr/0131-for-weaker-machines.md)); a place's own shape costs next to nothing.
 
 [land.py](craft/land.py) paints ground and rock, [rays.py](craft/rays.py) finds out what's in the sun ([ADR 0122](../docs/adr/0122-land-out-of-doors-and-flowing-water.md)). `underfield/` is made with
 them, by a function of its own (`Place(make=…)`) in place of rooms. **Here x is east and z south, as in the game;** nothing is mirrored.

@@ -76,7 +76,7 @@ def tufts(b, P, n, size=(16, 14), skin='tuft', spread=5., **k):
 def bough(b, P, r, skin='bark', sides=7, **k): return b.tube(P, r, skin, sides, **k)
 def crown(b, c, R, n=1, skin='leaves', cards=26, seed=5, flat=.75, **k):
     """a ball of leaves with loose ones round it"""
-    c = vec(*c); f = lambda P: noise_(P, R * .8, seed) * R * .20; a = np.linspace(.05, np.pi - .05, 9); b.turned([(np.sin(x) * R, c[1] + np.cos(x) * R * flat) for x in a], skin, 14, (c[0], c[2]), rough=f, wear=0, leafy=True, dens=.7, **k)
+    c = vec(*c); f = lambda P: noise_(P, R * .8, seed) * R * .20; a = np.linspace(.01, np.pi - .01, 9); b.turned([(np.sin(x) * R, c[1] + np.cos(x) * R * flat) for x in a], skin, 14, (c[0], c[2]), rough=f, wear=0, leafy=True, dens=.7, **k)
     for i in range(cards): z = 1 - 2 * (i + .5) / cards; th = i * 2.4; q = np.sqrt(1 - z * z); d = vec(q * np.sin(th), z * flat, q * np.cos(th)); s = R * b.r.uniform(.35, .6); b.card(c + d * R * 1.02 + [0, s * .5, 0], s, s, np.degrees(np.arctan2(d[0], d[2])) + b.r.uniform(-40, 40), 'sprig', wear=0)
     return b
 def noise_(P, size, seed):

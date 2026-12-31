@@ -43,7 +43,7 @@ class Site:
         t = time.time(); solid, leaf = [], []; J = []
         for c, wt, base, name in s.charts:
             V, F, uv = c.mesh()
-            shuts = name.startswith('model:') and s.movers[name[6:]][2]['script'] in ('open', 'door', 'break')      # what will open or be gone mustn't leave the dark behind that it made
+            shuts = name.startswith('model:') and s.movers[name[6:]][2]['script'] in ('open', 'door', 'break', 'leaf')      # what will open or be gone mustn't leave the dark behind that it made
             if len(F) and not c.k.get('flow') and not shuts: (leaf if c.k.get('leafy') else solid).append(V[F]) if not (c.two or c.k.get('clear')) else 0
             J.append((V, F, uv))
         for P, _ in s.boxes: pass
@@ -97,14 +97,36 @@ class Site:
             o = 1 - np.exp(-col * L * 2.6)
         else: o = col * (s.rays.mix(M, sun, sky, near * cav) + lamps * .55) * 1.30
         if 'glow' in ex: o = o + box(ex['glow'], S)
+        if c.k.get('rooted'): o = s.rooted(o, P, N, c.k['rooted'])
         g_ = (o @ np.array([.3, .59, .11]))[..., None]; o = land.finish(g_ + (o - g_) * (.96 if s.inside else .88)); return (o, box(np.asarray(ex['a'], float), S)[..., 0]) if 'a' in ex else (o, None)
+    def rooted(s, o, P, N, far):
+        """a thing that comes out of another: what lies within that one, no deeper than `far`, is as black as can be, and shows as a ragged line where they meet. It takes the colour of what's next to it instead"""
+        from scipy.ndimage import binary_dilation, distance_transform_edt
+        hid = (s.rays.solid.far((P + N * .1).reshape(-1, 3).astype(np.float32), N.reshape(-1, 3).astype(np.float32), float(far)) < far - .01).reshape(P.shape[:2]); hid = binary_dilation(np.pad(hid, 1, 'edge'), iterations=1 if min(P.shape[:2]) < 24 else 2)[1:-1, 1:-1]
+        if not hid.any() or hid.all(): return o
+        i = distance_transform_edt(hid, return_distances=False, return_indices=True); return o[i[0], i[1]]
     def across(s, P, N):
         """places on a swatch, seen from whichever side it's flattest"""
         a = np.abs(N).argmax(-1); k = form.DENS; return np.where(a == 0, P[..., 2], P[..., 0]) * k, np.where(a == 1, P[..., 2], -P[..., 1]) * k
     # ---------------------------------------------------------------- the file
+    FIRES = {'flame': {}, 'ghostfire': dict(inner='#e8ffb0', outer='#108848')}
+    def burning(s, L, ids_, at=None, turn=0.):
+        """crossed cards with a flame on them only say where one is: the game draws it, and it burns. Gives back the other charts"""
+        rest, C = [], []
+        for i in ids_:
+            c = s.charts[i][0]; n = c.skin[0] if isinstance(c.skin, tuple) else c.skin
+            if n not in s.FIRES or s.meshes[i] is None: rest.append(i); continue
+            V = s.meshes[i][0]; V = V if at is None else ((V - at) @ yaw(turn)) * [-1, 1, -1]; y0, y1 = V[:, 1].min(), V[:, 1].max(); f = V[V[:, 1] < y0 + .02 * (y1 - y0) + 1e-6]; C.append((n, f.mean(0), y1 - y0, float(np.linalg.norm(np.ptp(f, axis=0))), s.charts[i][3]))
+        while C:       # those that stand in one another are one fire
+            n, p, h, w, name = C.pop(0); G = [(p, h, w)]; k = 0
+            while k < len(G):
+                near = [c for c in C if c[0] == n and c[4] == name and np.linalg.norm(c[1] - G[k][0]) < .45 * max(c[3], G[k][2])]; C = [c for c in C if not any(c is q for q in near)]; G += [c[1:4] for c in near]; k += 1
+            P = np.array([g[0] for g in G]); W_ = max(g[2] for g in G); across = float(np.linalg.norm(np.ptp(P, axis=0)[[0, 2]])); H = max(g[1] for g in G); one_ = across < .22 * W_; o = P.mean(0); o[1] = P[:, 1].min()
+            L.flame(o, H * 1.12, (W_ if one_ else W_ + across) * .92, tongues=1 if one_ else int(np.clip(round(1.5 + across / W_ * 2), 2, 7)), **s.FIRES[n])
+        return rest
     def pack(s, L, ids_, at=None, turn=0.):
         """the pictures of these charts on as few sheets as it takes, and their meshes. at: about there, half a turn round, as a figure's model is drawn"""
-        PAD = 2; area = sum((s.pics[i][0].shape[0] + 4) * (s.pics[i][0].shape[1] + 4) for i in ids_ if i in s.pics); SIZE = 2048 if area > 700000 else (1024 if area > 160000 else 512); SIZE = max([SIZE] + [2048 for i in ids_ if i in s.pics and max(s.pics[i][0].shape[:2]) + 4 > SIZE])
+        ids_ = s.burning(L, ids_, at, turn); PAD = 2; area = sum((s.pics[i][0].shape[0] + 4) * (s.pics[i][0].shape[1] + 4) for i in ids_ if i in s.pics); SIZE = 2048 if area > 700000 else (1024 if area > 160000 else 512); SIZE = max([SIZE] + [2048 for i in ids_ if i in s.pics and max(s.pics[i][0].shape[:2]) + 4 > SIZE])
         for cut in (0, 1, 2):       # whole, with holes, clear
             ids = sorted([i for i in ids_ if i in s.pics and (2 if s.charts[i][0].k.get('clear') else int(s.pics[i][1] is not None)) == cut], key=lambda i: -s.pics[i][0].shape[0]); pages = []; X = Y = top = 0
             for i in ids:
@@ -117,16 +139,16 @@ class Site:
                 for i, x, y, w, h in put_:
                     V, F, uv = s.meshes[i]; c = s.charts[i][0]; V = V if at is None else ((V - at) @ yaw(turn)) * [-1, 1, -1]; L.add(s.charts[i][3].split(':')[-1], V, F, np.stack([(x + uv[:, 0] * w) / SIZE, (y + uv[:, 1] * h) / high], -1), 1., m, c.solid if at is None else None)
     def flows(s, L):
-        """what falls or runs: a picture that repeats and moves. A chart's flow: how fast, right and down, in 256ths of its picture an update"""
+        """what falls or runs: a picture that repeats and moves. A chart's flow: how fast, right and up, in 256ths of its picture an update; what falls has a minus"""
         for i, (c, _w, _b, name) in enumerate(s.charts):
-            if c.k.get('flow') and not name.startswith('model:'): nm = c.skin; f = c.k['flow']; V, F, uv = s.meshes[i]; L.mat(f'{nm}_{f[0]}_{f[1]}'.replace('-', 'm'), (skins2.flow_(nm) * 255).astype(np.uint8), 'blend', 'repeat', opacity=c.k.get('opacity', .72), two=True, scroll=f); L.add(name, V, F, np.stack([uv[:, 0] * max(1, round(c.size[0] / 110)), uv[:, 1] * c.size[1] / 230], -1), 1., f'{nm}_{f[0]}_{f[1]}'.replace('-', 'm'), c.solid)
+            if c.k.get('flow') and not name.startswith('model:'): nm = c.skin; f = c.k['flow']; V, F, uv = s.meshes[i]; L.mat(f'{nm}_{f[0]}_{f[1]}'.replace('-', 'm'), (skins2.flow_(nm) * 255).astype(np.uint8), 'blend', 'repeat', opacity=c.k.get('opacity', .72), two=True, scroll=(f[0], -f[1])); L.add(name, V, F, np.stack([uv[:, 0] * max(1, round(c.size[0] / 110)), uv[:, 1] * c.size[1] / 230], -1), 1., f'{nm}_{f[0]}_{f[1]}'.replace('-', 'm'), c.solid)
     def shape(s, path, start=(0, 0, 0)):
         s.paint(); L = Level(path); s.pack(L, [i for i, c in enumerate(s.charts) if not c[3].startswith('model:')])
         s.flows(L)
         for n, (o, turn, m) in s.movers.items():
             W_ = os.path.dirname(os.path.dirname(os.path.dirname(path)));      # its model is this place's own: the light on it is painted, and the same thing stands elsewhere too
             own_ = f'{s.name}_{n}'; q = os.path.join(W_, 'models', own_); os.makedirs(os.path.dirname(q), exist_ok=True); D = Level(q); s.pack(D, [i for i, c in enumerate(s.charts) if c[3] == 'model:' + n], o, turn); D.save('', (0, 0, 0), theme='kakariko'); json.dump(dict(about='Written by workshop/buildings. This file only gives its name: building it in the editor replaces the model by a box.', theme='kakariko', parts=[dict(box=[4, 4, 4], material='kakariko:wall')]), open(q + '.json', 'w'), indent=1)
-            os.makedirs(os.path.join(W_, 'scripts'), exist_ok=True); sc = next(f for f in (os.path.join(SHOP, d_, 'scripts', m['script'] + '.luau') for d_ in ('buildings', 'objects')) if os.path.exists(f)); own = n[:len(n) - len(m['id'])]; open(os.path.join(W_, 'scripts', m['script'] + '.luau'), 'w', newline='\n').write(open(sc).read()); s.things.append(dict(id=n, prefab='scripted/figure', at=o.round(2).tolist(), facing=-turn % 360, settings=dict(script=m['script'], model='own/' + own_, scale=1, radius=0, stands=False, shadow=0, remembered=False, values={k: own + v[1:] if isinstance(v, str) and v[:1] == '~' else v for k, v in m['values'].items()}) | m.get('settings', {})))
+            os.makedirs(os.path.join(W_, 'scripts'), exist_ok=True); sc = next(f for f in (os.path.join(SHOP, d_, 'scripts', m['script'] + '.luau') for d_ in ('buildings', 'objects', 'hold')) if os.path.exists(f)); own = n[:len(n) - len(m['id'])]; open(os.path.join(W_, 'scripts', m['script'] + '.luau'), 'w', newline='\n').write(open(sc).read()); s.things.append(dict(id=n, prefab='scripted/figure', at=o.round(2).tolist(), facing=-turn % 360, settings=dict(script=m['script'], model='own/' + own_, scale=1, radius=0, stands=False, shadow=0, remembered=False, values={k: own + v[1:] if isinstance(v, str) and v[:1] == '~' else v for k, v in m['values'].items()}) | m.get('settings', {})))
         for i, (c, _, _, name) in enumerate(s.charts):
             if not c.draw and c.solid: V, F, uv = s.meshes[i]; L.add(name + '_solid', V, F, solid=c.solid)
         for P, f in s.boxes:

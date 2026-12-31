@@ -150,6 +150,24 @@ TALK.update(
     tumble=('Hm hm hm.\n\nOh! You are a soft one. Mind your toes, I have only the two speeds.', 'I was a hundred years in the brook. Round and round. You stop minding what shape you are.\n\nThat is why I got the basket.', 'Hm hm hm.'),
     burin=('Do not lean on him. That ear took me forty years.\n\nThat is not the ear. That is where the ear is going to be.', 'He has been dead nine hundred years, the king. So he can not complain.\n\nBut I look at that cheek, and I think he would have.', 'Stone does not make mistakes. You make them, and it keeps them for you.'))
 VOICE.update(vug='GOLON_CRY', druse='GOLON_GOOD_BIG', tumble='GOLON_CRY', burin='GOLON_WAKE_UP')
+# the Tor of the Hold (designs/hold_folk.py), who don't care for visitors
+E.update(goad=dict(health=11, hurts=1.5, steady=True, values=dict(speed=36, reach=120, how='knock', shakes=3, rest=2.2, turns=90, **{**STONE, **snd(strikes='IRONNACK_SWING_AXE')})))
+TALK.update(
+    tamp=('You are standing where I hit.\n\nI hit in a moment.', 'Flat is not how a floor starts. Flat is what is done to it.', 'There is somebody under this one. He said it could not be done.'),
+    rove=('WHAT.\n\nNO. I AM NOT SHOUTING.', 'EIGHT THOUSAND IN THIS WALL. IF ONE GOES THEY ALL GO.\n\nDO NOT LEAN.'),
+    sledge=('He holds. I hit.\n\nThere was another one who held.', 'Put your hand there. Go on.\n\nNo? Then you are cleverer than you look.'),
+    slice=('It is hungry. It is always hungry.\n\nHow much do you weigh?', 'In goes the black. That is all there is to know, and you did not know it.', 'You are in the way of the shovel.'),
+    windlass=('Up.\n\nThen down.', 'If I let go to shake your hand, somebody down there has a very short day.', 'Do you know what is on the other end?\n\nNo. Nor I.'),
+    puff=('Mind the front of him. He bites.\n\nHe is a bellows. He can not help it.', 'In. Out. That is marriage.', 'You breathe very fast. Is something the matter with you?'),
+    grit=('Hot hot hot hot hot.', 'No stopping! He counts when we stop!', 'You are the same as us!\n\nWhere is your pail?'),
+    snuff=('Feet.', 'They come in with their wars on their boots.\n\nFeet!', 'Everything goes in the pit in the end. I only hurry it along.'),
+    chip=('Mmf. Mmf mmf mmf.\n\nMmf.', 'Mmf!\n\n(She means the plank you are on. It is not nailed yet.)'),
+    tong=('Do not touch the end.\n\nNot that end either.', 'He says hold it still. Then he hits it as hard as he can.\n\nThen he says I said still.'),
+    goad=('WHO IS NOT WORKING?\n\nYou. You are not working.', 'Every one of these was idle once. Look at them now.', 'I count to three. I have only ever got as far as one.'),
+    lintel=('Way.', 'It is not heavy. Heavy is the next one.'),
+    gantry=('Just a moment, he said. Hold this, he said.', 'Do not stand under it.\n\nThe last one did, and I have never found out which day that was.'),
+    bedrock=('...', 'SMALL.'))
+VOICE.update({i: 'GOLON_CRY' for i in ('tamp', 'rove', 'sledge', 'slice', 'windlass', 'lintel', 'gantry')}, puff='GOLON_GOOD_BIG', grit='GOLON_GOOD_BIG', snuff='GOLON_WAKE_UP', chip='GOLON_EYE_BIG', tong='GOLON_EYE_BIG', goad='DODO_K_OTAKEBI', bedrock='DODO_K_BREATH')
 # the Shoal, people of the river (designs/shoals.py). Those who fight can be friends as well
 RIVER = snd(voice='NA_SE_EV_WATER_BUBBLE', strikes='NA_SE_IT_SWORD_SWING_HARD', hurt='DAIOCTA_DAMAGE', dies='NA_SE_EV_DIVE_INTO_WATER_L', steps='NA_SE_PL_WALK_WATER0')
 E.update(
@@ -195,9 +213,10 @@ def measure(b):
     if 'strike' in b.anims:
         q = [ends(b, 'strike', t) for t in (.46, .52, .58, .64)]; o['reach'] = float(max(h[2] for _, h in q)); o['raise'] = b.anims['strike'][0] / 20 * RAISE
     return o
+LARGE = dict(bedrock=4., gantry=1.9)      # a bone can't be further than 320 from the middle in the file: these are enlarged in the game
 def thing(id_, b, friend=False):
     """the thing for a place.json. friend: somebody who fights, but only talks here"""
-    m = measure(b); r = lambda v: round(float(v), 1); big = is_boss(id_); body = float(np.clip(np.sqrt(m['wide'] * m['deep']) * (.34 if big else .4), 20 if 'strike' in b.anims else 14, 110)); s = dict(model='own/' + id_, scale=.01, radius=r(body), height=r(np.clip(m['height'], 24, 260)), shadow=r(np.clip(body * 1.1, 12, 90)))
+    k = LARGE.get(id_, 1.); m = {a: v * (k if a != 'raise' else 1) for a, v in measure(b).items()}; r = lambda v: round(float(v), 1); big = is_boss(id_); body = float(np.clip(np.sqrt(m['wide'] * m['deep']) * (.34 if big else .4), 20 if 'strike' in b.anims else 14, 110)); s = dict(model='own/' + id_, scale=round(.01 * k, 4), radius=r(body), height=r(np.clip(m['height'], 24, 260)), shadow=r(np.clip(body * 1.1, 12, 90)))
     if 'strike' in b.anims and not friend:
         e = E.get(id_) or dict(health=5, hurts=.5, values={}); reach = max(m['reach'], body + 22); v = dict(pace=round(m['pace']), reach=round(reach), wide=round(float(np.clip(m['wide'] * .8, 44, 220))), **{'raise': round(m['raise'], 2)}); v.update(e['values']); k = 'boss' if big else 'hunt'
         if not m['pace']: v.update(stays=True, pace=None)

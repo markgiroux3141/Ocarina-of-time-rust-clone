@@ -8,7 +8,7 @@ for k, v in dict(F=[(0, 0, 0, 1), (0, 1, .9, 1), (0, .5, .7, .5)], J=[(.8, 1, .8
 PLACES = ('parlour', 'kitchen', 'kennel', 'pantry', 'dark', 'congregation', 'bottomless', 'saint', 'voxhumana', 'gormag',
           'canteen', 'works', 'heath', 'shore', 'kiln', 'babel', 'gristmill',
           'tall', 'wide', 'underking',
-          'forge', 'hold', 'armoury', 'overburden',
+          'forge', 'hold', 'armoury', 'overburden', 'gang', 'yard', 'gantry', 'bedrock',
           'court', 'landing', 'weir', 'undertow')
 ROOMS = dict(
     parlour=('THE PARLOUR', 'damask', 'boards', 'boards', ('usher', 'nanny', 'halves', 'delver', 'confessor', 'mender', 'twins', 'borrow')),
@@ -25,13 +25,15 @@ ROOMS = dict(
     forge=('THE FORGE', 'stonebig', 'slab', 'boards', ('dunt', 'clinker', 'haul', 'cairn', 'lode', 'pebble')),
     hold=('THE HOLD', 'stonebig', 'slab', 'boards', ('hobnail', 'scarp', 'halfmend', 'ram', 'portcullis')),
     armoury=('THE ARMOURY', 'stone', 'flags', 'boards', ('quarry', 'lamellar', 'gateplate', 'parade')),
+    gang=('THE GANG', 'stonebig', 'slab', 'boards', ('sledge', 'tong', 'tamp', 'windlass', 'goad', 'rove')),
+    yard=('THE YARD', 'stone', 'flags', 'boards', ('slice', 'puff', 'chip', 'grit', 'lintel', 'snuff')),
     court=('THE COURT', 'blackstone', 'flags', 'blackstone', ('meridian', 'sterling', 'nacre', 'sounding', 'minnow')),
     landing=('THE LANDING', 'stone', 'flags', 'boards', ('oarlock', 'dredge', 'bloat', 'quaver', 'balm')),
     weir=('THE WEIR', 'blackstone', 'flags', 'blackstone', ('gar', 'sterling', 'mantle', 'thermidor', 'mallet', 'filament', 'lamplighter')))
 FRIENDS = {'armoury', 'court'}      # rooms where those who could fight only talk
-LARGE = {'tall', 'wide', 'forge', 'hold', 'armoury', 'court', 'landing', 'weir'}      # rooms for those who don't fit under the other ceilings
+LARGE = {'tall', 'wide', 'forge', 'hold', 'armoury', 'gang', 'yard', 'court', 'landing', 'weir'}      # rooms for those who don't fit under the other ceilings
 HALLS = dict(congregation=('blackstone', 'slab'), bottomless=('stone', 'flags'), saint=('skulls', 'bonefloor'), voxhumana=('damask', 'boards'), gormag=('stonebig', 'slab'),
-    kiln=('stone', 'slab'), babel=('tile', 'flags'), gristmill=('plaster', 'boards'), underking=('stonebig', 'slab'), overburden=('blackstone', 'slab'), undertow=('stone', 'flags'))
+    kiln=('stone', 'slab'), babel=('tile', 'flags'), gristmill=('plaster', 'boards'), underking=('stonebig', 'slab'), overburden=('blackstone', 'slab'), gantry=('stonebig', 'flags'), bedrock=('blackstone', 'slab'), undertow=('stone', 'flags'))
 NAMES = dict(usher='THE USHER', nanny='NANNY CROOK', halves='TAM AND TAM', delver='DELVER MOSS', confessor='THE CONFESSOR', mender='GOODY MEND', twins='PIM AND PELL', borrow='MISTER BORROW', pardoned='THE PARDONED', ada='DRIPPING ADA', larder='COOK LARDER', bram='OLD BRAM', warden='KEYHOLE KATE', kindly='THE KINDLY HAND', scantle='SCANTLE',
     hexhair='HAIRLAP', backbend='BRIDGEBACK', trailjaw='TRAILJAW', swellsack='SWELLSACK', file='THE FILE', rackwheel='RACKWHEEL', gibbet='GIBBETER', eyesore='EYESORE', mawk='MAWK', quarterer='THE QUARTERER', slough='SLOUGH', rind='RIND', clapper='CLAPPER', ribgape='RIBGAPE', almost='ALMOST', lullaby='MOTHER LULLABY', nobody='NOBODY', knot='KNOT', listen='HEYLISTEN', grin='THE GRIN', veil='THE LONG VEIL', tallowick='TALLOWICK', quintle='QUINTLE',
     congregation='THE CONGREGATION', bottomless='OLD BOTTOMLESS', saint='SAINT HOLLOW', voxhumana='VOX HUMANA', gormag='GORMAG',
@@ -39,9 +41,9 @@ NAMES = dict(usher='THE USHER', nanny='NANNY CROOK', halves='TAM AND TAM', delve
     burr='BURR', hollowhart='HOLLOWHART', chirr='BROTHER CHIRR', dromedread='DROMEDREAD', scoria='GRANNY SCORIA', bellowsback='BELLOWSBACK', brine='OLD BRINE', oilskin='OILSKIN', coldsnap='COLDSNAP', ringbell='RINGBELL', cradle='THE CRADLE',
     kiln='THE KILN MOTHER', babel='THE MANAGEMENT', gristmill='THE WIDOW MILL',
     overlong='OVERLONG', hayward='HAYWARD', wick='WICK', marabou='THE UNDERTAKER', gallowsback='GALLOWSBACK', wartlord='THE WARTLORD', conger='CONGER', paddock='OLD PADDOCK', poppet='POPPET', littletom='LITTLE TOM', underking='THE KING UNDERNEATH',
-    dunt='DUNT', clinker='CLINKER', haul='HAUL', cairn='CAIRN', lode='LODE', pebble='PEBBLE', hobnail='HOBNAIL', scarp='SCARP', halfmend='HALFMEND', ram='THE RAM', portcullis='PORTCULLIS', quarry='THE QUARRYMAN', lamellar='THE LINESMAN', gateplate='THE GATE GUARD', parade='THE MOURNER', overburden='THE OVERBURDEN',
+    dunt='DUNT', clinker='CLINKER', haul='HAUL', cairn='CAIRN', lode='LODE', pebble='PEBBLE', hobnail='HOBNAIL', scarp='SCARP', halfmend='HALFMEND', ram='THE RAM', portcullis='PORTCULLIS', quarry='THE QUARRYMAN', lamellar='THE LINESMAN', gateplate='THE GATE GUARD', parade='THE MOURNER', overburden='THE OVERBURDEN', sledge='SLEDGE', tong='TONG', tamp='TAMP', windlass='WINDLASS', goad='GOAD', rove='ROVE', slice='SLICE', puff='PUFF', chip='CHIP', grit='GRIT', lintel='LINTEL', snuff='SNUFF', gantry='GANTRY', bedrock='BEDROCK',
     meridian='QUEEN MERIDIAN', sterling='PRINCE STERLING', nacre='LADY NACRE', sounding='OLD SOUNDING', minnow='MINNOW', oarlock='OARLOCK', dredge='DREDGE', bloat='AUNTIE BLOAT', quaver='QUAVER', balm='SISTER BALM', gar='GAR', mantle='MANTLE', thermidor='SIR THERMIDOR', mallet='MALLET', filament='FILAMENT', lamplighter='THE LAMPLIGHTER', undertow='THE UNDERTOW')
-SCALE = dict(comber=1.3, uncle=1.25, vellum=1.2, pobble=1.2, burr=1.2, wager=1.5, mewler=1.4, retort=1.25, coldsnap=1.3, scoria=1.2, gristmill=1.15)      # some are small beside the others
+SCALE = dict(bedrock=.42, comber=1.3, uncle=1.25, vellum=1.2, pobble=1.2, burr=1.2, wager=1.5, mewler=1.4, retort=1.25, coldsnap=1.3, scoria=1.2, gristmill=1.15)      # some are small beside the others
 NEXT = PLACES[(PLACES.index(PART) + 1) % len(PLACES)]; WARM = (1., .72, .42); COLD = (.55, .64, .9); spots = []; LIT = []      # who's there; the light on them, and on Link
 def text(r, side, at, mid, y, s, size):
     """middled; on the wall to the right as one walks in, it runs the other way"""

@@ -78,9 +78,11 @@ def maul(b, p, q, bone, size=(9, 9, 15), r=1.9, face_='black', rock_=None, wraps
         for s in (-1, 1): bar(b, q + x * s * L * .60, q + x * s * L, h * 1.8, dp * 1.8, bone, face_, d, (4, 1), end=1.16); 
         if cap: bar(b, q + d * h * .7, q + d * h * 1.05, dp * 1.2, dp * 1.2, bone, 'sheet', x)
 # ---------------------------------------------------------------- how they move: slowly, and then not
-def moves(T, last='smash', weight=1., talk=False, idle=None, walk=None, frames=(120, 44, 48), hand=(0, 0, 0), still='', over=None, stance=None, size=1., drop=0., go=True, tilt=True, say=1., hold_=None):
+def moves(T, last='smash', weight=1., talk=False, idle=None, walk=None, frames=(120, 44, 48), hand=(0, 0, 0), still='', over=None, stance=None, size=1., drop=0., go=True, tilt=True, say=1., hold_=None, alone=False):
+    """idle: what's added to standing there, or instead of it if alone, and then it can shift the whole body as well"""
     b = T.b; lighten(b); b.P = [p * size for p in b.P]; b.at = {k: v * size for k, v in b.at.items()}; base = add(dict(handR=(6, 0, 24), armR=(0, 0, -5)) if 'R' in still and tilt else {}, stance or {}); L = lunge; st = over or {}
     def f_idle(t):
+        if alone: return idle(t)
         q = {'chest': (2 + 1.8 * W(t, 2), 0, .8 * W(t)), 'neck': (1 - 1.2 * W(t, 2, .08), 0, 0), 'head': snap(t, [(0, (0, 0, 0)), (.20, (3, 20, 3)), (.46, (4, -18, -3)), (.74, (0, 0, 0))]), 'jaw': (1.5 + 1.5 * W(t, 2, .2), 0, 0), 'armL': (1.5 * W(t, 2, .1), 0, 1.6 + 1.6 * W(t, 2)), 'armR': (1.5 * W(t, 2, .1), 0, -1.6 - 1.6 * W(t, 2)), 'foreL': (-1.5 * W(t, 2, .05), 0, 0), 'foreR': (-1.5 * W(t, 2, .05), 0, 0)}; return add(q, idle(t)) if idle else q
     def f_walk(t):
         l, a = .12 if 'L' in still else 1, .12 if 'R' in still else 1; q = add(step(t, 21, knee=1.25), {'hips': (0, 7 * W(t), 4.5 * W(t)), 'chest': (7 + 2 * W(t, 2, .1), -11 * W(t), -6.5 * W(t)), 'neck': (-2, 0, 0), 'head': (-3 + 2 * W(t, 2, .15), 5 * W(t), 2.5 * W(t)), 'armL': (-4 + 20 * W(t) * l, 0, 5), 'armR': (-4 - 20 * W(t) * a, 0, -5), 'foreL': (-12 * (l == 1) + 6 * W(t, 1, -.1) * l, 0, 0), 'foreR': (-12 * (a == 1) - 6 * W(t, 1, -.1) * a, 0, 0)}); return add(q, walk(t)) if walk else q, (0, 2.4 * abs(W(t)) - 1.2, 0)

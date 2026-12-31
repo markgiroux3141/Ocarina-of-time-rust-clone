@@ -59,6 +59,11 @@ def blanket(sleeper=True):
                 p = [q[k] for k in tr]; F.append([a * m + b for a, b in p]); U.append([(X[a, b] / 60, (Z[a, b]) / 60) for a, b in p])
     return [(V.reshape(-1, 3), N.reshape(-1, 3), np.array(F), np.array(U), 'sheet', (1.9, 1.45, 1.35))]
 def ring_glow(): return [m for a in (0, np.pi / 2) for m in card((0, 11, 0), 7, 13, a, 'flame')]
+def burning():
+    """the candles' flame, a model that is nothing but a fire: the game draws it, and it burns by itself"""
+    if 'flame' in MODELS: return
+    p = os.path.join(WORLD, 'models', 'flame'); os.makedirs(os.path.join(p, 'textures'), exist_ok=True); MODELS['flame'] = 1
+    json.dump(dict(name='', axes='x east, y north, z up', cameras=[], materials=[], objects=[], surfaces=['stone'], start=[0, 0, 0], problems=[], rim=[0., 0.], theme='shadow_temple', flames=[dict(at=[0, 0, -2], high=15, wide=7.5)]), open(os.path.join(p, 'level.json'), 'w')); json.dump(dict(about='Written by workshop/gullet. This file only gives its name: building it in the editor replaces the model by a box.', theme='shadow_temple', parts=[dict(box=[4, 4, 4], material='shadow_temple:wall')]), open(p + '.json', 'w'), indent=1)
 def extra(o, aside):
     """the first place's face and throat"""
     fm, fi = aside

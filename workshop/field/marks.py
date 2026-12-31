@@ -28,6 +28,22 @@ def borrow(o, path, pre, names, at=(0, 0, 0), turn=0., size=1., mid=(0, 0, 0), s
         o.objs[pre + q['name']] = dict(name=pre + q['name'], verts=[np.stack([V[:, 0], -V[:, 2], V[:, 1]], -1).round(2)], tris=[np.array(q['tris'], int).reshape(-1, 3)], uvs=[np.array(q['uvs'], float).reshape(-1, 3, 2)], colors=[np.array(q['colors'], int).reshape(-1, 3)], material=[mt], surface=[sf], n=len(V), **({} if dr else {'render': False}))
 def pool(n): return os.path.join(ROOT, 'out', 'worlds', 'buildings', 'places', n, 'model')
 def gy(x, z): return float(ground(x, z))
+NET = []          # the ground's own points and triangles, once it's made
+def on(x, z, r=0.):
+    """how high the ground really is there, on its triangles, which lie beside what `ground` says by up to 30; r: the lowest that far round it, so that nothing's foot is in the air"""
+    from rays import Rays
+    x, z = np.asarray(x, float), np.asarray(z, float); y = ground(x, z)
+    if not NET or not len(x): return y
+    R = Rays(NET[0][NET[1]]); o = np.full(x.shape, np.inf)
+    for a, b in ((0, 0), *([(1, 0), (-1, 0), (0, 1), (0, -1), (.7, .7), (-.7, .7), (.7, -.7), (-.7, -.7)] if r else [])): t = R.far(np.stack([x + a * r, 0 * x + 12000., z + b * r], 1), [0, -1., 0], 20000.); o = np.minimum(o, np.where(t < 19999, 12000 - t, y))
+    return o
+def settle(o, names):
+    """what grew round the pit when it stood alone, let down on to the field's ground wherever it would hang over it"""
+    from scipy.sparse import coo_matrix; from scipy.sparse.csgraph import connected_components
+    for n in names:
+        if n not in o.objs: continue
+        q = o.objs[n]; V, F = np.concatenate(q['verts']), np.concatenate(q['tris']); c = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), (len(V),) * 2), directed=False)[1]; m = c.max() + 1; k = np.bincount(c, minlength=m); low = np.full(m, np.inf); np.minimum.at(low, c, V[:, 2]); x, z = np.bincount(c, V[:, 0]) / k, -np.bincount(c, V[:, 1]) / k
+        d = low - on(x, z, 24.); d = np.where((d > -1.5) & (d < 45), d + 1.5, 0); V[:, 2] -= d[c]; q['verts'] = [V.round(3)]; print('  let down:', n, int((d > 3).sum()))
 # ---------------------------------------------------------------- trees
 def small_tree(*a): import makers; return makers.small_tree(*a)
 def tint(ms, c): return [(V, N, F, U, m, np.asarray(t) * np.array(c)) for V, N, F, U, m, t in ms]
@@ -45,17 +61,18 @@ def pine(seed):
     for i, (y, r, h) in enumerate(((40, 92, 130), (112, 72, 120), (180, 50, 120))): o += tint(tube([(0, y, 0), (0, y + h * .5, 0), (0, y + h, 0)], [r, r * .52, 1.], 8, 'crown', (3, 90.), caps=False), (.50, .72, .68))
     return o
 def trees(o):
-    free = lambda x, z, w=130: (road_d(x, z) > w) & (along(x, z, [STREAM] + ([SPRING] if STEPS else [])) > 150) & (np.hypot(x, z) > 5050) & (True if SEAT is None else seat.out(x, z, SEAT) > 800)
+    free = lambda x, z, w=130: (road_d(x, z) > w) & (along(x, z, [STREAM] + ([SPRING] if STEPS else [])) > 150) & (np.hypot(x, z) > 5050) & (True if SEAT is None else seat.out(x, z, SEAT) > 800) & (True if NORTH_ is None else NORTH_.free(x, z))
     kinds = [named([m for part in small_tree(i + 1, int(i % 4 == 3)) for m in part]) for i in range(8)]; pines = [named(pine(i)) for i in range(3)]; ms = []
     def plant(P, K, lo, hi, seed, c=(1, 1, 1)):
-        g = r_(seed); y = ground(P[:, 0], P[:, 1]) if len(P) else []
+        g = r_(seed); P = np.asarray(P).reshape(-1, 2); y = on(P[:, 0], P[:, 1], 70.) if len(P) else np.zeros(0)
+        if len(P): k = on(P[:, 0], P[:, 1]) - y < 95; P, y = P[k], y[k]; print('  too steep for a tree:', int((~k).sum()))
         for i, ((x, z), h) in enumerate(zip(P, y)): ms.extend(tint(move(K[i % len(K)], (x, h - 8, z), g.uniform(0, 6.28), g.uniform(lo, hi)), np.array(c) * g.uniform(.88, 1.08)))
     clump = lambda x, z: noise(np.stack([x, 0 * x, z], -1), 1900, 2, 130)
     plant(spots(230, 1, lambda x, z: free(x, z) & (edge_d(x, z) > 250) & (clump(x, z) > .45) & (kind(x, z, 'desert') < .6), 270), kinds, 1.6, 2.3, 2); plant(spots(620, 3, lambda x, z: free(x, z, 210) & (kind(x, z, 'wood') > .5) & (edge_d(x, z) < 450) & (edge_d(x, z) > -3900), 330), kinds, 3.0, 4.6, 4, (.72, .86, .74))
     plant(spots(260, 5, lambda x, z: free(x, z, 160) & (kind(x, z, 'peaks') > .5) & (edge_d(x, z) < 900) & (edge_d(x, z) > -1500), 250), pines, 1.8, 2.9, 6); plant(spots(90, 7, lambda x, z: free(x, z, 160) & (kind(x, z, 'ridge') + kind(x, z, 'downs') > .6) & (edge_d(x, z) < 300) & (edge_d(x, z) > -1700), 300), kinds, 1.8, 3., 8)
     dead = [named([m for m in small_tree(i + 20, 0)[0]]) for i in range(3)]; plant(spots(70, 9, lambda x, z: free(x, z, 110) & (kind(x, z, 'marsh') > .5) & (edge_d(x, z) < 1300) & (edge_d(x, z) > -2300), 210), dead, 1.8, 3.2, 10, (.8, .8, .8)); put(o, 'field_trees', ms)
 def grass(o):
-    g = r_(21); w = np.concatenate(ROADS)[:, :2]; q = w[g.integers(0, len(w), 9000)] + g.normal(0, 420, (9000, 2)); x, z = q.T; k = (np.hypot(x, z) > 4900) & (road_d(x, z) > 14) & (edge_d(x, z) > -300) & (kind(x, z, 'desert') * sm(2600, 0, edge_d(x, z)) < .5) & (along(x, z, [STREAM]) > 60) & (True if SEAT is None else seat.out(x, z, SEAT) > 12); x, z = x[k], z[k]; y = ground(x, z); m = noise(np.stack([x, 0 * x, z], -1), 700, 2, 190)
+    g = r_(21); w = np.concatenate(ROADS)[:, :2]; q = w[g.integers(0, len(w), 9000)] + g.normal(0, 420, (9000, 2)); x, z = q.T; k = (np.hypot(x, z) > 4900) & (road_d(x, z) > 14) & (edge_d(x, z) > -300) & (kind(x, z, 'desert') * sm(2600, 0, edge_d(x, z)) < .5) & (along(x, z, [STREAM]) > 60) & (True if SEAT is None else seat.out(x, z, SEAT) > 12) & (True if NORTH_ is None else NORTH_.free(x, z, -250)); x, z = x[k], z[k]; y = on(x, z, 26.); m = noise(np.stack([x, 0 * x, z], -1), 700, 2, 190)
     if SEAT is not None: m = np.where(seat.out(x, z, SEAT) + 300 * m < 1300, .5, m)          # no flowers near the town
     for name, ok, w_h in (('u_tall', m > .3, (56, 36)), ('u_tuft', (m <= .3) & (m > -.6), (46, 28)), ('u_poppy', m < -.95, (46, 30)), ('u_daisy', (m <= -.6) & (m >= -.95), (46, 30))):
         P = np.stack([x, y, z], 1)[ok]; a = g.uniform(0, np.pi, len(P)); V, F, U = [], [], []
@@ -106,7 +123,8 @@ def town(o, x, z, turn):
     """in the outlines where it isn't built: any town, on a hill"""
     y = gy(x, z); borrow(o, pool('city'), 'c_', lambda n: n.startswith(('castle', 'manor', 'temple', 'townhall', 'wall')) and 'solid' not in n, (x, y - 14, z), turn, 2.1, (0, 0, 0), False)
 def hall(o, V):
-    """the first house of the mountains, where the road leaves the field"""
+    """the first house of the mountains, where the road leaves the field; in the Steps the Tor's gate stands there instead"""
+    if NORTH_ is not None: return north.put(o, NORTH_)
     a, b = ROADS[1][-1][:2], ROADS[1][-9][:2]; d = (b - a) / np.hypot(*(b - a)); n = np.array([-d[1], d[0]]); p = b + n * 430; borrow(o, pool('mountain'), 'm_', lambda q: q.startswith('hall') and 'solid' not in q, (p[0], gy(*p) - 6, p[1]), np.degrees(np.arctan2(-n[0], -n[1])), 1.25, (0, 0, -540), False)
 def water(o):
     """the river, what it does at a step, the spring under the lower one, the sea"""

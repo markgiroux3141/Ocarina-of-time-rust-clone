@@ -2,7 +2,7 @@
 
 python workshop/look.py WORLD[/PLACE] OUT.png VIEW...        (WORLD: a name, or a path)
 VIEW: spawn, or x,y,z,facing [:updates [:pad [:from [:towards]]]]; 20 updates a second. pad: held in turn, u40,n5,a2
-(u d l r the stick, a b z, s for R, n nothing). from, towards: x,y,z of a camera of its own.
+(u d l r the stick, a b z, s for R, n nothing); the picture's taken when it ends, so leave it out to only wait. from, towards: x,y,z of a camera of its own.
 For example: python workshop/look.py gullet/supper s.png start:112 table:60::-200,420,-80:60,60,900"""
 import os, subprocess, sys
 from PIL import Image
@@ -16,7 +16,7 @@ if not path: world, _, place = sys.argv[1].rpartition('/'); path = find(world) o
 def start(i, v):
     at, after, pad, frm, to = (v.split(':') + [''] * 5)[:5]; d = os.path.join(keep, str(i)); os.makedirs(d, exist_ok=True); p = os.path.join(d, 'p.png')
     if os.path.exists(p): os.remove(p)
-    a = [kit, 'play', path] + (['--place', place] if place else []) + ['--at' if ',' in at else '--spawn', at, '--after', after or '60', '--picture', p] + (['--pad', pad] if pad else []) + (['--from', frm, '--towards', to] if frm else [])
+    a = [kit, 'play', path] + (['--place', place] if place else []) + ['--at' if ',' in at else '--spawn', at, '--after', after or '60', '--picture', p] + (['--pad', pad] if pad else []) + (['--from=' + frm, '--towards=' + to] if frm else [])
     return p, v, subprocess.Popen(a, cwd=ROOT, stdout=open(os.path.join(d, 'log.txt'), 'w'), stderr=subprocess.STDOUT, env={**os.environ, 'OOT_DATA_DIR': os.path.join(ROOT, 'out', env['DATA_NAME']), 'OOT_SAVE_DIR': d}), d
 views = sys.argv[3:]; done = []; bad = 0
 for j in range(0, len(views), 6):       # six games at a time

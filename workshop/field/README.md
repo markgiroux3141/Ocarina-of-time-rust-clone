@@ -32,6 +32,12 @@ What's walked on there is coarser than what's seen (`firm`), and the pit's house
 
 The names, and where everything lies but the pit, its gate, its river and the stone ring, are proposals.
 
+## The Tor in the Steps
+
+The north road ends at a stone gate, and behind it lies all of [the Hold](../hold/BACKLOG.md): the mile, the shelf, the snow, the Grin and the city. One walks there and back. `--spawn mountains` starts on the road before the gate, `tor` just out of it.
+
+The Hold's places are copied from `out/worlds/hold` as they were last made, so after changing one of them: `python workshop/make.py field steps things`. Where a script there has the name of another one here, it's brought in as `hold_...`.
+
 | File | What |
 |---|---|
 | `lands.py` | The three outlines, roads, rivers and neighbours, and `ground(x, z)`, how high it is anywhere |
@@ -39,5 +45,7 @@ The names, and where everything lies but the pit, its gate, its river and the st
 | `coat.py` | The ground's two pictures: a finer one for the field, a coarser one for the rest |
 | `marks.py` | Landmarks, trees, grass and water |
 | `seat.py` | Ringstead in the field: the land that comes down to it, the ground's picture going over into the field's, its people and doors, the weather |
+| `north.py` | The Tor: the hill cut for the tunnel, the gate (painted by `workshop/hold/fieldgate.py`), the Hold's places, and the Grin on the mountain |
+| `grin.py` | The Grin as one picture, from straight ahead |
 | `place.py` | Puts it together. `sees` and `haze` in its place.json are what lets one see 32,000 far |
 | `map.py` | The maps |

@@ -91,6 +91,7 @@ def read(path):
         v = np.array(o['verts'], float).reshape(-1, 3); v = np.stack([v[:, 0], v[:, 2], -v[:, 1]], -1); t = np.array(o['tris'], int).reshape(-1, 3); m = np.array(o['material'], int)
         if o.get('render', True) is False: continue
         k = m >= 0; V.append(v[t[k]]); two.append(np.array([M[q]['cull'] == 'none' for q in m[k]], bool)); thin.append(np.array([M[q]['alpha'] != 'opaque' for q in m[k]], bool)); who.append(np.full(k.sum(), i))
+    if not V: return np.zeros((0, 3, 3)), np.zeros((0, 3)), np.zeros(0, bool), np.zeros(0, bool), np.zeros(0, int), []          # nothing but flames
     V, two, thin, who = map(np.concatenate, (V, two, thin, who)); N = np.cross(V[:, 1] - V[:, 0], V[:, 2] - V[:, 0]); a = np.linalg.norm(N, axis=1); k = a > 1e-3; return V[k], N[k] / a[k, None], two[k], thin[k], who[k], [o['name'] for o in j['objects']]
 @njit(parallel=True, cache=True)
 def _inside(O, D, V, order, nlo, nhi, left, right, first, count, both):
@@ -243,6 +244,7 @@ if __name__ == '__main__':
         if '--fix' in A:
             a = count(j); k = mend(j)
             if k: json.dump(j, open(p + '.new', 'w')); os.replace(p + '.new', p); print(f'{n}: {k} faces cut, {a} triangles are now {count(j)}, {time.time() - t:.0f} s', flush=True)
+        if not count(j): continue
         o = look(j, near, '--all' in A); bad += len(o)
         if o: print(f'{n}: {len(o)} pairs of things, {sum(x[0] for x in o):.0f} square units')
         for a, x, y, c, g, k in o[:40]: print(f'   {a:9.0f}  {x} / {y}  at {c[0]:.0f},{c[1]:.0f},{c[2]:.0f}  {g:.2f} apart, {k} faces')

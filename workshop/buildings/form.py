@@ -89,7 +89,9 @@ class Build:
         q = np.linspace(0, 1, 33); mean = float(np.mean(rr(np.radians(np.linspace(-180, 180, 33)), q))); big = float(np.max(rr(np.radians(np.linspace(-180, 180, 33))[:, None] * np.ones((1, 33)), q[None] * np.ones((33, 1)))))
         s.add(Chart(P, (2 * np.pi * (mean + big) / 2 * (a1 - a0) / 360, L), skin, us=np.linspace(0, 1, sides + 1) if us is None else us, vs=at if vs is None else vs, skip=skip, solid=solid, seed=s.r.uniform(0, 1000), **k))
         for e, i, sgn in ((caps[0], 0, -1), (caps[1], m - 1, 1)):
-            if e: s.disc(path[i], sgn * T_[i], lambda a, v=float(i > 0): rr(a, np.full(np.shape(a), v)), cap, A[i], sides, solid=solid, **k)
+            def edge(a, v=float(i > 0), i=i, sgn=sgn):          # as uneven as the skin that ends there
+                a = sgn * a; R = np.broadcast_to(rr(a, np.full(np.shape(a), v)), np.shape(a)); return R + rough(path[i] + (np.cos(a)[..., None] * A[i] + np.sin(a)[..., None] * np.cross(A[i], T_[i])) * R[..., None]) if rough and not turn else R
+            if e: s.disc(path[i], sgn * T_[i], edge, cap, A[i], sides, solid=solid, **k)
         return s
     def disc(s, c, n, r, skin, up=(0, 0, 1), sides=10, solid=None, **k):
         """a flat round end. r: a radius, or a function of the angle"""

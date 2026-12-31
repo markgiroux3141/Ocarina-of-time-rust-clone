@@ -199,7 +199,10 @@ def finish(o):
     o = lift(o); o = np.where(o > .72, .72 + .28 * (1 - np.exp(-(o - .72) / .28)), o); l = (o @ np.array([.3, .59, .11]))[..., None]; o = l + (o - l) * .94; b = gaussian_filter(o, (.7, .7, 0)); o = np.clip(o + .35 * (o - b), 0, 1); c = np.round(o * 31).astype(np.uint8); return (c << 3) | (c >> 2)
 # ---------------------------------------------------------------- the file the game reads
 class Level:
-    def __init__(s, path): s.path = path; shutil.rmtree(path, ignore_errors=True); os.makedirs(os.path.join(path, 'textures')); s.mats, s.names, s.objs, s.surf = [], {}, {}, []
+    def __init__(s, path): s.path = path; shutil.rmtree(path, ignore_errors=True); os.makedirs(os.path.join(path, 'textures')); s.mats, s.names, s.objs, s.surf, s.flames = [], {}, {}, [], []
+    def flame(s, at, high, wide=None, **k):
+        """a fire that burns, its foot at this place, as the game's torches do. tongues: how many beside each other; inner, outer: its colours; kind='smoke', with thick and drift: what rises off something"""
+        s.flames.append(dict(at=[round(float(v), 2) for v in (at[0], -at[2], at[1])], high=round(float(high), 2), **({} if wide is None else {'wide': round(float(wide), 2)}), **({**k, 'drift': [round(float(v), 1) for v in k['drift']]} if 'drift' in k else k)))
     def mat(s, n, im, alpha='opaque', wrap='repeat', opacity=1., two=False, scroll=None):
         """a picture (an array). scroll: how it flows, 256ths of it an update, right and down"""
         if n not in s.names:
@@ -222,5 +225,5 @@ class Level:
             for a in ('verts', 'colors', 'tris', 'uvs', 'material', 'surface'): q[a] = np.concatenate(o[a]).ravel().tolist()
             on = np.concatenate(o['surface']) >= 0; V = np.concatenate(o['verts']); [s.points.add(tuple(p)) for p in V[np.unique(np.concatenate(o['tris'])[on])].round().astype(int)] if on.any() else 0; objs.append(q)
         import flicker
-        d = dict(name=name, axes='x east, y north, z up', cameras=[], materials=s.mats, objects=objs, surfaces=s.surf, start=[start[0], -start[2], start[1]], problems=[], rim=list(rim), **k); n = flicker.mend(d); n and print(f'  {name or os.path.basename(s.path)}: {n} faces lay in one place with others, and give way now', flush=True)
+        d = dict(name=name, axes='x east, y north, z up', cameras=[], materials=s.mats, objects=objs, surfaces=s.surf, start=[start[0], -start[2], start[1]], problems=[], rim=list(rim), **({'flames': s.flames} if s.flames else {}), **k); n = flicker.mend(d); n and print(f'  {name or os.path.basename(s.path)}: {n} faces lay in one place with others, and give way now', flush=True)
         json.dump(d, open(os.path.join(s.path, 'level.json'), 'w')); return s

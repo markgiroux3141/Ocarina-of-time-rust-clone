@@ -33,9 +33,10 @@ LANDS = dict(
     steps=dict(
         title='The Steps', edge=[(-8700, -2000), (-9500, 3000), (-8800, 8000), (-8400, 12300), (-4000, 14300), (1500, 14700), (6500, 13900), (9500, 11200), (9800, 6000), (9000, 1000), (9500, -4000), (8300, -9000), (8800, -13300), (4000, -16000), (-2000, -16600), (-7000, -14900), (-8200, -10500), (-7600, -6000)], sea=UP - SHELF - 170,
         river=[(-900, -18300, 130), (-600, -15500, 130), (-1900, -12500, 130), (-300, -9900, 130), (-900, -7900, 125), (-900, -6100, 120), *FALLS], spring=[(-500, 7350, 70), (-900, 8600, 90), (100, 10300, 100), (-900, 12300, 120), (-500, 15300, 170)],
-        roads=dict(mountains=[*ROUND, (-3500, -7700), (-3900, -9600), (-2700, -12500), (-3000, -15500), (-2500, -18200)], town=[*SOUTH, (1500, 5900), (2400, 6950), (2200, 8600), (2300, 10700), (2850, 12350), (3900, 13150), (4800, 13180), (5080, 12600)], sea=[(2850, 12350), (2350, 13400), (2500, 14900)], east=[(7240, 12110), (8300, 12150), (10600, 11900)], desert=[*WEST, (-4600, 1250), (-7000, 1800), (-10200, 1700)], wood=[*EAST, (4300, 600), (6500, 200), (9900, 700)], marsh=[(2200, 8600), (1200, 9300), (-900, 9400), (-4500, 10300), (-9300, 10400)], ring=NORTH),
+        roads=dict(mountains=[*ROUND, (-3500, -7700), (-3900, -9600), (-2700, -12500), (-2850, -14500), (-2900, -15500), (-2900, -16430)], town=[*SOUTH, (1500, 5900), (2400, 6950), (2200, 8600), (2300, 10700), (2850, 12350), (3900, 13150), (4800, 13180), (5080, 12600)], sea=[(2850, 12350), (2350, 13400), (2500, 14900)], east=[(7240, 12110), (8300, 12150), (10600, 11900)], desert=[*WEST, (-4600, 1250), (-7000, 1800), (-10200, 1700)], wood=[*EAST, (4300, 600), (6500, 200), (9900, 700)], marsh=[(2200, 8600), (1200, 9300), (-900, 9400), (-4500, 10300), (-9300, 10400)], ring=NORTH),
         round=[*[(x, z, 'peaks') for x, z in ((-6500, -19500), (0, -20000), (6500, -19300))], (-11500, -10500, 'ridge'), (12000, -11000, 'ridge'), (-11500, -5500, 'ridge'), (12800, -5500, 'wood'), (12900, 1300, 'wood'), (-12800, 1800, 'desert'), (-12500, 6200, 'desert'), (-12000, 11200, 'marsh'), (13000, 7300, 'downs'), (12700, 12200, 'downs'), (6300, 18000, 'sea'), (0, 18300, 'sea'), (-6500, 17500, 'sea')],
         seat=(5200., 850., 9600.),          # Ringstead itself stands here
+        north=(-2900., 2404., -16430., 0.),          # where its north road goes into the Tor, and which way
         peaks=[(600, -22200, 6700, 4800), (-5200, -20800, 4500, 3900), (6300, -21000, 4900, 3900), (-10500, -17000, 3300, 3400), (11200, -16800, 3100, 3000)],
         marks=dict(town=(5200, 9600, 0), tree=(13000, -200), light=(3700, 18400), belfry=(-11400, 11200), arch=(-13300, 2700, 90))))
 L = LANDS[PART or 'wheel']
@@ -45,6 +46,7 @@ def loop(P, step=160): P = np.array(P, float); n = len(P); return curve(np.conca
 _e = loop(L['edge']); _k = np.hypot(*(_e - np.array(L['edge'][0])).T); EDGE = _e[np.argsort(_k)[:2].min():]; _c = np.hypot(*(EDGE[20:] - EDGE[0]).T).argmin() + 20; EDGE = EDGE[:_c]
 SEAT = np.array(L['seat']) if 'seat' in L else None
 if SEAT is not None: import seat
+import north; NORTH_ = north.Way(*L['north']) if 'north' in L else None
 ROADS = [w_(GATE)] + [w_(p) for p in L['roads'].values()] + (seat.ways(SEAT) if SEAT is not None else [])
 STREAM = curve(L['river'], 90); SPRING = curve(L['spring'], 90) if 'spring' in L else None
 STEPS = 'spring' in L
@@ -87,8 +89,8 @@ def mix_(P, e):
     t = L['marks']['town']; hill = 0 if SEAT is not None else 420 * sm(2300, 1250, np.hypot(x - t[0], z - t[1]))
     return dict(downs=sm(0, 950, e) * (560 + 210 * n1) + 60 * n2 * sm(0, 500, e), ridge=sm(-250, 1700, e) * (1250 + 420 * n1 + 520 * (r2 - .5)), peaks=sm(-300, 900, e) * (330 + 120 * n1) + sm(300, 4200, e) * 2300 * r1 ** 2 + big * sm(0, 1300, e) + 170 * (r2 - .5) * sm(200, 1500, e), wood=sm(0, 800, e) * (210 + 90 * n1) + 280 * sm(900, 4000, e),
         desert=sm(60, 330, e + 90 * n2) * 210 + sm(700, 1900, e) * (620 * sm(.12, .22, m) + 520 * sm(.50, .58, m) + 40 * n2), marsh=-55 * sm(-1700, 0, e) + 26 * n2 + 420 * sm(3300, 5200, e), sea=-(UP - L['sea'] + 480 - (SHELF if STEPS else 0)) * sm(-650, 700, e + 200 * n2), town=60 * sm(0, 1500, e) + hill)
-def ground(x, z):
-    """how high it is there"""
+def ground(x, z, cut=True):
+    """how high it is there. cut: with what's cut out of the hill for the tunnel"""
     x, z = np.broadcast_arrays(np.asarray(x, float), np.asarray(z, float)); shp = x.shape; x, z = x.ravel(), z.ravel(); P = np.stack([x, 0 * x, z], -1); r = np.hypot(x, z); d = rim_d(x, z); way = road_d(x, z); e = -edge_d(x, z)
     y = pit._open(x, z) + 70 * sm(520, 60, np.hypot(x - RING[0], z - RING[1])); out = sm(4600, 6200, r); roll = 190 * noise(P, 3600, 2, 220) + 90 * noise(P, 1250, 2, 221) if not STEPS else 120 * noise(P, 3000, 2, 220) + 50 * noise(P, 1100, 2, 221); y = y + out * roll * sm(-1500, 900, -e) + shelf(x, z, way)
     M = mix_(P, e); gap = .10 + .90 * np.maximum(sm(90, 760, way), sm(1500, 3200, e)); y = y + out * sum(kind(x, z, k) * v * np.where(v > 0, gap if k != 'town' else 1, 1) for k, v in M.items()); y = y - 9 * sm(20, -30, way)
@@ -96,4 +98,6 @@ def ground(x, z):
     y = np.maximum(y, L['sea'] + 60 + 25 * noise(P, 700, 2, 222) - 400 * sm(900, 0, -e))          # no pools where nobody wants them
     def bed(y, line, lv, wide=330):
         q = along(x, z, [line]) + 14 * noise(P, 120, 2, 26); y = np.where(q < wide, np.minimum(y, lv + 3 + np.maximum(y - lv - 3, 0) * sm(0, wide, q)), y); y = np.where((q >= 0) & (q < wide), np.maximum(y, lv + 3), y); return np.where(q < 0, lv + 1 - (46 - 38 * sm(440, 330, d)) * sm(0, -45, q), y)
-    y = bed(y, STREAM, level(x, z)); y = bed(y, SPRING, SPRING_Y) if STEPS else y; y = y if SEAT is None else seat.land_(x, z, y, SEAT); return y.reshape(shp)
+    y = bed(y, STREAM, level(x, z)); y = bed(y, SPRING, SPRING_Y) if STEPS else y; y = y if SEAT is None else seat.land_(x, z, y, SEAT)
+    if NORTH_ is not None: y = NORTH_.hill(x, z, y); y = NORTH_.cut(x, z, y) if cut else y
+    return y.reshape(shp)

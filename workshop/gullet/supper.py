@@ -137,7 +137,7 @@ def write():
     if not clay.VOL: place()
     core.OCC.clear(); begin(); T_h = []; th, fig = maker(T_h); b = dressed(); W_ = table_(); val = lambda **k: {a: float(v) for a, v in k.items()}
     def ground(id_, script, at, m, facing=0, values=None, shape=None): th(id_, 'scripted/ground', at, facing, script=script, model=f'own/{m}', shape=f'own/{shape or m}', scale=1, remembered=False, **({'values': values} if values else {}))
-    model('flame', ring_glow(), (0, 0, 100), lightless=True)
+    burning()
     for i, (x, y, z, s, l) in enumerate(CANDLES):
         if l: fig(f'flame_{i}', 'flame', (x, y + 12.5 * s, z), 0, 'own/flame', scale=1, values=val(size=s))
     # the lid, and those who turn round

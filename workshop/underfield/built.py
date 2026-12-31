@@ -14,11 +14,13 @@ SKY = dict(sun=(.42, .86, .46), light=dict(sky_col=(.84, .92, .95), bounce=(.49,
 WEATHER = dict(village=dict(moss=.20, damp=.5), falls=dict(moss=.38, damp=.75), deep=dict(moss=.22, damp=.6), quarry=dict(moss=0., damp=.3, grime=.7, green=.2), coil=dict(moss=.16, damp=.5), plain=dict(moss=0., damp=.4, green=.3), howe=dict(moss=.08, damp=.45, green=.3), manor=dict(moss=.20, damp=.85, grime=.9, green=.5))
 class Rec:
     """what a Level would be told, kept to tell it later"""
-    def __init__(s): s.mats, s.adds = [], []
+    def __init__(s): s.mats, s.adds, s.flames = [], [], []
+    def flame(s, at, high, wide=None, **k): s.flames.append((at, high, wide, k))
     def mat(s, n, im, alpha='opaque', wrap='repeat', opacity=1., two=False, scroll=None): s.mats.append((n, im, alpha, wrap, opacity, two, scroll))
     def add(s, obj, V, F, UV=None, C=1., mat=None, solid=None): s.adds.append((obj, np.asarray(V, np.float32), np.asarray(F), None if UV is None else np.asarray(UV, np.float32), C, mat, solid))
     def play(s, L, pre=''):
         for n, *k in s.mats: L.mat(pre + n, *k)
+        for at, high, wide, k in getattr(s, 'flames', []): L.flame(at, high, wide, **k)
         for obj, V, F, UV, C, m, solid in s.adds: L.add(pre + obj, V, F, UV, C, pre + m if m else None, solid)
 class Near:
     """what's round a group, only for its light"""

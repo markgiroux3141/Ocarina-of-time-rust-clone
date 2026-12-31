@@ -40,7 +40,7 @@ def patch(i, s, z, y, kind, size, d, painted):
     F = np.array(F); V = V.reshape(-1, 3); f = V[F[0]]; F = F if np.cross(f[1] - f[0], f[2] - f[0])[0] * -s > 0 else F[:, ::-1]; uv = np.stack([(A - p0) / (p1 - p0), 1 - (B - q0) / (q1 - q0)], -1).reshape(-1, 2); return V, F, uv[F], np.clip(sh, 0, 1).reshape(-1, 1).repeat(3, 1), im
 def write():
     begin(); T_h = []; th, fig = maker(T_h); r = np.random.default_rng(9); cz = WL + SH / 2
-    model('flame', ring_glow(), (0, 0, 100), lightless=True)
+    burning()
     for i, (x, y, z, s, lit) in enumerate(CANDLES):
         if lit: fig(f'flame_{i}', 'flame', (x, y + 12.5 * s, z), 0, 'own/flame', scale=1, values=dict(size=float(s)))
     # the nursery

@@ -25,6 +25,7 @@ def net(V, F):
         for i, j in sorted(cKDTree(q).query_pairs(gap)):
             if ok[i]: ok[j] = False
         keep.append(q[ok])
+    if NORTH_ is not None: add(NORTH_.points(), 30)
     for s in (STREAM, SPRING) if STEPS else (STREAM,): add(pit.beside(s, 4), 90); add(pit.beside(s, 80), 140); add(s, 62)
     add(np.concatenate([pit.beside(w, 6) for w in ROADS]), 260)
     if STEPS:

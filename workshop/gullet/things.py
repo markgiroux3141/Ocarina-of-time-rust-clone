@@ -2,7 +2,7 @@
 from base import *
 def write():
     begin(); T_h = []; r = np.random.default_rng(5); th, fig = maker(T_h)
-    model('flame', ring_glow(), (0, 0, 100), lightless=True)
+    burning()
     for i, (x, y, z, s, lit) in enumerate(CANDLES):
         if lit: fig(f'flame_{i}', 'flame', (x, y + 12.5 * s, z), 0, 'own/flame', scale=1, values=dict(size=float(s)))
     # the landing
