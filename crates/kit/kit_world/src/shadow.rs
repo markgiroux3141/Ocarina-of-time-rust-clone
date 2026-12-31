@@ -113,7 +113,7 @@ fn cmd(bake: &str, m: Mat4, rgb: [u8; 3], alpha: u8) -> DrawCmd {
 pub fn shadow_cmd(bake: &str, m: Mat4, rgb: [u8; 3], alpha: u8) -> DrawCmd {
     let mut sv = SegmentValues::default();
     sv.prim[SEG_COLOR as usize] = Some([rgb[0], rgb[1], rgb[2], alpha]);
-    DrawCmd { mesh: MeshKey::named(keys::bake(bake)), transform: m, bones: Vec::new(), params: DrawParams { segments: Some(sv), ..Default::default() } }
+    DrawCmd { mesh: MeshKey::named(keys::bake(bake)), transform: m, bones: Vec::new(), params: DrawParams { segments: Some(sv), together: true, ..Default::default() } }
 }
 
 /// `func_80033C30` (`z_actor.c`): the circle an actor's own draw puts under `pos` (`En_Heishi1`,

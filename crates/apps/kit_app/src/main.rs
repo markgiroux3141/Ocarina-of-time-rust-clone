@@ -74,6 +74,22 @@ enum Cmd {
         #[arg(long)]
         pack: Option<PathBuf>,
     },
+    /// Measures how long a picture takes in a project's places, one after another, without a window.
+    /// Nothing else should be running. (`python workshop/craft/speed.py` says what's too slow.)
+    Speed {
+        project: PathBuf,
+        /// place or place/spawn; every place without any.
+        places: Vec<String>,
+        /// How many of a place's spawns, if none is given.
+        #[arg(long, default_value_t = 2)]
+        spawns: usize,
+        /// How many pictures at each.
+        #[arg(long, default_value_t = 90)]
+        frames: usize,
+        /// Without smaller copies of its pictures for afar.
+        #[arg(long)]
+        sharp: bool,
+    },
     /// Plays a project. It follows your changes to the files as it runs.
     Play(Play),
 }
@@ -107,6 +123,9 @@ struct Play {
     carry_on: bool,
     #[arg(long)]
     no_audio: bool,
+    /// The world's own pictures sharp however far off, as the original's: they glitter (F7 in the game).
+    #[arg(long)]
+    sharp: bool,
     #[arg(long, default_value_t = 960)]
     width: u32,
     #[arg(long, default_value_t = 720)]
@@ -196,6 +215,17 @@ fn main() -> Result<()> {
             let looks = kit_app::looks::make(&folder, pack.as_deref(), |n, all| println!("{n}/{all}"))?;
             println!("{} looks.", looks.made.iter().filter(|m| m.nothing.is_none()).count());
         }
+        Cmd::Speed { project, places, spawns, frames, sharp } => {
+            ensure!(frames > 0 && spawns > 0, "--frames and --spawns want at least 1");
+            let starts = kit_app::speed::starts(&Project::read(&project)?, &places, spawns)?;
+            let gpu = eng_render::headless_device()?;
+            let saves = std::env::temp_dir().join("kit_speed");
+            println!("place spawn first game game_slow drawing drawing_slow all all_slow (ms)");
+            for at in &starts {
+                let s = kit_app::speed::measure(&gpu, &project, &saves, at, !sharp, frames)?;
+                println!("{} {} {:.0} {:.1} {:.1} {:.1} {:.1} {:.1} {:.1}", s.place, s.spawn, s.first, s.game.middle, s.game.slow, s.drawing.middle, s.drawing.slow, s.all.middle, s.all.slow);
+            }
+        }
         Cmd::Play(o) => {
             let at = match o.at[..] {
                 [] => None,
@@ -217,10 +247,10 @@ fn main() -> Result<()> {
                         (&[x, y, z], &[a, b, c]) => Some((Vec3::new(x, y, z), Vec3::new(a, b, c))),
                         _ => anyhow::bail!("--from and --towards want x,y,z"),
                     };
-                    kit_app::picture(start, &pad, view, &to)?;
+                    kit_app::picture(start, &pad, view, !o.sharp, &to)?;
                     println!("{}", to.display());
                 }
-                None => kit_app::window::run(start, !o.no_audio, (o.width, o.height))?,
+                None => kit_app::window::run(start, !o.no_audio, !o.sharp, (o.width, o.height))?,
             }
         }
     }

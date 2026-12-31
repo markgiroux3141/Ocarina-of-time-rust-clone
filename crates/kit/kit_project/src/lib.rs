@@ -127,6 +127,9 @@ pub struct Place {
     /// Too hot to stay in without the red tunic.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hot: Option<bool>,
+    /// The view wavers in the heat, as in the original's hot places, but Link can stay.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shimmers: Option<bool>,
     /// The sky is drawn.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sky: Option<bool>,

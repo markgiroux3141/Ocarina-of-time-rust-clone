@@ -1,4 +1,5 @@
-//! wgpu renderer for `eng_gfx` draw lists: CPU skinning of flex-bound vertices, per-material
+//! wgpu renderer for `eng_gfx` draw lists: posing (the original's flex-bound vertices on the
+//! processor, a world's own creatures and copies on the card: `model::Posing`), per-material
 //! colour-combiner uniforms, pipeline variants for the RDP render modes, and an offscreen
 //! target that can be shown in a UI or read back to an image.
 //!
@@ -6,6 +7,7 @@
 //! - `view`: the camera, lights and fog a frame is drawn with.
 //! - `pipelines`: vertex formats and the render-mode pipeline and sampler caches.
 //! - `materials`: material uniforms (combiner selectors, colours, dynamic-segment values).
+//! - `mips`: smaller copies of a world's own pictures for afar.
 //! - `model`: uploaded meshes (`GpuModel`), posing and per-frame segment values.
 //! - `passes`: recording a frame (the 3D, the letterbox, the orthographic overlay).
 //! - `lists`: drawing submitted OPA/XLU lists, with the mesh cache.
@@ -20,6 +22,7 @@ use eng_gfx::texture::WrapMode;
 mod device;
 mod lists;
 mod materials;
+mod mips;
 mod model;
 mod passes;
 mod pipelines;
@@ -60,10 +63,15 @@ pub struct Renderer {
     pub(crate) material_layout: wgpu::BindGroupLayout,
     pub(crate) texture_layout: wgpu::BindGroupLayout,
     pub(crate) pipeline_layout: wgpu::PipelineLayout,
+    /// For `Moves::Bones`: the same, and the bones.
+    pub(crate) bones_layout: wgpu::BindGroupLayout,
+    pub(crate) bones_pipeline_layout: wgpu::PipelineLayout,
     pub(crate) line_pipeline_depth: wgpu::RenderPipeline,
     pub(crate) line_pipeline_overlay: wgpu::RenderPipeline,
     pub(crate) pipelines: HashMap<PipelineKey, wgpu::RenderPipeline>,
-    pub(crate) samplers: HashMap<(WrapMode, WrapMode, bool), wgpu::Sampler>,
+    pub(crate) samplers: HashMap<(WrapMode, WrapMode, bool, bool), wgpu::Sampler>,
+    /// Whether a world's own pictures get smaller copies for afar (`mips`): meshes uploaded from now on.
+    pub smooth_afar: bool,
     pub(crate) white: wgpu::TextureView,
     pub(crate) probe: probe::DepthProbe,
     pub(crate) vis_mono: vis_mono::VisMono,

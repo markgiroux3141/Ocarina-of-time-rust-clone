@@ -1797,10 +1797,15 @@ impl PlayState {
             && self.scene_id != SCENE_CASTLE_COURTYARD_GUARDS_DAY
     }
 
-    /// What `func_80057FC4` reads of the current room.
+    /// What this place has that none of the original's has.
+    fn own_place(&self) -> Option<&crate::places::OwnPlace> {
+        self.assets.as_ref()?.own_places.get(&self.scene_id)
+    }
+
+    /// What `func_80057FC4` reads of the current room, and that the place shimmers.
     pub fn cam_room(&self) -> crate::camera::CamRoom {
         let room = self.scene.as_ref().and_then(|s| s.room(self.room_ctx.cur.num));
-        crate::camera::CamRoom { image: room.is_some_and(|r| r.shape == Some(crate::scene::ShapeKind::Image)), behavior_type1: self.room_ctx.cur.behavior_type1, env_type: self.room_ctx.cur.behavior_type2 }
+        crate::camera::CamRoom { image: room.is_some_and(|r| r.shape == Some(crate::scene::ShapeKind::Image)), behavior_type1: self.room_ctx.cur.behavior_type1, env_type: if self.own_place().is_some_and(|p| p.shimmers) { crate::place_model::ROOM_ENV_HOT } else { self.room_ctx.cur.behavior_type2 } }
     }
 
     /// The transforms `DynaPoly_AddBgActorToLookup` reads from each bg actor's `DynaPolyActor`
@@ -2071,6 +2076,10 @@ impl PlayState {
         // Play_Draw's weather before Actor_DrawAll: the bolts (before the rooms in the C) and
         // the rain.
         crate::weather::draw(&self.rain, &self.lightning_bolts, view, out);
+        if let Some(own) = self.own_place() {
+            let here = |f: &&crate::flames::Flame| self.room_ctx.drawn().any(|r| r == f.room as i8);
+            crate::flames::draw(own.flames.iter().filter(here), Mat4::IDENTITY, self.gameplay_frames, view, &mut out.xlu);
+        }
         self.draw_actors(&frame.actors, view, out);
         // The end of Actor_DrawAll: the effects (drawn in the game frame, crate::effect), the Lens
         // of Truth's actors between its mask and its tint (Actor_DrawLensActors), then

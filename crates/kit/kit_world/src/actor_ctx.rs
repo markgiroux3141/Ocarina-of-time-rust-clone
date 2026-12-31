@@ -361,6 +361,10 @@ pub trait ActorImpl: Any {
     fn unseen(&self) -> bool {
         false
     }
+    /// The meshes it's drawn with, if they're large ones: they're made ready before it comes into sight.
+    fn looks(&self) -> Vec<eng_gfx::MeshKey> {
+        Vec::new()
+    }
     /// The bugs are in.
     fn bugs_dug_in(&mut self) {}
     /// Someone on a horse: the horse sets the pose (`horsebackAnimationIdx`, `horsebackAnimFrame`).

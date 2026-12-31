@@ -17,7 +17,7 @@ use std::f32::consts::PI;
 use std::sync::Arc;
 
 use eng_anim::skeleton::Skeleton;
-use eng_collision::dyna::{BG_ACTOR_MAX, DYNA_INTERACT_PLAYER_ON_TOP, DYNA_TRANSFORM_POS};
+use eng_collision::dyna::{BG_ACTOR_MAX, BGCHECK_SCENE, DYNA_INTERACT_PLAYER_ON_TOP, DYNA_TRANSFORM_POS};
 use eng_collision::math3d::Cylinder16;
 use eng_gfx::{DrawCmd, DrawParams, MeshKey};
 use glam::Vec3;
@@ -25,18 +25,21 @@ use kit_project::songs::{NOTES, SONGS};
 use kit_project::{Asset, Condition, Facing, Fact, Kind, OWN, Prefab, REMEMBERED, Setting, Value as Set, nearest};
 use kit_script::{Script, Value};
 use kit_world::actor::{
-    ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_HOSTILE, ACTOR_FLAG_TALK, ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED, ACTOR_FLAG_UPDATE_CULLING_DISABLED, ACTOR_FLAG_UPDATE_DURING_OCARINA, Actor, UPDBGCHECKINFO_FLAG_0, UPDBGCHECKINFO_FLAG_2,
+    ACTOR_FLAG_ATTENTION_ENABLED, ACTOR_FLAG_FRIENDLY, ACTOR_FLAG_HOSTILE, ACTOR_FLAG_TALK, ACTOR_FLAG_TALK_OFFER_AUTO_ACCEPTED, ACTOR_FLAG_UPDATE_CULLING_DISABLED, ACTOR_FLAG_UPDATE_DURING_OCARINA, Actor, BGCHECKFLAG_GROUND, UPDBGCHECKINFO_FLAG_0, UPDBGCHECKINFO_FLAG_2,
 };
 use kit_world::actor_ctx::{ACTORCAT_BG, ACTORCAT_ENEMY, ACTORCAT_NPC, ActorImpl, Handling, PLAYER_STATE1_10, actor_set_player_knockback_small, audio_play_actor_sfx2};
+use kit_world::afar;
 use kit_world::camera::f_atan2f;
 use kit_world::collision_check::*;
 use kit_world::conversation::script_message;
 use kit_world::get_item::{actor_has_parent, offer_get_item_range};
 use kit_world::interface::{DO_ACTION_CHECK, DO_ACTION_CLIMB, DO_ACTION_DROP, DO_ACTION_ENTER, DO_ACTION_GRAB, DO_ACTION_OPEN, DO_ACTION_SPEAK, DO_ACTION_STOP};
+use kit_world::item::rupees_change_by;
 use kit_world::item_names;
 use kit_world::message::*;
-use kit_world::npc::{offer_talk_default, offer_talk_range, process_talk_request};
+use kit_world::npc::{offer_talk, offer_talk_default, offer_talk_range, process_talk_request};
 use kit_world::pack::keys;
+use kit_world::flames::Flame;
 use kit_world::place_model::FADE_SEGMENT;
 use kit_world::play::{DrawOut, PlayState, RenderState, ViewInfo, actor_draw_matrix};
 use kit_world::places::see_through;
@@ -66,6 +69,7 @@ const ANIMATION: Setting = Setting::new("animation", Kind::Asset(Asset::Animatio
 const RADIUS: Setting = Setting::new("radius", Kind::Number(0.0, 1000.0, Some(20.0)), "how wide its body is, which Link can't walk through; 0: it has none");
 const HEIGHT: Setting = Setting::new("height", Kind::Number(0.0, 1000.0, Some(60.0)), "how high its body is");
 const SHADOW: Setting = Setting::new("shadow", Kind::Number(0.0, 500.0, Some(20.0)), "how big its round shadow is");
+const REACH: Setting = Setting::new("reach", Kind::Number(0.0, 1000.0, None), "how near Link has to be to speak to it, for one behind a counter (left out: 50 from its body)");
 const ON_GROUND: Setting = Setting::new("stands", Kind::YesNo(true), "it falls to the ground and stops at walls; no: it stays in the air wherever it's put");
 
 pub static KINDS: [ThingKind; 3] = [
@@ -74,7 +78,7 @@ pub static KINDS: [ThingKind; 3] = [
             name: "scripted/figure",
             about: "someone or something that does what its script says",
             settings: &[
-                SCRIPT, MODEL, ANIMATION, SCALE, RADIUS, HEIGHT, SHADOW, ON_GROUND, PATH, VALUES, REMEMBERED,
+                SCRIPT, MODEL, ANIMATION, SCALE, RADIUS, HEIGHT, SHADOW, ON_GROUND, REACH, PATH, VALUES, REMEMBERED,
             ],
             facts: FACTS,
             acts: &[],
@@ -151,6 +155,9 @@ const BODY_INFO: CollisionCheckInfoInit2 = CollisionCheckInfoInit2 { health: 0, 
 /// From how far it speaks to Link, across and up or down: from anywhere he can be.
 const EARSHOT: (f32, f32) = (30000.0, 30000.0);
 
+/// How high above its feet Link looks when he speaks to somebody tall.
+const AT_HIS_HEIGHT: f32 = 50.0;
+
 /// A heart, as Link's knockback has it.
 const HEART: f32 = 16.0;
 
@@ -163,10 +170,13 @@ enum Model {
         solid: Option<MeshKey>,
         through: Option<MeshKey>,
         scrolls: String,
+        flames: Vec<Flame>,
     },
     /// `file` and `name`, for its animations.
     Jointed {
         mesh: MeshKey,
+        /// Of the world's own: its size, and what's drawn of it from afar.
+        afar: Option<(f32, [MeshKey; afar::LEVELS.len()])>,
         file: String,
         name: String,
         skeleton: Arc<Skeleton>,
@@ -241,6 +251,8 @@ pub struct Scripted {
     pub body: Option<ColliderCylinder>,
     pub bg: u16,
     stands: bool,
+    /// From how far Link can speak to it, if it says so.
+    reach: Option<f32>,
     pub speech: Speech,
     /// Which of the answers, from 1, or 1 for having read it.
     answer: Option<usize>,
@@ -255,6 +267,10 @@ pub struct Scripted {
     note: Option<Note>,
     /// How many songs Link had played when it last listened.
     songs_heard: u32,
+    /// Where it last stood on the ground.
+    stood: Option<Vec3>,
+    /// Counts its updates, from a number of its own.
+    beat: u32,
     /// Its script's `on_start` has been called.
     begun: bool,
     /// What makes it an enemy, if it is one.
@@ -299,6 +315,7 @@ impl Scripted {
             Model::None
         });
         let stands = figure && s.yes("stands");
+        let reach = s.number("reach");
         let shadow = actor.shape_shadow_scale;
         Box::new(Scripted {
             actor,
@@ -311,6 +328,7 @@ impl Scripted {
             body,
             bg,
             stands,
+            reach,
             speech: Speech::Quiet,
             answer: None,
             listening: false,
@@ -320,10 +338,21 @@ impl Scripted {
             lesson: Lesson::None,
             note: None,
             songs_heard: play.msg_ctx.songs_played,
+            stood: None,
+            beat: play.actors.total() as u32,
             begun: false,
             foe,
             thing,
         })
+    }
+
+    /// Where its joint `n` is just now, counted from 1 (`limbIndex`), if its model has bones.
+    fn joint(&self, n: usize) -> Result<Option<Vec3>, String> {
+        let Model::Jointed { skeleton, skel, .. } = &self.model else { return Ok(None) };
+        let bones = skeleton.pose(&eng_anim::anim::JointTable { rot: skel.joint_table.clone(), face: 0 });
+        let bone = n.checked_sub(1).and_then(|i| bones.get(i)).ok_or_else(|| format!("it has {} joints", bones.len()))?;
+        let stands = kit_world::play::actor_draw_matrix(&kit_world::play::RenderState::of(&self.actor));
+        Ok(Some(stands.transform_point3(bone.w_axis.truncate())))
     }
 
     /// What the message box did since the last update, and whether Link wants to talk.
@@ -373,10 +402,20 @@ impl Scripted {
                 let _ = script.start("on_talk");
                 return;
             }
-            let (x, y) = kit_world::target::actor_screen_pos(play.view_proj, &self.actor);
-            if (0..=320).contains(&x) && (0..=240).contains(&y) {
+            // The original asks whether the head's in the picture. Of somebody tall it isn't to who stands before them, so
+            // that a part at Link's own height will do.
+            let mut near = self.actor.focus_pos;
+            near.y = near.y.min(self.actor.world_pos.y + AT_HIS_HEIGHT);
+            let seen = |p: Vec3| {
+                let (p, inv_w) = kit_world::target::project_pos(play.view_proj, p);
+                (p.x * inv_w).abs() <= 1.0 && (p.y * inv_w).abs() <= 1.0
+            };
+            if seen(self.actor.focus_pos) || seen(near) {
                 self.actor.text_id = 0;
-                offer_talk_default(play, &self.actor);
+                match self.reach {
+                    Some(r) => offer_talk(play, &self.actor, r),
+                    None => offer_talk_default(play, &self.actor),
+                };
             }
         }
     }
@@ -596,6 +635,20 @@ impl Scripted {
                 Ok(Value::Nothing)
             }
             // What of it one sees through, from 0 to 1.
+            // The original's people have their eyes and mouths swapped as they draw: each face is a mesh of its own.
+            "look" => {
+                let name = text(a.first(), "a face's name, such as En_Go2/eye1_mouth0")?;
+                let assets = play.assets.as_ref().ok_or("no assets")?;
+                let face = keys::bake(name);
+                if !assets.pack.assets.contains(&face) {
+                    return Err(format!("there's no face \"{name}\""));
+                }
+                if let Model::Jointed { mesh, afar, .. } = &mut self.model {
+                    *mesh = MeshKey::named(face);
+                    *afar = None;
+                }
+                Ok(Value::Nothing)
+            }
             "fade" => {
                 self.seen_through = (number(a.first(), "how much of it there is, from 0 to 1")?.clamp(0.0, 1.0) * 255.0).round() as u8;
                 Ok(Value::Nothing)
@@ -616,7 +669,8 @@ impl Scripted {
             "drop" => {
                 let name = text(a.first(), "something to drop")?;
                 let what = item_names::dropped(name).ok_or_else(|| unknown("thing to drop", name, item_names::names()[2].iter()))?;
-                item_drop_collectible(play, self.actor.world_pos, what);
+                let at = if a.get(1).is_some_and(|v| *v != Value::Nothing) { point(a.get(1))? } else { self.actor.world_pos };
+                item_drop_collectible(play, at, what);
                 Ok(Value::Nothing)
             }
             "remove" => {
@@ -687,7 +741,15 @@ impl Scripted {
                 if whole == self.thing.name {
                     return vector(self.actor.world_pos);
                 }
-                Ok(t.actor.and_then(|h| play.actors.actor(h)).filter(|a| !a.killed).map_or(Value::Nothing, |a| Value::Vector(a.world_pos.to_array())))
+                let Some(h) = t.actor.filter(|&h| play.actors.actor(h).is_some_and(|a| !a.killed)) else { return Ok(Value::Nothing) };
+                // Or one of its joints.
+                if !matches!(a.get(1), None | Some(Value::Nothing)) {
+                    let n = number(a.get(1), "which of its joints, from 1")? as usize;
+                    if let Some(p) = play.actors.downcast::<Scripted>(h).map(|s| s.joint(n)).transpose()?.flatten() {
+                        return vector(p);
+                    }
+                }
+                Ok(play.actors.actor(h).map_or(Value::Nothing, |a| Value::Vector(a.world_pos.to_array())))
             }
             "world_shake" => {
                 let how = number(a.first(), "how hard: 1 to 10")?.clamp(0.0, 40.0);
@@ -764,6 +826,18 @@ impl Scripted {
                 }
                 Ok(Value::YesNo(play.take_own_item(name)))
             }
+            // Counted down as a shop's price is. What's still being counted off isn't there to be spent again.
+            "link_pay" => {
+                let n = number(a.first(), "how many Rupees")?;
+                if n.fract() != 0.0 || !(0.0..=999.0).contains(&n) {
+                    return Err("wants a whole number of Rupees, up to 999".into());
+                }
+                let has = play.save.rupees + play.save.rupee_accumulator.min(0) >= n as i16;
+                if has {
+                    rupees_change_by(&mut play.save, -(n as i16));
+                }
+                Ok(Value::YesNo(has))
+            }
             "link_hurt" => {
                 let hearts = number(a.first(), "how many hearts")?;
                 let yaw = self.actor.yaw_towards_player;
@@ -801,6 +875,11 @@ impl Scripted {
                 wrong.map_or_else(|| Ok(Value::YesNo(play.holds(Some(&c)))), Err)
             }
             // Where its body begins and ends, from its spot: what hangs has it below.
+            // Where one of its joints is just now, for what hangs on it.
+            "joint" => match self.joint(number(a.first(), "which joint, from 1")? as usize)? {
+                Some(p) => vector(p),
+                None => Ok(Value::Nothing),
+            },
             "body" => {
                 let (low, high) = (number(a.first(), "where its body begins")? as i16, number(a.get(1), "where it ends")? as i16);
                 if high <= low {
@@ -878,7 +957,16 @@ impl Scripted {
             }
             "fire" => play.with_ss(|ss| ss.d_fire_spawn(at, Vec3::new(0.0, 1.0, 0.0), Vec3::ZERO, (100.0 * size) as i16, 35, 255, 20, 8)),
             "splash" => play.with_ss(|ss| ss.g_splash_spawn(at, None, None, 0, (500.0 * size) as i16)),
-            _ => return Err(unknown("effect", name, ["dust", "fire", "splash"].iter())),
+            // Off hot iron: they fly up and out, and fall.
+            "sparks" => play.with_ss(|ss| {
+                for _ in 0..(10.0 * size.clamp(0.5, 3.0)) as i32 {
+                    let turn = ss.rand.zero_one() * 2.0 * PI;
+                    let (out, rise) = ((1.5 + 3.5 * ss.rand.zero_one()) * size.sqrt(), (2.5 + 4.0 * ss.rand.zero_one()) * size.sqrt());
+                    let (life, big) = (9 + (8.0 * ss.rand.zero_one()) as i16, (22.0 + 26.0 * ss.rand.zero_one()) * size.sqrt());
+                    ss.func_8002836c(at, Vec3::new(turn.sin() * out, rise, turn.cos() * out), Vec3::new(0.0, -0.75, 0.0), [255, 240, 150, 255], [255, 90, 0, 255], big as i16, -2, life);
+                }
+            }),
+            _ => return Err(unknown("effect", name, ["dust", "fire", "splash", "sparks"].iter())),
         }
         Ok(Value::Nothing)
     }
@@ -982,7 +1070,7 @@ fn model(play: &PlayState, thing: &Thing) -> Result<Model, String> {
     if !assets.pack.assets.contains(&keys::skeleton(file, name)) {
         if let Some(look) = assets.own_looks.get(name).filter(|_| file == OWN) {
             let through = look.through.then(|| MeshKey::named(keys::mesh(OWN, &see_through(name))));
-            return Ok(Model::Own { solid: look.solid.then_some(mesh), through, scrolls: look.scrolls.clone() });
+            return Ok(Model::Own { solid: look.solid.then_some(mesh), through, scrolls: look.scrolls.clone(), flames: look.flames.clone() });
         }
         return Ok(Model::Still(mesh));
     }
@@ -993,7 +1081,8 @@ fn model(play: &PlayState, thing: &Thing) -> Result<Model, String> {
         // One of the world's own stands so by itself.
         _ => (file == OWN).then(|| format!("{name}_idle")).filter(|n| assets.pack.assets.contains(&keys::anim(OWN, n))).and_then(|n| assets.animation(OWN, &n).ok()),
     };
-    Ok(Model::Jointed { mesh, file: file.into(), name: name.into(), skel: SkelAnimeStd::init_flex(skeleton.limbs.len(), anim), skeleton })
+    let afar = assets.creature_sizes.get(name).filter(|_| file == OWN).map(|&size| (size, afar::keys_of(name)));
+    Ok(Model::Jointed { mesh, afar, file: file.into(), name: name.into(), skel: SkelAnimeStd::init_flex(skeleton.limbs.len(), anim), skeleton })
 }
 
 fn number(v: Option<&Value>, what: &str) -> Result<f64, String> {
@@ -1030,6 +1119,14 @@ fn unknown<'a>(what: &str, name: &str, names: impl Iterator<Item = &'a &'a str>)
 }
 
 impl ActorImpl for Scripted {
+    fn looks(&self) -> Vec<MeshKey> {
+        match &self.model {
+            Model::None => Vec::new(),
+            Model::Still(mesh) => vec![mesh.clone()],
+            Model::Jointed { mesh, afar, .. } => std::iter::once(mesh).chain(afar.iter().flat_map(|a| &a.1)).cloned().collect(),
+            Model::Own { solid, through, .. } => solid.iter().chain(through).cloned().collect(),
+        }
+    }
     fn handling(&self) -> Handling {
         Handling { offers: self.button, ..Default::default() }
     }
@@ -1075,16 +1172,27 @@ impl ActorImpl for Scripted {
         {
             self.played |= skel.update();
         }
-        if self.stands {
+        // Nobody can bump into or strike who's further off than this, and the lists only hold some 50: a town can
+        // have more people than that.
+        let near = self.foe.is_some() || self.actor.xz_dist_to_player < 1200.0 + self.actor.col_chk_info.cyl_radius as f32;
+        // Nor does the ground change under who stands still over there: looking for it is most of what a figure costs.
+        // Nor, for the most part, under who stands near by and isn't pushed: looked for now and then, in case
+        // something has moved up to them or away, and not for all of them at once.
+        self.beat = self.beat.wrapping_add(1);
+        let still = self.stood == Some(self.actor.world_pos) && self.actor.speed_xz == 0.0;
+        let left_alone = self.foe.is_none() && self.actor.col_chk_info.displacement == Vec3::ZERO && self.actor.floor_bg_id == BGCHECK_SCENE;
+        let rests = still && (!near || left_alone && !self.beat.is_multiple_of(4));
+        if self.stands && !rests {
             self.foe_pushed();
             self.actor.move_forward();
             let (radius, height) = (self.actor.col_chk_info.cyl_radius as f32, self.actor.col_chk_info.cyl_height as f32);
             self.actor.update_bg_check_info(&play.col, height / 2.0, radius.max(1.0), 0.0, UPDBGCHECKINFO_FLAG_0 | UPDBGCHECKINFO_FLAG_2);
+            self.stood = (self.actor.bg_check_flags & BGCHECKFLAG_GROUND != 0).then_some(self.actor.world_pos);
         }
         // The end that's further from its spot: its head, whether it stands or hangs.
         let (low, tall) = (self.actor.col_chk_info.cyl_y_shift as f32, self.actor.col_chk_info.cyl_height as f32);
         self.actor.set_focus(if -low > low + tall { low } else { low + tall });
-        if let Some(b) = &mut self.body {
+        if let Some(b) = self.body.as_mut().filter(|_| near) {
             b.update(&self.actor);
             if self.foe.as_ref().is_none_or(|f| f.touches()) {
                 play.collision_check_set_oc(&self.actor, 0, b);
@@ -1103,7 +1211,7 @@ impl ActorImpl for Scripted {
         rs.switches = vec![self.shown as u32, self.seen_through as u32];
         rs
     }
-    fn draw(&self, rs: &RenderState, play: &PlayState, _view: &ViewInfo, out: &mut DrawOut) {
+    fn draw(&self, rs: &RenderState, play: &PlayState, view: &ViewInfo, out: &mut DrawOut) {
         if rs.switches.first() != Some(&1) {
             return;
         }
@@ -1111,16 +1219,23 @@ impl ActorImpl for Scripted {
         match &self.model {
             Model::None => {}
             Model::Still(mesh) => out.opa.push(DrawCmd::new(mesh.clone(), at)),
-            Model::Own { solid, through, scrolls } => {
+            Model::Own { solid, through, scrolls, flames } => {
                 let mut v = own_scroll_values(scrolls, play.gameplay_frames);
                 let a = rs.switches.get(1).map_or(255, |&a| a as u8);
                 v.prim[FADE_SEGMENT] = Some([255, 255, 255, a]);
                 let cmd = |mesh: &MeshKey| DrawCmd { params: DrawParams { segments: Some(v.clone()), ..Default::default() }, ..DrawCmd::new(mesh.clone(), at) };
                 out.opa.extend(solid.iter().map(cmd));
                 out.xlu.extend(through.iter().filter(|_| a > 0).map(cmd));
+                if a > 0 {
+                    kit_world::flames::draw(flames.iter(), at, play.gameplay_frames, view, &mut out.xlu);
+                }
             }
-            Model::Jointed { mesh, skeleton, .. } => {
+            Model::Jointed { mesh, afar, skeleton, .. } => {
                 let Some(joints) = &rs.joints else { return };
+                let mesh = afar.as_ref().map_or(mesh, |(size, meshes)| {
+                    let large = size * rs.scale.abs().max_element() / view.eye.distance(at.w_axis.truncate()).max(1.0);
+                    meshes.iter().zip(&afar::LEVELS).rev().find(|(_, l)| large < l.under).map_or(mesh, |(m, _)| m)
+                });
                 out.opa.push(DrawCmd { mesh: mesh.clone(), transform: at, bones: skeleton.pose(joints), params: Default::default() });
             }
         }

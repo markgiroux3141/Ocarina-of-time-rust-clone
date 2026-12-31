@@ -179,6 +179,23 @@ fn a_shopkeeper_talks() {
 }
 
 #[test]
+fn he_pays_what_he_has() {
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("script_pays");
+    let things = json!([{ "id": "keeper", "prefab": "scripted/figure", "at": [0, 0, -100], "settings": { "model": DAMPE, "script": "sells" } }]);
+    // The second time what's still being counted off would do for it, but isn't his any more.
+    let sells = "function on_start(me)\n\twait(3)\n\tif link:pay(30) and not link:pay(30) and link:pay(5) then me:set(\"on\", 1) end\nend\n";
+    let mut s = Session::new(yard(&f, things, &[("sells", sells)])).unwrap();
+    s.play.save.rupees = 40;
+    until(&mut s, "paid", |s| s.play.fact("yard.keeper.on") == 1);
+    until(&mut s, "counted down", |s| s.play.save.rupees == 5);
+    wait(&mut s, 20);
+    assert_eq!(s.play.save.rupees, 5);
+}
+
+#[test]
 fn it_walks_and_is_struck() {
     if no_pack() {
         return;
@@ -398,6 +415,49 @@ fn his_shield_is_leant() {
     eprintln!("straight {straight}, left {left}, right {right}");
     assert!(straight.abs() < 30, "{straight}");
     assert!(left < straight - 10 && right > straight + 10, "{left} {straight} {right}");
+}
+
+/// Whoever stands before somebody three times as tall sees no head, and speaks to them all the same.
+#[test]
+fn one_can_speak_to_a_giant() {
+    if no_pack() {
+        return;
+    }
+    for height in [60, 300] {
+        let f = Folder::new(&format!("tall_{height}"));
+        let things = json!([{ "id": "tall", "prefab": "scripted/figure", "at": [0, 0, -100], "settings": { "script": "tall", "model": DAMPE, "height": height } }]);
+        let mut s = play(&yard(&f, things, &[("tall", "function on_talk(me) me:say(\"Up here.\") end")]));
+        put(&mut s, 0.0, -50.0);
+        wait(&mut s, 20);
+        assert_eq!(s.play.interface_ctx.unk_1f0, kit_world::interface::DO_ACTION_SPEAK, "{height} tall");
+        press(&mut s, BTN_A);
+        until(&mut s, "it answers", |s| s.play.message_state() == TEXT_STATE_EVENT);
+    }
+}
+
+/// Behind a counter: too far off, unless it says from how far. What it drops can come down on his side of it.
+#[test]
+fn one_can_speak_over_a_counter() {
+    use kit_world::interface::DO_ACTION_SPEAK;
+    if no_pack() {
+        return;
+    }
+    let script = "function on_talk(me) me:drop(\"purple_rupee\", me:pos() + vector.create(0, 20, 130)) me:say(\"There.\") end";
+    for (settings, speaks) in [(json!({ "script": "seller", "model": DAMPE }), false), (json!({ "script": "seller", "model": DAMPE, "reach": 150 }), true)] {
+        let f = Folder::new(&format!("counter_{speaks}"));
+        let things = json!([{ "id": "seller", "prefab": "scripted/figure", "at": [0, 0, -100], "settings": settings }]);
+        let mut s = play(&yard(&f, things, &[("seller", script)]));
+        put(&mut s, 0.0, 30.0);
+        wait(&mut s, 20);
+        assert_eq!(s.play.interface_ctx.unk_1f0 == DO_ACTION_SPEAK, speaks);
+        if speaks {
+            press(&mut s, BTN_A);
+            until(&mut s, "it answers", |s| s.play.message_state() == TEXT_STATE_EVENT);
+            press(&mut s, BTN_A);
+            until(&mut s, "it's by his feet", |s| s.play.save.rupees == 50);
+            assert_eq!(s.play.troubles, Vec::<String>::new());
+        }
+    }
 }
 
 #[test]

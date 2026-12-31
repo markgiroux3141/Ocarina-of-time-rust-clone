@@ -15,6 +15,7 @@ use glam::Vec3;
 use kit_project::conversation::original_text;
 use kit_project::{Age, Asset, Board, CLEARED, CREATURE, Catalogue, Color, DEFAULT_SPAWN, Kind, NewGame, OWN, OWN_MODELS, Place, Problem, Project, SCRIPT, Value, nearest, room_of};
 
+use crate::afar;
 use crate::audio::{NA_BGM_NO_MUSIC, NATURE_ID_NONE};
 use crate::creature;
 use crate::env::FAR;
@@ -23,6 +24,7 @@ use crate::item::GetItemEntry;
 use crate::conversation::{TALKED, Talk, line_message, talk_of};
 use crate::object_ctx::{OBJECT_GAMEPLAY_KEEP, OBJECT_LINK_BOY, OBJECT_LINK_CHILD};
 use crate::pack::{GamePack, keys};
+use crate::flames::Flame;
 use crate::place_model::{self, CLOCK_SPEED, Model, ROOM_ENV_HOT};
 use crate::play_scene::{EXIT_NOWHERE, GameAssets};
 use crate::save::SaveContext;
@@ -69,13 +71,25 @@ fn file_of(place: &str) -> String {
 }
 
 /// How a model of the project's own is drawn, where it isn't simply solid and still.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct OwnLook {
     pub solid: bool,
     /// It has parts one sees through: the mesh `see_through` names.
     pub through: bool,
     /// `scene_table::own_scrolls_name` of what flows in it.
     pub scrolls: String,
+    /// What burns or smokes on it.
+    pub flames: Vec<Flame>,
+}
+
+/// What a place of the project's own has that no scene of the original's has.
+#[derive(Debug, Clone, Default)]
+pub struct OwnPlace {
+    /// Its fires and what smokes.
+    pub flames: Vec<Flame>,
+    /// The view wavers as in the original's hot places (`Camera_UpdateHotRoom`), whether or not Link
+    /// can stay there.
+    pub shimmers: bool,
 }
 
 /// The name of the see-through parts of the project's model `name`.
@@ -168,15 +182,16 @@ impl World {
         let (opa, xlu) = m.rooms.into_iter().flat_map(|r| r.entries).map(|e| (e.opa, e.xlu)).next().unwrap_or_default();
         // What one sees through goes into the other list, and can be faded.
         let through = xlu.map(place_model::fades);
-        let look = OwnLook { solid: opa.is_some(), through: through.is_some(), scrolls: crate::scene_table::own_scrolls_name(&m.scrolls) };
-        ensure!(look.solid || look.through, "there's nothing to see in it");
+        let look = OwnLook { solid: opa.is_some(), through: through.is_some(), scrolls: crate::scene_table::own_scrolls_name(&m.scrolls), flames: m.flames };
+        let burns = !look.flames.is_empty();
+        ensure!(look.solid || look.through || burns, "there's nothing to see in it");
         if let Some(t) = &through {
             self.records.put(&keys::mesh(OWN, &see_through(name)), t)?;
         }
         if let Some(d) = opa.or(through) {
             self.records.put(&keys::mesh(OWN, name), &d)?;
         }
-        if look.through || !m.scrolls.is_empty() {
+        if look.through || burns || !m.scrolls.is_empty() {
             Arc::get_mut(&mut self.assets).context("the tables are in use")?.own_looks.insert(name.into(), look);
         }
         if !m.collision.polys.is_empty() {
@@ -187,9 +202,13 @@ impl World {
 
     /// One of the project's creatures, `own/<name>` as a model is, with its bones; each of its
     /// movements is `own/<name>_<movement>`. Gives back what of it the game can't do.
-    fn add_creature(&self, project: &Project, name: &str) -> Result<Vec<String>> {
+    fn add_creature(&mut self, project: &Project, name: &str) -> Result<Vec<String>> {
         let c = creature::read(&project.folder.join(OWN_MODELS).join(format!("{name}.{CREATURE}")))?;
         self.records.put(&keys::mesh(OWN, name), &c.mesh)?;
+        for (key, mesh) in afar::keys_of(name).iter().zip(&c.afar.meshes) {
+            self.records.put(&key.name, mesh)?;
+        }
+        Arc::get_mut(&mut self.assets).context("the tables are in use")?.creature_sizes.insert(name.into(), c.afar.size);
         self.records.put(&keys::skeleton(OWN, name), &c.skeleton)?;
         for (m, frames) in &c.moves {
             self.records.put(&keys::anim(OWN, &format!("{name}_{m}")), frames)?;
@@ -410,6 +429,10 @@ impl World {
         if pack.contains(&format!("{prefix}{whole}")) {
             return Ok(());
         }
+        // One of the world's own that's nothing but a fire has no mesh.
+        if file == OWN && prefix == "mesh/" && self.assets.own_looks.contains_key(name) {
+            return Ok(());
+        }
         let all: Vec<String> = pack.names(prefix).iter().map(|n| n[prefix.len()..].to_string()).collect();
         // In another file, or spelled otherwise.
         let elsewhere = all.iter().find(|n| n.split_once('/').is_some_and(|(_, n)| n == name)).map(|n| format!("; it's {n}"));
@@ -617,6 +640,8 @@ impl World {
         let t = &mut assets.scenes;
         let scene_id = FIRST_PLACE + t.scenes.len() as u16;
         t.scenes.push(SceneEntry { id: scene_id, file: file_of(id), enum_name: String::new(), draw_config, title_file: String::new() });
+        let own = OwnPlace { flames: model.as_ref().map(|m| m.flames.clone()).unwrap_or_default(), shimmers: place.shimmers == Some(true) };
+        assets.own_places.insert(scene_id, own);
         self.places.push(id.into());
         for (i, Start { name, .. }) in spawns.iter().enumerate() {
             let e = FIRST_ENTRANCE as usize + t.entrances.len();

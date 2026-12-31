@@ -71,6 +71,10 @@ pub struct GameAssets {
     pub scenes: SceneTable,
     /// The project's own models that flow or are seen through, by name (`crate::places`).
     pub own_looks: std::collections::BTreeMap<String, crate::places::OwnLook>,
+    /// The project's own creatures, and how large each is (`afar`).
+    pub creature_sizes: std::collections::BTreeMap<String, f32>,
+    /// What the project's places have of their own, by their ids.
+    pub own_places: std::collections::HashMap<u16, crate::places::OwnPlace>,
     /// Which buttons work in each place (`sRestrictionFlags`' three bytes), by its id.
     pub hud_restrictions: std::collections::HashMap<u16, [u8; 3]>,
     pub actors: ActorTable,
@@ -121,6 +125,8 @@ impl GameAssets {
     pub fn load(pack: GamePack, overlays: Overlays) -> Result<GameAssets> {
         Ok(GameAssets {
             own_looks: Default::default(),
+            creature_sizes: Default::default(),
+            own_places: Default::default(),
             scenes: SceneTable { scenes: vec![], entrances: vec![], ..pack.scene_table()? },
             hud_restrictions: Default::default(),
             actors: pack.actor_table()?,

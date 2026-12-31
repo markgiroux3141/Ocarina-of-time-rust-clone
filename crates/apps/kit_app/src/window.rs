@@ -18,7 +18,7 @@ use crate::session::{Session, Start};
 const LOOK_EVERY: f32 = 0.5;
 
 const KEYS: &str = "WASD stick (Shift walks), Space A, E B, Q target, R shield, J K L I the C buttons, Enter pause\n\
-    F1 collision, F2 this, F5 start again, F8 record a video (F8 again stops), F9 the saved game, F6 copy where Link stands (for place.json), Tab child or adult, Backspace back to the entrance";
+    F1 collision, F2 this, F5 start again, F8 record a video (F8 again stops), F9 the saved game, F6 copy where Link stands (for place.json), F7 smooth or sharp far away, Tab child or adult, Backspace back to the entrance";
 
 struct App {
     device: wgpu::Device,
@@ -39,9 +39,10 @@ struct App {
 }
 
 impl App {
-    fn new(cc: &eframe::CreationContext, session: Session, sound: bool) -> Result<App> {
+    fn new(cc: &eframe::CreationContext, session: Session, sound: bool, smooth_afar: bool) -> Result<App> {
         let (device, queue, render_state) = eng_app::wgpu_state(cc)?;
-        let renderer = Renderer::new(&device, &queue);
+        let mut renderer = Renderer::new(&device, &queue);
+        renderer.smooth_afar = smooth_afar;
         let pack = &session.world.assets.pack;
         let gfx = SceneGfx::new(pack)?;
         let pads = Pads::new(PadConfig::find(&std::env::current_dir()?, "oot.toml")).map_err(|e| log::warn!("no pad: {e:#}")).ok();
@@ -54,6 +55,10 @@ impl App {
         let pressed = |k| ctx.input(|i| i.key_pressed(k));
         self.show_wire ^= pressed(egui::Key::F1);
         self.show_info ^= pressed(egui::Key::F2);
+        if pressed(egui::Key::F7) {
+            self.renderer.smooth_afar ^= true;
+            self.gfx.forget();
+        }
         let r = if pressed(egui::Key::F5) {
             self.session.restart()
         } else if pressed(egui::Key::F9) {
@@ -179,7 +184,7 @@ impl eframe::App for App {
 }
 
 /// Plays a project in a window until it's closed.
-pub fn run(start: Start, sound: bool, size: (u32, u32)) -> Result<()> {
+pub fn run(start: Start, sound: bool, smooth_afar: bool, size: (u32, u32)) -> Result<()> {
     let session = Session::new(start)?;
     for p in session.problems() {
         println!("{p}");
@@ -190,5 +195,5 @@ pub fn run(start: Start, sound: bool, size: (u32, u32)) -> Result<()> {
     let p = session.play.player();
     println!("{}: {} Link in {}", session.project.info.name, if p.adult { "adult" } else { "child" }, session.place());
     let title = session.project.info.name.clone();
-    eng_app::run_window("kit", &title, [size.0 as f32, size.1 as f32], move |cc| App::new(cc, session, sound))
+    eng_app::run_window("kit", &title, [size.0 as f32, size.1 as f32], move |cc| App::new(cc, session, sound, smooth_afar))
 }

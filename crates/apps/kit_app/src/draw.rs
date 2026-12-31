@@ -29,11 +29,13 @@ pub struct SceneGfx {
     wire: Vec<LineVertex>,
     /// The play state's scene change count the wireframe is for.
     wire_for: u32,
+    /// How many things there were when their meshes were last made ready.
+    things: usize,
 }
 
 impl SceneGfx {
     pub fn new(pack: &kit_world::pack::GamePack) -> anyhow::Result<SceneGfx> {
-        Ok(SceneGfx { cache: MeshCache::new(), link: meshes::LinkGfx::load(pack)?, wire: Vec::new(), wire_for: u32::MAX })
+        Ok(SceneGfx { cache: MeshCache::new(), link: meshes::LinkGfx::load(pack)?, wire: Vec::new(), wire_for: u32::MAX, things: 0 })
     }
 
     /// What the kit's own things draw: anything but a place's rooms.
@@ -45,6 +47,7 @@ impl SceneGfx {
     pub fn forget(&mut self) {
         self.cache = MeshCache::new();
         self.wire_for = u32::MAX;
+        self.things = 0;
     }
 }
 
@@ -103,6 +106,12 @@ pub fn draw_frame(r: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, 
     play.draw(frame, &ViewInfo::new(cam.eye(), cam.view()), &mut lists);
     let mut enc = device.create_command_encoder(&Default::default());
     let mut meshes = Meshes { link: &gfx.link, assets: play.assets.as_deref(), scene: play.scene.as_ref() };
+    // While a place opens, not as one looks round in it: a creature takes some 12 ms.
+    if std::mem::replace(&mut gfx.things, play.actors.total()) != play.actors.total() {
+        for key in play.actors.all().into_iter().filter_map(|h| play.actors.get(h)).flat_map(|a| a.looks()) {
+            gfx.cache.ready(r, device, queue, &mut meshes, &key);
+        }
+    }
     r.render_lists(device, queue, &mut enc, target, &lists, &mut gfx.cache, &mut meshes, &cam, &light, &lines, [0.0, 0.0, 0.0, 1.0]);
     queue.submit([enc.finish()]);
     r.read_depth_probes(device)

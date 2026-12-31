@@ -92,6 +92,7 @@ pub mod item_b_heart;
 pub mod item_etcetera;
 pub mod item_inbox;
 pub mod item_shield;
+pub mod embers;
 pub mod lamp;
 pub mod loot;
 pub mod magic_dark;
@@ -115,6 +116,8 @@ pub mod oceff_wipe4;
 pub mod player;
 pub mod reach;
 pub mod scripted;
+pub mod gusts;
+pub mod snowfall;
 pub mod storm;
 
 use dummy_target::DummyTarget;
@@ -204,7 +207,7 @@ pub fn overlays() -> Overlays {
 
 /// What can be placed in a place, in the order the editor lists it.
 pub fn kinds() -> impl Iterator<Item = &'static ThingKind> {
-    let all: [&[ThingKind]; 54] = [
+    let all: [&[ThingKind]; 57] = [
         &obj_switch::KINDS,
         &gate::KINDS,
         &en_box::KINDS,
@@ -257,7 +260,10 @@ pub fn kinds() -> impl Iterator<Item = &'static ThingKind> {
         &item_b_heart::KINDS,
         &en_karebaba::KINDS,
         &scripted::KINDS,
+        &embers::KINDS,
         &lamp::KINDS,
+        &snowfall::KINDS,
+        &gusts::KINDS,
         &storm::KINDS,
     ];
     all.into_iter().flatten()

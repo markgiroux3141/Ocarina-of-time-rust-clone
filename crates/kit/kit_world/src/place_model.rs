@@ -21,6 +21,9 @@
 //! - A material with `"scroll": [u, v]` flows: so many 256ths of its picture an update, right and
 //!   down. Up to eight different ones, on segments 8 to 15 as the original's scenes have theirs.
 //!
+//! - `flames` are its fires and what smokes (`crate::flames`): each `{"at": [x, y, z], "high": 40}`,
+//!   with `wide`, `tongues`, `inner` and `outer` (colours), `room`, and `"kind": "smoke"` with `thick` and `drift`.
+//!
 //! - A place of several rooms has them all here, each object with its `room` (0 left out). Each
 //!   becomes a room of its own with only the textures it uses; their collision is one, as the
 //!   original's scenes have it, and their ponds are only there for whoever is in that room.
@@ -107,6 +110,8 @@ pub struct Model {
     pub plays: Dynamics,
     /// How its flowing materials flow: 256ths of a picture an update, by segment from 8.
     pub scrolls: Vec<[i32; 2]>,
+    /// Its fires and what smokes (`crate::flames`).
+    pub flames: Vec<crate::flames::Flame>,
 }
 
 /// How many ways of flowing a place's materials can have between them (segments 8 to 15).
@@ -173,7 +178,7 @@ pub(crate) fn material(texture: usize, texture2: Option<usize>, wrap_s: WrapMode
         env: [255; 4],
         fog: [0; 4],
         blend_color: [0; 4],
-        geometry_mode: 0,
+        geometry_mode: eng_gfx::G_AFAR,
         othermode_h: 0,
         othermode_l: 0,
         textures: [Some(TextureSlot { image: texture, wrap_s, wrap_t }), texture2.map(|image| TextureSlot { image, wrap_s, wrap_t })],
@@ -487,6 +492,14 @@ pub fn read(dir: &Path) -> Result<Model> {
             collision.polys.len()
         );
     }
+    let flames = crate::flames::read(&j["flames"], game).with_context(|| name.clone())?;
+    // a model that's nothing but a fire is as large as its flames
+    if !lo.is_finite() {
+        for f in &flames {
+            lo = lo.min(f.at - Vec3::new(f.wide, 0.0, f.wide) * 0.5);
+            hi = hi.max(f.at + Vec3::new(f.wide * 0.5, f.high, f.wide * 0.5));
+        }
+    }
     for v in [lo, hi] {
         ensure!(v.abs().max_element() < 32000.0, "{name}: reaches {v}, past the game's 16-bit coordinates");
     }
@@ -550,7 +563,7 @@ pub fn read(dir: &Path) -> Result<Model> {
         [x, y, z] => Vec3::new(*x, *z, -*y),
         _ => Vec3::new(mid.x, y, mid.z),
     };
-    Ok(Model { name, rooms, collision, start: (spawn, -0x8000), triangles, notes, theme, plays, scrolls })
+    Ok(Model { name, rooms, collision, start: (spawn, -0x8000), triangles, notes, theme, plays, scrolls, flames })
 }
 
 /// Connected patches of water triangles (sharing corners): their (x, z) bounds and surface height.

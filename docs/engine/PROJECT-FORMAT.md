@@ -51,6 +51,7 @@ kit play out/worlds/my_world
 | `kit place FOLDER ID --original graveyard` | Adds one of the original's places as it is, with what the kit already has of it ([below](#the-originals-places)) |
 | `kit check FOLDER` | Says what's wrong, by file, with the nearest name when one is misspelled |
 | `kit play FOLDER` | Plays it. `--place`, `--spawn`, `--at x,y,z,facing`, `--child`, `--adult`, `--time 18:30` and `--all-items` start it another way without changing the files; `--spawn` alone also finds one in another place. `--continue` carries on with the saved game |
+| `kit speed FOLDER [PLACE]` | How long a picture takes in its places, with nothing else running (`python workshop/craft/speed.py` says what's too slow) |
 | `kit things` | Says what there is to place, with its settings. `kit things doors` says only the doors |
 | `kit looks FOLDER` | Draws the pictures the editor shows of things into a folder; the editor runs it by itself |
 | `kit find NAME` | The original's models, animations, shapes and sounds with that in their name, for [scripts](SCRIPTS.md) |
@@ -59,7 +60,7 @@ kit play out/worlds/my_world
 he stood. If the ground moved, he moves with it. A file with a mistake in it is named on the screen, and the game
 goes on as it was until you put it right.
 
-F6 copies where Link stands as a line for `spawns`.
+F6 copies where Link stands as a line for `spawns`. F7 turns off the smoothing of what's far away, and on again (`--sharp`: off from the start).
 
 The program lays its files out like the examples here. A file that says the same already keeps the layout you gave it.
 
@@ -119,6 +120,7 @@ The program lays its files out like the examples here. A file that says the same
 | `time_passes` | Time passes here | as `like` |
 | `sees` | How far one sees, up to 32000, for wide country: beyond it nothing is drawn, and the haze begins a fifth of the way there | 12800, with the haze of `like` |
 | `haze` | The colour what's far off fades into, at every hour: `"#93a9c4"` | as `like` |
+| `shimmers` | `true`: the view wavers in the heat, as in the original's hot places, but Link can stay. With `hot` it does anyway | `false` |
 | `spawns` | Where Link can start, by name | one, `start`, where the builder put it |
 | `paths` | Ways to walk, by name: points in order, `"round": [[0, 0, 0], [200, 0, 0], [200, 0, 300]]` | none |
 | `things` | What's placed here ([below](#things)) | nothing |

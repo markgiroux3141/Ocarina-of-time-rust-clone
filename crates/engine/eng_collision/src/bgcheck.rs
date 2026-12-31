@@ -4,7 +4,7 @@
 //!
 //! The game splits a scene into a grid of `StaticLookup` subdivisions, each holding three
 //! linked lists (floor / wall / ceiling) sorted by the polys' lowest vertex. This port uses a
-//! single subdivision covering the whole mesh, built with the same insertion routine
+//! single subdivision covering the whole mesh (which `grid` finds a quicker way through), built with the same insertion routine
 //! (`StaticLookup_AddPolyToSSList`), so polys are visited in the same relative order. The
 //! game's subdivisions overlap by `BGCHECK_SUBDIV_OVERLAP` (50) units, more than any radius
 //! the entity checks use, so a single cell sees the same candidate polys.
@@ -15,6 +15,7 @@ use glam::Vec3;
 pub use crate::dyna::BGCHECK_SCENE;
 use crate::collision::{CollisionHeader, CollisionPoly, VTX_FLAGS_SHIFT};
 use crate::dyna::{Dyna, line_vs_sph};
+use crate::grid::{self, Grid, Reach};
 
 pub const BGCHECK_Y_MIN: f32 = -32000.0;
 pub const BGCHECK_SUBDIV_OVERLAP: f32 = 50.0;
@@ -74,6 +75,8 @@ pub struct CollisionContext {
     floor: Vec<u16>,
     wall: Vec<u16>,
     ceiling: Vec<u16>,
+    /// A quicker way through the three lists, if there's much in them.
+    grid: Option<std::sync::Arc<Grid>>,
     min: Vec3,
     max: Vec3,
     verts: Vec<Vec3>,
@@ -147,6 +150,11 @@ fn check_z_intersect(p: &CollisionPoly, verts: &[Vec3], x: f32, y: f32) -> Optio
     tri_chk_point_para_z(v0, v1, v2, x, y, 300.0, 1.0, n.z).then(|| ((-n.x * x) - (n.y * y) - p.dist as f32) / n.z)
 }
 
+/// How far round a sphere the walls can be that push it: those it's tested against by a unit across.
+fn wall_reach(radius: f32) -> f32 {
+    radius.max(1.0) + 1.0
+}
+
 /// `CollisionPoly_LineVsPoly`.
 fn line_vs_poly(p: &CollisionPoly, verts: &[Vec3], a: Vec3, b: Vec3, one_face: bool, chk_dist: f32) -> Option<Vec3> {
     let n = normal(p);
@@ -175,6 +183,7 @@ impl CollisionContext {
             floor: Vec::new(),
             wall: Vec::new(),
             ceiling: Vec::new(),
+            grid: None,
             verts,
             header,
             dyna: Dyna::default(),
@@ -183,6 +192,7 @@ impl CollisionContext {
         };
         // `StaticLookup_AddPoly`: floor if ny > 0.5, ceiling if ny < -0.8, else wall.
         let snormal = |x: f32| (x * 32767.0) as i16;
+        let mut highs: [Vec<f32>; 3] = Default::default();
         for i in 0..c.header.polys.len() {
             let ny = c.header.polys[i].normal[1];
             let list = if ny > snormal(0.5) {
@@ -192,9 +202,21 @@ impl CollisionContext {
             } else {
                 1
             };
-            c.add_to_list(list, i as u16);
+            c.add_to_list(list, i as u16, &mut highs[list]);
         }
+        let polys: Vec<grid::Poly> = c.header.polys.iter().map(|p| (tri(p, &c.verts), c.min_y(p) as f32)).collect();
+        c.grid = Grid::new([&c.floor, &c.wall, &c.ceiling], &polys).map(std::sync::Arc::new);
         c
+    }
+
+    /// Every search goes through the whole lists from now on, as they're written down: what the quicker way
+    /// is held against.
+    pub fn one_by_one(&mut self) {
+        self.grid = None;
+    }
+
+    fn list(&self, which: usize) -> &[u16] {
+        [&self.floor, &self.wall, &self.ceiling][which]
     }
 
     /// The poly, from the static mesh or the dyna list.
@@ -226,36 +248,23 @@ impl CollisionContext {
         if min < c { min } else { c }
     }
 
-    /// `StaticLookup_AddPolyToSSList`.
-    fn add_to_list(&mut self, which: usize, id: u16) {
+    /// `StaticLookup_AddPolyToSSList`: `id` goes before the first poly that's wholly above its `min_y`.
+    /// `highs`: how high the list's polys up to each start at most, by their lowest vertices, which finds that one
+    /// without going through them all.
+    fn add_to_list(&mut self, which: usize, id: u16, highs: &mut Vec<f32>) {
         let p = *self.spoly(id);
         let y_min = self.min_y(&p) as f32;
-        let above = |s: &CollisionContext, other: u16| {
-            let [a, b, c] = vy(s.spoly(other), &s.verts);
-            y_min < a && y_min < b && y_min < c
-        };
-        let list = match which {
-            0 => &self.floor,
-            1 => &self.wall,
-            _ => &self.ceiling,
-        };
-        let pos = if list.is_empty() || above(self, list[0]) {
-            0
-        } else {
-            let mut at = list.len();
-            for k in 1..list.len() {
-                if above(self, list[k]) {
-                    at = k;
-                    break;
-                }
+        let [a, b, c] = vy(&p, &self.verts);
+        let low = a.min(b).min(c);
+        let pos = highs.partition_point(|&h| h <= y_min);
+        highs.insert(pos, if pos == 0 { low } else { highs[pos - 1].max(low) });
+        for h in &mut highs[pos + 1..] {
+            if *h >= low {
+                break;
             }
-            at
-        };
-        match which {
-            0 => self.floor.insert(pos, id),
-            1 => self.wall.insert(pos, id),
-            _ => self.ceiling.insert(pos, id),
+            *h = low;
         }
+        [&mut self.floor, &mut self.wall, &mut self.ceiling][which].insert(pos, id);
     }
 
     /// `BgCheck_PosInStaticBoundingBox`.
@@ -282,9 +291,25 @@ impl CollisionContext {
 
     /// `BgCheck_RaycastDownStaticList`.
     #[allow(clippy::too_many_arguments)]
-    fn raycast_down_list(&self, list: &[u16], xp: u16, out: &mut Option<PolyId>, pos: Vec3, y_min: f32, chk_dist: f32, ground_chk: bool) -> f32 {
+    fn raycast_down_list(&self, which: usize, xp: u16, out: &mut Option<PolyId>, pos: Vec3, y_min: f32, chk_dist: f32, ground_chk: bool) -> f32 {
+        if let Some(g) = &self.grid
+            && let Some((part, _)) = g.round(which, pos.x, pos.z, chk_dist + 1.0)
+        {
+            let mut found = *out;
+            if let Some(y) = self.raycast_down_part(part.ids(), Some(g), xp, &mut found, pos, y_min, chk_dist, ground_chk) {
+                *out = found;
+                return y;
+            }
+        }
+        self.raycast_down_part(self.list(which), None, xp, out, pos, y_min, chk_dist, ground_chk).unwrap_or(y_min)
+    }
+
+    /// `None`: `part` is only a part of the list (`grid`'s), and the whole one may have ended before a poly
+    /// of it.
+    #[allow(clippy::too_many_arguments)]
+    fn raycast_down_part(&self, part: &[u16], grid: Option<&Grid>, xp: u16, out: &mut Option<PolyId>, pos: Vec3, y_min: f32, chk_dist: f32, ground_chk: bool) -> Option<f32> {
         let mut result = y_min;
-        for &id in list {
+        for &id in part {
             let p = self.spoly(id);
             if xp_test(p, xp) || (ground_chk && p.normal[1] < 0) {
                 continue;
@@ -293,6 +318,9 @@ impl CollisionContext {
             if pos.y < a && pos.y < b && pos.y < c {
                 break;
             }
+            if grid.is_some_and(|g| g.may_have_ended(id, pos.y)) {
+                return None;
+            }
             if let Some(y) = check_y_intersect(p, &self.verts, pos.x, pos.z, chk_dist, 0.0) {
                 if y < pos.y && result < y {
                     result = y;
@@ -300,7 +328,7 @@ impl CollisionContext {
                 }
             }
         }
-        result
+        Some(result)
     }
 
     /// `BgCheck_RaycastDownDynaList`.
@@ -378,14 +406,14 @@ impl CollisionContext {
         let inside_xz = !(pos.x < self.min.x - o || self.max.x + o < pos.x || pos.z < self.min.z - o || self.max.z + o < pos.z);
         if inside_xz && pos.y >= self.min.y - o {
             if down_flags & DOWN_CHECK_FLOORS != 0 {
-                y = self.raycast_down_list(&self.floor, xp, &mut out, pos, y, chk_dist, false);
+                y = self.raycast_down_list(grid::FLOOR, xp, &mut out, pos, y, chk_dist, false);
             }
             let ground = down_flags & DOWN_CHECK_GROUND_ONLY != 0;
             if down_flags & (DOWN_CHECK_WALLS | DOWN_CHECK_WALLS_SIMPLE) != 0 {
-                y = self.raycast_down_list(&self.wall, xp, &mut out, pos, y, chk_dist, ground);
+                y = self.raycast_down_list(grid::WALL, xp, &mut out, pos, y, chk_dist, ground);
             }
             if down_flags & DOWN_CHECK_CEILINGS != 0 {
-                y = self.raycast_down_list(&self.ceiling, xp, &mut out, pos, y, chk_dist, ground);
+                y = self.raycast_down_list(grid::CEILING, xp, &mut out, pos, y, chk_dist, ground);
             }
         }
         if !self.dyna.is_empty() {
@@ -444,9 +472,10 @@ impl CollisionContext {
 
     /// One pass of `BgCheck_SphVsStaticWall` / `BgCheck_SphVsDynaWallInBgActor` over `list`:
     /// pass 0 tests walls facing mostly ±z, pass 1 walls facing mostly ±x. `early_out` is the
-    /// static list's "all remaining polys are above the sphere" break.
+    /// static list's "all remaining polys are above the sphere" break. `part`: `list` is only a part of
+    /// the static list, and what it's good for; `None` comes back once the sphere is pushed out of that.
     #[allow(clippy::too_many_arguments)]
-    fn sph_wall_pass(&self, pass: u32, bg: u16, list: &[u16], verts: &[Vec3], xp: u16, rp: &mut Vec3, center_y: f32, radius: f32, wall: &mut Option<PolyId>, out_bg: Option<&mut u16>, early_out: bool) -> bool {
+    fn sph_wall_pass(&self, pass: u32, bg: u16, list: &[u16], verts: &[Vec3], xp: u16, rp: &mut Vec3, center_y: f32, radius: f32, wall: &mut Option<PolyId>, out_bg: Option<&mut u16>, early_out: bool, part: Option<(&Grid, Reach)>) -> Option<bool> {
         let mut result = false;
         let mut out_bg = out_bg;
         for &idx in list {
@@ -454,7 +483,7 @@ impl CollisionContext {
             let p = self.poly(id);
             if early_out {
                 let [ya, yb, yc] = vy(p, verts);
-                if center_y < ya && center_y < yb && center_y < yc {
+                if center_y < ya && center_y < yb && center_y < yc || part.is_some_and(|(g, _)| g.may_have_ended(idx, center_y)) {
                     break;
                 }
             }
@@ -501,19 +530,36 @@ impl CollisionContext {
                 rp.x = x;
                 rp.z = z;
                 result = true;
+                if part.is_some_and(|(_, reach)| !reach.covers(x, z, wall_reach(radius))) {
+                    return None;
+                }
             }
         }
-        result
+        Some(result)
     }
 
     /// `BgCheck_SphVsStaticWall`: pushes (`x`, `z`) out of every wall within `radius` of
     /// `center`. Two passes: walls facing mostly ±z, then walls facing mostly ±x.
     pub fn sph_vs_static_wall(&self, xp: u16, x: &mut f32, z: &mut f32, center: Vec3, radius: f32, wall: &mut Option<PolyId>) -> bool {
-        let mut rp = center;
-        let mut result = false;
-        for pass in 0..2 {
-            result |= self.sph_wall_pass(pass, BGCHECK_SCENE, &self.wall, &self.verts, xp, &mut rp, center.y, radius, wall, None, true);
+        let passes = |list: &[u16], part: Option<(&Grid, Reach)>, wall: &mut Option<PolyId>| {
+            let mut rp = center;
+            let mut result = false;
+            for pass in 0..2 {
+                result |= self.sph_wall_pass(pass, BGCHECK_SCENE, list, &self.verts, xp, &mut rp, center.y, radius, wall, None, true, part)?;
+            }
+            Some((rp, result))
+        };
+        let mut quick = None;
+        if let Some(g) = &self.grid
+            && let Some((part, reach)) = g.round(grid::WALL, center.x, center.z, wall_reach(radius))
+        {
+            let mut found = *wall;
+            quick = passes(part.ids(), Some((g, reach)), &mut found);
+            if quick.is_some() {
+                *wall = found;
+            }
         }
+        let Some((rp, result)) = quick.or_else(|| passes(&self.wall, None, wall)) else { return false };
         *x = rp.x;
         *z = rp.z;
         result
@@ -541,7 +587,7 @@ impl CollisionContext {
             let mut local = rp;
             let mut hit = false;
             for pass in 0..2 {
-                hit |= self.sph_wall_pass(pass, i as u16, &a.wall, &self.dyna.verts, xp, &mut local, center.y, radius, wall, Some(out_bg), false);
+                hit |= self.sph_wall_pass(pass, i as u16, &a.wall, &self.dyna.verts, xp, &mut local, center.y, radius, wall, Some(out_bg), false, None).unwrap_or(false);
             }
             if hit {
                 rp.x = local.x;
@@ -566,8 +612,19 @@ impl CollisionContext {
 
     /// `BgCheck_SphVsFirstStaticPolyList`: the list's first poly the sphere touches. The list is
     /// sorted by the polys' lowest vertex: it stops at the first poly wholly above the sphere.
-    fn sph_vs_first_static_poly_list(&self, list: &[u16], xp: u16, center: Vec3, radius: f32) -> Option<PolyId> {
-        for &idx in list {
+    fn sph_vs_first_static_poly_list(&self, which: usize, xp: u16, center: Vec3, radius: f32) -> Option<PolyId> {
+        if let Some(g) = &self.grid
+            && let Some((part, _)) = g.round(which, center.x, center.z, radius.abs() + 3.0)
+            && let Some(found) = self.sph_vs_first_static_poly_part(part.ids(), Some(g), xp, center, radius)
+        {
+            return found;
+        }
+        self.sph_vs_first_static_poly_part(self.list(which), None, xp, center, radius).flatten()
+    }
+
+    /// `None` as for `raycast_down_part`.
+    fn sph_vs_first_static_poly_part(&self, part: &[u16], grid: Option<&Grid>, xp: u16, center: Vec3, radius: f32) -> Option<Option<PolyId>> {
+        for &idx in part {
             let p = self.spoly(idx);
             if xp_test(p, xp) {
                 continue;
@@ -576,11 +633,14 @@ impl CollisionContext {
             if center.y + radius < ya && center.y + radius < yb && center.y + radius < yc {
                 break;
             }
+            if grid.is_some_and(|g| g.may_have_ended(idx, center.y + radius)) {
+                return None;
+            }
             if Self::sph_vs_poly(p, &self.verts, center, radius) {
-                return Some(PolyId::scene(idx));
+                return Some(Some(PolyId::scene(idx)));
             }
         }
-        None
+        Some(None)
     }
 
     /// `BgCheck_SphVsFirstDynaPolyList`.
@@ -609,10 +669,8 @@ impl CollisionContext {
             return None;
         }
         // BgCheck_SphVsFirstStaticPoly.
-        let lists: [(&[u16], u16); 3] = [(&self.floor, BGCHECK_IGNORE_FLOOR), (&self.wall, BGCHECK_IGNORE_WALL), (&self.ceiling, BGCHECK_IGNORE_CEILING)];
-        for (list, flag) in lists {
-            if !list.is_empty()
-                && ignore & flag == 0
+        for (list, flag) in [(grid::FLOOR, BGCHECK_IGNORE_FLOOR), (grid::WALL, BGCHECK_IGNORE_WALL), (grid::CEILING, BGCHECK_IGNORE_CEILING)] {
+            if ignore & flag == 0
                 && let Some(id) = self.sph_vs_first_static_poly_list(list, xp, center, radius)
             {
                 return Some(id);
@@ -746,7 +804,8 @@ impl CollisionContext {
         // BgCheck_CheckStaticCeiling.
         let mut out_y = pos.y;
         let mut found = None;
-        for &idx in &self.ceiling {
+        let part = self.grid.as_ref().and_then(|g| g.round(grid::CEILING, pos.x, pos.z, 2.0));
+        for &idx in part.as_ref().map_or(&self.ceiling[..], |(p, _)| p.ids()) {
             let p = self.spoly(idx);
             if xp_test(p, xp) {
                 continue;
@@ -811,9 +870,25 @@ impl CollisionContext {
 
     /// `BgCheck_CheckLineAgainstSSList`.
     #[allow(clippy::too_many_arguments)]
-    fn line_list(&self, list: &[u16], xp1: u16, xp2: u16, a: Vec3, b: &mut Vec3, out: &mut Option<(Vec3, PolyId)>, dist_sq: &mut f32, chk_dist: f32, bcc: u32) -> bool {
+    fn line_list(&self, which: usize, xp1: u16, xp2: u16, a: Vec3, b: &mut Vec3, out: &mut Option<(Vec3, PolyId)>, dist_sq: &mut f32, chk_dist: f32, bcc: u32) -> bool {
+        // Where the line crosses a poly's plane, it may be a little beyond the poly's corners.
+        if let Some(g) = &self.grid
+            && let Some(part) = g.along(which, a, *b, chk_dist * 3.0 + 8.0)
+        {
+            let (mut to, mut found, mut near) = (*b, *out, *dist_sq);
+            if let Some(result) = self.line_part(part.ids(), Some(g), xp1, xp2, a, &mut to, &mut found, &mut near, chk_dist, bcc) {
+                (*b, *out, *dist_sq) = (to, found, near);
+                return result;
+            }
+        }
+        self.line_part(self.list(which), None, xp1, xp2, a, b, out, dist_sq, chk_dist, bcc).unwrap_or(false)
+    }
+
+    /// `None` as for `raycast_down_part`.
+    #[allow(clippy::too_many_arguments)]
+    fn line_part(&self, part: &[u16], grid: Option<&Grid>, xp1: u16, xp2: u16, a: Vec3, b: &mut Vec3, out: &mut Option<(Vec3, PolyId)>, dist_sq: &mut f32, chk_dist: f32, bcc: u32) -> Option<bool> {
         let mut result = false;
-        for &idx in list {
+        for &idx in part {
             let p = self.spoly(idx);
             if xp_test(p, xp1) || !(xp2 == 0 || xp_test(p, xp2)) {
                 continue;
@@ -821,6 +896,9 @@ impl CollisionContext {
             let min_y = self.min_y(p) as f32;
             if a.y < min_y && b.y < min_y {
                 break;
+            }
+            if grid.is_some_and(|g| g.line_may_have_ended(idx, a.y.max(b.y))) {
+                return None;
             }
             if let Some(hit) = line_vs_poly(p, &self.verts, a, *b, bcc & CHECK_ONE_FACE != 0, chk_dist) {
                 let d = (hit - a).length_squared();
@@ -832,7 +910,7 @@ impl CollisionContext {
                 }
             }
         }
-        result
+        Some(result)
     }
 
     /// `BgCheck_CheckLineAgainstDyna` (with `BgCheck_CheckLineAgainstBgActor`: walls, floors,
@@ -893,13 +971,13 @@ impl CollisionContext {
         let mut dist_sq = 1.0e38f32;
         let mut out = None;
         if bcc & CHECK_FLOOR != 0 {
-            self.line_list(&self.floor, xp1, xp2, a, &mut bt, &mut out, &mut dist_sq, chk_dist, bcc);
+            self.line_list(grid::FLOOR, xp1, xp2, a, &mut bt, &mut out, &mut dist_sq, chk_dist, bcc);
         }
         if bcc & CHECK_WALL != 0 {
-            self.line_list(&self.wall, xp1, xp2, a, &mut bt, &mut out, &mut dist_sq, chk_dist, bcc);
+            self.line_list(grid::WALL, xp1, xp2, a, &mut bt, &mut out, &mut dist_sq, chk_dist, bcc);
         }
         if bcc & CHECK_CEILING != 0 {
-            self.line_list(&self.ceiling, xp1, xp2, a, &mut bt, &mut out, &mut dist_sq, chk_dist, bcc);
+            self.line_list(grid::CEILING, xp1, xp2, a, &mut bt, &mut out, &mut dist_sq, chk_dist, bcc);
         }
         if let Some((hit, _)) = out {
             dist_sq = (hit - a).length_squared();
@@ -1189,6 +1267,77 @@ mod tests {
         // A raised block top at y=40 over x in [100,200].
         b.quad(Vec3::new(100.0, 40.0, 200.0), Vec3::new(200.0, 40.0, 200.0), Vec3::new(200.0, 40.0, 100.0), Vec3::new(100.0, 40.0, 100.0), s);
         CollisionContext::new(b.finish())
+    }
+
+    /// A jumble of polys of all sizes and slopes, some nearly flat (which the lists sort a little wrong).
+    fn jumble(chance: &mut impl FnMut() -> f32) -> CollisionContext {
+        let mut b = CollisionBuilder::new();
+        let s = b.surface(0, 0);
+        for i in 0..700 {
+            let mut c = |by: f32| (chance() - 0.5) * by;
+            let at = Vec3::new(c(3000.0), c(900.0), c(3000.0));
+            let size = if i % 23 == 0 { 2500.0 } else { 260.0 };
+            let up = if i % 3 == 0 { 3.0 } else { size };
+            let p = [0; 3].map(|_| (at + Vec3::new(c(size), c(up), c(size))).round());
+            b.quad(p[0], p[1], p[2], p[2] + p[0] - p[1], s);
+        }
+        CollisionContext::new(b.finish())
+    }
+
+    /// The lists are in the order the C's walk along them gives.
+    #[test]
+    fn a_poly_goes_before_the_first_wholly_above_it() {
+        let mut n = 99u32;
+        let c = jumble(&mut || {
+            n = n.wrapping_mul(1664525).wrapping_add(1013904223);
+            (n >> 8) as f32 / (1 << 24) as f32
+        });
+        for list in [&c.floor, &c.wall, &c.ceiling] {
+            let mut ids = list.clone();
+            ids.sort_unstable();
+            let mut walked: Vec<u16> = Vec::new();
+            for id in ids {
+                let y_min = c.min_y(c.spoly(id)) as f32;
+                let at = walked.iter().position(|&o| vy(c.spoly(o), &c.verts).iter().all(|&y| y_min < y)).unwrap_or(walked.len());
+                walked.insert(at, id);
+            }
+            assert!(list.len() > 100 && walked == *list);
+        }
+    }
+
+    #[test]
+    fn the_grid_finds_what_going_through_everything_does() {
+        let mut n = 12345u32;
+        let mut chance = move || {
+            n = n.wrapping_mul(1664525).wrapping_add(1013904223);
+            (n >> 8) as f32 / (1 << 24) as f32
+        };
+        let quick = jumble(&mut chance);
+        let mut slow = quick.clone();
+        slow.one_by_one();
+        assert!(quick.grid.is_some() && slow.grid.is_none());
+        let mut found = [0; 5];
+        for i in 0..6000 {
+            // Some of them outside.
+            let mut p = || Vec3::new((chance() - 0.5) * 3400.0, (chance() - 0.5) * 1100.0, (chance() - 0.5) * 3400.0);
+            let (a, far) = (p(), p());
+            let b = if i % 2 == 0 { far } else { a + (far - a) * 0.03 };
+            let r = [5.0, 18.0, 60.0, 150.0][i % 4];
+            let down = (quick.raycast_down(a, IGNORE_ENTITY, 31, 1.0), slow.raycast_down(a, IGNORE_ENTITY, 31, 1.0));
+            assert_eq!(down.0, down.1, "down from {a}");
+            let line = (quick.check_line(0, 0, a, b, 1.0, CHECK_ALL), slow.check_line(0, 0, a, b, 1.0, CHECK_ALL));
+            assert_eq!(line.0, line.1, "from {a} to {b}");
+            let wall = (quick.check_wall(0, b, a, r, 26.0, 0), slow.check_wall(0, b, a, r, 26.0, 0));
+            assert_eq!(wall.0, wall.1, "round {b} by {r}");
+            let ceiling = (quick.check_ceiling(0, a, r * 4.0), slow.check_ceiling(0, a, r * 4.0));
+            assert_eq!(ceiling.0, ceiling.1, "over {a}");
+            let first = (quick.sph_vs_first_poly_impl(0, a, r, None, 0), slow.sph_vs_first_poly_impl(0, a, r, None, 0));
+            assert_eq!(first.0, first.1, "touching {a} by {r}");
+            for (n, f) in found.iter_mut().zip([down.0.1.is_some(), line.0.is_some(), wall.0.0, ceiling.0.is_some(), first.0.is_some()]) {
+                *n += f as u32;
+            }
+        }
+        assert!(found.iter().all(|&n| n > 500), "{found:?}");
     }
 
     #[test]

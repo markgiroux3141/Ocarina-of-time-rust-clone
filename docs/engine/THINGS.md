@@ -1092,6 +1092,7 @@ Its fact `count`: a number its script keeps.
 | `height` | a number from 0 to 1000 | 60 | How high its body is |
 | `shadow` | a number from 0 to 500 | 20 | How big its round shadow is |
 | `stands` | `true` or `false` | `true` | It falls to the ground and stops at walls; no: it stays in the air wherever it's put |
+| `reach` | a number from 0 to 1000 | none | How near Link has to be to speak to it, for one behind a counter (left out: 50 from its body) |
 | `path` | one of the place's paths | none | A path for the script, as me:path() |
 | `values` | names and values of your own | none | For the script, as me.values, so that one script can do for many things |
 | `remembered` | `true` or `false` | `true` | It stays so for good; no: only until Link leaves the place |
@@ -1146,6 +1147,16 @@ Its fact `taken`: Link has taken what it left behind, if that's there only once.
 | `values` | names and values of your own | none | For the script, as me.values, so that one script can do for many things |
 | `remembered` | `true` or `false` | `false` | It stays beaten for good; no: it's back when Link comes again |
 
+## air/embers
+
+- `air/embers`: glowing specks that rise in the air all round, as over a great fire
+
+| Setting | Takes | Left out | Means |
+|---|---|---|---|
+| `count` | a number from 0 to 600 | 200 | How many there are round whoever looks; a quarter of them can be seen at once |
+| `color` | a colour | `"#ff5a14"` | Their colour |
+| `reach` | a number from 0 to 32000 | 0 | How far from it they still rise, thinner towards the end; 0: all over the place |
+
 ## lights/lamp
 
 - `lights/lamp`: light on Link, people, enemies and things near it, such as a candle's; the room stays as it is. At most some 30 in a place
@@ -1155,6 +1166,28 @@ Its fact `taken`: Link has taken what it left behind, if that's there only once.
 | `color` | a colour | `"#ffc882"` | Its colour; darker is weaker |
 | `reach` | a number from 1 to 3000 | 250 | How far it reaches, weaker towards the end |
 | `flickers` | `true` or `false` | `true` | As a flame does; no: it's steady |
+
+## air/snow
+
+- `air/snow`: snow that falls all round
+
+| Setting | Takes | Left out | Means |
+|---|---|---|---|
+| `count` | a number from 0 to 600 | 240 | How many flakes there are round whoever looks; a quarter of them can be seen at once |
+| `size` | `[width, height, depth]` | `[20000, 20000, 20000]` | How wide, high and deep the part of the place is in which it falls, standing on its spot |
+| `wind` | a number from 0 to 30 | 3 | How far the wind carries it in an update, the way it faces |
+
+## air/gusts
+
+- `air/gusts`: wind that comes in gusts, and pushes Link the way it faces unless he stands behind something
+
+| Setting | Takes | Left out | Means |
+|---|---|---|---|
+| `size` | `[width, height, depth]` | `[400, 300, 400]` | How wide, high and deep the part of the place is over which it blows, standing on its spot and turned with it |
+| `push` | a number from 0 to 12 | 3 | How far it pushes him in an update at its strongest: he runs about 6 himself |
+| `lasts` | a number from 0.5 to 60 | 2 | For how many seconds it's strong |
+| `rests` | a number from 0.5 to 60 | 4 | For how many seconds it's still in between |
+| `snow` | `true` or `false` | `true` | Whether it carries snow, by which one sees it |
 
 ## air/storm
 

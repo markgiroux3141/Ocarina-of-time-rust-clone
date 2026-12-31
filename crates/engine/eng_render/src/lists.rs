@@ -5,12 +5,17 @@
 //! its N-th instance), since each carries its own pose and material values. A draw's segment
 //! values are written into the instance's dynamic materials; its transform and bones re-skin
 //! the instance only when they changed.
+//!
+//! Neighbours that may be drawn together (`eng_gfx::DrawParams::together`) are one model with many
+//! copies.
 
 use std::collections::HashMap;
+use std::ops::Range;
 
 use eng_gfx::{DrawCmd, DrawList, DrawLists, MeshKey};
 use glam::Mat4;
 
+use crate::model::ONE;
 use crate::{Camera, GpuModel, Lighting, LineVertex, Renderer, Screen, Target};
 
 /// Where meshes come from: the app resolves the game's mesh keys (asset-pack records and its
@@ -38,11 +43,53 @@ struct Instance {
     cull_front: bool,
 }
 
+impl Instance {
+    fn new(model: GpuModel) -> Instance {
+        Instance { model, posed: None, lights: Vec::new(), fog: None, vertex_colors: None, image: None, texture_images: Vec::new(), cull_front: false }
+    }
+}
+
 /// Uploaded meshes by key, with their per-frame instances.
 #[derive(Default)]
 pub struct MeshCache {
     meshes: HashMap<MeshKey, Vec<Instance>>,
+    /// The meshes drawn many at once, each with all a frame's copies (`GpuModel::add_copies`), or `None`
+    /// for one that can't be.
+    many: HashMap<MeshKey, Option<GpuModel>>,
     missing: HashMap<MeshKey, ()>,
+}
+
+/// What a frame draws: the n-th use of a mesh, or some of its copies.
+enum Drawn<'a> {
+    One(&'a MeshKey, usize),
+    Many(&'a MeshKey),
+}
+
+fn may_be_together(c: &DrawCmd) -> bool {
+    c.params.together && !c.params.screen && c.bones.is_empty()
+}
+
+/// How many of `all`, from the first, are drawn together.
+fn together(all: &[(&DrawCmd, u8)]) -> usize {
+    let first = all[0].0;
+    all.iter().take_while(|(c, list)| *list == 0 && may_be_together(c) && c.mesh == first.mesh).count()
+}
+
+/// The opaque list as it's drawn: what may be drawn together after everything else, each mesh's next to
+/// each other. (They're shadows, one after each of the people who cast them. They lie on the ground
+/// and leave the depth as it is, so it looks the same.)
+fn opaque(opa: &[DrawCmd]) -> Vec<&DrawCmd> {
+    let (last, mut all): (Vec<&DrawCmd>, Vec<&DrawCmd>) = opa.iter().partition(|c| may_be_together(c));
+    let mut meshes: Vec<&MeshKey> = Vec::new();
+    for c in &last {
+        if !meshes.contains(&&c.mesh) {
+            meshes.push(&c.mesh);
+        }
+    }
+    for m in meshes {
+        all.extend(last.iter().filter(|c| c.mesh == *m));
+    }
+    all
 }
 
 impl MeshCache {
@@ -53,7 +100,19 @@ impl MeshCache {
     /// Drops every uploaded mesh (after a scene change).
     pub fn clear(&mut self) {
         self.meshes.clear();
+        self.many.clear();
         self.missing.clear();
+    }
+
+    /// Uploads `key`'s mesh before anything draws it, so that nothing has to wait when it comes into
+    /// sight.
+    pub fn ready(&mut self, r: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, source: &mut dyn MeshSource, key: &MeshKey) {
+        if !self.meshes.contains_key(key)
+            && !self.missing.contains_key(key)
+            && let Some(d) = source.mesh(key)
+        {
+            self.meshes.insert(key.clone(), vec![Instance::new(r.upload(device, queue, &d))]);
+        }
     }
 
     /// How many distinct meshes are uploaded.
@@ -65,6 +124,28 @@ impl MeshCache {
         self.meshes.is_empty()
     }
 
+    /// Gets all of `run` ready in one, if they can be: which of their mesh's copies they are.
+    fn prepare_many(&mut self, r: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, source: &mut dyn MeshSource, run: &[(&DrawCmd, u8)]) -> Option<Range<u32>> {
+        let key = &run[0].0.mesh;
+        if self.missing.contains_key(key) {
+            return None;
+        }
+        if !self.many.contains_key(key) {
+            let m = source.mesh(key).and_then(|d| r.upload_copies(device, queue, &d));
+            self.many.insert(key.clone(), m);
+        }
+        let model = self.many.get_mut(key)?.as_mut()?;
+        Some(model.add_copies(device, run.iter().map(|(c, _)| (c.transform, c.params.segments.as_ref()))))
+    }
+
+    /// The model of one of a frame's draws.
+    fn model(&self, of: &Drawn) -> &GpuModel {
+        match of {
+            Drawn::One(k, n) => &self.meshes[*k][*n].model,
+            Drawn::Many(k) => self.many[*k].as_ref().expect("one that can be"),
+        }
+    }
+
     /// Gets the `n`-th instance of `cmd`'s mesh ready for this draw.
     fn prepare(&mut self, r: &mut Renderer, device: &wgpu::Device, queue: &wgpu::Queue, source: &mut dyn MeshSource, cmd: &DrawCmd, n: usize) -> bool {
         if self.missing.contains_key(&cmd.mesh) {
@@ -72,12 +153,16 @@ impl MeshCache {
         }
         let list = self.meshes.entry(cmd.mesh.clone()).or_default();
         while list.len() <= n {
+            if let Some(model) = list.first().and_then(|i| r.another(device, queue, &i.model)) {
+                list.push(Instance::new(model));
+                continue;
+            }
             let Some(d) = source.mesh(&cmd.mesh) else {
                 log::warn!("no mesh {:?}", cmd.mesh);
                 self.missing.insert(cmd.mesh.clone(), ());
                 return false;
             };
-            list.push(Instance { model: r.upload(device, queue, &d), posed: None, lights: Vec::new(), fog: None, vertex_colors: None, image: None, texture_images: Vec::new(), cull_front: false });
+            list.push(Instance::new(r.upload(device, queue, &d)));
         }
         let inst = &mut list[n];
         r.set_portrait(device, &mut inst.model, cmd.params.portrait);
@@ -104,7 +189,7 @@ impl MeshCache {
         let normals_changed = inst.model.normal_length != normal_length;
         inst.model.normal_length = normal_length;
         if (cmd.params.segments.is_some() && inst.model.has_dynamic_materials()) || lights_changed || fog_changed || normals_changed {
-            inst.model.set_draw_values(queue, cmd.params.segments.as_ref(), &cmd.params.lights, cmd.params.fog.as_ref(), fog_changed);
+            inst.model.set_draw_values(cmd.params.segments.as_ref(), &cmd.params.lights, cmd.params.fog.as_ref(), fog_changed);
             inst.lights = cmd.params.lights.clone();
             inst.fog = cmd.params.fog;
         }
@@ -131,8 +216,10 @@ impl Renderer {
         clear: [f64; 4],
     ) {
         let mut uses: HashMap<&MeshKey, usize> = HashMap::new();
-        let mut order: Vec<(&MeshKey, usize)> = Vec::new();
+        let mut order: Vec<Drawn> = Vec::new();
         let mut ortho: Vec<bool> = Vec::new();
+        let mut copies: Vec<Range<u32>> = Vec::new();
+        cache.many.values_mut().flatten().for_each(GpuModel::no_copies);
         let mut order_2d: Vec<(&MeshKey, usize)> = Vec::new();
         let mut order_pause: Vec<(&MeshKey, usize)> = Vec::new();
         let mut ortho_pause: Vec<bool> = Vec::new();
@@ -151,10 +238,26 @@ impl Renderer {
         }
         let n_opa = lists.opa.len();
         // 0: the 3D lists, 1: the pause menu's, 2: the overlay's.
-        let all = lists.ordered().map(|c| (c, 0)).chain(lists.pause.iter().map(|c| (c, 1))).chain(lists.overlay_2d.iter().map(|c| (c, 2)));
-        for (k, (cmd, list)) in all.enumerate() {
+        let all = opaque(&lists.opa).into_iter().chain(&lists.xlu).map(|c| (c, 0)).chain(lists.pause.iter().map(|c| (c, 1))).chain(lists.overlay_2d.iter().map(|c| (c, 2)));
+        let all: Vec<(&DrawCmd, u8)> = all.collect();
+        // Up to here, what's drawn together has been.
+        let mut done = 0;
+        for (k, &(cmd, list)) in all.iter().enumerate() {
             if k == n_opa {
                 opa_models = order.len();
+            }
+            if k < done {
+                continue;
+            }
+            let run = together(&all[k..if k < n_opa { n_opa } else { all.len() }]);
+            if run > 0 {
+                if let Some(of) = cache.prepare_many(self, device, queue, source, &all[k..k + run]) {
+                    order.push(Drawn::Many(&cmd.mesh));
+                    ortho.push(false);
+                    copies.push(of);
+                    done = k + run;
+                    continue;
+                }
             }
             let n = uses.entry(&cmd.mesh).or_default();
             if cache.prepare(self, device, queue, source, cmd, *n) {
@@ -164,13 +267,14 @@ impl Renderer {
                     order_pause.push((&cmd.mesh, *n));
                     ortho_pause.push(cmd.params.screen);
                 } else {
-                    order.push((&cmd.mesh, *n));
+                    order.push(Drawn::One(&cmd.mesh, *n));
                     ortho.push(cmd.params.screen);
+                    copies.push(ONE);
                 }
             }
             *n += 1;
         }
-        let models: Vec<&GpuModel> = order.iter().map(|(k, n)| &cache.meshes[*k][*n].model).collect();
+        let models: Vec<&GpuModel> = order.iter().map(|d| cache.model(d)).collect();
         let models_2d: Vec<&GpuModel> = order_2d.iter().map(|(k, n)| &cache.meshes[*k][*n].model).collect();
         let models_pause: Vec<&GpuModel> = order_pause.iter().map(|(k, n)| &cache.meshes[*k][*n].model).collect();
         if let Some(p) = &lists.portrait {
@@ -190,6 +294,7 @@ impl Renderer {
             pillarbox: lists.pillarbox,
             noise_seed: lists.noise_seed,
             ortho_models: &ortho,
+            copies: &copies,
             opa_models,
             opa_fill: lists.opa_fill,
             xlu_fill: lists.xlu_fill,

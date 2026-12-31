@@ -24,6 +24,8 @@ pub const G_SHADING_SMOOTH: u32 = 0x0020_0000;
 /// Not a mode of the original's (its commands carry 24 bits): the vertices of a lit list have a colour
 /// besides their normal, which the light is multiplied with.
 pub const G_PAINTED: u32 = 0x8000_0000;
+/// Nor this: a world's own pictures, which may have smaller copies of themselves for afar.
+pub const G_AFAR: u32 = 0x4000_0000;
 
 // Other mode L render-mode bits.
 pub const Z_CMP: u32 = 0x10;

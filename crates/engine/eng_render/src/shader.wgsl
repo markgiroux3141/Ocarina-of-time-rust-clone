@@ -43,6 +43,15 @@ struct Material {
 @group(2) @binding(1) var s0: sampler;
 @group(2) @binding(2) var t1: texture_2d<f32>;
 @group(2) @binding(3) var s1: sampler;
+// vs_bones: a creature's bones where they stand in the world, the first for what has none.
+@group(3) @binding(0) var<storage, read> bones: array<mat4x4<f32>>;
+
+// What a draw's segments change of its material: the material's own (vs_main, fs_main), or each copy's
+// (vs_copies, fs_copies).
+var<private> prim: vec4<f32>;
+var<private> env: vec4<f32>;
+var<private> uv_off: vec4<f32>;
+var<private> prim_lod: f32;
 
 struct VIn {
     @location(0) pos: vec3<f32>,
@@ -64,8 +73,7 @@ struct VOut {
     @location(5) world: vec3<f32>,
 };
 
-@vertex
-fn vs_main(v: VIn) -> VOut {
+fn corner(v: VIn) -> VOut {
     var o: VOut;
     o.clip = g.view_proj * vec4<f32>(v.pos, 1.0);
     o.zw = o.clip.zw;
@@ -106,11 +114,11 @@ fn vs_main(v: VIn) -> VOut {
             // G_TEXTURE_GEN_LINEAR: by the angle, not its cosine.
             uv = asin(clamp(vn.xy, vec2<f32>(-1.0), vec2<f32>(1.0))) * vec2<f32>(0.31830989, -0.31830989) + vec2<f32>(0.5);
         }
-        o.uv0 = uv * v.uv0 + m.uv_off.xy;
-        o.uv1 = uv * v.uv1 + m.uv_off.zw;
+        o.uv0 = uv * v.uv0 + uv_off.xy;
+        o.uv1 = uv * v.uv1 + uv_off.zw;
     } else {
-        o.uv0 = v.uv0 + m.uv_off.xy;
-        o.uv1 = v.uv1 + m.uv_off.zw;
+        o.uv0 = v.uv0 + uv_off.xy;
+        o.uv1 = v.uv1 + uv_off.zw;
     }
     // Vertex fog: OpenGL-style NDC depth of the game's projection, times fm plus fo, in
     // 1/256ths (gSPFogPosition maps fogNear..1000 onto 0..256).
@@ -129,6 +137,66 @@ fn vs_main(v: VIn) -> VOut {
         o.shade.a = o.fog;
     }
     return o;
+}
+
+// A corner already where it belongs.
+@vertex
+fn vs_main(v: VIn) -> VOut {
+    uv_off = m.uv_off;
+    return corner(v);
+}
+
+// A corner that goes with a bone (GpuModel::pose does the same for vs_main).
+@vertex
+fn vs_bones(v: VIn, @location(5) bone: u32) -> VOut {
+    let b = bones[bone];
+    let p = b * vec4<f32>(v.pos, 1.0);
+    let n = (b * vec4<f32>(v.normal, 0.0)).xyz;
+    let l = length(n);
+    var w = v;
+    w.pos = p.xyz / p.w;
+    w.normal = select(vec3<f32>(0.0), n / l, l > 0.0);
+    uv_off = m.uv_off;
+    return corner(w);
+}
+
+// One of many copies of a mesh, each with its own place and segment values.
+struct Copy {
+    @location(5) x: vec4<f32>,
+    @location(6) y: vec4<f32>,
+    @location(7) z: vec4<f32>,
+    @location(8) w: vec4<f32>,
+    @location(9) prim: vec4<f32>,
+    @location(10) env: vec4<f32>,
+    @location(11) uv_off: vec4<f32>,
+    @location(12) prim_lod: f32,
+};
+
+struct CopyOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) shade: vec4<f32>,
+    @location(1) uv0: vec2<f32>,
+    @location(2) uv1: vec2<f32>,
+    @location(3) fog: f32,
+    @location(4) zw: vec2<f32>,
+    @location(5) world: vec3<f32>,
+    @location(6) @interpolate(flat) prim: vec4<f32>,
+    @location(7) @interpolate(flat) env: vec4<f32>,
+    @location(8) @interpolate(flat) prim_lod: f32,
+};
+
+@vertex
+fn vs_copies(v: VIn, c: Copy) -> CopyOut {
+    let b = mat4x4<f32>(c.x, c.y, c.z, c.w);
+    let p = b * vec4<f32>(v.pos, 1.0);
+    let n = (b * vec4<f32>(v.normal, 0.0)).xyz;
+    let l = length(n);
+    var w = v;
+    w.pos = p.xyz / p.w;
+    w.normal = select(vec3<f32>(0.0), n / l, l > 0.0);
+    uv_off = c.uv_off;
+    let o = corner(w);
+    return CopyOut(o.clip, o.shade, o.uv0, o.uv1, o.fog, o.zw, o.world, c.prim, c.env, c.prim_lod);
 }
 
 // The RDP's noise at this pixel: 3 random bits and a half, one value for red, green and blue, as the
@@ -151,19 +219,19 @@ fn csel(i: u32, comb: vec4<f32>, a: vec4<f32>, b: vec4<f32>, shade: vec4<f32>) -
         case 0u: { return comb.rgb; }
         case 1u: { return a.rgb; }
         case 2u: { return b.rgb; }
-        case 3u: { return m.prim.rgb; }
+        case 3u: { return prim.rgb; }
         case 4u: { return shade.rgb; }
-        case 5u: { return m.env.rgb; }
+        case 5u: { return env.rgb; }
         case 6u: { return vec3<f32>(1.0); }
         case 8u: { return vec3<f32>(noise); }
         case 12u: { return vec3<f32>(comb.a); }
         case 13u: { return vec3<f32>(a.a); }
         case 14u: { return vec3<f32>(b.a); }
-        case 15u: { return vec3<f32>(m.prim.a); }
+        case 15u: { return vec3<f32>(prim.a); }
         case 16u: { return vec3<f32>(shade.a); }
-        case 17u: { return vec3<f32>(m.env.a); }
+        case 17u: { return vec3<f32>(env.a); }
         case 18u: { return vec3<f32>(m.params.w); }
-        case 19u: { return vec3<f32>(m.params.x); }
+        case 19u: { return vec3<f32>(prim_lod); }
         default: { return vec3<f32>(0.0); }
     }
 }
@@ -173,12 +241,12 @@ fn asel(i: u32, comb: vec4<f32>, a: vec4<f32>, b: vec4<f32>, shade: vec4<f32>) -
         case 0u: { return comb.a; }
         case 1u: { return a.a; }
         case 2u: { return b.a; }
-        case 3u: { return m.prim.a; }
+        case 3u: { return prim.a; }
         case 4u: { return shade.a; }
-        case 5u: { return m.env.a; }
+        case 5u: { return env.a; }
         case 6u: { return 1.0; }
         case 18u: { return m.params.w; }
-        case 19u: { return m.params.x; }
+        case 19u: { return prim_lod; }
         default: { return 0.0; }
     }
 }
@@ -191,8 +259,7 @@ fn run_cycle(cs: vec4<u32>, al: vec4<u32>, comb: vec4<f32>, a: vec4<f32>, b: vec
     return clamp(vec4<f32>(rgb, alpha), vec4<f32>(0.0), vec4<f32>(1.0));
 }
 
-@fragment
-fn fs_main(i: VOut) -> @location(0) vec4<f32> {
+fn pixel(i: VOut) -> vec4<f32> {
     // Always sample (unbound slots get a white texture) to stay in uniform control flow.
     let a = textureSample(t0, s0, i.uv0);
     let b = textureSample(t1, s1, i.uv1);
@@ -227,6 +294,22 @@ fn fs_main(i: VOut) -> @location(0) vec4<f32> {
         c.a = 1.0;
     }
     return c;
+}
+
+@fragment
+fn fs_main(i: VOut) -> @location(0) vec4<f32> {
+    prim = m.prim;
+    env = m.env;
+    prim_lod = m.params.x;
+    return pixel(i);
+}
+
+@fragment
+fn fs_copies(i: CopyOut) -> @location(0) vec4<f32> {
+    prim = i.prim;
+    env = i.env;
+    prim_lod = i.prim_lod;
+    return pixel(VOut(i.clip, i.shade, i.uv0, i.uv1, i.fog, i.zw, i.world));
 }
 
 // Debug lines (bones, grid).

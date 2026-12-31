@@ -25,6 +25,7 @@ use eng_gfx::{Batch, BlendMode, CullMode, DrawList, G_PAINTED, Vertex};
 use glam::{Mat3, Mat4, Quat, Vec2, Vec3, Vec4};
 use serde::Deserialize;
 
+use crate::afar::{self, Afar};
 use crate::place_model;
 
 /// How the game has a unit of the file: with the usual scale of a model, 0.01, it's one of its own.
@@ -41,6 +42,7 @@ const SHOWS: f32 = 2.0;
 
 pub struct Creature {
     pub mesh: DrawList,
+    pub afar: Afar,
     pub skeleton: Skeleton,
     /// By the names they have in the file, as scripts write them.
     pub moves: BTreeMap<String, StandardAnimation>,
@@ -590,7 +592,7 @@ pub fn read(path: &Path) -> Result<Creature> {
         };
         let cull = if of.is_some_and(|m| m.double_sided) { CullMode::None } else { CullMode::Back };
         let lit = !of.is_some_and(|m| m.extensions.contains_key("KHR_materials_unlit"));
-        let material = eng_gfx::Material { lit, geometry_mode: if lit { G_PAINTED } else { 0 }, ..place_model::material(texture_id, None, s, t, blend, cull, false) };
+        let material = eng_gfx::Material { lit, geometry_mode: eng_gfx::G_AFAR | if lit { G_PAINTED } else { 0 }, ..place_model::material(texture_id, None, s, t, blend, cull, false) };
         let material = mesh.intern_material(material);
         let vertices = corners.iter().map(|c| {
             let bone = number[&c.node];
@@ -665,7 +667,9 @@ pub fn read(path: &Path) -> Result<Creature> {
     if bones.iter().flatten().any(|&n| still[n].determinant() < 0.0) {
         notes.push("a part of it is mirrored by its scale, and may be seen from inside: apply the scale before exporting".into());
     }
-    Ok(Creature { mesh, skeleton, moves, notes })
+    let rests: Vec<Vec3> = (0..bones.len()).map(|b| at(b) * UNIT).collect();
+    let afar = afar::of(&mesh, &rests);
+    Ok(Creature { mesh, afar, skeleton, moves, notes })
 }
 
 /// A movement's name as a script can write it. Blender's puts the armature's before it, after a bar.

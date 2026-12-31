@@ -533,7 +533,7 @@ impl View3d {
         for m in &mut self.rooms {
             let k = m.xlu as usize;
             if m.model.has_dynamic_materials() {
-                m.model.set_draw_values(&queue, s.segments.as_ref().map(|v| &v[k]), &[], None, false);
+                m.model.set_draw_values(s.segments.as_ref().map(|v| &v[k]), &[], None, false);
             }
             if textures {
                 self.game.set_images(&device, &queue, &mut m.model, None, &s.segment_textures[k]);

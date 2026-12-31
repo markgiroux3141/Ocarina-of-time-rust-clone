@@ -62,7 +62,7 @@ A loop that goes on needs a `wait()` in it. One without is stopped after a momen
 | `me:ask("Well?", { "Yes", "No" })` | Says it with two or three answers; gives back which one, from 1 |
 | `me:give("bow")` | Gives Link an item, the original's or [your own](PROJECT-FORMAT.md#items-of-your-own), and waits until he has seen it |
 | `me:teach("lullaby", 95)` | Once Link takes out an ocarina within 95 of it, he's shown the song and plays it back. Waits until he knows it |
-| `me:drop("blue_rupee")` | Drops something where it stands |
+| `me:drop("blue_rupee")` | Drops something where it stands. `me:drop("blue_rupee", p)`: at `p` instead, over a counter for one |
 | `me:play("gOwlPerchAnim")` | Moves so, over and over. `me:play("walk", 2)` is twice as fast, 0 stands still in the middle of it. An animation out of another file than its model's is written with the file |
 | `me:play_once("gDampeDigAnim")` | Moves so once, and waits until that's done |
 | `me:begin("blow")` | Moves so once, and the script goes on meanwhile. It goes over into it from how it stands, within three updates; only one begun as another has just ended follows on at once |
@@ -82,10 +82,12 @@ A loop that goes on needs a `wait()` in it. One without is stopped after a momen
 | `me:path()` | The points of its setting `path`, in order |
 | `me:show(false)`, `me:scale(0.02)` | Unseen, its shadow too (but still there); another size, or one for each way: `me:scale(vector.create(1, 0.5, 1))` |
 | `me:fade(0.5)` | How much there is of what one sees through in a model of your own (its materials whose `alpha` is `blend`), from 0 to 1: water that rises, or clears. What's solid stays as it is |
+| `me:look("En_Go2/eye1_mouth0")` | Draws it with that face, for a person of the original's whose eyes and mouth are pictures it swaps (without one they're garbled). The names are those its actor uses: a Goron has `En_Go2/eye0_mouth0` to `eye3_mouth1`, eyes shut, open, half open and shut tight, mouth plain or smiling |
+| `me:joint(17)` | Where one of its joints is just now, counted from 1 as the original counts its limbs, if its model has bones. For what it wears or holds: another thing can be put there every update. A Goron's 10 is his chest and 17 his head |
 | `me:tilt(0, 10)` | Leans so many degrees forward, and to its right, until told otherwise |
 | `me:button("open")` | What the A button says when Link stands before it, in place of "Speak": `"open"`, `"check"`, `"grab"`, `"enter"`, `"climb"`, `"drop"`, `"stop"` or `"speak"` |
 | `me:link_on()` | Whether Link stands on it (`scripted/ground`) |
-| `me:effect("dust")` | A puff of `"dust"`, a flame (`"fire"`) or a `"splash"`. Where and how large if you say: `me:effect("fire", me:pos(), 0.5)` |
+| `me:effect("dust")` | A puff of `"dust"`, a flame (`"fire"`), a `"splash"`, or `"sparks"` as off hot iron. Where and how large if you say: `me:effect("fire", me:pos(), 0.5)` |
 | `me:remove()` | It's gone, until Link comes into the place again |
 | `me:get("count")`, `me:set("count", 3)` | Its own two facts, `on` and `count`, which mean whatever the script wants. `on` comes back as 1 or 0, and 0 counts as true in Luau, so ask `me:get("on") == 1` |
 | `me.values` | What its setting `values` holds: with `"values": { "speed": 80 }`, `me.values.speed` is 80. So one script does for many things. Lists and tables can be inside one another, as deep as you like: `"lines": [{ "says": "One?", "answers": ["Yes", "No"] }]` is `me.values.lines[1].answers[2]` |
@@ -98,11 +100,12 @@ A loop that goes on needs a `wait()` in it. One without is stopped after a momen
 | `link:shield()` | Which way his shield faces, while he holds it up: he can turn it a little without turning himself. What comes off it goes that way in the original |
 | `link:hurt(0.5)` | Takes half a heart and pushes him away from the thing, unless nothing could hurt him just then (as he comes in, or blinks) |
 | `link:take("clock_key")` | Takes one of [your own items](PROJECT-FORMAT.md#items-of-your-own) from him. `true` if he had it. The original's can't be taken |
+| `link:pay(20)` | Takes 20 Rupees from him, counted down as in a shop. `true` if he had as many; if not, he keeps what he has |
 | `link:go_to("cave.mouth")` | Leads him to another place, at that spawn, or `"cave"` for its `start` (or its first). The picture darkens as at an `exits/box`; `link:go_to("cave", "white")` goes through white. The script ends here: nothing after it runs |
 | `world.is("night and has bombs")` | Whether a [condition](PROJECT-FORMAT.md#conditions) holds, with everything conditions can ask |
 | `world.get("eggs")`, `world.set("eggs", 3)` | A fact, by the name a condition here would use: `eggs`, `switch.on`, `cave.chest.opened`. `true` and `false` are 1 and 0 |
 | `world.sound("NA_SE_SY_CORRECT_CHIME")` | A sound that comes from nowhere |
-| `world.where("gate")` | Where another thing of this place is, by its id; `nil` if it isn't there now. So a beam can follow two pans |
+| `world.where("gate")` | Where another thing of this place is, by its id; `nil` if it isn't there now. So a beam can follow two pans. `world.where("goron", 17)` is where that joint of it is (`me:joint`), for a collar round its neck |
 | `world.music("boss")` | Plays that instead of the place's own music, and the music of enemies near stays away: `boss`, `fire_boss`, `mini_boss`, `boss_clear` (once, as a boss falls) or `none`. `world.music()` gives the place its own back, and so does coming in again |
 | `world.shake(5, 0.5)` | Shakes the picture: how hard, 1 to 10, and for how many seconds |
 | `world.watch(from, at, 3)` | Shows the game from one point towards another for 3 seconds, with Link held still. The script goes on meanwhile, so it can make what's to be seen happen. Called again before the time is up, it looks from the new point instead |

@@ -41,8 +41,8 @@ local function methods(of, called, names, prefix)
 	end
 end
 
-methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "hum", "show", "scale", "tilt", "fade", "note", "button", "effect", "link_on", "drop", "remove", "get", "set", "path", "seen", "sees_link", "guard", "lie_low", "body", "health", "heal" }, "")
-methods(link, "link", { "pos", "facing", "shield", "hurt", "take" }, "link_")
+methods(me, "me", { "pos", "home", "facing", "put", "face", "near_link", "link_distance", "play", "sound", "hum", "show", "scale", "tilt", "fade", "look", "joint", "note", "button", "effect", "link_on", "drop", "remove", "get", "set", "path", "seen", "sees_link", "guard", "lie_low", "body", "health", "heal" }, "")
+methods(link, "link", { "pos", "facing", "shield", "hurt", "take", "pay" }, "link_")
 
 for _, name in { "get", "set", "is", "sound", "where", "shake", "watch", "dark", "music" } do
 	world[name] = function(...)

@@ -396,3 +396,28 @@ fn water_of_its_own_flows_and_fades() {
     wait(&mut s, 4);
     assert_eq!(seen(&mut s), None);
 }
+
+#[test]
+fn a_model_that_is_nothing_but_a_fire_is_drawn() {
+    use kit_world::actor_ctx::ActorImpl;
+    if no_pack() {
+        return;
+    }
+    let f = Folder::new("flame");
+    let things = json!([{ "id": "it", "prefab": "scripted/figure", "at": [0, 0, 0], "settings": { "script": "it", "model": "own/flame" } }]);
+    let start = yard(&f, things, "function on_start(me) end", &[]);
+    let dir = start.folder.join("models/flame");
+    std::fs::create_dir_all(&dir).unwrap();
+    let level = json!({ "name": "", "cameras": [], "materials": [], "objects": [], "surfaces": ["stone"], "start": [0, 0, 0], "problems": [], "rim": [0, 0],
+        "flames": [{ "at": [0, 0, 0], "high": 15 }] });
+    std::fs::write(dir.join("level.json"), level.to_string()).unwrap();
+    std::fs::write(start.folder.join("models/flame.json"), json!({ "parts": [{ "box": [4, 4, 4], "material": "kokiri:wall" }] }).to_string()).unwrap();
+    let mut s = play(&start);
+    let state = foe(&mut s).unwrap().render_state();
+    let h = s.play.actors.all().into_iter().find(|&h| s.play.actors.downcast::<Scripted>(h).is_some()).unwrap();
+    let mut out = DrawOut::default();
+    let eye = Vec3::new(0.0, 20.0, 100.0);
+    let view = ViewInfo::new(eye, glam::camera::rh::view::look_at_mat4(eye, Vec3::ZERO, Vec3::Y));
+    s.play.actors.downcast::<Scripted>(h).unwrap().draw(&state, &s.play, &view, &mut out);
+    assert!(out.opa.is_empty() && !out.xlu.is_empty(), "a flame and nothing else");
+}

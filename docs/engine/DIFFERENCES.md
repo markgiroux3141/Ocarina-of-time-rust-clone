@@ -70,6 +70,7 @@ difference `kit_compare` finds is a mistake.
 | Mido and Saria | What each does is written for its place, by the scene | Settings, and what they're told to do in their conversations |
 | Words | Each speaker's own code picks them | A conversation. The converter writes out what the code picked, with the original's texts by number |
 | Gestures as they speak | By the text's number, a list for Saria and a list for Mido | Of any line, box by box |
+| Speaking to somebody tall | Only while their head is in the picture | Also when a part of them at Link's height is |
 | The brother on the shop's awning | Tilted as he sits | Upright |
 | Shopkeepers | What they sell, say and call out, and whether they're in, by which of eleven they are | `sells`, `welcome` and `talks` of each one's, for any of their looks, and a `when` |
 | What's for sale | A list of 50 goods, each with its own test: bombs once Link has the Goron's Ruby, masks lent and paid back | Anything Link can be given, at your price, as many as you say, `when` you say. Ammunition needs what holds it, as in the original |
@@ -86,6 +87,9 @@ difference `kit_compare` finds is a mistake.
 | The heart container | Its taking is a number in the scene's flags | `taken`, a fact of the boss's |
 | The blue warp | It leads where its place in the story says: a cutscene the first time, the same place after | `leads_to`, any place, and `gives`, any stone or medallion. No cutscene yet |
 | Cows | Milk for Epona's Song, anywhere; the one Link wins is there once he has it | The song, what they give and what they say are settings. The one he wins has a `when` |
+| Heat | The view wavers where Link burns without the red tunic | `shimmers` has the one without the other |
+| Snow | 64 flakes, as weather, in a few scenes | `air/snow`: as much as one says, with wind, in the part of a place one says |
+| Fire that belongs to a place | Each one a thing, or a picture that slides over itself | `flames` in its model: the torches' flame, as large and as wide as one says, with several tongues, or smoke |
 
 ## Not converted yet
 

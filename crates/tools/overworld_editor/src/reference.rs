@@ -676,7 +676,7 @@ mod tests {
                     for d in lists {
                         let mut m = r.upload(&device, &queue, d);
                         r.set_images(&device, &queue, &mut m, None, &l.scene.segment_textures[xlu as usize]);
-                        m.set_draw_values(&queue, l.scene.segments.as_ref().map(|v| &v[xlu as usize]), &[], None, false);
+                        m.set_draw_values(l.scene.segments.as_ref().map(|v| &v[xlu as usize]), &[], None, false);
                         let bones: Vec<glam::Mat4> = d.site_bases.iter().map(glam::Mat4::from_cols_array).collect();
                         m.pose(&bones, glam::Mat4::IDENTITY);
                         models.push((room.index, xlu, m));

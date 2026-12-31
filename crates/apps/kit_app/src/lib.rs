@@ -7,6 +7,7 @@ pub mod meshes;
 pub mod rooms;
 pub mod save;
 pub mod session;
+pub mod speed;
 pub mod things_page;
 pub mod window;
 
@@ -21,7 +22,7 @@ use session::{Session, Start};
 
 /// The picture after what's held on the `pad`, update by update, without a window. (A game saved
 /// meanwhile isn't written.)
-pub fn picture(start: Start, pad: &[PadState], view: Option<(Vec3, Vec3)>, to: &Path) -> Result<()> {
+pub fn picture(start: Start, pad: &[PadState], view: Option<(Vec3, Vec3)>, smooth_afar: bool, to: &Path) -> Result<()> {
     const SIZE: (u32, u32) = (960, 720);
     let mut s = Session::new(start)?;
     // The ocarina is played by the audio's updates.
@@ -39,6 +40,7 @@ pub fn picture(start: Start, pad: &[PadState], view: Option<(Vec3, Vec3)>, to: &
     }
     let (device, queue) = eng_render::headless_device()?;
     let mut r = eng_render::Renderer::new(&device, &queue);
+    r.smooth_afar = smooth_afar;
     let mut gfx = draw::SceneGfx::new(&s.world.assets.pack)?;
     let target = eng_render::Target::new(&device, SIZE.0, SIZE.1);
     let frame = s.play.current_frame();

@@ -2,13 +2,15 @@
 //! submission order, like the RDP, the world lines, the letterbox bars, the overlay models
 //! (in the interface's orthographic projection) and the overlay lines.
 
+use std::ops::Range;
+
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
 use crate::Renderer;
 use crate::device::Target;
 use crate::materials::MATERIAL_STRIDE;
-use crate::model::GpuModel;
+use crate::model::{GpuModel, ONE};
 use crate::pipelines::LineVertex;
 use crate::view::{Camera, Fog, Lighting};
 
@@ -55,6 +57,9 @@ pub struct Screen<'a> {
     /// screen-space draw in the middle of the list, `eng_gfx::DrawParams::screen`). Shorter
     /// than the models (or empty): the rest are 3D.
     pub ortho_models: &'a [bool],
+    /// Per model of the 3D lists, which of its copies are drawn (`eng_gfx::DrawParams::together`).
+    /// Shorter than the models (or empty): the rest are there once.
+    pub copies: &'a [Range<u32>],
     /// How many of the models are the OPA list's (the OPA fill goes after them).
     pub opa_models: usize,
     /// `eng_gfx::DrawLists`' fills: after the OPA models, after all the models, and before the
@@ -105,9 +110,7 @@ impl Renderer {
     /// wrote: meshes drawn among another renderer's (a tool's view of its own scene).
     pub fn draw_models(&self, queue: &wgpu::Queue, pass: &mut wgpu::RenderPass<'_>, models: &[&GpuModel]) {
         for m in models {
-            if m.dirty.replace(false) {
-                queue.write_buffer(&m.vertex_buf, 0, bytemuck::cast_slice(&m.skinned));
-            }
+            m.unsent(|buf, at, bytes| queue.write_buffer(buf, at, bytes));
         }
         pass.set_bind_group(0, &self.globals_bg, &[]);
         for m in models {
@@ -116,7 +119,7 @@ impl Renderer {
                 pass.set_pipeline(&self.pipelines[&key]);
                 pass.set_bind_group(1, &m.material_bg, &[mat * MATERIAL_STRIDE as u32]);
                 pass.set_bind_group(2, m.texture_bg(tbg), &[]);
-                m.draw(pass, start, count);
+                m.draw(pass, start, count, ONE);
             }
         }
     }
@@ -246,12 +249,11 @@ impl Renderer {
         // The last picture's commands have been submitted (its globals are written over above as well).
         self.belt.recall();
         for m in models.iter().chain(screen.pause_models).chain(screen.overlay_models) {
-            let bytes: &[u8] = bytemuck::cast_slice(&m.skinned);
-            if m.dirty.replace(false)
-                && let Some(size) = wgpu::BufferSize::new(bytes.len() as u64)
-            {
-                self.belt.write_buffer(encoder, &m.vertex_buf, 0, size).copy_from_slice(bytes);
-            }
+            m.unsent(|buf, at, bytes| {
+                if let Some(size) = wgpu::BufferSize::new(bytes.len() as u64) {
+                    self.belt.write_buffer(encoder, buf, at, size).copy_from_slice(bytes);
+                }
+            });
         }
         self.belt.finish();
 
@@ -296,6 +298,7 @@ impl Renderer {
                 draw_fill(&mut pass, 0);
                 pass.set_bind_group(0, if in_ortho { &self.overlay_globals_bg } else { &self.globals_bg }, &[]);
             }
+            let copies = screen.copies.get(i).cloned().unwrap_or(ONE);
             let ortho = screen.ortho_models.get(i).copied().unwrap_or(false);
             if ortho != in_ortho {
                 pass.set_bind_group(0, if ortho { &self.overlay_globals_bg } else { &self.globals_bg }, &[]);
@@ -306,7 +309,7 @@ impl Renderer {
                 pass.set_pipeline(&self.pipelines[&key]);
                 pass.set_bind_group(1, &m.material_bg, &[mat * MATERIAL_STRIDE as u32]);
                 pass.set_bind_group(2, m.texture_bg(tbg), &[]);
-                m.draw(&mut pass, start, count);
+                m.draw(&mut pass, start, count, copies.clone());
             }
         }
         if screen.opa_models >= models.len() {
@@ -341,7 +344,7 @@ impl Renderer {
                     pass.set_pipeline(&self.pipelines[&key]);
                     pass.set_bind_group(1, &m.material_bg, &[mat * MATERIAL_STRIDE as u32]);
                     pass.set_bind_group(2, m.texture_bg(tbg), &[]);
-                    m.draw(&mut pass, start, count);
+                    m.draw(&mut pass, start, count, ONE);
                 }
             }
         }
@@ -382,7 +385,7 @@ impl Renderer {
                     pass.set_pipeline(&self.pipelines[&key]);
                     pass.set_bind_group(1, &m.material_bg, &[mat * MATERIAL_STRIDE as u32]);
                     pass.set_bind_group(2, m.texture_bg(tbg), &[]);
-                    m.draw(&mut pass, start, count);
+                    m.draw(&mut pass, start, count, ONE);
                 }
             }
         }

@@ -1,8 +1,9 @@
 //! Uploaded meshes: vertex and material buffers, texture bind groups, the draw ranges, and
-//! CPU skinning (every vertex follows the matrix of the bone it was loaded under).
+//! posing (every vertex follows the matrix of the bone it was loaded under: `Posing`).
 
 use std::cell::Cell;
 use std::collections::HashMap;
+use std::ops::Range;
 
 use eng_gfx::texture::WrapMode;
 use eng_gfx::{BlendMode, CullMode, DrawList, Material, NO_BONE, SegmentValues, TextureSlot};
@@ -11,15 +12,40 @@ use glam::{Mat3, Mat4, Vec3};
 use crate::Renderer;
 use crate::device::COLOR_FORMAT;
 use crate::materials::{MATERIAL_STRIDE, MaterialUniform, material_uniform, material_uniform_with, uses_fog};
-use crate::pipelines::{GpuVertex, PipelineKey};
+use crate::mips;
+use crate::pipelines::{CopyVertex, GpuVertex, Moves, PipelineKey};
+
+/// Where a model's corners are moved to where they belong.
+/// `GpuModel::draw`'s copies for a model that's there once.
+pub(crate) const ONE: Range<u32> = 0..1;
+
+enum Posing {
+    /// Here, one by one, and sent to the card (`GpuModel::skinned`): the original's models, which have
+    /// a few hundred corners.
+    Corners,
+    /// On the card, which only needs the bones: all that's a world's own (`G_PAINTED`, `G_AFAR`), with
+    /// twenty times that and dozens of them in sight.
+    Bones {
+        /// The root, then each bone's place in the world.
+        mats: Vec<Mat4>,
+        buf: wgpu::Buffer,
+        bg: wgpu::BindGroup,
+        /// Which of `mats` each corner goes with.
+        of: wgpu::Buffer,
+        dirty: Cell<bool>,
+    },
+    /// On the card, many of them in one draw (`eng_gfx::DrawParams::together`).
+    Copies { copies: Vec<CopyVertex>, buf: wgpu::Buffer, dirty: Cell<bool> },
+}
 
 pub struct GpuModel {
-    pub(crate) vertex_buf: wgpu::Buffer,
+    vertex_buf: wgpu::Buffer,
     /// Which corner each triangle takes, for a model whose triangles share them (`shared`); the others
     /// have three of their own each.
     index_buf: Option<wgpu::Buffer>,
+    posing: Posing,
     /// The skinned vertices changed since the last upload.
-    pub(crate) dirty: Cell<bool>,
+    dirty: Cell<bool>,
     pub(crate) materials: Vec<Material>,
     /// Materials whose uniforms depend on dynamic segments.
     pub(crate) dynamic: Vec<usize>,
@@ -29,6 +55,8 @@ pub struct GpuModel {
     /// (about 0.45 ms on Vulkan on Windows, 2026-10-27), so a write per material per frame
     /// (Link's 54) dominated the frame.
     pub(crate) material_shadow: std::cell::RefCell<Vec<u8>>,
+    /// From where to where `material_buf` doesn't have it yet.
+    material_unsent: Cell<Option<(usize, usize)>>,
     /// The draw's normals' length (`eng_gfx::DrawParams::normal_length`), 1 for full ones: written
     /// with the next `set_draw_values`.
     pub(crate) normal_length: f32,
@@ -49,9 +77,11 @@ pub struct GpuModel {
     image: Option<ImageOverride>,
     /// (vertex start, count, material index, texture bind group index, pipeline key)
     pub(crate) draws: Vec<(u32, u32, u32, usize, PipelineKey)>,
-    pub(crate) base: Vec<GpuVertex>,
-    pub(crate) bones: Vec<u16>,
-    pub(crate) skinned: Vec<GpuVertex>,
+    base: Vec<GpuVertex>,
+    bones: Vec<u16>,
+    /// What `vertex_buf` is to hold: the corners where they belong, or as they are with `Posing::Bones`
+    /// and `Copies`.
+    skinned: Vec<GpuVertex>,
 }
 
 /// A draw's own images: slot 0's (`eng_gfx::DrawParams::image`) and the textures replaced by
@@ -71,11 +101,12 @@ impl Renderer {
         let views: Vec<wgpu::TextureView> = draw
             .textures
             .iter()
-            .map(|t| {
+            .zip(if self.smooth_afar { mips::all(draw) } else { vec![Vec::new(); draw.textures.len()] })
+            .map(|(t, copies)| {
                 let tex = device.create_texture(&wgpu::TextureDescriptor {
                     label: Some("n64 texture"),
                     size: wgpu::Extent3d { width: t.image.width, height: t.image.height, depth_or_array_layers: 1 },
-                    mip_level_count: 1,
+                    mip_level_count: 1 + copies.len() as u32,
                     sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
                     format: COLOR_FORMAT,
@@ -83,38 +114,15 @@ impl Renderer {
                     view_formats: &[],
                 });
                 write_texture(queue, &tex, t.image.width, t.image.height, &t.image.rgba);
+                for (k, (w, h, rgba)) in copies.iter().enumerate() {
+                    write_level(queue, &tex, k as u32 + 1, *w, *h, rgba);
+                }
                 tex.create_view(&Default::default())
             })
             .collect();
 
-        let uniforms: Vec<u8> = draw
-            .materials
-            .iter()
-            .flat_map(|m| {
-                let mut bytes = bytemuck::bytes_of(&material_uniform(m)).to_vec();
-                bytes.resize(MATERIAL_STRIDE as usize, 0);
-                bytes
-            })
-            .collect();
-        let material_buf = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("materials"),
-            size: (uniforms.len() as u64).max(MATERIAL_STRIDE),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
-        queue.write_buffer(&material_buf, 0, &uniforms);
-        let material_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("material"),
-            layout: &self.material_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
-                    buffer: &material_buf,
-                    offset: 0,
-                    size: wgpu::BufferSize::new(std::mem::size_of::<MaterialUniform>() as u64),
-                }),
-            }],
-        });
+        let uniforms = material_bytes(&draw.materials);
+        let (material_buf, material_bg) = self.material_buffer(device, queue, &uniforms);
 
         let mut texture_bgs = Vec::new();
         let mut tex_keys = Vec::new();
@@ -126,6 +134,8 @@ impl Renderer {
         // takes to move and to send counts then. (Nothing replaces their corners' colours by number, as
         // `set_vertex_colors` does for some of the original's.)
         let shared = draw.materials.iter().any(|m| m.geometry_mode & eng_gfx::G_PAINTED != 0);
+        // So have its places and what moves in them, but few of those share a corner.
+        let there = shared || draw.materials.iter().any(|m| m.geometry_mode & eng_gfx::G_AFAR != 0);
         let mut indices: Vec<u32> = Vec::new();
         let mut known: HashMap<([u8; std::mem::size_of::<GpuVertex>()], u16), u32> = HashMap::new();
         for batch in &draw.batches {
@@ -142,6 +152,7 @@ impl Renderer {
                 }
             };
             let pkey = PipelineKey {
+                moves: if there { Moves::Bones } else { Moves::Corners },
                 translucent: mat.blend == BlendMode::Translucent,
                 cull: mat.cull,
                 depth_test: mat.depth_test,
@@ -187,15 +198,32 @@ impl Renderer {
             queue.write_buffer(&b, 0, bytemuck::cast_slice(&indices));
             b
         });
+        let posing = if there {
+            // the root for a corner without a bone
+            let of: Vec<u32> = bones.iter().map(|&b| if b == NO_BONE { 0 } else { b as u32 + 1 }).collect();
+            let mats = vec![Mat4::IDENTITY; of.iter().max().map_or(1, |&b| b as usize + 1)];
+            let of_buf = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("corners' bones"),
+                size: ((of.len() * 4) as u64).max(4),
+                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            queue.write_buffer(&of_buf, 0, bytemuck::cast_slice(&of));
+            self.bones(device, mats, of_buf)
+        } else {
+            Posing::Corners
+        };
         let dynamic = draw.materials.iter().enumerate().filter(|(_, m)| m.is_dynamic()).map(|(i, _)| i).collect();
         GpuModel {
             vertex_buf,
             index_buf,
+            posing,
             dirty: Cell::new(true),
             materials: draw.materials.clone(),
             dynamic,
             material_buf,
             material_shadow: std::cell::RefCell::new(uniforms),
+            material_unsent: Cell::new(None),
             normal_length: 1.0,
             material_bg,
             texture_bgs,
@@ -210,9 +238,107 @@ impl Renderer {
             bones,
         }
     }
+
+    /// Another of `model`, for a second one in the same frame, with all that's the same for both (their
+    /// corners, triangles and textures) only once on the card and never read again: `None` unless its
+    /// bones are all that moves it.
+    pub(crate) fn another(&self, device: &wgpu::Device, queue: &wgpu::Queue, model: &GpuModel) -> Option<GpuModel> {
+        let Posing::Bones { mats, of, .. } = &model.posing else { return None };
+        // as it was uploaded: a draw's own values are the first one's alone
+        let uniforms = material_bytes(&model.materials);
+        let (material_buf, material_bg) = self.material_buffer(device, queue, &uniforms);
+        let mut draws = model.draws.clone();
+        for (_, _, mat, _, key) in &mut draws {
+            key.cull = model.materials[*mat as usize].cull;
+        }
+        Some(GpuModel {
+            vertex_buf: model.vertex_buf.clone(),
+            index_buf: model.index_buf.clone(),
+            posing: self.bones(device, vec![Mat4::IDENTITY; mats.len()], of.clone()),
+            // the first one's are sent before anything is drawn
+            dirty: Cell::new(false),
+            materials: model.materials.clone(),
+            dynamic: model.dynamic.clone(),
+            material_buf,
+            material_shadow: std::cell::RefCell::new(uniforms),
+            material_unsent: Cell::new(None),
+            normal_length: 1.0,
+            material_bg,
+            texture_bgs: model.texture_bgs.clone(),
+            tex_keys: model.tex_keys.clone(),
+            views: model.views.clone(),
+            sources: model.sources.clone(),
+            portrait: None,
+            image: None,
+            draws,
+            base: Vec::new(),
+            bones: Vec::new(),
+            skinned: Vec::new(),
+        })
+    }
+
+    fn bones(&self, device: &wgpu::Device, mats: Vec<Mat4>, of: wgpu::Buffer) -> Posing {
+        let buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("bones"),
+            size: std::mem::size_of_val(&mats[..]) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bg = device.create_bind_group(&wgpu::BindGroupDescriptor { label: Some("bones"), layout: &self.bones_layout, entries: &[wgpu::BindGroupEntry { binding: 0, resource: buf.as_entire_binding() }] });
+        Posing::Bones { mats, buf, bg, of, dirty: Cell::new(true) }
+    }
+
+    fn material_buffer(&self, device: &wgpu::Device, queue: &wgpu::Queue, uniforms: &[u8]) -> (wgpu::Buffer, wgpu::BindGroup) {
+        let material_buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("materials"),
+            size: (uniforms.len() as u64).max(MATERIAL_STRIDE),
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        queue.write_buffer(&material_buf, 0, uniforms);
+        let material_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("material"),
+            layout: &self.material_layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                    buffer: &material_buf,
+                    offset: 0,
+                    size: wgpu::BufferSize::new(std::mem::size_of::<MaterialUniform>() as u64),
+                }),
+            }],
+        });
+        (material_buf, material_bg)
+    }
+}
+
+/// What a material buffer holds at first.
+fn material_bytes(materials: &[Material]) -> Vec<u8> {
+    materials
+        .iter()
+        .flat_map(|m| {
+            let mut bytes = bytemuck::bytes_of(&material_uniform(m)).to_vec();
+            bytes.resize(MATERIAL_STRIDE as usize, 0);
+            bytes
+        })
+        .collect()
 }
 
 impl Renderer {
+    /// `upload`, for `set_copies`. `None` for a mesh of more than one draw: its copies would be drawn
+    /// first draw by draw, not one after another.
+    pub(crate) fn upload_copies(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, draw: &DrawList) -> Option<GpuModel> {
+        let mut m = self.upload(device, queue, draw);
+        let [(_, _, _, _, key)] = &mut m.draws[..] else { return None };
+        if key.moves != Moves::Corners {
+            return None;
+        }
+        key.moves = Moves::Copies;
+        self.pipeline(device, *key);
+        m.posing = Posing::Copies { copies: Vec::new(), buf: copies_buffer(device, 64), dirty: Cell::new(false) };
+        Some(m)
+    }
+
     /// A texture bind group: the slots' views and samplers (`image`'s view in place of slot 0's
     /// when it has one).
     fn texture_bind_group(&mut self, device: &wgpu::Device, views: &[wgpu::TextureView], key: ([Option<TextureSlot>; 2], bool), image: Option<&wgpu::TextureView>) -> wgpu::BindGroup {
@@ -224,9 +350,12 @@ impl Renderer {
                         Some(v) if i == 0 => v.clone(),
                         _ => views[s.image].clone(),
                     };
-                    (view, this.sampler(device, s.wrap_s, s.wrap_t, bilinear))
+                    {
+                        let afar = view.texture().mip_level_count() > 1;
+                        (view, this.sampler(device, s.wrap_s, s.wrap_t, bilinear, afar))
+                    }
                 }
-                None => (this.white.clone(), this.sampler(device, WrapMode::Clamp, WrapMode::Clamp, false)),
+                None => (this.white.clone(), this.sampler(device, WrapMode::Clamp, WrapMode::Clamp, false, false)),
             }
         };
         let (v0, s0) = slot(0, self);
@@ -336,28 +465,87 @@ impl GpuModel {
         }
     }
 
+    /// What the card doesn't have yet of its corners, materials, bones or copies: `send` takes each buffer,
+    /// from where in it, and the bytes, at least one.
+    pub(crate) fn unsent(&self, mut send: impl FnMut(&wgpu::Buffer, u64, &[u8])) {
+        if let Some((from, to)) = self.material_unsent.take() {
+            send(&self.material_buf, from as u64, &self.material_shadow.borrow()[from..to]);
+        }
+        let mut take = |dirty: &Cell<bool>, buf: &wgpu::Buffer, bytes: &[u8]| {
+            if dirty.replace(false) && !bytes.is_empty() {
+                send(buf, 0, bytes);
+            }
+        };
+        take(&self.dirty, &self.vertex_buf, bytemuck::cast_slice(&self.skinned));
+        match &self.posing {
+            Posing::Corners => {}
+            Posing::Bones { mats, buf, dirty, .. } => take(dirty, buf, bytemuck::cast_slice(mats)),
+            Posing::Copies { copies, buf, dirty } => take(dirty, buf, bytemuck::cast_slice(copies)),
+        }
+    }
+
+    /// For a model of `Renderer::upload_copies`: a new frame's begin.
+    pub(crate) fn no_copies(&mut self) {
+        if let Posing::Copies { copies, .. } = &mut self.posing {
+            copies.clear();
+        }
+    }
+
+    /// For a model of `Renderer::upload_copies`: where each copy goes, and its segment values. Drawn in
+    /// this order. Gives back which of the frame's they are, for `draw`.
+    pub(crate) fn add_copies<'a>(&mut self, device: &wgpu::Device, all: impl Iterator<Item = (Mat4, Option<&'a SegmentValues>)>) -> Range<u32> {
+        let Posing::Copies { copies, buf, dirty } = &mut self.posing else { return 0..0 };
+        let material = &self.materials[self.draws[0].2 as usize];
+        let from = copies.len() as u32;
+        copies.extend(all.map(|(place, v)| {
+            let u = material_uniform_with(material, v, &[], None);
+            CopyVertex { place: place.to_cols_array_2d(), prim: u.prim, env: u.env, uv_off: u.uv_off, prim_lod: u.params[0] }
+        }));
+        if copies.len() * std::mem::size_of::<CopyVertex>() > buf.size() as usize {
+            *buf = copies_buffer(device, copies.len().next_power_of_two());
+        }
+        dirty.set(true);
+        from..copies.len() as u32
+    }
+
     /// Its corners, for `draw`.
     pub(crate) fn bind(&self, pass: &mut wgpu::RenderPass) {
         pass.set_vertex_buffer(0, self.vertex_buf.slice(..));
         if let Some(b) = &self.index_buf {
             pass.set_index_buffer(b.slice(..), wgpu::IndexFormat::Uint32);
         }
-    }
-
-    /// One of its `draws`.
-    pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass, start: u32, count: u32) {
-        if self.index_buf.is_some() {
-            pass.draw_indexed(start..start + count, 0, 0..1);
-        } else {
-            pass.draw(start..start + count, 0..1);
+        match &self.posing {
+            Posing::Corners => {}
+            Posing::Bones { of, bg, .. } => {
+                pass.set_vertex_buffer(1, of.slice(..));
+                pass.set_bind_group(3, bg, &[]);
+            }
+            Posing::Copies { buf, .. } => pass.set_vertex_buffer(1, buf.slice(..)),
         }
     }
 
-    /// CPU skinning: every vertex follows the matrix of the bone it was loaded under. A
+    /// One of its `draws`, for these `copies` of it: `ONE`, but for a model of `Renderer::upload_copies`.
+    pub(crate) fn draw(&self, pass: &mut wgpu::RenderPass, start: u32, count: u32, copies: Range<u32>) {
+        if self.index_buf.is_some() {
+            pass.draw_indexed(start..start + count, 0, copies);
+        } else {
+            pass.draw(start..start + count, copies);
+        }
+    }
+
+    /// Every vertex follows the matrix of the bone it was loaded under. A
     /// projective `root` (a bottom row other than `0 0 0 1`, such as a perspective placed on
     /// part of the overlay) is divided by w here, so the texture is interpolated affinely
     /// across each triangle.
+    /// (The shader's `vs_bones` does the same for `Posing::Bones`.)
     pub fn pose(&mut self, bone_mats: &[Mat4], root: Mat4) {
+        if let Posing::Bones { mats, dirty, .. } = &mut self.posing {
+            for (i, m) in mats.iter_mut().enumerate() {
+                *m = i.checked_sub(1).and_then(|b| bone_mats.get(b)).map_or(root, |&b| root * b);
+            }
+            dirty.set(true);
+            return;
+        }
         let projective = root.row(3) != glam::Vec4::W;
         let mats: Vec<Mat4> = bone_mats.iter().map(|&b| root * b).collect();
         let without = root * Mat4::IDENTITY;
@@ -384,9 +572,9 @@ impl GpuModel {
     /// draw-config colours) for this frame's values, of the lit ones for the draw's point
     /// lights, and of the fogged ones for the draw's fog (`fog_changed`: it differs from the
     /// one they were last written with).
-    /// Only the uniforms that differ from what the buffer holds are written, in one write over
-    /// the range they span (`material_shadow`).
-    pub fn set_draw_values(&self, queue: &wgpu::Queue, v: Option<&SegmentValues>, lights: &[eng_gfx::PointLight], fog: Option<&eng_gfx::FogOverride>, fog_changed: bool) {
+    /// Only the uniforms that differ from what the buffer holds are sent with the next frame drawn, all
+    /// the range they span at once (`material_shadow`).
+    pub fn set_draw_values(&self, v: Option<&SegmentValues>, lights: &[eng_gfx::PointLight], fog: Option<&eng_gfx::FogOverride>, fog_changed: bool) {
         let mut shadow = self.material_shadow.borrow_mut();
         let stride = MATERIAL_STRIDE as usize;
         let mut changed: Option<(usize, usize)> = None;
@@ -405,7 +593,8 @@ impl GpuModel {
             }
         }
         if let Some((lo, hi)) = changed {
-            queue.write_buffer(&self.material_buf, (lo * stride) as u64, &shadow[lo * stride..(hi + 1) * stride]);
+            let (from, to) = (lo * stride, (hi + 1) * stride);
+            self.material_unsent.set(Some(self.material_unsent.get().map_or((from, to), |(a, b)| (a.min(from), b.max(to)))));
         }
     }
 
@@ -424,9 +613,22 @@ impl GpuModel {
     }
 }
 
+fn copies_buffer(device: &wgpu::Device, room: usize) -> wgpu::Buffer {
+    device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("copies"),
+        size: (room * std::mem::size_of::<CopyVertex>()) as u64,
+        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    })
+}
+
 pub(crate) fn write_texture(queue: &wgpu::Queue, tex: &wgpu::Texture, w: u32, h: u32, rgba: &[u8]) {
+    write_level(queue, tex, 0, w, h, rgba);
+}
+
+fn write_level(queue: &wgpu::Queue, tex: &wgpu::Texture, mip_level: u32, w: u32, h: u32, rgba: &[u8]) {
     queue.write_texture(
-        wgpu::TexelCopyTextureInfo { texture: tex, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+        wgpu::TexelCopyTextureInfo { texture: tex, mip_level, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
         rgba,
         wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * 4), rows_per_image: Some(h) },
         wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 },

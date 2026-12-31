@@ -29,8 +29,28 @@ pub struct LineVertex {
     pub color: [f32; 4],
 }
 
+/// One copy of a mesh among many (`crate::model::Posing::Copies`): the shader's `Copy`.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub(crate) struct CopyVertex {
+    pub(crate) place: [[f32; 4]; 4],
+    pub(crate) prim: [f32; 4],
+    pub(crate) env: [f32; 4],
+    pub(crate) uv_off: [f32; 4],
+    pub(crate) prim_lod: f32,
+}
+
+/// Where a model's corners are moved to where they belong (`crate::model::Posing`).
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+pub(crate) enum Moves {
+    Corners,
+    Bones,
+    Copies,
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct PipelineKey {
+    pub(crate) moves: Moves,
     pub(crate) translucent: bool,
     pub(crate) cull: CullMode,
     pub(crate) depth_test: bool,
@@ -94,6 +114,20 @@ impl Renderer {
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("main"),
             bind_group_layouts: &[Some(&globals_layout), Some(&material_layout), Some(&texture_layout)],
+            immediate_size: 0,
+        });
+        let bones_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("bones"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: None },
+                count: None,
+            }],
+        });
+        let bones_pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("bones"),
+            bind_group_layouts: &[Some(&globals_layout), Some(&material_layout), Some(&texture_layout), Some(&bones_layout)],
             immediate_size: 0,
         });
         let globals_buf = device.create_buffer(&wgpu::BufferDescriptor {
@@ -225,16 +259,19 @@ impl Renderer {
             material_layout,
             texture_layout,
             pipeline_layout,
+            bones_layout,
+            bones_pipeline_layout,
             line_pipeline_depth,
             line_pipeline_overlay,
             pipelines: HashMap::new(),
             samplers: HashMap::new(),
+            smooth_afar: false,
         }
     }
 
     pub(crate) fn pipeline(&mut self, device: &wgpu::Device, key: PipelineKey) -> &wgpu::RenderPipeline {
         let shader = &self.shader;
-        let layout = &self.pipeline_layout;
+        let layout = if key.moves == Moves::Bones { &self.bones_pipeline_layout } else { &self.pipeline_layout };
         self.pipelines.entry(key).or_insert_with(|| {
             let cull = match key.cull {
                 CullMode::Back => Some(wgpu::Face::Back),
@@ -242,20 +279,37 @@ impl Renderer {
                 // Culling both faces draws nothing; approximate as no culling so it stays visible.
                 CullMode::None | CullMode::Both => None,
             };
+            let corners = wgpu::VertexBufferLayout {
+                array_stride: std::mem::size_of::<GpuVertex>() as u64,
+                step_mode: wgpu::VertexStepMode::Vertex,
+                attributes: &wgpu::vertex_attr_array![
+                    0 => Float32x3, 1 => Float32x3, 2 => Unorm8x4, 3 => Float32x2, 4 => Float32x2
+                ],
+            };
+            let (vs, fs, second) = match key.moves {
+                Moves::Corners => ("vs_main", "fs_main", None),
+                Moves::Bones => ("vs_bones", "fs_main", Some(wgpu::VertexBufferLayout { array_stride: 4, step_mode: wgpu::VertexStepMode::Vertex, attributes: &wgpu::vertex_attr_array![5 => Uint32] })),
+                Moves::Copies => (
+                    "vs_copies",
+                    "fs_copies",
+                    Some(wgpu::VertexBufferLayout {
+                        array_stride: std::mem::size_of::<CopyVertex>() as u64,
+                        step_mode: wgpu::VertexStepMode::Instance,
+                        attributes: &wgpu::vertex_attr_array![
+                            5 => Float32x4, 6 => Float32x4, 7 => Float32x4, 8 => Float32x4, 9 => Float32x4, 10 => Float32x4, 11 => Float32x4, 12 => Float32
+                        ],
+                    }),
+                ),
+            };
+            let buffers: Vec<Option<wgpu::VertexBufferLayout>> = std::iter::once(Some(corners)).chain(second.map(Some)).collect();
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("material"),
                 layout: Some(layout),
                 vertex: wgpu::VertexState {
                     module: shader,
-                    entry_point: Some("vs_main"),
+                    entry_point: Some(vs),
                     compilation_options: Default::default(),
-                    buffers: &[Some(wgpu::VertexBufferLayout {
-                        array_stride: std::mem::size_of::<GpuVertex>() as u64,
-                        step_mode: wgpu::VertexStepMode::Vertex,
-                        attributes: &wgpu::vertex_attr_array![
-                            0 => Float32x3, 1 => Float32x3, 2 => Unorm8x4, 3 => Float32x2, 4 => Float32x2
-                        ],
-                    })],
+                    buffers: &buffers,
                 },
                 primitive: wgpu::PrimitiveState {
                     topology: wgpu::PrimitiveTopology::TriangleList,
@@ -285,7 +339,7 @@ impl Renderer {
                 multisample: wgpu::MultisampleState { count: SAMPLES, ..Default::default() },
                 fragment: Some(wgpu::FragmentState {
                     module: shader,
-                    entry_point: Some("fs_main"),
+                    entry_point: Some(fs),
                     compilation_options: Default::default(),
                     targets: &[Some(wgpu::ColorTargetState {
                         format: COLOR_FORMAT,
@@ -299,9 +353,9 @@ impl Renderer {
         })
     }
 
-    pub(crate) fn sampler(&mut self, device: &wgpu::Device, s: WrapMode, t: WrapMode, bilinear: bool) -> wgpu::Sampler {
+    pub(crate) fn sampler(&mut self, device: &wgpu::Device, s: WrapMode, t: WrapMode, bilinear: bool, afar: bool) -> wgpu::Sampler {
         self.samplers
-            .entry((s, t, bilinear))
+            .entry((s, t, bilinear, afar))
             .or_insert_with(|| {
                 let f = if bilinear { wgpu::FilterMode::Linear } else { wgpu::FilterMode::Nearest };
                 device.create_sampler(&wgpu::SamplerDescriptor {
@@ -310,6 +364,10 @@ impl Renderer {
                     address_mode_v: wrap(t),
                     mag_filter: f,
                     min_filter: f,
+                    // for a picture with smaller copies: along a floor that runs away from the eye they
+                    // aren't taken any sooner than across it, or it would blur
+                    mipmap_filter: if bilinear && afar { wgpu::MipmapFilterMode::Linear } else { wgpu::MipmapFilterMode::Nearest },
+                    anisotropy_clamp: if bilinear && afar { 8 } else { 1 },
                     ..Default::default()
                 })
             })

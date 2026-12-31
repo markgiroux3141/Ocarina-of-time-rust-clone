@@ -67,6 +67,11 @@ pub struct DrawParams {
     /// Texture slot 0's image is the frame's `Portrait` (`DrawLists::portrait`): a picture the
     /// game rendered into memory first and draws as a texture (the pause menu's Link).
     pub portrait: bool,
+    /// May be drawn in one go with its neighbours in the list that have the same mesh and this set
+    /// too, each with its own transform and `segments`: hundreds of flames cost what one does. Looks
+    /// the same as one after another. Only for a mesh of one material; the other parameters are left
+    /// as they are by default. The original's own draws never set it.
+    pub together: bool,
 }
 
 /// One texture of a mesh replaced for a draw (`DrawParams::texture_images`): the address it was

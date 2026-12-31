@@ -4,7 +4,7 @@
 
 use crate::device::Target;
 use crate::materials::MATERIAL_STRIDE;
-use crate::model::GpuModel;
+use crate::model::{GpuModel, ONE};
 use crate::passes::Globals;
 use crate::Renderer;
 
@@ -41,9 +41,7 @@ impl Renderer {
         };
         queue.write_buffer(&self.portrait_globals_buf, 0, bytemuck::bytes_of(&globals));
         for m in models {
-            if m.dirty.replace(false) {
-                queue.write_buffer(&m.vertex_buf, 0, bytemuck::cast_slice(&m.skinned));
-            }
+            m.unsent(|buf, at, bytes| queue.write_buffer(buf, at, bytes));
         }
         let [r, g, b, a] = p.clear.map(|v| v as f64);
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -70,7 +68,7 @@ impl Renderer {
                 pass.set_pipeline(&self.pipelines[&key]);
                 pass.set_bind_group(1, &m.material_bg, &[mat * MATERIAL_STRIDE as u32]);
                 pass.set_bind_group(2, m.texture_bg(tbg), &[]);
-                m.draw(&mut pass, start, count);
+                m.draw(&mut pass, start, count, ONE);
             }
         }
     }
