@@ -1,7 +1,7 @@
 # The workshop
 
 Worlds made by code: rooms, statues, machines and every texture on them come out of Python, from numbers and seeds. None of
-it reads a picture of the original's. The editor makes worlds [its own way](../docs/engine/MAKING-A-WORLD.md); a world from here can do
+it reads a picture of the original's (but for the trial in `wardrobe/`). The editor makes worlds [its own way](../docs/engine/MAKING-A-WORLD.md); a world from here can do
 things the editor can't show, and doesn't have to open in it ([ADR 0120](../docs/adr/0120-the-workshop.md)). Both are played by
 the same game.
 
@@ -22,6 +22,7 @@ It needs Python 3.12 or later with [requirements.txt](requirements.txt) (`pip in
 | `spall/` | The village of the stone people in the wall of Underfield's quarry: houses that were left standing when everything round them was cut away, a forge, a hoist somebody walks in, and an amethyst mine ([PLAN](spall/PLAN.md)) |
 | `hold/` | The mountain city of the Tor: its shaft, with rings of houses, forges and scaffolding round a pit of fire, eight insides, and Gorons on chains. The road up through wood, rock and snow and the carved face one goes in at and the five halls inside the column, with their shops, are painted too, and so are the mines under it ([BACKLOG](hold/BACKLOG.md)) |
 | `creatures/` | People, creatures and bosses with bones and movements, to put into any world ([README](creatures/README.md)) |
+| `wardrobe/` | A trial: other clothes for one of the original's people, Saria. Alone here, it reads the original's model, out of your own ROM ([README](wardrobe/README.md)) |
 | `races/` | A page of pictures for a whole people, to choose from ([README](races/README.md)) |
 | `shoal/` | A hall with the 17 people of the river out of `creatures`, to walk round and talk to |
 | `menagerie/` | Where those that are kept can be seen, talked to and fought |
