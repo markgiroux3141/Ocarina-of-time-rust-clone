@@ -13,6 +13,11 @@ place, and a number.
   of it meanwhile.
 - **Sound**: what the game plays and nothing else on the computer, as it is before the computer's volume. With
   `--no-audio` the video has none.
+- **Quality**: `OOT_RECORD_QUALITY` is `high`, `medium` (without it) or `small`. On a sample from the
+  Gullet `medium` came to half the size of `high`, and `small` to about a quarter. They differ in how
+  closely the picture is kept, not in its size or its frames a second. In PowerShell, before starting
+  the game from the same window: `$env:OOT_RECORD_QUALITY = "small"`. For good:
+  `setx OOT_RECORD_QUALITY small`, which windows opened afterwards see.
 - **ffmpeg** has to be on the PATH. It encodes on an NVIDIA card, else on the processor.
 
 When the game stutters, the video holds the picture for as long, and the sound stays with it. If

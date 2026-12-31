@@ -33,6 +33,49 @@ pub const FPS: u32 = 60;
 pub const KEY: egui::Key = egui::Key::F8;
 /// Where the videos go, if not `out/recordings` under the folder the game runs in.
 pub const ENV_RECORD_DIR: &str = "OOT_RECORD_DIR";
+/// How good the picture is: a `Quality` by name.
+pub const ENV_RECORD_QUALITY: &str = "OOT_RECORD_QUALITY";
+
+/// How much of the picture the encoder keeps, and so how large the file is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Quality {
+    High,
+    /// About half the size of `High`.
+    #[default]
+    Medium,
+    /// About a quarter of it.
+    Small,
+}
+
+impl Quality {
+    pub const ALL: [Quality; 3] = [Quality::High, Quality::Medium, Quality::Small];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Quality::High => "high",
+            Quality::Medium => "medium",
+            Quality::Small => "small",
+        }
+    }
+
+    pub fn named(name: &str) -> Option<Quality> {
+        Quality::ALL.into_iter().find(|q| q.name().eq_ignore_ascii_case(name.trim()))
+    }
+
+    /// The graphics card's encoder (NVIDIA's), then the processor's. Each has its own scale, on which
+    /// more is worse.
+    fn encoders(self) -> [Vec<&'static str>; 2] {
+        let (cq, crf) = match self {
+            Quality::High => ("19", "18"),
+            Quality::Medium => ("25", "24"),
+            Quality::Small => ("30", "29"),
+        };
+        [
+            vec!["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", cq, "-b:v", "0", "-profile:v", "high", "-g", "120", "-bf", "2"],
+            vec!["-c:v", "libx264", "-preset", "veryfast", "-crf", crf, "-profile:v", "high", "-g", "120"],
+        ]
+    }
+}
 
 /// What a game plays, as it plays it: interleaved stereo at `rate` a second, each piece with when
 /// it was due (`eng_audio::output::AudioOutput::listen`).
@@ -187,6 +230,7 @@ enum State {
 /// The recorder of a window. Dropping it ends the recording and waits until it's saved.
 pub struct Recorder {
     folder: PathBuf,
+    quality: Quality,
     state: State,
     orders: Option<Sender<Order>>,
     reports: Option<Receiver<Report>>,
@@ -198,14 +242,23 @@ pub struct Recorder {
 
 impl Default for Recorder {
     fn default() -> Self {
-        Recorder::new(std::env::var_os(ENV_RECORD_DIR).filter(|v| !v.is_empty()).map_or_else(|| Path::new("out").join("recordings"), PathBuf::from))
+        let folder = std::env::var_os(ENV_RECORD_DIR).filter(|v| !v.is_empty()).map_or_else(|| Path::new("out").join("recordings"), PathBuf::from);
+        let mut r = Recorder::new(folder);
+        if let Some(v) = std::env::var_os(ENV_RECORD_QUALITY).filter(|v| !v.is_empty()) {
+            let v = v.to_string_lossy();
+            match Quality::named(&v) {
+                Some(q) => r.quality = q,
+                None => r.say(format!("{ENV_RECORD_QUALITY} is \"{v}\", not high, medium or small: videos are {}", r.quality.name()), 12),
+            }
+        }
+        r
     }
 }
 
 impl Recorder {
-    /// One that puts its videos in `folder`.
+    /// One that puts its videos in `folder`, at the default quality.
     pub fn new(folder: PathBuf) -> Recorder {
-        Recorder { folder, state: State::Idle, orders: None, reports: None, thread: None, message: None, saved: None }
+        Recorder { folder, quality: Quality::default(), state: State::Idle, orders: None, reports: None, thread: None, message: None, saved: None }
     }
 
     /// Starts or stops when the key is pressed. A video is called `name` and a number.
@@ -223,9 +276,9 @@ impl Recorder {
         }
         let (orders, todo) = channel();
         let (say, reports) = channel();
-        let (folder, name) = (self.folder.clone(), name.to_string());
+        let (folder, name, quality) = (self.folder.clone(), name.to_string(), self.quality);
         let thread = std::thread::Builder::new().name("recorder".into()).spawn(move || {
-            if let Some(done) = film(&folder, &name, &todo, &say).transpose() {
+            if let Some(done) = film(&folder, &name, quality, &todo, &say).transpose() {
                 let _ = say.send(Report::Done(done));
             }
         });
@@ -403,18 +456,12 @@ fn ffmpeg() -> Command {
     c
 }
 
-/// The graphics card's encoder (NVIDIA's), then the processor's.
-const ENCODERS: [&[&str]; 2] = [
-    &["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "19", "-b:v", "0", "-profile:v", "high", "-g", "120", "-bf", "2"],
-    &["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-profile:v", "high", "-g", "120"],
-];
-
 /// The first encoder that works here: tried on a few black frames.
-fn encoder() -> Result<&'static [&'static str]> {
+fn encoder(quality: Quality) -> Result<Vec<&'static str>> {
     let mut said = String::new();
-    for e in ENCODERS {
+    for e in quality.encoders() {
         let black = format!("color=black:size={}x{}:rate={FPS}", SIZE.0, SIZE.1);
-        let out = ffmpeg().args(["-f", "lavfi", "-i", &black, "-frames:v", "4", "-pix_fmt", "nv12"]).args(e).args(["-f", "null", "-"]).output();
+        let out = ffmpeg().args(["-f", "lavfi", "-i", &black, "-frames:v", "4", "-pix_fmt", "nv12"]).args(&e).args(["-f", "null", "-"]).output();
         match out {
             Ok(o) if o.status.success() => return Ok(e),
             Ok(o) => said = String::from_utf8_lossy(&o.stderr).into_owned(),
@@ -482,10 +529,10 @@ fn encode(files: &Files, encoder: &[&str]) -> Result<Child> {
 }
 
 /// The recorder's thread: a video from the first order to the end, or `None` if none comes.
-fn film(folder: &Path, name: &str, orders: &Receiver<Order>, say: &Sender<Report>) -> Result<Option<Saved>> {
-    let encoder = encoder()?;
+fn film(folder: &Path, name: &str, quality: Quality, orders: &Receiver<Order>, say: &Sender<Report>) -> Result<Option<Saved>> {
+    let encoder = encoder(quality)?;
     let files = Files::new(folder, name)?;
-    let mut child = encode(&files, encoder)?;
+    let mut child = encode(&files, &encoder)?;
     let mut pipe = child.stdin.take().expect("piped");
     let _ = say.send(Report::Ready(files.sound.clone()));
 
@@ -570,6 +617,37 @@ mod tests {
     #[test]
     fn a_stall_leaves_its_places_to_be_held() {
         assert_eq!(places([0.0, 1.0 / 60.0, 1.0, 1.0 + 1.0 / 60.0].into_iter()), [Some(0), Some(1), Some(60), Some(61)]);
+    }
+
+    #[test]
+    fn a_quality_goes_by_its_name() {
+        for q in Quality::ALL {
+            assert_eq!(Quality::named(q.name()), Some(q));
+        }
+        assert_eq!(Quality::named(" Small "), Some(Quality::Small));
+        assert_eq!(Quality::named("tiny"), None);
+    }
+
+    /// With each encoder that works here; skipped without ffmpeg.
+    #[test]
+    fn a_lower_quality_is_a_smaller_file() {
+        for i in 0..2 {
+            let sizes: Vec<usize> = Quality::ALL
+                .into_iter()
+                .map_while(|q| {
+                    // A moving picture with some grain: a flat one is as small at any quality.
+                    let moving = format!("testsrc2=size=1280x720:rate={FPS}:duration=1,noise=alls=12:allf=t");
+                    let out = ffmpeg().args(["-f", "lavfi", "-i", &moving, "-pix_fmt", "nv12"]).args(&q.encoders()[i]).args(["-f", "h264", "-"]).output().ok()?;
+                    out.status.success().then_some(out.stdout.len())
+                })
+                .collect();
+            println!("{}: {sizes:?}", Quality::High.encoders()[i][1]);
+            match sizes[..] {
+                [] => println!("skipped: it doesn't work here"),
+                [high, medium, small] => assert!(high > medium && medium > small, "{sizes:?}"),
+                _ => panic!("it works at some qualities only: {sizes:?}"),
+            }
+        }
     }
 
     #[test]
