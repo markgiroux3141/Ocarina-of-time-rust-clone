@@ -112,6 +112,10 @@ pub struct Model {
     pub scrolls: Vec<[i32; 2]>,
     /// Its fires and what smokes (`crate::flames`).
     pub flames: Vec<crate::flames::Flame>,
+    /// What stands in it many times over (`crate::copies`).
+    pub copies: Vec<crate::copies::Copies>,
+    /// Each copy of it has a colour of its own.
+    pub tinted: bool,
 }
 
 /// How many ways of flowing a place's materials can have between them (segments 8 to 15).
@@ -207,6 +211,17 @@ pub(crate) fn fades(mut d: DrawList) -> DrawList {
         // PRIMITIVE is 3 as the alpha's c
         m.combiner = Combiner::decode(combiner::encode([1, 15, 4, 7, 1, 7, 4, 7], [15, 15, 31, 0, 0, 7, 3, 7]));
         (m.two_cycle, m.prim_dyn) = (true, Some(FADE_SEGMENT as u8));
+    }
+    d
+}
+
+/// Materials whose colour is times the prim colour's as well, in a second cycle: for copies (`crate::copies`).
+pub(crate) fn tinted(mut d: DrawList) -> DrawList {
+    for m in &mut d.materials {
+        // PRIMITIVE is 3 as the colour's c
+        m.combiner = Combiner::decode(combiner::encode([1, 15, 4, 7, 1, 7, 4, 7], [0, 15, 3, 7, 7, 7, 7, 0]));
+        (m.two_cycle, m.prim_dyn) = (true, Some(FADE_SEGMENT as u8));
+        m.geometry_mode |= eng_gfx::G_GIVES_WAY;
     }
     d
 }
@@ -493,6 +508,8 @@ pub fn read(dir: &Path) -> Result<Model> {
         );
     }
     let flames = crate::flames::read(&j["flames"], game).with_context(|| name.clone())?;
+    let copies = crate::copies::read(&j["copies"], game).with_context(|| name.clone())?;
+    let tinted = j["tinted"].as_bool() == Some(true);
     // a model that's nothing but a fire is as large as its flames
     if !lo.is_finite() {
         for f in &flames {
@@ -563,7 +580,7 @@ pub fn read(dir: &Path) -> Result<Model> {
         [x, y, z] => Vec3::new(*x, *z, -*y),
         _ => Vec3::new(mid.x, y, mid.z),
     };
-    Ok(Model { name, rooms, collision, start: (spawn, -0x8000), triangles, notes, theme, plays, scrolls, flames })
+    Ok(Model { name, rooms, collision, start: (spawn, -0x8000), triangles, notes, theme, plays, scrolls, flames, copies, tinted })
 }
 
 /// Connected patches of water triangles (sharing corners): their (x, z) bounds and surface height.

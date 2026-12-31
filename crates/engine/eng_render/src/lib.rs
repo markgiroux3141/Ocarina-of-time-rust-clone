@@ -32,7 +32,7 @@ pub mod video;
 mod vis_mono;
 mod view;
 
-pub use device::{COLOR_FORMAT, NON_FEATURES, SAMPLES, Target, headless_device};
+pub use device::{COLOR_FORMAT, NON_FEATURES, SAMPLES, Target, headless_device, headless_on, windows_backend};
 pub use lists::{MeshCache, MeshSource};
 pub use model::GpuModel;
 pub use passes::Screen;

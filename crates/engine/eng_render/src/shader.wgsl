@@ -304,12 +304,36 @@ fn fs_main(i: VOut) -> @location(0) vec4<f32> {
     return pixel(i);
 }
 
+// Which of a pixel's four samples a copy has while one version of it gives way to another
+// (eng_gfx::G_GIVES_WAY): the one that comes has the first few, the one that goes the rest. How many is
+// rounded up or down by a fixed four by four pattern, so there are 64 steps and not four.
+// (No shift by a number worked out here: under DirectX 12 one gave all four samples, whatever the number.)
+fn share(pos: vec2<f32>) -> u32 {
+    let n = u32(prim.a * 255.0 + 0.5);
+    if ((m.flags.x & 128u) == 0u || n == 255u) {
+        return 15u;
+    }
+    let p = vec2<u32>(pos);
+    let q = p.x ^ p.y;
+    let step = ((q & 1u) << 3u) | ((p.y & 1u) << 2u) | (q & 2u) | ((p.y & 2u) >> 1u);
+    let samples = f32(n & 127u) / 126.0 * 4.0 + (f32(step) + 0.5) / 16.0;
+    let there = vec4<f32>(samples) >= vec4<f32>(1.0, 2.0, 3.0, 4.0);
+    let bits = select(vec4<u32>(0u), vec4<u32>(1u, 2u, 4u, 8u), there);
+    let first = bits.x | bits.y | bits.z | bits.w;
+    return select(15u ^ first, first, n >= 128u);
+}
+
+struct CopyPixel {
+    @location(0) color: vec4<f32>,
+    @builtin(sample_mask) samples: u32,
+};
+
 @fragment
-fn fs_copies(i: CopyOut) -> @location(0) vec4<f32> {
+fn fs_copies(i: CopyOut) -> CopyPixel {
     prim = i.prim;
     env = i.env;
     prim_lod = i.prim_lod;
-    return pixel(VOut(i.clip, i.shade, i.uv0, i.uv1, i.fog, i.zw, i.world));
+    return CopyPixel(pixel(VOut(i.clip, i.shade, i.uv0, i.uv1, i.fog, i.zw, i.world)), share(i.clip.xy));
 }
 
 // Debug lines (bones, grid).

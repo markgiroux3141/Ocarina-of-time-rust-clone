@@ -38,7 +38,7 @@ pub fn picture(start: Start, pad: &[PadState], view: Option<(Vec3, Vec3)>, smoot
         s.play.tick_with(scripted_input(prev, cur));
         prev = cur;
     }
-    let (device, queue) = eng_render::headless_device()?;
+    let (device, queue) = eng_render::headless_on(eng_render::windows_backend())?;
     let mut r = eng_render::Renderer::new(&device, &queue);
     r.smooth_afar = smooth_afar;
     let mut gfx = draw::SceneGfx::new(&s.world.assets.pack)?;

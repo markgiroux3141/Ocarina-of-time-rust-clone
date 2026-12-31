@@ -87,6 +87,8 @@ pub struct OwnLook {
 pub struct OwnPlace {
     /// Its fires and what smokes.
     pub flames: Vec<Flame>,
+    /// Its trees.
+    pub copies: Vec<crate::copies::Copies>,
     /// The view wavers as in the original's hot places (`Camera_UpdateHotRoom`), whether or not Link
     /// can stay there.
     pub shimmers: bool,
@@ -182,6 +184,7 @@ impl World {
         let (opa, xlu) = m.rooms.into_iter().flat_map(|r| r.entries).map(|e| (e.opa, e.xlu)).next().unwrap_or_default();
         // What one sees through goes into the other list, and can be faded.
         let through = xlu.map(place_model::fades);
+        let opa = if m.tinted { opa.map(place_model::tinted) } else { opa };
         let look = OwnLook { solid: opa.is_some(), through: through.is_some(), scrolls: crate::scene_table::own_scrolls_name(&m.scrolls), flames: m.flames };
         let burns = !look.flames.is_empty();
         ensure!(look.solid || look.through || burns, "there's nothing to see in it");
@@ -640,7 +643,7 @@ impl World {
         let t = &mut assets.scenes;
         let scene_id = FIRST_PLACE + t.scenes.len() as u16;
         t.scenes.push(SceneEntry { id: scene_id, file: file_of(id), enum_name: String::new(), draw_config, title_file: String::new() });
-        let own = OwnPlace { flames: model.as_ref().map(|m| m.flames.clone()).unwrap_or_default(), shimmers: place.shimmers == Some(true) };
+        let own = OwnPlace { flames: model.as_ref().map(|m| m.flames.clone()).unwrap_or_default(), copies: model.as_ref().map(|m| m.copies.clone()).unwrap_or_default(), shimmers: place.shimmers == Some(true) };
         assets.own_places.insert(scene_id, own);
         self.places.push(id.into());
         for (i, Start { name, .. }) in spawns.iter().enumerate() {

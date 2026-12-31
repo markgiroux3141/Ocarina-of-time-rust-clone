@@ -99,7 +99,17 @@ pub const NON_FEATURES: wgpu::Features = wgpu::Features::DEPTH_CLIP_CONTROL;
 
 /// Creates a device without a window, for screenshots and tests.
 pub fn headless_device() -> Result<(wgpu::Device, wgpu::Queue)> {
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    headless_on(wgpu::Backends::from_env().unwrap_or(wgpu::Backends::all()))
+}
+
+/// The backend a window has here (`eng_app::run_window`): what's drawn without one is to look the same.
+pub fn windows_backend() -> wgpu::Backends {
+    wgpu::Backends::from_env().unwrap_or(if cfg!(windows) { wgpu::Backends::DX12 } else { wgpu::Backends::all() })
+}
+
+/// `headless_device`, with one of these backends.
+pub fn headless_on(backends: wgpu::Backends) -> Result<(wgpu::Device, wgpu::Queue)> {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor { backends, ..wgpu::InstanceDescriptor::new_without_display_handle_from_env() });
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         power_preference: wgpu::PowerPreference::HighPerformance,
         compatible_surface: None,

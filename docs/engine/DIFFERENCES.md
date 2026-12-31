@@ -90,6 +90,7 @@ difference `kit_compare` finds is a mistake.
 | Heat | The view wavers where Link burns without the red tunic | `shimmers` has the one without the other |
 | Snow | 64 flakes, as weather, in a few scenes | `air/snow`: as much as one says, with wind, in the part of a place one says |
 | Fire that belongs to a place | Each one a thing, or a picture that slides over itself | `flames` in its model: the torches' flame, as large and as wide as one says, with several tongues, or smoke |
+| Trees by the hundred | Part of the scene's shape, or an actor each | `copies` in a place's model: where each stands, its size and its colour, drawn with a lighter model the further off it is; one gives way to the next in half a second ([ADR 0132](../adr/0132-trees-as-copies-that-give-way-to-lighter-ones.md)) |
 
 ## Not converted yet
 

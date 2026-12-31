@@ -244,6 +244,8 @@ pub struct RenderFrame {
     /// The view cut to this frame's (another camera became active, or the active one was put
     /// somewhere new at once: `GameCamera::view_cut`): it isn't blended from the last frame's.
     pub view_cut: bool,
+    /// The time the place's trees have (`crate::copies::Shown::clock`).
+    pub copies_clock: f32,
 }
 
 impl RenderFrame {
@@ -282,6 +284,7 @@ impl RenderFrame {
             follow,
             letterbox: self.letterbox + (next.letterbox - self.letterbox) * t,
             view_cut: next.view_cut,
+            copies_clock: self.copies_clock + (next.copies_clock - self.copies_clock) * t,
         }
     }
 
@@ -530,6 +533,8 @@ pub struct PlayState {
     cur: Option<RenderFrame>,
     /// The camera `cur` was captured from.
     captured_cam_id: i16,
+    /// Which models the place's trees are shown with.
+    copies: crate::copies::Shown,
     /// `sEffectSsInfo`: the soft sprites (`crate::effect`), a fresh table each `Play_Init`.
     pub effect_ss: crate::effect::EffectSsInfo,
     /// Sounds a spawn's reuse of a slot stopped (`EffectSs_Delete`), for `Audio_StopSfxByPos`.
@@ -668,6 +673,7 @@ impl PlayState {
             prev: None,
             cur: None,
             captured_cam_id: CAM_ID_MAIN,
+            copies: Default::default(),
             effect_ss: Default::default(),
             effect_ss_stops: Vec::new(),
             effect_ctx: Default::default(),
@@ -1955,7 +1961,7 @@ impl PlayState {
         }
         if let Some(view) = self.file_select_view() {
             // (A turning sky, 60 times a second: no cut.)
-            return RenderFrame { actors, lens: None, lens_actors, view, follow: self.follow_camera, letterbox: 0.0, view_cut: false };
+            return RenderFrame { actors, lens: None, lens_actors, view, follow: self.follow_camera, letterbox: 0.0, view_cut: false, copies_clock: 0.0 };
         }
         let view = match self.camera_kind {
             CameraKind::Game => self.active_camera().shaken_view(),
@@ -1971,11 +1977,17 @@ impl PlayState {
             }
         }
         let view_cut = view_cut && self.camera_kind == CameraKind::Game;
-        RenderFrame { actors, lens: self.lens_drawn, lens_actors, view, follow: self.follow_camera, letterbox: self.letterbox.rows() as f32, view_cut }
+        let mut copies = std::mem::take(&mut self.copies);
+        if let Some(own) = self.own_place() {
+            copies.update(&own.copies, view.eye, (view.at - view.eye).normalize_or_zero(), view_cut, self.frame_seconds());
+        }
+        self.copies = copies;
+        RenderFrame { actors, lens: self.lens_drawn, lens_actors, view, follow: self.follow_camera, letterbox: self.letterbox.rows() as f32, view_cut, copies_clock: self.copies.clock }
     }
 
     /// Starts blending afresh from now (after spawning, respawning or switching cameras).
     pub fn reset_blending(&mut self) {
+        self.copies = Default::default();
         let f = self.capture();
         self.prev = Some(f.clone());
         self.cur = Some(f);
@@ -2018,7 +2030,7 @@ impl PlayState {
         match (&self.prev, &self.cur) {
             (Some(p), Some(c)) => p.lerp(c, t),
             (_, Some(c)) => c.clone(),
-            _ => RenderFrame { actors: Vec::new(), lens: None, lens_actors: Vec::new(), view: CamView::new(Vec3::ZERO, Vec3::Z, 60.0), follow: self.follow_camera, letterbox: 0.0, view_cut: false },
+            _ => RenderFrame { actors: Vec::new(), lens: None, lens_actors: Vec::new(), view: CamView::new(Vec3::ZERO, Vec3::Z, 60.0), follow: self.follow_camera, letterbox: 0.0, view_cut: false, copies_clock: 0.0 },
         }
     }
 
@@ -2078,6 +2090,7 @@ impl PlayState {
         crate::weather::draw(&self.rain, &self.lightning_bolts, view, out);
         if let Some(own) = self.own_place() {
             let here = |f: &&crate::flames::Flame| self.room_ctx.drawn().any(|r| r == f.room as i8);
+            crate::copies::draw(&own.copies, &self.copies, frame.copies_clock, view, &mut out.opa);
             crate::flames::draw(own.flames.iter().filter(here), Mat4::IDENTITY, self.gameplay_frames, view, &mut out.xlu);
         }
         self.draw_actors(&frame.actors, view, out);

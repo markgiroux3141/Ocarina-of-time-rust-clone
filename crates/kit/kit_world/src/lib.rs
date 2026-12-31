@@ -22,6 +22,7 @@ pub mod camera;
 pub mod clock;
 pub mod collision_check;
 pub mod conversation;
+pub mod copies;
 pub mod course;
 pub mod creature;
 pub mod cutscene;

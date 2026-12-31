@@ -26,6 +26,11 @@ pub const G_SHADING_SMOOTH: u32 = 0x0020_0000;
 pub const G_PAINTED: u32 = 0x8000_0000;
 /// Nor this: a world's own pictures, which may have smaller copies of themselves for afar.
 pub const G_AFAR: u32 = 0x4000_0000;
+/// Nor this: of what's drawn many times over (`DrawParams::together`), the prim colour's alpha says how much
+/// of a copy is there while one version of it gives way to another. 255 is all of it; 0 to 126 the one
+/// that goes and 128 to 254 the one that comes, `n` and `128 + n` with `n / 126` of the way done. The two
+/// share a pixel's samples between them, so nothing shows through and nothing has to be sorted.
+pub const G_GIVES_WAY: u32 = 0x2000_0000;
 
 // Other mode L render-mode bits.
 pub const Z_CMP: u32 = 0x10;

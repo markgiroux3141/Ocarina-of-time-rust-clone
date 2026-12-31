@@ -218,7 +218,7 @@ fn main() -> Result<()> {
         Cmd::Speed { project, places, spawns, frames, sharp } => {
             ensure!(frames > 0 && spawns > 0, "--frames and --spawns want at least 1");
             let starts = kit_app::speed::starts(&Project::read(&project)?, &places, spawns)?;
-            let gpu = eng_render::headless_device()?;
+            let gpu = eng_render::headless_on(eng_render::windows_backend())?;
             let saves = std::env::temp_dir().join("kit_speed");
             println!("place spawn first game game_slow drawing drawing_slow all all_slow (ms)");
             for at in &starts {

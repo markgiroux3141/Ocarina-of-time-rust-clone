@@ -4,7 +4,7 @@
 use std::f32::consts::PI;
 
 use eng_gfx::combiner::{Combiner, encode};
-use eng_gfx::{Batch, BlendMode, CullMode, DrawCmd, DrawList, DrawLists, DrawParams, G_PAINTED, Material, MeshKey, NO_BONE, SegmentValues, Vertex};
+use eng_gfx::{Batch, BlendMode, CullMode, DrawCmd, DrawList, DrawLists, DrawParams, G_AFAR, G_GIVES_WAY, G_PAINTED, Material, MeshKey, NO_BONE, SegmentValues, Vertex};
 use eng_render::{Camera, Lighting, MeshCache, MeshSource, Renderer, Target};
 use glam::{Mat4, Vec2, Vec3};
 
@@ -71,6 +71,11 @@ fn picture(gpu: &(wgpu::Device, wgpu::Queue), mesh: DrawList, frames: &[Vec<Draw
     t.read_rgba(device, queue).unwrap()
 }
 
+/// What the game's window has here and what else there is: their shader compilers differ.
+fn gpus() -> Vec<(wgpu::Device, wgpu::Queue)> {
+    [wgpu::Backends::DX12, wgpu::Backends::VULKAN, wgpu::Backends::METAL].into_iter().filter_map(|b| eng_render::headless_on(b).ok()).collect()
+}
+
 fn assert_same(a: &[u8], b: &[u8]) {
     assert!(a.chunks(4).filter(|p| p[..3] != [0; 3]).count() > 300, "something's drawn");
     let most = a.iter().zip(b).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
@@ -89,21 +94,43 @@ fn cmd(transform: Mat4, bones: Vec<Mat4>, prim: [u8; 4], together: bool) -> Draw
 
 #[test]
 fn a_creature_posed_on_the_card_stands_as_one_posed_here() {
-    let Ok(gpu) = eng_render::headless_device() else { return };
-    // Two of them, in two poses, the second frame's not the first's.
-    let frame = |t: f32| {
-        let pose = |k: f32| vec![at(-6.0 * k, t), Mat4::from_scale(Vec3::splat(0.6)) * at(9.0, -t * k)];
-        vec![cmd(at(-22.0, 0.2), pose(1.0), [255, 255, 255, 200], false), cmd(at(20.0, -t), pose(2.0), [255, 200, 90, 160], false)]
-    };
-    let frames = [frame(0.3), frame(0.9)];
-    assert_same(&picture(&gpu, mesh(0), &frames), &picture(&gpu, mesh(G_PAINTED), &frames));
+    for gpu in gpus() {
+        // Two of them, in two poses, the second frame's not the first's.
+        let frame = |t: f32| {
+            let pose = |k: f32| vec![at(-6.0 * k, t), Mat4::from_scale(Vec3::splat(0.6)) * at(9.0, -t * k)];
+            vec![cmd(at(-22.0, 0.2), pose(1.0), [255, 255, 255, 200], false), cmd(at(20.0, -t), pose(2.0), [255, 200, 90, 160], false)]
+        };
+        let frames = [frame(0.3), frame(0.9)];
+        assert_same(&picture(&gpu, mesh(0), &frames), &picture(&gpu, mesh(G_PAINTED), &frames));
+    }
 }
 
 #[test]
 fn many_drawn_together_look_as_one_after_another() {
-    let Ok(gpu) = eng_render::headless_device() else { return };
-    // Seen through, one over the other: their order counts. More of them in the second frame.
-    let frame = |n: u32, together| (0..n).map(|i| cmd(at(i as f32 * 5.0 - 30.0, i as f32 * 0.3), Vec::new(), [255 - i as u8 * 15, 60 + i as u8 * 15, 128, 150], together)).collect();
-    let frames = |together| [frame(2, together), frame(12, together)];
-    assert_same(&picture(&gpu, mesh(0), &frames(false)), &picture(&gpu, mesh(0), &frames(true)));
+    for gpu in gpus() {
+        // Seen through, one over the other: their order counts. More of them in the second frame.
+        let frame = |n: u32, together| (0..n).map(|i| cmd(at(i as f32 * 5.0 - 30.0, i as f32 * 0.3), Vec::new(), [255 - i as u8 * 15, 60 + i as u8 * 15, 128, 150], together)).collect();
+        let frames = |together| [frame(2, together), frame(12, together)];
+        // a world's own, with pictures for afar, as well
+        for mode in [0, G_AFAR] {
+            assert_same(&picture(&gpu, mesh(mode), &frames(false)), &picture(&gpu, mesh(mode), &frames(true)));
+        }
+    }
+}
+
+#[test]
+fn one_that_gives_way_and_one_that_comes_make_a_whole_one() {
+    for gpu in gpus() {
+        // as a place's trees are
+        let mut solid = mesh(G_GIVES_WAY | G_AFAR);
+        (solid.materials[0].blend, solid.materials[0].depth_write) = (BlendMode::Opaque, true);
+        let of = |there: &[u8]| picture(&gpu, solid.clone(), &[there.iter().map(|n| cmd(at(0.0, 0.3) * Mat4::from_scale(Vec3::splat(3.0)), Vec::new(), [255, 200, 90, *n], true)).collect()]);
+        let light = |p: &[u8]| p.chunks(4).map(|p| p[..3].iter().map(|c| *c as f32).sum::<f32>()).sum::<f32>();
+        let whole = of(&[255]);
+        for n in [0, 20, 63, 101, 126] {
+            assert_same(&of(&[n, 128 + n]), &whole);
+            // and as much of the one that comes is there as should be
+            assert!((light(&of(&[128 + n])) / light(&whole) - n as f32 / 126.0).abs() < 0.05, "{n}");
+        }
+    }
 }

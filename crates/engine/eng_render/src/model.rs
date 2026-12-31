@@ -330,9 +330,7 @@ impl Renderer {
     pub(crate) fn upload_copies(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, draw: &DrawList) -> Option<GpuModel> {
         let mut m = self.upload(device, queue, draw);
         let [(_, _, _, _, key)] = &mut m.draws[..] else { return None };
-        if key.moves != Moves::Corners {
-            return None;
-        }
+        // whichever way its bones would move it: a copy has none
         key.moves = Moves::Copies;
         self.pipeline(device, *key);
         m.posing = Posing::Copies { copies: Vec::new(), buf: copies_buffer(device, 64), dirty: Cell::new(false) };
