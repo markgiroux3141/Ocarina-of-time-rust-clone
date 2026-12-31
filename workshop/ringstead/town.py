@@ -1,10 +1,11 @@
 """Ringstead: where everything stands, the land it stands on, and the light. python workshop/ringstead/place.py makes the world."""
-import json, os
+import json, os, sys
 from things import *
 import buildings.form as form
 from buildings.form import unit
 from buildings.site import Site, bearing
 from land import along, curve
+sys.path.append(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'trees')); import stock
 R = lambda x, z, size, seed, o=3: noise(np.stack(np.broadcast_arrays(np.asarray(x, float), 0., np.asarray(z, float)), -1), size, o, seed)
 SKY = dict(sun=(.42, .78, .46), light=dict(sun_col=(.52, .52, .50), sky_col=(.92, .95, .98), bounce=(.50, .47, .43)))
 # ---------------------------------------------------------------- the walls: their corners as one goes round, and what stands on each
@@ -68,11 +69,16 @@ def pit():
     R_ = np.array([M @ vec(x, 0, z) + at for x, z in e])[:, [0, 2]]; P = np.stack([X.ravel(), Z.ravel()], 1); l = (np.stack([P[:, 0], 0 * P[:, 0], P[:, 1]], 1) - at) @ M; P = P[(np.abs(l[:, 0]) > W + 6) | (np.abs(l[:, 2]) > L + 6)]; A = np.concatenate([R_, P]); T = Delaunay(A).simplices; c = A[T].mean(1); l = (np.stack([c[:, 0], 0 * c[:, 0], c[:, 1]], 1) - at) @ M; return A, T[(np.abs(l[:, 0]) > W) | (np.abs(l[:, 2]) > L)], R_
 class Town(Site):
     def __init__(s):
-        super().__init__('ringstead', ground=height, weather=dict(moss=.14, green=.40, damp=.55, grime=.45), **SKY); s.extra = []; s.n_ = 0; s.dim = .80; s.places = {}; s.mine = {}
+        super().__init__('ringstead', ground=height, weather=dict(moss=.14, green=.40, damp=.55, grime=.45), **SKY); s.extra = []; s.woods = []; s.n_ = 0; s.dim = .80; s.places = {}; s.mine = {}
     def at(s, b, x, z, turn=0., name=None, y=None, sink=3., weather=None, inside=None, foot=None):
         """it stands there. foot: how far round it the ground is looked at, so that no corner of it hangs in the air"""
         if y is None: f = foot or 0.; y = min(at_y(x + a * f, z + c * f) for a in ((0,) if not f else (-1, 0, 1)) for c in ((0,) if not f else (-1, 0, 1)))
         s.n_ += 1; n = name or f't{s.n_}'; s.places[n] = (x, y, z, turn); return s.put(both(b), (x, y - sink, z), turn, n, weather, inside=inside, gone=inside is None)
+    def tree(s, kind, i, x, z, turn=0., size=1., name=None, sink=6.):
+        """one grown by workshop/trees: here only what throws its shadow and what one bumps into, both unseen (`wood` draws them)"""
+        s.at(stock.cast(Build(1), kind, i, size), x, z, turn, name, sink=sink); y = s.places[name or f't{s.n_}'][1] - sink; s.woods.append((kind, i, x, y, z, turn, size)); return s
+    def wood(s, world):
+        w = stock.Wood(world, dict(dead=3, pollard=3)); g = np.random.default_rng(6); [w.plant(*q, s.dim * g.uniform(.88, 1.06) * np.array([1., .97, .93])) for q in s.woods]; return w
     def ground_(s):
         nx, nz = round((X1 - X0) / STEP), round((Z1 - Z0) / STEP); g = Build(5); k = 11; dn = .78; pi, pj, pn = PIT['cells']
         for i in range(0, nx, k):
@@ -106,12 +112,12 @@ class Town(Site):
     def standing(s):
         A = s.at; from objects.roster import make as O
         A(cross(), *MARKET, 20, 'cross'); A(well(), 130, 164, 24, 'well'); A(pillory(), 24, 562, 190, 'pillory'); A(stallwreck(), -268, 236, 84); A(stallwreck(), -262, 428, 98); A(noticepost(), -151, 884, 28, 'notice'); A(deadcart(), 231, 787, -40); A(gibbet(), -150, 2070, 200, 'gibbet'); A(sty(), 1140, -40, -130, 'sty', foot=30, weather=dict(moss=.02, green=.12)); A(rick(), 732, 769, 0); A(rick(3612), 880, 802, 70); A(scaffold(), -1410, -296, 90, 'scaffold', foot=40); A(line_(), -790, -186, 70, 'washing'); A(line_(), 224, -20, 88)
-        [A(firebasket(), x, z) for x, z in ((-118, 1062), (128, 1056), (-52, -522), (194, -528))]; A(graves_(), -988, 392, 20, 'graves', foot=30); A(graves_(seed=3624), -1162, 330, 75, foot=30); A(graves_(((-50, 0), (0, 5), (48, -3), (-22, 90)), 3626), -1262, 166, 70, foot=30); A(newgrave(), -826, 418, 40, 'newgrave'); A(deadtree(3, 1.1), -1038, 341, 40, 'yew'); A(deadtree(5, .9), 345, 90, 200); A(deadtree(8, .8), 1133, -201, 90); A(willow(), -742, -346, 10)
+        [A(firebasket(), x, z) for x, z in ((-118, 1062), (128, 1056), (-52, -522), (194, -528))]; A(graves_(), -988, 392, 20, 'graves', foot=30); A(graves_(seed=3624), -1162, 330, 75, foot=30); A(graves_(((-50, 0), (0, 5), (48, -3), (-22, 90)), 3626), -1262, 166, 70, foot=30); A(newgrave(), -826, 418, 40, 'newgrave'); s.tree('dead', 1, -1038, 341, 30, 1.25, 'yew'); s.tree('dead', 2, 345, 90, -20, .95); s.tree('dead', 3, 1133, -201, 35, .9); s.tree('pollard', 1, -742, -346, 10, .95)
         A(smoulder(), 661, 589, 0, 'smoulder'); A(withers(), -1133, -72, 80, foot=20); A(withers(3640), -755, -614, 6, foot=20); A(withers(3641), -755, -744, 4, foot=20); A(withers(3642), 700, -230, 80); A(sacks_(), 781, 214, 60); A(sacks_(2, 3636), 555, -744, 0); A(ladder_(), -826, -492, 4); A(bench_(), -320, 36, 8); A(bench_(), 236, 653, -86); [A(duckboards(L, w, 3650 + i), x, z, t, weather=dict(moss=0, green=.06)) for i, (x, z, t, L, w) in enumerate(((22, 1010, 176, 150, 58), (-18, 80, 150, 130, 54), (62, -140, 172, 170, 56), (163, -790, 178, 110, 56)))]
         A(aged(O('dummy')), 389, -980, 200, 'dummy'); A(aged(O('targets')), 555, -1122, -120); A(aged(O('cart')), 566, -721, 60); A(aged(O('barrow')), -661, 495, 30); A(aged(O('choppingblock')), -556, 700, 0); A(aged(O('coop')), -520, 936, 150); A(aged(O('grindstone')), -337, 164, 80) ; A(aged(O('buckets')), 224, 164, 10); A(aged(O('haybale')), 742, -650, 100); A(aged(O('scarecrow')), 1040, 2040, 160); A(aged(O('scarecrow')), -960, 2480, 60); A(aged(O('milestone')), 86, 2540, 200, 'milestone')
         [A(heap_(sd, k), x, z, t, weather=dict(moss=.02, green=.12)) for x, z, t, k, sd in ((1355, 12, 0, 1.2, 1), (1355, -138, 60, .9, 2), (1300, 140, 20, .8, 3), (40, -1324, 0, 1.3, 4), (90, -1224, 80, .9, 5), (-1344, -426, 0, .8, 6))]
         # out in the fields
-        A(cot('ash', 3108, True, 'one', .95), -520, 2070, 40, 'farcot', foot=70); [A(deadtree(20 + i, k), x, z, i * 77) for i, (x, z, k) in enumerate(((430, 1760, 1.2), (-330, 2430, 1.1), (1640, 2160, 1.3), (-1640, 2060, 1.2), (300, 2300, .9), (1560, 1560, 1.), (-1720, 1020, 1.1)))]; [A(willow(3660 + i), x, z, i * 50) for i, (x, z) in enumerate(((330, 1652), (560, 1596), (-300, 1660), (-560, 1590), (-840, 1420), (900, 1420), (1700, 900), (-1640, 700), (-1800, 140)))]
+        A(cot('ash', 3108, True, 'one', .95), -520, 2070, 40, 'farcot', foot=70); [s.tree('dead', i % 3 + 1, x, z, (i * 31) % 80 - 40, k * 1.15) for i, (x, z, k) in enumerate(((430, 1760, 1.2), (-330, 2430, 1.1), (1640, 2160, 1.3), (-1640, 2060, 1.2), (300, 2300, .9), (1560, 1560, 1.), (-1720, 1020, 1.1)))]; [s.tree('pollard', i % 3 + 1, x, z, (i * 37) % 80 - 40, .86 + .07 * (i * 5 % 4)) for i, (x, z) in enumerate(((330, 1652), (560, 1596), (-300, 1660), (-560, 1590), (-840, 1420), (900, 1420), (1700, 900), (-1640, 700), (-1800, 140)))]
         q = Build(77); P = [(620, 1760), (620, 2050), (700, 2340), (1000, 2352), (1500, 2352)]; [hurdle(q, a, c, 40, R_(q, -4, 4)) for a, c in zip(P, P[1:])]; P = [(-540, 1480), (-540, 1720), (-548, 1990), (-900, 2000)]; [hurdle(q, a, c, 40, R_(q, -4, 4)) for a, c in zip(P, P[1:])]; P = [(-661, 330), (-708, 530), (-850, 601)]; s.lay(q)
         q = Build(78); P = [(-755, 365), (-720, 490), (-800, 560), (-930, 528)]; [hurdle(q, a, c, 34, R_(q, -3, 3)) for a, c in zip(P, P[1:])]; P = [(661, 530), (755, 648), (661, 719)]; [hurdle(q, a, c, 34, 2) for a, c in zip(P, P[1:])]; s.lay(q)
         b = Build(79); z0, z1 = HINGE + LEAF, FAR; b.flat((-66, 0, z0), (132, 0, 0), (0, 0, z1 - z0 + 40), 'slabfloor', pal='field', solid='stone'); b.wall((66, z0), (-66, z0), -160, 0, BO); [b.wall(*(((66, z1 + 40), (66, z0)) if e > 0 else ((-66, z0), (-66, z1 + 40))), -160, 0, BO) for e in (-1, 1)]; [b.beam((e * 72, 16, z0), (e * 72, 12, z1 - 10), 16, 34, (0, 1, 0), BO, end=SL, solid='wall_nograb') for e in (-1, 1)]; [b.beam((e * 74, 58, z0 + 12), (e * 74, -160, z0 + 12), 26, 26, (0, 0, 1), CO, end=SL, solid='wall_nograb') for e in (-1, 1)]; s.at(b, 0, 0, y=0, sink=0, name='causeway'); return s
@@ -163,7 +169,7 @@ class Town(Site):
             if not c.draw and c.solid: V, F, uv = s.meshes[i]; L.add(name + '_solid', V, F, solid=c.solid)
         for P, f in s.boxes:
             for a in ([0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]): q = P[a]; m = np.cross(q[1] - q[0], q[2] - q[0]); L.add('boxes', q if m @ (q.mean(0) - P.mean(0)) > 0 else q[::-1], [[0, 1, 2], [0, 2, 3]], solid=f)
-        L.save(s.name, start); print(f'{s.name}: {len(L.points)} solid points', flush=True); return s
+        L.save(s.name, start, **s.wood(W).k); print(f'{s.name}: {len(L.points)} solid points', flush=True); return s
     def flows(s, L):
         super().flows(L)
         for n, V, F, uv, c, im, alpha, scroll, op in s.extra: L.mat(n, im, alpha, 'repeat' if scroll else 'clamp', opacity=op, two=alpha != 'opaque', scroll=scroll if scroll and any(scroll) else None); L.add(n, V, F, uv, c, n)

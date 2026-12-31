@@ -56,7 +56,7 @@ def shape():
     for i in range(len(pages)):
         for s in sorted(set(k) - {'none'}): m = (c.page == i) & (k == s); o.add('hollows', V, c.F[m], c.uv[m], 1., f'rock{i}', s)
     swatches(KEEP); props.build(o, light(), im); import gate; gate.build(o); q = np.linspace(0, 2 * np.pi, 33); e = np.stack([np.sin(q), 0 * q, np.cos(q)], 1) * (OUT - 330); V_ = np.concatenate([e + [0, UP - 200, 0], e + [0, UP + 1400, 0]]); o.add('edge', V_, [t for i in range(32) for t in ((i, i + 34, i + 1), (i, i + 33, i + 34))], solid='wall_nograb')
-    o.save(PART, START, scene='spot00', theme='kokiri'); print('solid points', len(o.points), 'triangles', sum(len(x) for q in o.objs.values() if q.get('render', True) for x in q['tris']), round(time.time() - t0), 's')
+    o.trees.settle(o); o.save(PART, START, scene='spot00', theme='kokiri', **o.trees.k); print('solid points', len(o.points), 'triangles', sum(len(x) for q in o.objs.values() if q.get('render', True) for x in q['tris']), round(time.time() - t0), 's')
 def footing(V, F, n):
     """what each triangle sounds like and whether Link can take hold of its edge"""
     m = V[F].mean(1); x, y, z = m.T; w = np.where(n[:, 1] > .5, 'ground', 'wall_nograb').astype('U12'); fl = n[:, 1] > .5; yl = y - np.where(z > 1650, hill_y(x, z), 0); low = yl < 130; w[fl & low & (along(x, z, WAYS) < 0)] = 'dirt'; w[fl & low & (water_d(x, z) < 45)] = 'sand'; w[fl & low & (np.hypot(x - SQUARE[0], z - SQUARE[1]) < 140)] = 'stone'; w[fl & (y > 600) & (y < 760) & (x > 700) & (z < -300)] = 'stone'; w[fl & (y < -60)] = 'stone'

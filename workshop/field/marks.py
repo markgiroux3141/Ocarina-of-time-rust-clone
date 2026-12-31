@@ -1,10 +1,11 @@
 """What one sees from afar and walks towards: put together quickly, to be the right size in the right place. The real ones come with their countries."""
-import json, os, shutil
+import json, os, shutil, sys
 import numpy as np
 from mesh import tube, quad, move, lump, norm
 from where import ROOT, SHOP, KEEP, WORLD
 from lands import *
 import land, carve
+sys.path.insert(0, os.path.join(SHOP, 'trees')); import stock
 r_ = np.random.default_rng
 SUN = np.array([.42, .86, .46]) / np.linalg.norm([.42, .86, .46])
 def lit(N, low=.52): return low + (1.06 - low) * np.clip(norm(np.asarray(N, float)) @ SUN, 0, 1)[:, None] * np.array([1., .97, .90])
@@ -45,7 +46,6 @@ def settle(o, names):
         q = o.objs[n]; V, F = np.concatenate(q['verts']), np.concatenate(q['tris']); c = connected_components(coo_matrix((np.ones(2 * len(F)), (np.r_[F[:, 0], F[:, 1]], np.r_[F[:, 1], F[:, 2]])), (len(V),) * 2), directed=False)[1]; m = c.max() + 1; k = np.bincount(c, minlength=m); low = np.full(m, np.inf); np.minimum.at(low, c, V[:, 2]); x, z = np.bincount(c, V[:, 0]) / k, -np.bincount(c, V[:, 1]) / k
         d = low - on(x, z, 24.); d = np.where((d > -1.5) & (d < 45), d + 1.5, 0); V[:, 2] -= d[c]; q['verts'] = [V.round(3)]; print('  let down:', n, int((d > 3).sum()))
 # ---------------------------------------------------------------- trees
-def small_tree(*a): import makers; return makers.small_tree(*a)
 def tint(ms, c): return [(V, N, F, U, m, np.asarray(t) * np.array(c)) for V, N, F, U, m, t in ms]
 def named(ms): return [(V, N, F, U, m if m.startswith('u_') else 'u_' + m, t) for V, N, F, U, m, t in ms]
 def spots(n, seed, ok, gap, lo=-22000, hi=22000):
@@ -56,21 +56,33 @@ def spots(n, seed, ok, gap, lo=-22000, hi=22000):
         if all(np.hypot(x - a, z - b) > gap for di in (-1, 0, 1) for dj in (-1, 0, 1) for a, b in cell.get((i + di, j + dj), ())): cell.setdefault((i, j), []).append((x, z)); o.append((x, z))
         if len(o) >= n: break
     return np.array(o).reshape(-1, 2)
-def pine(seed):
-    g = r_(seed); o = tube([(0, -20, 0), (0, 60, 0)], [15, 12], 6, 'twig', (1, 80.), caps=False)
-    for i, (y, r, h) in enumerate(((40, 92, 130), (112, 72, 120), (180, 50, 120))): o += tint(tube([(0, y, 0), (0, y + h * .5, 0), (0, y + h, 0)], [r, r * .52, 1.], 8, 'crown', (3, 90.), caps=False), (.50, .72, .68))
-    return o
 def trees(o):
+    """all that grow here (workshop/trees), and those that Underfield and Ringstead bring along"""
     free = lambda x, z, w=130: (road_d(x, z) > w) & (along(x, z, [STREAM] + ([SPRING] if STEPS else [])) > 150) & (np.hypot(x, z) > 5050) & (True if SEAT is None else seat.out(x, z, SEAT) > 800) & (True if NORTH_ is None else NORTH_.free(x, z))
-    kinds = [named([m for part in small_tree(i + 1, int(i % 4 == 3)) for m in part]) for i in range(8)]; pines = [named(pine(i)) for i in range(3)]; ms = []
+    W = stock.Wood(WORLD, dict(field=6, oak=3, ash=2, deep=4, spruce=4, tall=2, dead=3, pollard=3)); kinds = {}
     def plant(P, K, lo, hi, seed, c=(1, 1, 1)):
+        """K: the kinds, and how large each is for its number between lo and hi"""
         g = r_(seed); P = np.asarray(P).reshape(-1, 2); y = on(P[:, 0], P[:, 1], 70.) if len(P) else np.zeros(0)
         if len(P): k = on(P[:, 0], P[:, 1]) - y < 95; P, y = P[k], y[k]; print('  too steep for a tree:', int((~k).sum()))
-        for i, ((x, z), h) in enumerate(zip(P, y)): ms.extend(tint(move(K[i % len(K)], (x, h - 8, z), g.uniform(0, 6.28), g.uniform(lo, hi)), np.array(c) * g.uniform(.88, 1.08)))
-    clump = lambda x, z: noise(np.stack([x, 0 * x, z], -1), 1900, 2, 130)
-    plant(spots(230, 1, lambda x, z: free(x, z) & (edge_d(x, z) > 250) & (clump(x, z) > .45) & (kind(x, z, 'desert') < .6), 270), kinds, 1.6, 2.3, 2); plant(spots(620, 3, lambda x, z: free(x, z, 210) & (kind(x, z, 'wood') > .5) & (edge_d(x, z) < 450) & (edge_d(x, z) > -3900), 330), kinds, 3.0, 4.6, 4, (.72, .86, .74))
-    plant(spots(260, 5, lambda x, z: free(x, z, 160) & (kind(x, z, 'peaks') > .5) & (edge_d(x, z) < 900) & (edge_d(x, z) > -1500), 250), pines, 1.8, 2.9, 6); plant(spots(90, 7, lambda x, z: free(x, z, 160) & (kind(x, z, 'ridge') + kind(x, z, 'downs') > .6) & (edge_d(x, z) < 300) & (edge_d(x, z) > -1700), 300), kinds, 1.8, 3., 8)
-    dead = [named([m for m in small_tree(i + 20, 0)[0]]) for i in range(3)]; plant(spots(70, 9, lambda x, z: free(x, z, 110) & (kind(x, z, 'marsh') > .5) & (edge_d(x, z) < 1300) & (edge_d(x, z) > -2300), 210), dead, 1.8, 3.2, 10, (.8, .8, .8)); put(o, 'field_trees', ms)
+        for (x, z), h in zip(P, y): n, by = K[g.integers(len(K))]; m = sum(q[0] == n for q in W.info); W.plant(n, int(g.integers(1, m + 1)), x, h - 8, z, g.uniform(-40, 40), by * g.uniform(lo, hi), np.array(c) * g.uniform(.86, 1.) * [g.uniform(.90, 1), 1, g.uniform(.86, 1)])
+    clump = lambda x, z: noise(np.stack([x, 0 * x, z], -1), 1900, 2, 130); F, O, A, D = ('field', 1.), ('oak', .56), ('ash', .52), ('deep', .56)
+    plant(spots(230, 1, lambda x, z: free(x, z) & (edge_d(x, z) > 250) & (clump(x, z) > .45) & (kind(x, z, 'desert') < .6), 270), [F, F, O, O, A], 1.6, 2.3, 2); plant(spots(620, 3, lambda x, z: free(x, z, 210) & (kind(x, z, 'wood') > .5) & (edge_d(x, z) < 450) & (edge_d(x, z) > -3900), 330), [O, D, O, A], 3.0, 4.6, 4, (.94, 1., .92))
+    plant(spots(260, 5, lambda x, z: free(x, z, 160) & (kind(x, z, 'peaks') > .5) & (edge_d(x, z) < 900) & (edge_d(x, z) > -1500), 250), [('spruce', 1.), ('spruce', 1.), ('tall', .74)], 1.2, 2., 6); plant(spots(90, 7, lambda x, z: free(x, z, 160) & (kind(x, z, 'ridge') + kind(x, z, 'downs') > .6) & (edge_d(x, z) < 300) & (edge_d(x, z) > -1700), 300), [F, O, A], 1.8, 3., 8)
+    plant(spots(70, 9, lambda x, z: free(x, z, 110) & (kind(x, z, 'marsh') > .5) & (edge_d(x, z) < 1300) & (edge_d(x, z) > -2300), 210), [('dead', 1.), ('dead', 1.), ('pollard', 1.25)], 1.3, 2.4, 10, (.84, .84, .82))
+    W.trunks(o, only=lambda x, z: float(edge_d(np.array([x]), np.array([z]))[0]) > -200); W.seen = [(q[0], a[0], -a[1], a[4]) for q, L_ in W.at.items() for a in L_]
+    W.bring(os.path.join(ROOT, 'out', 'worlds', 'underfield', 'places', 'hollow', 'model')); SEAT is None or W.bring(os.path.join(ROOT, 'out', 'worlds', 'ringstead', 'places', 'ringstead', 'model'), SEAT); return W
+WIDE = dict(field=95, oak=230, deep=230, ash=125, spruce=110, tall=125, dead=60, pollard=70)
+def shaded(im, mid, half, W):
+    """a picture of the ground with the shade that these trees throw"""
+    n = len(im); k = n / (2 * half); D = np.zeros((n, n), np.float32)
+    for q, x, z, s in W.seen:
+        r = WIDE[q] * s * k; bare = q in ('dead', 'pollard')
+        for dx, dz, e, dark in ((-.30, -.33, 1., (.40, .16)[bare]), (-.03, -.03, .30, .30)):          # under the crown, and close about the trunk
+            R_ = r * e * 1.25; u, v = (x - mid[0] + half) * k + dx * r, (z - mid[1] + half) * k + dz * r; i0, i1, j0, j1 = max(int(v - R_), 0), min(int(v + R_) + 2, n), max(int(u - R_), 0), min(int(u + R_) + 2, n)
+            if i1 <= i0 or j1 <= j0: continue
+            Y, X = np.mgrid[i0:i1, j0:j1]; d = np.hypot(X - u, Y - v) / (r * e); a = np.arctan2(Y - v, X - u); d = d * (1 + .10 * np.sin(5 * a + x) + .06 * np.sin(11 * a + z)); D[i0:i1, j0:j1] = 1 - (1 - D[i0:i1, j0:j1]) * (1 - dark * np.clip((1.12 - d) / .42, 0, 1))
+    D = np.where(D > .30, .30 + (D - .30) * .30, D)          # where many stand together it doesn't get darker and darker
+    return (im * (1 - D * .9)[..., None] * (1 - D[..., None] * [.10, .03, 0])).clip(0, 255).astype(np.uint8)
 def grass(o):
     g = r_(21); w = np.concatenate(ROADS)[:, :2]; q = w[g.integers(0, len(w), 9000)] + g.normal(0, 420, (9000, 2)); x, z = q.T; k = (np.hypot(x, z) > 4900) & (road_d(x, z) > 14) & (edge_d(x, z) > -300) & (kind(x, z, 'desert') * sm(2600, 0, edge_d(x, z)) < .5) & (along(x, z, [STREAM]) > 60) & (True if SEAT is None else seat.out(x, z, SEAT) > 12) & (True if NORTH_ is None else NORTH_.free(x, z, -250)); x, z = x[k], z[k]; y = on(x, z, 26.); m = noise(np.stack([x, 0 * x, z], -1), 700, 2, 190)
     if SEAT is not None: m = np.where(seat.out(x, z, SEAT) + 300 * m < 1300, .5, m)          # no flowers near the town
@@ -79,15 +91,15 @@ def grass(o):
         for t in (0, np.pi / 2): d = np.stack([np.cos(a + t), 0 * a, np.sin(a + t)], 1) * w_h[0] / 2; V.append(np.stack([P - d + [0, w_h[1], 0], P + d + [0, w_h[1], 0], P + d - [0, 3, 0], P - d - [0, 3, 0]], 1))
         V = np.concatenate(V).reshape(-1, 3); i = np.arange(0, len(V), 4)[:, None]; F = np.concatenate([i + [0, 1, 2], i + [0, 2, 3]]); o.add('field_grass', V, F, np.tile([[0, 0], [1, 0], [1, 1], [0, 1.]], (len(V) // 4, 1)), .92, name)
 # ---------------------------------------------------------------- landmarks
-def tree(o, x, z):
+def tree(o, x, z, wood):
     """one tree over all the others, thrice as high, its trunk bare and pale"""
-    import makers
     y = gy(x, z); g = r_(3); H = 2300.; P = [(0, -160, 0), (30, 300, 10), (-60, 800, 40), (40, 1300, -20), (0, H, 0)]; ms = tint(tube(P, [330, 215, 165, 140, 90], 12, 'bark', (6, 260.)), (1.25, 1.2, 1.1))
     for i in range(7): a = i * .9 + .2; d = np.array([np.cos(a), 0, np.sin(a)]); ms += tint(tube([d * 60 + [0, 330, 0], d * 330 + [0, 90, 0], d * 640 - [0, 120, 0]], [120, 90, 30], 7, 'bark', (2, 200.)), (1.2, 1.15, 1.05))
     for i in range(8): a = i * .785 + .3; d = np.array([np.cos(a), 0, np.sin(a)]); b = np.array([20., 1250 + 90 * (i % 3), 0]); ms += tint(tube([b, b + d * 420 + [0, 330, 0], b + d * 900 + [0, 560, 0]], [70, 48, 20], 6, 'bark', (2, 200.)), (1.2, 1.15, 1.05))
+    lobes = []
     for i in range(17):
-        a = i * 2.4; r = 1150 * np.sqrt((i + .3) / 17); c = (np.cos(a) * r, 2120 - .00030 * r * r + g.uniform(-70, 90), np.sin(a) * r); R = g.uniform(390, 520); ms += tint(makers.blob(c, R, 'crown', 200 + i, .52, 8), (.86, .95, .70)); ms += tint(makers.boughs(c, R, 'bough', 300 + i, 12, 150, .52), (.9, 1., .74))
-    put(o, 'mark_tree', named(move(ms, (x, y, z))))
+        a = i * 2.4; r = 1150 * np.sqrt((i + .3) / 17); c = (np.cos(a) * r, 2120 - .00030 * r * r + g.uniform(-70, 90), np.sin(a) * r); R = g.uniform(390, 520); lobes.append((c, R, .52))
+    put(o, 'mark_tree', named(move(ms, (x, y, z)))); wood.own(stock.crown(WORLD, 'tree_giant', lobes, 70, 290., 'deep', 3, 1.1), x, y, z, far=9000.)
 def arch(o, x, z, turn=0.):
     """two legs of red rock and what the wind has left between them. It's carved and painted like the pit's own rock"""
     from charts import Charts; from land import Light; import coat

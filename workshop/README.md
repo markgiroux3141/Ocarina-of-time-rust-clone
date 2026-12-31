@@ -18,6 +18,7 @@ It needs Python 3.12 or later with [requirements.txt](requirements.txt) (`pip in
 | `field/` | The field above Underfield: three outlines, of which `steps` was chosen, with Ringstead and the way to the Tor in it ([README](field/README.md)) |
 | `concepts/` | One scene of each area the field could lead to, for pictures to choose from ([README](concepts/README.md)) |
 | `ringstead/` | The castle town in the field: a worn-out village and keep in the rain, a moat, a drawbridge, six insides, and the catacombs with the Piper and the fairy ocarina ([README](ringstead/README.md)) |
+| `trees/` | Trees grown from a seed, with lighter ones for afar; they stand in every place out of doors ([README](trees/README.md)) |
 | `spall/` | The village of the stone people in the wall of Underfield's quarry: houses that were left standing when everything round them was cut away, a forge, a hoist somebody walks in, and an amethyst mine ([PLAN](spall/PLAN.md)) |
 | `hold/` | The mountain city of the Tor: its shaft, with rings of houses, forges and scaffolding round a pit of fire, eight insides, and Gorons on chains. The road up through wood, rock and snow and the carved face one goes in at and the five halls inside the column, with their shops, are painted too, and so are the mines under it ([BACKLOG](hold/BACKLOG.md)) |
 | `creatures/` | People, creatures and bosses with bones and movements, to put into any world ([README](creatures/README.md)) |

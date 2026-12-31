@@ -14,6 +14,7 @@ from dwell import entrance, moves, door_id, window
 from concepts.vale import picture
 from buildings.designs import nature as N
 from cold import _line, off, beacon
+from grown import Grown
 from tunnel import Mouth
 import climb as C
 S = C.MILE; SUN = (-.52, .80, .30)
@@ -81,19 +82,12 @@ def far(L):
             if len(skip) < n * n: b.add(Chart(lambda u, v, x=x, z=z: (lambda X, Z: np.stack([X, outer(L, X, Z)[0], Z], -1))(x[0] + (x[-1] - x[0]) * u, z[0] + (z[-1] - z[0]) * v), (3400, 3400), ('heights', dict(tree=2000., snow=3500.)), np.linspace(0, 1, n + 1), np.linspace(0, 1, n + 1), skip=skip, wear=0, dens=.17))
     return b
 # ---------------------------------------------------------------- what grows
-KINDS = dict(oak=[lambda: N.oak(3, 1.55), lambda: N.oak(8, 1.75), lambda: N.oak(14, 1.45)], pine=[lambda: tall(3, 640, 132), lambda: tall(5, 740, 146), lambda: tall(11, 560, 118)], bush=[lambda: N.bush(2, .62), lambda: N.bush(9, .78)], fern=[lambda: N.fern(4, 1.0), lambda: N.fern(7, .8)], shroom=[lambda: N.shrooms(3, .62), lambda: N.shrooms(12, .75)],
+TREES = dict(oak=[('oak', 1, 1.45), ('deep', 2, 1.6), ('oak', 3, 1.4)], pine=[('tall', 1, .97), ('tall', 2, 1.12), ('tall', 3, .85)])          # these aren't painted here: grown.py. The pines are bare up to over one's head, so that they don't hide the road
+KINDS = dict(**TREES, bush=[lambda: N.bush(2, .62), lambda: N.bush(9, .78)], fern=[lambda: N.fern(4, 1.0), lambda: N.fern(7, .8)], shroom=[lambda: N.shrooms(3, .62), lambda: N.shrooms(12, .75)],
     rocks=[lambda: mossy(N.rocks(2, 1.2)), lambda: mossy(N.rocks(6, 1.5)), lambda: mossy(N.rocks(9, .8))], stump=[lambda: stump()], reeds=[lambda: brown(N.reeds(3)), lambda: brown(N.reeds(8, 12))])
 WIDE = dict(oak=100, pine=44, rocks=96, stump=76, bush=54, fern=50, shroom=62, reeds=0)          # how far each reaches below the height of a head: that much stays clear of the road
 FOOT = dict(oak=60, pine=34, stump=40)          # a tree needs level ground only round its trunk
 TRUNK = dict(oak=(34, 58), pine=(20, 34), rocks=(0, 34), stump=(24, 24), bush=(0, 20), fern=(0, 8), shroom=(0, 14), reeds=(0, 14))          # half as wide as its box, and as its foot, at its own size
-def tall(seed, H, R):
-    """a pine that's grown up among others: a bare trunk, with stumps of boughs, and its needles high over the road"""
-    b = Build(seed); r = b.r; l = r.uniform(-16, 16, 2); b.tube([(l[0], H * .92, l[1]), (l[0] * .4, H * .45, l[1] * .4), (0, 40, 0), (0, 0, 0)], [4, 15, 22, 28], 'bark', 9, dens=.8, size=9.); N.roots(b, 21, 5, seed, long=(28, 50), high=(18, 30), th=(7, 10), dens=.75); n = 6; f = r.uniform(0, 6, n)
-    for i in range(n):
-        t = i / (n - 1); y = H * (1. - .56 * t); q = R * (.24 + .76 * t); h = H * (.13 + .035 * t); x, z = l * np.interp(y, [0, H], [0, 1]); w = lambda a, v, i=i: 1 + v ** 2 * (.15 * np.sin(8 * a + f[i]) + .09 * np.sin(3 * a + 2 * f[i])); d = lambda P, i=i: 5 * noise(P, 40, 2, seed + i)
-        b.turned([(1, y), (q * .45, y - h * .40), (q * .82, y - h * .80), (q, y - h * 1.08)], ('needles', {}), 14, (x, z), rough=d, wob=w, wear=0, dens=.8); b.turned([(q, y - h * 1.08), (q * .3, y - h * .82), (4, y - h * .7)], ('needles', {}), 14, (x, z), rough=d, wob=lambda a, v, w=w: w(a, 1 - v), wear=0, dens=.45)
-    for i in range(5): y = H * r.uniform(.16, .34); a = r.uniform(0, 6.28); u = vec(np.sin(a), 0, np.cos(a)); b.tube([u * r.uniform(34, 62) + [0, y + r.uniform(-14, 6), 0], u * 12 + [0, y, 0]], [1, 4.5], 'bark', 5, wear=0, dens=.8)
-    return b
 def brown(b):
     for c in b.charts:
         if c.k.get('pal') == 'dark': c.k = {**c.k, 'pal': 'old'}
@@ -118,7 +112,7 @@ class Wood:
             for _ in range(n * 14):
                 if m == n: break
                 k = r.uniform(low, high); way = C.GROTTO if r.random() < .10 else (C.CAIRN if r.random() < .10 else S); x, z, _d = way.beside(k if way is S else r.random(), r.choice([-1, 1]) * r.uniform(*beside)); q = r.uniform(*sizes); d = room(x, z, far, road, kind, q)
-                if d is None or d > deep or not where(k, d, x, z) or not s.level(x, z, (FOOT.get(kind) or WIDE[kind]) * q, .62 if kind not in ('oak', 'pine') else 1.05): continue
+                if d is None or d > deep or not where(k, d, x, z) or not s.level(x, z, (FOOT.get(kind) or WIDE[kind]) * q, .62 if kind not in TREES else 1.05): continue
                 i = int(r.integers(len(KINDS[kind]))); s.put(kind, i, x, z, q, r.uniform(-turn, turn)); m += 1
         grow('oak', 92, (.85, 1.25), 235, 225, (225, 640), high=.72, where=lambda k, d, x, z: r.random() > k * 1.1); grow('pine', 225, (.8, 1.35), 118, 128, (130, 700), where=lambda k, d, x, z: r.random() < .25 + 1.1 * k)
         grow('rocks', 70, (.6, 1.5), 90, 105, (110, 420)); grow('bush', 90, (.8, 1.4), 84, 92, (95, 330), high=.85); grow('stump', 11, (.8, 1.3), 120, 105, (110, 260)); grow('fern', 130, (.8, 1.5), 48, 66, (68, 330)); grow('shroom', 34, (.7, 1.4), 60, 82, (86, 300), high=.7)
@@ -228,8 +222,8 @@ def lawn(s, L, wood):
     # wood after wood on the slopes nobody climbs
     x, z = r.uniform(-7000, 7000, 9000), r.uniform(-6200, 7600, 9000); y, d = outer(L, x, z); k = (d > 560) & (y < 2300 + 260 * noise(np.stack([x, 0 * x, z], -1), 500, 2, 92)) & (noise(np.stack([x, 0 * x, z], -1), 700, 2, 93) > -.30); m = noise(np.stack([x, 0 * x, z], -1), 900, 2, 94) + (y - 900) / 1600 > 0
     for j, pic, size in ((k & m, 'fir', (230, 410)), (k & ~m, 'broad', (330, 330))): s.cards(x[j], z[j], size, pic, c=.80, y=y[j], sink=26, seed=int(j.sum()))
-class Mile(Front):
-    ME, NAME, OF = 'greenmile.py', 'mile', ('climb.py', 'paints.py', 'dwell.py', 'demon.py', 'front.py', 'cold.py', 'tunnel.py', 'greenmile.py')
+class Mile(Grown, Front):
+    ME, NAME, OF = 'greenmile.py', 'mile', ('climb.py', 'paints.py', 'dwell.py', 'demon.py', 'front.py', 'cold.py', 'tunnel.py', 'grown.py', 'greenmile.py')
     def __init__(s): super().__init__(); s.sun = SUN; s.light = dict(sun_col=(1.46, 1.26, .82), sky_col=(.84, 1.02, .90), bounce=(.28, .36, .22)); s.weather = {**s.weather, **dict(grime=.45, green=.5, moss=.75, damp=.3)}; s.wood, s.kinds = None, []
     def within(s, P, name): return None
     def plant(s, wood):
@@ -237,8 +231,11 @@ class Mile(Front):
         s.wood = wood
         for kind, L_ in KINDS.items():
             for i, f in enumerate(L_):
+                if kind in TREES: continue
                 b = f(); o = LIMBO(len(s.kinds)); n = f'model:grown{len(s.kinds)}'; s.kinds.append((kind, i, n, o))
                 for c in b.charts: c = c.moved(np.eye(3), o); c.solid = None; c.dens = c.dens * dict(bush=2.2, shroom=1.7, fern=1.5, rocks=1.5).get(kind, 1.15); s.charts.append((c, s.weather, o, n))
+        for kind, i, x, y, z, k, t in wood.all:
+            if kind in TREES: a, j, q = TREES[kind][i]; s.grow_(a, j, x, y, z, t, k * q)
     def light_(s):
         """everything that throws a shadow; what grows lets half the light through"""
         tri = {}; solid = []
@@ -246,7 +243,7 @@ class Mile(Front):
             if not len(F_) or not c.draw or c.two or c.k.get('clear'): continue
             if n.startswith('model:grown'): tri.setdefault(n, []).append(V[F_]); solid.append(V[F_])
             elif not n.startswith('model:'): solid.append(V[F_])
-        solid += [X[F_] for X, F_, _n in s.stand]; T = {(k, i): np.concatenate(tri[n]) - o for k, i, n, o in s.kinds if k in ('oak', 'pine', 'bush', 'rocks', 'stump')}; leaves = [T[k, i][::1 if k != 'oak' else 1] @ (yaw(t) * q).T + [x, y, z] for k, i, x, y, z, q, t in s.wood.all if (k, i) in T]
+        solid += [X[F_] for X, F_, _n in s.stand]; T = {(k, i): np.concatenate(tri[n]) - o for k, i, n, o in s.kinds if k in ('bush', 'rocks', 'stump')}; leaves = s.shades() + [T[k, i] @ (yaw(t) * q).T + [x, y, z] for k, i, x, y, z, q, t in s.wood.all if (k, i) in T]
         return Dusk(np.concatenate(solid), np.concatenate(leaves), sun=s.sun, **s.light)
     def fathers(s):
         s.rays = s.rays if getattr(s, 'rays', None) else s.light_(); pal = ('#2c2e28', '#565a4e', '#828676', '#aaac9a', '#d0d0bc'); moss = picture('mossy')[..., :3]; green = (np.clip(moss.astype(float) * [.86, 1.02, .66], 0, 255)).astype(np.uint8)
@@ -264,10 +261,11 @@ class Mile(Front):
             def flame(k, *a, **q): pass
         kept = {}; burns, s.burns = s.burns, []
         for kind, i, n, at in s.kinds: k = Kept(n[6:]); s.pack(k, [j for j, c in enumerate(s.charts) if c[3] == n]); kept[kind, i] = [(V - at, F_, UV, m) for V, F_, UV, m in k.parts]
-        s.burns = burns; r = np.random.default_rng(2); A = np.array([t[2:5] for t in s.wood.all]); hill = land.Rays(np.concatenate([V[F_] for (c, *_, n), (V, F_, _u) in zip(s.charts, s.meshes) if n in ('land', 'far') and len(F_)])); sun = np.array(SUN) / np.linalg.norm(SUN); lit = hill.far(A + [0, 190, 0], sun, 9000., True) >= 8999; under = s.rays.leaves.far(A + [0, 60, 0], sun, 9000., True) < 8999
+        s.burns = burns; r = np.random.default_rng(2); A = np.array([t[2:5] for t in s.wood.all]); hill = land.Rays(np.concatenate([V[F_] for (c, *_, n), (V, F_, _u) in zip(s.charts, s.meshes) if n in ('land', 'far') and len(F_)])); sun = np.array(SUN) / np.linalg.norm(SUN); grown = iter(s.trees); lit = hill.far(A + [0, 190, 0], sun, 9000., True) >= 8999; under = s.rays.leaves.far(A + [0, 60, 0], sun, 9000., True) < 8999
         for (kind, i, x, y, z, k, t), sunny, shade in zip(s.wood.all, lit, under):
-            M = yaw(t) * k; c = (1. if sunny else .66) * r.uniform(.88, 1.) * (.74 if shade and kind not in ('oak', 'pine') else 1.)
-            for V, F_, UV, m in kept[kind, i]: low = np.clip(.62 + .38 * V[:, 1:2] / 210, 0, 1) if kind in ('oak', 'pine') else 1.; o.add(f'wood_{int(np.floor(x / 900))}_{int(np.floor(z / 900))}', V @ M.T + [x, y, z], F_, UV, c * low * np.ones((len(V), 3)), m)
+            M = yaw(t) * k; c = (1. if sunny else .66) * r.uniform(.88, 1.) * (.74 if shade and kind not in TREES else 1.)
+            if kind in TREES: next(grown)[-1] = c * np.array([1., 1., .94]); continue
+            for V, F_, UV, m in kept[kind, i]: o.add(f'wood_{int(np.floor(x / 900))}_{int(np.floor(z / 900))}', V @ M.T + [x, y, z], F_, UV, c * np.ones((len(V), 3)), m)
 def whole():
     g = C.mile(False); L = g.land; s = Mile(); wood = Wood(g, L); s.put_(ground(L), 'land'); s.put_(far(L), 'far'); s.put_(crossings(s, Build(5), g, L), 'road'); s.put_(stones(s, L, g), 'road'); b = Build(16); v = L.v; cut, v.cut = v.cut, v.plain
     for m in C.MILE_ENDS: m.cover(b, lambda x, z: v.h(x, z), 'forest', .6)

@@ -178,6 +178,13 @@ def trees():
         c = LOBES['howe']; D = [(x + c[0], z + c[1]) for x, z in spots(16, 23, lambda x, z: free(x + c[0], z + c[1], 100) and z < 300 and abs(x + c[0] - 130) > 340, 1250, 230)]
         _S['t'] = [(x, float(height(x, z)), z, 1.15, i) for i, (x, z) in enumerate(A)] + [(x, float(height(x, z)), z, 1.3, 60 + i) for i, (x, z) in enumerate(C)] + [(x, float(height(x, z)), z, 1.45, 90 + i) for i, (x, z) in enumerate(D)] + [(x, float(field_y(x, z)), z, 1.7, 30 + i) for i, (x, z) in enumerate(B)]
     return _S['t']
+def leaves(L):
+    """the trees as they're seen: grown by workshop/trees, each as light as its place. The shapes in `planted` and `old_tree` are there for their shadows, and stand where these do"""
+    sys.path.insert(0, os.path.join(SHOP, 'trees')); import stock; from makers import CROWN; from where import WORLD
+    A = trees(); w = stock.Wood(WORLD, dict(field=6)); P = np.array([[x, y + 330 * s, z] for x, y, z, s, i in A]); up = np.tile([.42, .86, .46], (len(A), 1)); T = np.clip(lit_at(L, P, up, 24).mean(1), 0, 1); T = np.clip(.5 + .5 * T / np.percentile(T, 90), .70, 1.)          # looked at above its own crown
+    g = r_(77)
+    for (x, y, z, s, i), t in zip(A, T): w.plant('field', i % 6 + 1, x, y - 4, z, g.uniform(-40, 40), s * (1 + .16 * np.sin(i * 5.)), t * np.array([g.uniform(.88, 1.), 1., g.uniform(.85, 1.)]))
+    x, z = TREE; w.own(stock.crown(WORLD, 'tree_treehut', [(c, r, .78) for c, r in CROWN], 62, 132., bright=1.04), x, 24, z); return w
 def planted():
     w, lv, bo = [], [], []; kinds = [small_tree(i + 1, int(i % 4 == 3)) for i in range(8)]
     for x, y, z, s, i in trees():
@@ -321,7 +328,7 @@ def own_water(n, at_):
     q.done = done; return q
 def build(o, L, im):
     for n in PICTURES: o.mat(n, im[n], pictures.PIC[n][1], 'repeat', pictures.OPACITY.get(n, 1.), n in pictures.TWO, pictures.SCROLL.get(n))
-    S = standing(); [o.add('bumps', V, F, solid=s) for V, F, s in S]; put(o, 'ivy', _S['ivy'], L); import built; built.build(o); w, lv, bo = old_tree(); put(o, 'tree', w, L, 1.2); put(o, 'crown', lv, L, 1.15); put(o, 'crown', bo, L, 1.15); w, lv, bo = planted(); put(o, 'trees', w + lv + bo, L, 1.15, n=10)
+    S = standing(); [o.add('bumps', V, F, solid=s) for V, F, s in S]; put(o, 'ivy', _S['ivy'], L); import built; built.build(o); w, lv, bo = old_tree(); put(o, 'tree', w, L, 1.2); o.trees = leaves(L)
     for x, y, z, s, i in trees(): o.add('bumps', *pole(x, z, 17 * s, y + 110, y - 20), solid='wall_nograb')
     growth(o, L); waters(o, L); glowing(o)
 import movers

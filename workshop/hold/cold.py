@@ -7,7 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); SHOP = os.path.dirname(HERE);
 import front as F
 from front import Front, Site, Build, Chart, vec, yaw, noise, sm, tusk, block, form, skins, mix, ramp, land, paints, boulder, chain, lantern, COAL, BURNT, SLAG, CAP, CAP2, PLATE, OLD, IRON, K, PITCH, cloth, prop, heap, spikes, glow_
 from dwell import entrance, moves, door_id, window
-from buildings.designs import nature
+from grown import Grown
 from scipy.spatial import cKDTree
 import climb as C
 S = C.SNOW; HALF = 46.
@@ -130,12 +130,11 @@ def beacons(s, L):
         b.frame()
     return b
 def stones(s, L):
-    b = Build(7); r = np.random.default_rng(8); trees = [nature.pine(k, 1., snow=.9) for k in (3, 5, 8, 11)]
+    b = Build(7); r = np.random.default_rng(8)
     for what, x, y, z, R, i, d in C.about(L.v, L.h):
         if what == 'rock': a = np.linspace(0, 2 * np.pi, 9)[:-1]; low = float(np.min(L.h(x + .62 * R * np.sin(a), z + .62 * R * np.cos(a)))); b.frame((x, min(y - R * .1, low + R * .10), z), r.uniform(0, 360)); boulder(b, R, int(r.integers(99))); b.frame(); continue
-        w = trees[i % 4]; M = yaw(r.uniform(0, 360)) * R; o = vec(x, y - 5, z)
-        for c in w.charts: c = c.moved(M, o); c.dens = c.dens * .75; c.solid = None; b.charts.append(c)
-        if d < 60: b.boxes += [(P @ M.T + o, f) for P, f in w.boxes]
+        s.grow_('snowy', i % 4 + 1, x, y - 6, z, r.uniform(-36, 36), R)
+        if d < 60: b.frame((x, y, z)); b.box(-15 * R, -20, -15 * R, 15 * R, 260, 15 * R, 'wall_nograb'); b.frame()
     for k, e, who, q, t in C.FATHERS:
         x, z, d = S.beside(k, e); a = np.radians(180 - (d + t)); y = float(L.h(x, z)); s.father(who, vec(x, y - 40, z), q, np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])); b.frame((x, y, z), 0); drift(b, L, 0, 0, 74 * q, 24 * q, 3); w = 46 * q; b.box(-w * 1.05, -20, -w * 1.05, w * 1.05, 100 * q, w * 1.05); b.frame()
     # a sledge that got no further, and who pulled it
@@ -183,8 +182,8 @@ def ends(L):
     b = Build(16); v = L.v; cut, v.cut = v.cut, v.plain
     for m in C.ENDS: m.cover(b, lambda x, z: v.h(x, z), 'snowroad', .6)
     v.cut = cut; [(m.bore(b), m.house(b)) for m in C.ENDS]; return b
-class Road(Front):
-    ME, NAME, OF = 'cold.py', 'snow', ('climb.py', 'paints.py', 'dwell.py', 'demon.py', 'front.py', 'tunnel.py', 'cold.py')
+class Road(Grown, Front):
+    ME, NAME, OF = 'cold.py', 'snow', ('climb.py', 'paints.py', 'dwell.py', 'demon.py', 'front.py', 'tunnel.py', 'grown.py', 'cold.py')
     def within(s, P, name): return None
 def whole():
     g = C.snow(False); L = g.land; s = Road(); s.put_(ground(L), 'land'); s.put_(far(L), 'far'); s.put_(crack(L), 'crack'); s.put_(pond(L), 'pond'); walls, deck = over(g); s.put_(walls, 'bridge', .45); s.put_(deck, 'bridge', -.10); s.put_(beacons(s, L), 'road', .7); s.put_(stones(s, L), 'road', .85); s.put_(hut(s, L), 'hut', .8); s.put_(ends(L), 'road', .6)

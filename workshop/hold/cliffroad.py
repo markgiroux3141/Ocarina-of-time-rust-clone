@@ -9,7 +9,7 @@ from front import Front, Site, Build, Chart, vec, yaw, noise, sm, tusk, block, f
 from dwell import entrance, moves, scaf, door_id
 from concepts.heights import crane
 from concepts.mountain import rails
-from buildings.designs import nature
+from grown import Grown
 import cold, climb as C
 from tunnel import Mouth
 from climb import tall, inner, outer, LEGS, RISE, HALF, BACK, WIDE, END, GAPS, LIFT, DEEP
@@ -125,12 +125,10 @@ def country():
             x, z = G[j * n:j * n + n + 1], G[i * n:i * n + n + 1]; X, Z = np.meshgrid(x, z); gone = (Z < 100) & (np.abs(X) < 3000) | (Z < -1800) & (np.abs(X) < 6500); skip = [(e / n, (e + 1) / n, a / n, (a + 1) / n) for a in range(n) for e in range(n) if gone[a:a + 2, e:e + 2].all()]
             if len(skip) < n * n: near = abs(x.mean()) < 6000 and z.mean() > 0; b.add(Chart(lambda u, v, x=x, z=z: (lambda X, Z: np.stack([X, below(X, Z), Z], -1))(x[0] + (x[-1] - x[0]) * u, z[0] + (z[-1] - z[0]) * v), (5700, 5700), 'woods', np.linspace(0, 1, n + 1), np.linspace(0, 1, n + 1), skip=skip, wear=0, dens=.40 if near else .18, seed=4.))
     return b
-def trees(b, r):
+def trees(s, r):
     """those near enough to be trees"""
-    T = [nature.pine(k, 1.) for k in (3, 5, 8, 11)]
-    def tree(x, y, z, k, dens): w = T[int(r.integers(4))]; M = yaw(r.uniform(0, 360)) * k; [b.charts.append(c) for c in [c.moved(M, vec(x, y, z)) for c in w.charts] if not c.__dict__.update(solid=None, dens=c.dens * dens)]
-    for _ in range(56): x, z = r.uniform(-3000, 3000), 760 + 2300 * r.random() ** 1.4; abs(x - brook(z)) > 130 and tree(x, float(below(x, z)) - 8, z, r.uniform(.8, 1.35), .22)
-    return tree
+    def tree(x, y, z, k): s.grow_('spruce', int(r.integers(4)) + 1, x, y, z, r.uniform(-36, 36), k)
+    for _ in range(56): x, z = r.uniform(-3000, 3000), 760 + 2300 * r.random() ** 1.4; abs(x - brook(z)) > 130 and tree(x, float(below(x, z)) - 8, z, r.uniform(.8, 1.35))
 # ---------------------------------------------------------------- what stands on it
 DOORS = [(1, 520, 'bars'), (2, 860, 'boards'), (3, -1000, 'adit.low'), (3, 60, 'adit.high'), (4, 900, 'fallen')]
 WAYS = [(0., -105.), (RISE * LEGS, -BACK * (LEGS - 1) - 105.)]          # where the road goes on through the left shoulder: height, z
@@ -200,7 +198,7 @@ def hung(b, k, x, r):
     lantern(b, (-112, y0 - 22, 78), 10, 1.8, 170, 1.6); cloth(b, 58, y0 + 112, 88, 60, 92); b.beam((30, y0 + 13, 30), (74, y0 + 13, 40), 30, 26, (0, 1, 0), COAL, end=COAL, **K); return b.frame()
 def work(s, B, r):
     """what's done here, leg by leg"""
-    tree = trees(B[0], r); b = B
+    trees(s, r); b = B
     for k, x, load in ((1, -500, 'slab'), (3, 1150, 'pot'), (4, -900, 'slab')): derrick(b[k], k, x, load, r)
     hung(b[1], 1, -930, r); hung(b[2], 2, 390, r)
     for k, x, v in ((2, -820, 1), (3, 330, 0), (4, 480, 1)): p = spot(k, x, -4); p[1] = min(float(tall(k, x + e * 134)) for e in (-1, 1)); b[k].frame(p); scaf(b[k], v); [b[k].box(a - 9, 0, 98, a + 9, 330, 116) for a in (-124, 0, 124)]; b[k].frame()          # as low as its lowest foot
@@ -219,8 +217,8 @@ def work(s, B, r):
         p = spot(k, x, -s - r.uniform(2, 10) if e else r.uniform(-4, 14), e); b[k].frame(p - [0, s * .25, 0], r.uniform(0, 360)); boulder(b[k], s, i); b[k].frame()
     for k, x, y in ((1, 120, 210), (2, 1180, 300), (3, -120, 330), (4, 160, 330), (4, -640, 330)): h = float(tall(k + 1, x) - tall(k, x)) if k < LEGS else 900; q = min(y, h - 30); p = spot(k, x, 4 - 110 * q / h + 26); b[k].frame(p); b[k].beam((-52, q, -40), (-52, q, 6), 9, **PITCH); b[k].beam((52, q, -40), (52, q, 6), 9, **PITCH); cloth(b[k], 0, q - 2, 2, 84, min(170, q - 60)); b[k].frame()
 def poles(): return [(s * (SIDE - 74), RISE * k, -BACK * k + (-26 if k == 0 else 84)) for k in range(LEGS + 1) for s in (-1, 1) if (k % 2 == 1) == (s > 0)][:LEGS + 1]
-class Crag(Front):
-    ME, NAME, OF = 'cliffroad.py', 'shelf', ('climb.py', 'paints.py', 'dwell.py', 'demon.py', 'front.py', 'cold.py', 'tunnel.py', 'cliffroad.py')
+class Crag(Grown, Front):
+    ME, NAME, OF = 'cliffroad.py', 'shelf', ('climb.py', 'paints.py', 'dwell.py', 'demon.py', 'front.py', 'cold.py', 'tunnel.py', 'grown.py', 'cliffroad.py')
     def __init__(s): super().__init__(); s.sun = (-.45, .60, .66); s.light = dict(sun_col=(1.08, .93, .76), sky_col=(.54, .66, .86), bounce=(.36, .36, .36))
     def within(s, P, name): return None
 def whole():

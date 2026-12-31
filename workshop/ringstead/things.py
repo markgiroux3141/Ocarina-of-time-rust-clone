@@ -1,7 +1,6 @@
 """What stands about in Ringstead: used, broken, or waiting for somebody."""
 from stone import *
 from buildings.designs.graveyard import stone as gravestone, crow
-from buildings.designs.nature import dead
 def aged(b, dim=.0):
     """somebody else's thing after thirty winters: its wood grey, its cloth without colour"""
     W = dict(pale='grey', oak='old', red='tar', dark='tar', bleached='grey', old='grey')
@@ -77,12 +76,6 @@ def scaffold():
         for y in (78, 150, 208): b.tube([(x + 5, y, -2), (x + 5, y + R_(b, -3, 3), 76)], 3.8, 'timber', 6, pal='grey', caps=(1, 1), up=(0, 1, 0))
     for z in (8, 66): [b.tube([(-128, y + R_(b, -4, 4), z), (116, y + R_(b, -4, 4), z)], 3.8, 'timber', 6, pal='grey', caps=(1, 1), up=(0, 1, 0)) for y in (74, 146, 204)]
     b.tube([(-110, 8, 68), (92, 146, 68)], 3.6, 'timber', 6, pal='grey', caps=(1, 1), up=(0, 1, 0)); [b.beam((x, 154 + R_(b, -1, 1), z), (x2, 154 + R_(b, -1, 1), z), 12, 4, (0, 1, 0), 'planks', pal='grey', along='u') for x, x2, z in ((-124, 40, 14), (-120, 108, 28), (-60, 112, 42), (-126, 30, 56))]; b.beam((104, 210, 34), (104, 244, 116), 7, pal='tar'); b.beam((104, 242, 112), (104, 40, 112), 1.6, skin='rope', ends=(0, 0)); b.beam((92, 34, 112), (116, 34, 112), 20, 16, (0, 1, 0), SL, end=SL); heap(b, 30, 116, 1., 9); blob(b, (-60, 0, 108), 34, ('limed', dict(foot=1., bare=0)), .5, 10, 5); return b
-def deadtree(seed=1, s=1.): return aged(dead(seed, s, 'grey'))
-def willow(seed=3631):
-    """cut back every other year for the hurdles"""
-    b = Build(seed); H = 86 + R_(b, -10, 14); b.tube([(6, H, 0), (3, H * .6, 2), (0, -10, 0)], [30, 20, 29], ('bark', dict(pal='grey')), 11, rough=lambda P: 4 * noise(P, (22, 50, 22), 3, 5), solid='wall_nograb'); b.disc((6, H - 1, 0), (0, 1, 0), 28, ('bark', dict(pal='grey')), sides=11)
-    for i in range(17): a, r = R_(b, 0, 6.28), R_(b, 6, 24); L = R_(b, 60, 110); d = vec(np.sin(a), 0, np.cos(a)); p = vec(6, H - 4, 0) + d * r; b.tube([p, p + d * L * .22 + [0, L * .5, 0], p + d * L * .34 + [0, L, 0]], [3.2, 2.2, .7], ('bark', dict(pal='grey', size=6.)), 5)
-    return b
 def ladder_(h=170.): b = Build(3633); [b.beam((s * 14, h, -h * .26), (s * 16, 0, 0), 4.6, pal='grey') for s in (-1, 1)]; [b.beam((-18, y, -y * .26), (18, y + R_(b, -1, 1), -y * .26), 3.6, pal='grey') for y in np.arange(14, h, 15.)]; return b
 def sacks_(n=3, seed=3635): b = Build(seed); [(b.tube([(x + 2, 31 * k, z), (x + 1, 24 * k, z), (x, 0, z)], [4, 13 * k, 15 * k], ('drabcloth', dict(col='#7a6f56')), 9, caps=(1, 0), cap='drabcloth')) for x, z, k in ((0, 0, 1.), (24, 10, .85), (-20, 14, .9), (6, 26, .7))[:n]]; b.box(-30, 0, -14, 36, 28, 30, 'wood'); return b
 def smoulder():
@@ -99,4 +92,3 @@ def both(b):
         nm = c.skin[0] if isinstance(c.skin, tuple) else c.skin
         if c.two and c.draw and nm in KNOTTED: o = object.__new__(Chart); o.__dict__.update(c.__dict__); q = c.P; o.P = lambda u, v, q=q: q(1 - u, v); o.us, o.vs = (1 - np.asarray(c.us))[::-1], c.vs; o.polys = c.polys and [[(1 - x, y) for x, y in p] for p in c.polys]; o.solid = None; b.charts.append(o)
     return b
-def deadtree_(): return deadtree(3)
